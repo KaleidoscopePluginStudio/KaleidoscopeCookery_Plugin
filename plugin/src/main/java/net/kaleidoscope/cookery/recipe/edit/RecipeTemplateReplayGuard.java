@@ -34,12 +34,16 @@ public final class RecipeTemplateReplayGuard {
     private static boolean templateLoadFailed;
     private static boolean pendingNewGeneration = true;
     private static boolean trackerRegistered;
+    private static volatile boolean trackerActive;
 
     private RecipeTemplateReplayGuard() {}
 
     /** Observe CE's public parser input without changing its behavior, stage, or arguments. */
     public static synchronized void registerTracker(PackManager manager) {
-        if (trackerRegistered) return;
+        trackerActive = true;
+        if (trackerRegistered) {
+            return;
+        }
         ConfigParser delegate = TemplateManager.INSTANCE.parser();
         manager.unregisterConfigSectionParser(delegate);
         if (!manager.registerConfigSectionParser(tracking(delegate))) {
@@ -48,6 +52,19 @@ public final class RecipeTemplateReplayGuard {
             throw new IllegalStateException("无法登记模板来源检查器");
         }
         trackerRegistered = true;
+    }
+
+    /** Retires tracking state on plugin disable while keeping CE's template parser forwarding intact. */
+    public static void deactivateTracker() {
+        trackerActive = false;
+        synchronized (TRACKING_LOCK) {
+            STAGED.clear();
+            loadedDefinitions = null;
+            manifestReady = false;
+            templateLoadFinished = false;
+            templateLoadFailed = false;
+            pendingNewGeneration = true;
+        }
     }
 
     static ConfigParser tracking(ConfigParser delegate) { return new TrackingParser(delegate); }
@@ -76,22 +93,33 @@ public final class RecipeTemplateReplayGuard {
         @Override public int count() { return 0; }
         @Override public boolean silentIfNotExists() { return delegate.silentIfNotExists(); }
         @Override public boolean async() { return delegate.async(); }
-        @Override public void preProcess() { beginStagingIfCleared(); }
+        @Override public void preProcess() {
+            if (trackerActive) {
+                beginStagingIfCleared();
+            }
+        }
         @Override public void postProcess() {}
         @Override public void clearConfigs() {
             // CE clears cached configurations after successful loading as well as before it.
             // Discard the previous staging only when the next generation actually starts.
-            synchronized (TRACKING_LOCK) { pendingNewGeneration = true; }
+            if (trackerActive) {
+                synchronized (TRACKING_LOCK) { pendingNewGeneration = true; }
+            }
         }
         @Override public void addConfig(CachedConfigSection cached) {
-            beginStagingIfCleared();
-            @SuppressWarnings("unchecked") Map<String, Object> raw = (Map<String, Object>) plain(cached.config.values());
-            synchronized (TRACKING_LOCK) {
-                STAGED.add(new DefinitionSource(cached.pack.namespace(), Map.of("templates", raw)));
+            if (trackerActive) {
+                beginStagingIfCleared();
+                @SuppressWarnings("unchecked") Map<String, Object> raw = (Map<String, Object>) plain(cached.config.values());
+                synchronized (TRACKING_LOCK) {
+                    STAGED.add(new DefinitionSource(cached.pack.namespace(), Map.of("templates", raw)));
+                }
             }
             delegate.addConfig(cached);
         }
         @Override public void loadAll() {
+            if (!trackerActive) {
+                return;
+            }
             beginStagingIfCleared();
             synchronized (TRACKING_LOCK) {
                 // The original IdConfigParser remains the sole loader, including CE's own
@@ -103,7 +131,9 @@ public final class RecipeTemplateReplayGuard {
         }
         @Override public void setErrorHandler(Consumer<ResourceException> handler) {
             delegate.setErrorHandler(error -> {
-                synchronized (TRACKING_LOCK) { templateLoadFailed = true; }
+                if (trackerActive) {
+                    synchronized (TRACKING_LOCK) { templateLoadFailed = true; }
+                }
                 handler.accept(error);
             });
         }

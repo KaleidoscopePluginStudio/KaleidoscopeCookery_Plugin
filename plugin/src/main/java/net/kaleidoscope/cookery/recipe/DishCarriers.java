@@ -2,7 +2,6 @@ package net.kaleidoscope.cookery.recipe;
 
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.momirealms.craftengine.core.pack.Pack;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.plugin.config.SectionConfigParser;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
@@ -28,7 +27,7 @@ public final class DishCarriers {
     public static boolean isEmpty() { return !FoodRecipeRegistry.instance().hasCarriers(); }
 
     public static void registerParser() {
-        CraftEngine.instance().packManager().registerConfigSectionParser(new DishCarrierParser());
+        KaleidoscopeCookeryPlugin.registerParser(new DishCarrierParser());
     }
 
     private static final class DishCarrierParser extends SectionConfigParser {

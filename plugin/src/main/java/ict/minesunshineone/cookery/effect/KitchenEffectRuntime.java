@@ -113,7 +113,9 @@ public final class KitchenEffectRuntime implements AutoCloseable {
 
     private void consume(LivingEntity actor, ItemStack food) {
         if (food.getType() == Material.MILK_BUCKET) {
-            this.effects.cure(actor);
+            if (!(actor instanceof Player) || !this.effects.handlesMilkConsume()) {
+                this.effects.cure(actor);
+            }
         } else {
             this.foods.consume(actor, food);
         }

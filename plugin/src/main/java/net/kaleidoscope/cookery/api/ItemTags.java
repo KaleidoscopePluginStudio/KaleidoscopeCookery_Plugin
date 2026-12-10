@@ -3,7 +3,6 @@ package net.kaleidoscope.cookery.api;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.pack.Pack;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.plugin.config.SectionConfigParser;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
@@ -169,7 +168,7 @@ public final class ItemTags {
     }
 
     public static void registerParser() {
-        CraftEngine.instance().packManager().registerConfigSectionParser(new ItemTagsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new ItemTagsParser());
     }
 
     /** One declared tag, pre-split so the hot path never re-parses strings. */

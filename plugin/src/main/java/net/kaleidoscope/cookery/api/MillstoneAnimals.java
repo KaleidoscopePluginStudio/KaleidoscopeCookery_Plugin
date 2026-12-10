@@ -3,7 +3,6 @@ package net.kaleidoscope.cookery.api;
 import net.kaleidoscope.lib.compat.NmsCompat;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.momirealms.craftengine.core.pack.Pack;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.plugin.config.SectionConfigParser;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
@@ -207,7 +206,7 @@ public final class MillstoneAnimals {
     }
 
     public static void registerParser() {
-        CraftEngine.instance().packManager().registerConfigSectionParser(new AnimalsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new AnimalsParser());
     }
 
     private static final class AnimalsParser extends SectionConfigParser {

@@ -9,7 +9,9 @@ import net.kaleidoscope.lib.effect.EffectCategory;
 import net.kaleidoscope.lib.effect.LivingEffects;
 import net.kaleidoscope.lib.plugin.LegacyMigrationRegistry;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Creeper;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Phantom;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -50,6 +52,7 @@ public final class KitchenEffects extends LivingEffects {
     private final AutoCloseable coldClient;
     private final AutoCloseable coldTracked;
     private final Set<UUID> coldUsers = ConcurrentHashMap.newKeySet();
+    private boolean tundraHookActive;
     private AutoCloseable sneakListener;
 
     public KitchenEffects(JavaPlugin plugin, KitchenCompatBridge compat) {
@@ -103,6 +106,7 @@ public final class KitchenEffects extends LivingEffects {
         } else {
             this.coldUsers.remove(actor.getUniqueId());
         }
+        syncTundraActive();
         this.compat.tundraTrackedUpdate(this.coldTracked, actor, cold);
         if (actor instanceof Player player) {
             this.compat.tundraSnowUpdate(this.coldClient, player, cold);
@@ -122,6 +126,7 @@ public final class KitchenEffects extends LivingEffects {
         }
         this.compat.smeltingForget(this.smelting, actor);
         this.coldUsers.remove(actor.getUniqueId());
+        syncTundraActive();
         this.compat.tundraTrackedDeparted(this.coldTracked, actor);
         this.satiatedUsers.remove(actor.getUniqueId());
         this.mustard.departed(actor);
@@ -164,9 +169,29 @@ public final class KitchenEffects extends LivingEffects {
     }
 
     @Override
+    protected boolean needsEntityLoadedCallback() {
+        return true;
+    }
+
+    @Override
+    protected boolean needsEntityLoadedCallback(LivingEntity actor) {
+        return actor instanceof Creeper || actor instanceof Phantom;
+    }
+
+    @Override
     protected void loaded(LivingEntity actor) {
         this.mustard.install(actor);
         this.sulfur.loaded(actor);
+    }
+
+    private void syncTundraActive() {
+        synchronized (this.coldUsers) {
+            boolean needed = !this.coldUsers.isEmpty();
+            if (this.tundraHookActive != needed) {
+                this.tundraHookActive = needed;
+                this.compat.setTundraActive(needed);
+            }
+        }
     }
 
     public void sulfurTarget(Object actor, Object target) {
@@ -252,6 +277,8 @@ public final class KitchenEffects extends LivingEffects {
 
     @Override
     public void close() {
+        this.coldUsers.clear();
+        syncTundraActive();
         closeQuietly(this.sneakListener);
         closeQuietly(this.coldClient);
         closeQuietly(this.coldTracked);

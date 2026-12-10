@@ -183,8 +183,11 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     private BiConsumer<LivingEntity, ItemStack> wrapConsumption(BiConsumer<LivingEntity, ItemStack> callback) {
         return (actor, food) -> {
-            if (food.getType() == Material.MILK_BUCKET && effects() != null) {
-                effects().cure(actor);
+            LivingEffects effects = effects();
+            if (food.getType() == Material.MILK_BUCKET
+                    && effects != null
+                    && (!(actor instanceof Player) || !effects.handlesMilkConsume())) {
+                effects.cure(actor);
             }
             callback.accept(actor, food);
         };

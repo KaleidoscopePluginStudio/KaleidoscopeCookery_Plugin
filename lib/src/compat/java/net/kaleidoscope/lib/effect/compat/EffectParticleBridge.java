@@ -1,5 +1,7 @@
 package net.kaleidoscope.lib.effect.compat;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
@@ -19,9 +21,9 @@ public final class EffectParticleBridge {
     private static final ConcurrentMap<UUID, EffectParticleProjection> STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> OWNERS = new ConcurrentHashMap<>();
     private static AutoCloseable control;
-    private static Method dataMethod;
-    private static Method getMethod;
-    private static Method setMethod;
+    private static MethodHandle dataHandle;
+    private static MethodHandle getHandle;
+    private static MethodHandle setHandle;
     private static Object particlesKey;
     private static Object ambienceKey;
 
@@ -29,12 +31,17 @@ public final class EffectParticleBridge {
 
     public static synchronized void configure(
             Method dataGetter, Method reader, Method writer, Object particleKey, Object ambientKey) {
-        if (dataMethod == null) {
-            dataMethod = dataGetter;
-            getMethod = reader;
-            setMethod = writer;
-            particlesKey = particleKey;
-            ambienceKey = ambientKey;
+        if (dataHandle == null) {
+            try {
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                dataHandle = lookup.unreflect(dataGetter);
+                getHandle = lookup.unreflect(reader);
+                setHandle = lookup.unreflect(writer);
+                particlesKey = particleKey;
+                ambienceKey = ambientKey;
+            } catch (IllegalAccessException error) {
+                throw new IllegalStateException("Cannot unreflect native status particle accessors", error);
+            }
         }
     }
 
@@ -52,6 +59,12 @@ public final class EffectParticleBridge {
         if (OWNERS.containsKey(owner)) {
             OWNERS.replace(owner, Boolean.FALSE);
         }
+        for (Map.Entry<UUID, EffectParticleProjection> entry : STATES.entrySet()) {
+            EffectParticleProjection state = entry.getValue();
+            if (state.contributions.remove(owner) != null && state.contributions.isEmpty() && state.actor.get() == null) {
+                STATES.remove(entry.getKey(), state);
+            }
+        }
     }
 
     public static synchronized void unregister(UUID owner) {
@@ -59,10 +72,18 @@ public final class EffectParticleBridge {
         if (previous == null) {
             return;
         }
+        for (Map.Entry<UUID, EffectParticleProjection> entry : STATES.entrySet()) {
+            EffectParticleProjection state = entry.getValue();
+            state.contributions.remove(owner);
+            if (state.contributions.isEmpty()) {
+                STATES.remove(entry.getKey(), state);
+            }
+        }
         if (OWNERS.isEmpty() && control != null) {
             try {
                 control.close();
                 control = null;
+                STATES.clear();
             } catch (Exception error) {
                 OWNERS.put(owner, previous);
                 throw new IllegalStateException("Cannot restore native effect particle updates", error);
@@ -118,13 +139,16 @@ public final class EffectParticleBridge {
             return;
         }
         try {
-            Object metadata = dataMethod.invoke(actor);
-            List<?> current = (List<?>) getMethod.invoke(metadata, particlesKey);
-            boolean ambient = (boolean) getMethod.invoke(metadata, ambienceKey);
+            Object metadata = dataHandle.invoke(actor);
+            List<?> current = (List<?>) getHandle.invoke(metadata, particlesKey);
+            boolean ambient = (boolean) getHandle.invoke(metadata, ambienceKey);
             List<Object> merged = state.merge(current, ambient, OWNERS, nativeRefresh);
-            setMethod.invoke(metadata, particlesKey, merged);
-            setMethod.invoke(metadata, ambienceKey, state.ambient);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            setHandle.invoke(metadata, particlesKey, merged);
+            setHandle.invoke(metadata, ambienceKey, state.ambient);
+        } catch (Throwable error) {
+            if (error instanceof Error err && !(error instanceof LinkageError)) {
+                throw err;
+            }
             if (!state.failed) {
                 state.failed = true;
                 Logger.getLogger("KaleidoscopeLib").log(

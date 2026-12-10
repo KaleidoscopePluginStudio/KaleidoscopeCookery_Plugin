@@ -69,23 +69,23 @@ public final class FoodRecipeManager {
 
     public static void registerParsers() {
         net.kaleidoscope.cookery.recipe.edit.RecipeTemplateReplayGuard.registerTracker(CraftEngine.instance().packManager());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new SnapshotBeginParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new SnapshotEndParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new PotFoodRawParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new StockFoodRawParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new PotFlexFoodsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new StockFlexFoodsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new ExactFoodsParser(ApplianceType.POT));
-        CraftEngine.instance().packManager().registerConfigSectionParser(new ExactFoodsParser(ApplianceType.STOCKPOT));
-        CraftEngine.instance().packManager().registerConfigSectionParser(new StockVisualsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new SourceFlexFoodsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new IngredientModelsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new ConditionalExactFoodsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new AccurateFoodsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new ChoppingBoardRawsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new TeapotLiquidParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new TeaCupParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new TeapotResultParser());
+        KaleidoscopeCookeryPlugin.registerParser(new SnapshotBeginParser());
+        KaleidoscopeCookeryPlugin.registerParser(new SnapshotEndParser());
+        KaleidoscopeCookeryPlugin.registerParser(new PotFoodRawParser());
+        KaleidoscopeCookeryPlugin.registerParser(new StockFoodRawParser());
+        KaleidoscopeCookeryPlugin.registerParser(new PotFlexFoodsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new StockFlexFoodsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new ExactFoodsParser(ApplianceType.POT));
+        KaleidoscopeCookeryPlugin.registerParser(new ExactFoodsParser(ApplianceType.STOCKPOT));
+        KaleidoscopeCookeryPlugin.registerParser(new StockVisualsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new SourceFlexFoodsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new IngredientModelsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new ConditionalExactFoodsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new AccurateFoodsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new ChoppingBoardRawsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new TeapotLiquidParser());
+        KaleidoscopeCookeryPlugin.registerParser(new TeaCupParser());
+        KaleidoscopeCookeryPlugin.registerParser(new TeapotResultParser());
     }
 
     private abstract static class SnapshotParser extends SectionConfigParser {

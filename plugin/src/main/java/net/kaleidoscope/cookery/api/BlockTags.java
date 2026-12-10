@@ -2,7 +2,6 @@ package net.kaleidoscope.cookery.api;
 
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.momirealms.craftengine.core.pack.Pack;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.plugin.config.SectionConfigParser;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
@@ -136,7 +135,7 @@ public final class BlockTags {
     }
 
     public static void registerParser() {
-        CraftEngine.instance().packManager().registerConfigSectionParser(new BlockTagsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new BlockTagsParser());
     }
 
     // Unresolvable entries are reported, not dropped silently; the rest still apply

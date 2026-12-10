@@ -67,6 +67,8 @@ public interface KitchenCompatBridge {
 
     Object tundraOverride(Object rawActor, String method, Predicate<UUID> coldCheck);
 
+    void setTundraActive(boolean active);
+
     AutoCloseable createSatiatedShield(ConfigurationSection config);
 
     void reloadSatiatedShield(AutoCloseable shield, ConfigurationSection config);

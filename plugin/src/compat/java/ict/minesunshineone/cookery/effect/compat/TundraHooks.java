@@ -28,6 +28,8 @@ public final class TundraHooks implements AutoCloseable {
     private final BiFunction<Object, String, Object> callback;
     private final Instrumentation instrumentation;
     private final ResettableClassFileTransformer transformer;
+    private boolean active;
+    private boolean closed;
 
     public TundraHooks(BiFunction<Object, String, Object> callback) {
         this.serverLoader = Entity.class.getClassLoader();
@@ -38,7 +40,6 @@ public final class TundraHooks implements AutoCloseable {
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Tundra native signatures changed", error);
         }
-        NativeHookInstaller.bind(this.serverLoader, HOOK_KEY, callback);
         this.instrumentation = NativeHookInstaller.instrumentation();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Set<String> applied = ConcurrentHashMap.newKeySet();
@@ -59,14 +60,30 @@ public final class TundraHooks implements AutoCloseable {
                         : builder.visit(Advice.to(WalkAdvice.class).on(named("canEntityWalkOnPowderSnow").and(takesArguments(1)))))
                 .installOn(this.instrumentation);
         if (failure.get() != null || applied.size() != 2) {
-            NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, callback);
             this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
             throw new IllegalStateException("Native tundra effects not fully installed: " + applied, failure.get());
         }
     }
 
+    public synchronized void setActive(boolean active) {
+        if (this.closed || this.active == active) {
+            return;
+        }
+        this.active = active;
+        if (active) {
+            NativeHookInstaller.bind(this.serverLoader, HOOK_KEY, this.callback);
+        } else {
+            NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
+        }
+    }
+
     @Override
-    public void close() {
+    public synchronized void close() {
+        if (this.closed) {
+            return;
+        }
+        this.closed = true;
+        this.active = false;
         NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
         if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
             throw new IllegalStateException("Native tundra reset rejected");

@@ -41,7 +41,13 @@ import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.UUIDUtils;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import net.kaleidoscope.lib.plugin.ManagedConfigParser;
+import net.momirealms.craftengine.core.plugin.CraftEngine;
+import net.momirealms.craftengine.core.plugin.config.ConfigParser;
+import net.momirealms.craftengine.core.registry.BuiltInRegistries;
 import net.kaleidoscope.cookery.util.PlacementGuard;
 import net.kaleidoscope.cookery.util.UniverseSpigotUtil;
 import net.momirealms.antigrieflib.AntiGriefLib;
@@ -67,6 +73,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     private SteamerTransientBlockListener steamerTransients;
     private ict.minesunshineone.cookery.teacup.TeaTrayShapes teaTrayShapes;
     private volatile KitchenEffectRuntime effectRuntime;
+    private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
 
     @Override
     public void onLoad() {
@@ -162,6 +169,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
                 getLogger().log(java.util.logging.Level.SEVERE, "Cannot close kitchen effects", error);
             }
         }
+        retireManagedParsers();
+        net.kaleidoscope.cookery.recipe.edit.RecipeTemplateReplayGuard.deactivateTracker();
         CookeryExtensionRegistry.instance().unregisterAll(this);
         net.kaleidoscope.cookery.recipe.edit.RecipeEditService.close();
         net.kaleidoscope.cookery.recipe.RecipeLoadRecovery.close();
@@ -278,6 +287,44 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
             getLogger().warning("Failed to unregister PlaceholderAPI expansion: " + e.getMessage());
         } finally {
             placeholderExpansion = null;
+        }
+    }
+
+    public synchronized void registerManagedParser(ConfigParser parser) {
+        ConfigParser existing = BuiltInRegistries.CONFIG_PARSER.getValue(parser.type());
+        if (existing != null) {
+            if (!(existing instanceof ManagedConfigParser managed)) {
+                throw new IllegalStateException("Another non-managed parser owns " + parser.type());
+            }
+            if (!getName().equals(managed.owner())) {
+                throw new IllegalStateException("Another plugin owns parser " + parser.type());
+            }
+            managed.activate(parser);
+            this.managedParsers.add(managed);
+            return;
+        }
+        ManagedConfigParser managed = new ManagedConfigParser(getName(), parser);
+        this.managedParsers.add(managed);
+        if (!CraftEngine.instance().packManager().registerConfigSectionParser(managed)) {
+            this.managedParsers.remove(managed);
+            managed.deactivate();
+            throw new IllegalStateException("Config section is already registered: " + parser.type());
+        }
+    }
+
+    private synchronized void retireManagedParsers() {
+        for (ManagedConfigParser parser : this.managedParsers) {
+            parser.deactivate();
+        }
+        this.managedParsers.clear();
+    }
+
+    public static void registerParser(ConfigParser parser) {
+        KaleidoscopeCookeryPlugin plugin = instance;
+        if (plugin != null) {
+            plugin.registerManagedParser(parser);
+        } else {
+            CraftEngine.instance().packManager().registerConfigSectionParser(parser);
         }
     }
 

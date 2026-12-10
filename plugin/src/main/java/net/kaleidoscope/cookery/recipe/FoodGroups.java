@@ -3,7 +3,6 @@ package net.kaleidoscope.cookery.recipe;
 import net.kaleidoscope.cookery.api.ItemTags;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.momirealms.craftengine.core.pack.Pack;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.plugin.config.SectionConfigParser;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
@@ -156,8 +155,8 @@ public final class FoodGroups {
     }
 
     public static void registerParser() {
-        CraftEngine.instance().packManager().registerConfigSectionParser(new EquivalentFoodsParser());
-        CraftEngine.instance().packManager().registerConfigSectionParser(new SeasoningsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new EquivalentFoodsParser());
+        KaleidoscopeCookeryPlugin.registerParser(new SeasoningsParser());
     }
 
     private abstract static class TagListParser extends SectionConfigParser {

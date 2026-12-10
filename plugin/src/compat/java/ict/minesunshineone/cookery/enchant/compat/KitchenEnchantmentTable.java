@@ -1,6 +1,9 @@
 package ict.minesunshineone.cookery.enchant.compat;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +54,11 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
             "kaleidoscopecookery:diamond_kitchen_knife",
             "kaleidoscopecookery:netherite_kitchen_knife");
     private static final String SICKLE = "kaleidoscopecookery:sickle";
-    private static final Method ITEM_HOLDER_METHOD = resolveItemHolderMethod();
+    private static final MethodHandle ITEM_HOLDER_HANDLE = resolveItemHolderHandle();
+    private static final MethodHandle ENCHANTMENT_INSTANCE_ENCHANTMENT = resolveEnchantmentInstanceEnchantment();
+    private static final MethodHandle ENCHANTMENT_INSTANCE_LEVEL = resolveEnchantmentInstanceLevel();
+    private static final MethodHandle ENCHANTABLE_CTOR = resolveEnchantableCtor();
+    private static final DataComponentType<?> ENCHANTABLE_TYPE = resolveEnchantableType();
 
     public KitchenEnchantmentTable(JavaPlugin owner) {
         Bukkit.getPluginManager().registerEvents(this, owner);
@@ -81,37 +88,122 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
         throw new ClassNotFoundException(names[0]);
     }
 
-    private static Method resolveItemHolderMethod() {
+    private static MethodHandle resolveItemHolderHandle() {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
         for (String name : new String[]{"typeHolder", "getItemHolder"}) {
             try {
-                return ItemStack.class.getMethod(name);
+                return lookup.unreflect(ItemStack.class.getMethod(name));
             } catch (NoSuchMethodException ignored) {
                 // try next
+            } catch (IllegalAccessException error) {
+                throw new IllegalStateException("Cannot unreflect ItemStack holder accessor", error);
             }
         }
         throw new IllegalStateException("Cannot resolve ItemStack item holder accessor");
     }
 
+    private static MethodHandle resolveEnchantmentInstanceEnchantment() {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        try {
+            return lookup.unreflect(EnchantmentInstance.class.getMethod("enchantment"));
+        } catch (NoSuchMethodException legacyField) {
+            try {
+                Field field = EnchantmentInstance.class.getField("enchantment");
+                return lookup.unreflectGetter(field);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot resolve EnchantmentInstance.enchantment", error);
+            }
+        } catch (IllegalAccessException error) {
+            throw new IllegalStateException("Cannot unreflect EnchantmentInstance.enchantment", error);
+        }
+    }
+
+    private static MethodHandle resolveEnchantmentInstanceLevel() {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        try {
+            return lookup.unreflect(EnchantmentInstance.class.getMethod("level"));
+        } catch (NoSuchMethodException legacyField) {
+            try {
+                Field field = EnchantmentInstance.class.getField("level");
+                return lookup.unreflectGetter(field);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot resolve EnchantmentInstance.level", error);
+            }
+        } catch (IllegalAccessException error) {
+            throw new IllegalStateException("Cannot unreflect EnchantmentInstance.level", error);
+        }
+    }
+
+    private static MethodHandle resolveEnchantableCtor() {
+        if (!VersionHelper.isOrAbove1_21_2) {
+            return null;
+        }
+        try {
+            Class<?> enchantableClass = Class.forName("net.minecraft.world.item.enchantment.Enchantable");
+            Constructor<?> ctor = enchantableClass.getConstructor(int.class);
+            return MethodHandles.publicLookup().unreflectConstructor(ctor);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot resolve Enchantable constructor", error);
+        }
+    }
+
+    private static DataComponentType<?> resolveEnchantableType() {
+        if (!VersionHelper.isOrAbove1_21_2) {
+            return null;
+        }
+        try {
+            return (DataComponentType<?>) DataComponents.class.getField("ENCHANTABLE").get(null);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot resolve DataComponents.ENCHANTABLE", error);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Holder<Enchantment> enchantmentOf(EnchantmentInstance instance) {
+        try {
+            return (Holder<Enchantment>) ENCHANTMENT_INSTANCE_ENCHANTMENT.invoke(instance);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException("Cannot read EnchantmentInstance enchantment", error);
+        }
+    }
+
+    private static int levelOf(EnchantmentInstance instance) {
+        try {
+            return (int) ENCHANTMENT_INSTANCE_LEVEL.invoke(instance);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException("Cannot read EnchantmentInstance level", error);
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static Holder<Item> itemHolder(ItemStack stack) {
         try {
-            return (Holder<Item>) ITEM_HOLDER_METHOD.invoke(stack);
-        } catch (ReflectiveOperationException error) {
+            return (Holder<Item>) ITEM_HOLDER_HANDLE.invoke(stack);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
             throw new IllegalStateException("Cannot read ItemStack holder", error);
         }
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void applyEnchantable(ItemStack stack, int value) {
-        if (!VersionHelper.isOrAbove1_21_2) {
+        if (ENCHANTABLE_CTOR == null || ENCHANTABLE_TYPE == null) {
             return;
         }
         try {
-            Class<?> enchantableClass = Class.forName("net.minecraft.world.item.enchantment.Enchantable");
-            Constructor<?> ctor = enchantableClass.getConstructor(int.class);
-            DataComponentType type = (DataComponentType) DataComponents.class.getField("ENCHANTABLE").get(null);
-            stack.set(type, ctor.newInstance(value));
-        } catch (ReflectiveOperationException error) {
+            stack.set((DataComponentType) ENCHANTABLE_TYPE, ENCHANTABLE_CTOR.invoke(value));
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
             throw new IllegalStateException("Cannot set ENCHANTABLE component", error);
         }
     }
@@ -157,7 +249,7 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
             Roll roll = projected.roll(menu.getEnchantmentSeed(), slot, cost);
             EnchantmentInstance clue = roll.clue();
             offers[slot] = clue == null ? null : new EnchantmentOffer(
-                    CraftEnchantment.minecraftHolderToBukkit(clue.enchantment()), clue.level(), cost);
+                    CraftEnchantment.minecraftHolderToBukkit(enchantmentOf(clue)), levelOf(clue), cost);
         }
     }
 
@@ -185,7 +277,7 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
         Map<org.bukkit.enchantments.Enchantment, Integer> result = event.getEnchantsToAdd();
         result.clear();
         for (EnchantmentInstance choice : roll.enchantments()) {
-            result.put(CraftEnchantment.minecraftHolderToBukkit(choice.enchantment()), choice.level());
+            result.put(CraftEnchantment.minecraftHolderToBukkit(enchantmentOf(choice)), levelOf(choice));
         }
     }
 
@@ -231,8 +323,8 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
                 return Roll.NONE;
             }
             int clueIndex = random.nextInt(selected.size());
-            List<EnchantmentInstance> stored = selected.stream().map(v -> v.enchantment() == this.virtual
-                    ? new EnchantmentInstance(this.registered, v.level()) : v).toList();
+            List<EnchantmentInstance> stored = selected.stream().map(v -> enchantmentOf(v) == this.virtual
+                    ? new EnchantmentInstance(this.registered, levelOf(v)) : v).toList();
             return new Roll(stored, stored.get(clueIndex));
         }
     }

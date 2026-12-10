@@ -3,10 +3,12 @@ package ict.minesunshineone.cookery.effect.compat;
 import ict.minesunshineone.kaleido.tundra.TundraPredictionWire;
 import io.netty.buffer.Unpooled;
 import io.papermc.paper.event.player.PlayerTrackEntityEvent;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
@@ -27,11 +29,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** Supplements local prediction with entity-specific state on the native tracking audience (1.21.1-26.3 safe). */
 public final class TundraTrackedProjection implements Listener, AutoCloseable {
     private static final Object CHANNEL = createChannelId(TundraPredictionWire.NAMESPACE, TundraPredictionWire.TRACKED_CHANNEL);
-    private static final Method BROADCAST = resolveBroadcast();
+    private static final MethodHandle BROADCAST = resolveBroadcast();
 
     private final JavaPlugin plugin;
-    private final Map<UUID, LivingEntity> carriers = new HashMap<>();
-    private boolean closed;
+    private final Map<UUID, LivingEntity> carriers = new ConcurrentHashMap<>();
+    private volatile boolean closed;
 
     public TundraTrackedProjection(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -47,12 +49,15 @@ public final class TundraTrackedProjection implements Listener, AutoCloseable {
         }
     }
 
-    private static Method resolveBroadcast() {
+    private static MethodHandle resolveBroadcast() {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
         for (String name : new String[]{"sendToTrackingPlayers", "broadcast"}) {
             try {
-                return ServerChunkCache.class.getMethod(name, Entity.class, Packet.class);
+                return lookup.unreflect(ServerChunkCache.class.getMethod(name, Entity.class, Packet.class));
             } catch (NoSuchMethodException ignored) {
                 // try next
+            } catch (IllegalAccessException error) {
+                throw new IllegalStateException("Cannot unreflect ServerChunkCache tracking broadcast method", error);
             }
         }
         throw new IllegalStateException("Cannot resolve ServerChunkCache tracking broadcast method");
@@ -73,12 +78,16 @@ public final class TundraTrackedProjection implements Listener, AutoCloseable {
         Bukkit.getPluginManager().registerEvents(this, this.plugin);
     }
 
-    public synchronized void update(LivingEntity actor, boolean enabled) {
+    public void update(LivingEntity actor, boolean enabled) {
         if (this.closed || !Bukkit.isOwnedByCurrentRegion(actor)) {
             return;
         }
         if (enabled) {
             if (this.carriers.put(actor.getUniqueId(), actor) == actor) {
+                return;
+            }
+            if (this.closed) {
+                this.carriers.remove(actor.getUniqueId(), actor);
                 return;
             }
         } else if (!this.carriers.remove(actor.getUniqueId(), actor)) {
@@ -88,13 +97,16 @@ public final class TundraTrackedProjection implements Listener, AutoCloseable {
                 && nativeActor.level() instanceof ServerLevel world) {
             try {
                 BROADCAST.invoke(world.getChunkSource(), nativeActor, packet(actor, enabled));
-            } catch (ReflectiveOperationException error) {
+            } catch (Throwable error) {
+                if (error instanceof Error err) {
+                    throw err;
+                }
                 throw new IllegalStateException("Cannot broadcast Tundra tracked projection", error);
             }
         }
     }
 
-    public synchronized void departed(LivingEntity actor) {
+    public void departed(LivingEntity actor) {
         this.carriers.remove(actor.getUniqueId(), actor);
     }
 
@@ -107,11 +119,11 @@ public final class TundraTrackedProjection implements Listener, AutoCloseable {
         actor.getScheduler().run(this.plugin, task -> syncAfterPairing(actor, viewer), null);
     }
 
-    private synchronized boolean isCarrier(LivingEntity actor) {
+    private boolean isCarrier(LivingEntity actor) {
         return !this.closed && this.carriers.get(actor.getUniqueId()) == actor;
     }
 
-    private synchronized void syncAfterPairing(LivingEntity actor, Player viewer) {
+    private void syncAfterPairing(LivingEntity actor, Player viewer) {
         if (isCarrier(actor) && actor.getTrackedBy().contains(viewer)) {
             send(viewer, packet(actor, true));
         }
@@ -138,15 +150,16 @@ public final class TundraTrackedProjection implements Listener, AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
+    public void close() {
         this.closed = true;
         HandlerList.unregisterAll(this);
-        if (!this.carriers.isEmpty()) {
+        boolean hadCarriers = !this.carriers.isEmpty();
+        this.carriers.clear();
+        if (hadCarriers) {
             Packet<?> reset = payload(new byte[0]);
             for (Player viewer : Bukkit.getOnlinePlayers()) {
                 send(viewer, reset);
             }
         }
-        this.carriers.clear();
     }
 }

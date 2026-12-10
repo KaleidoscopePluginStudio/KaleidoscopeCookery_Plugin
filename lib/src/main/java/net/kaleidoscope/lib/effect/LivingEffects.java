@@ -56,6 +56,16 @@ public abstract class LivingEffects implements Listener {
     private final NamespacedKey dataKey;
     private final NamespacedKey elapsedKey;
     private final EffectHud hud;
+    private static final class MaxHealthHolder {
+        static final Attribute INSTANCE = resolve();
+
+        private static Attribute resolve() {
+            Attribute attr = org.bukkit.Registry.ATTRIBUTE.get(NamespacedKey.minecraft("max_health"));
+            return attr != null ? attr : org.bukkit.Registry.ATTRIBUTE.get(NamespacedKey.minecraft("generic.max_health"));
+        }
+    }
+
+    private final Map<String, NamespacedKey> attributeKeys = new ConcurrentHashMap<>();
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
     private final Set<UUID> restoring = ConcurrentHashMap.newKeySet();
     private final Set<UUID> invalidReported = ConcurrentHashMap.newKeySet();
@@ -191,6 +201,14 @@ public abstract class LivingEffects implements Listener {
 
     protected void loaded(LivingEntity entity) { }
 
+    protected boolean needsEntityLoadedCallback() {
+        return false;
+    }
+
+    protected boolean needsEntityLoadedCallback(LivingEntity entity) {
+        return needsEntityLoadedCallback();
+    }
+
     protected void beforeRestore(LivingEntity entity) { }
 
     protected boolean hasSavedEffects(LivingEntity entity) {
@@ -205,6 +223,10 @@ public abstract class LivingEffects implements Listener {
 
     protected boolean handleMilkConsume() {
         return true;
+    }
+
+    public final boolean handlesMilkConsume() {
+        return handleMilkConsume();
     }
 
     private boolean inactive() {
@@ -301,7 +323,9 @@ public abstract class LivingEffects implements Listener {
                     for (Entity entity : world.getChunkAt(x, z).getEntities()) {
                         if (entity instanceof LivingEntity living && !(living instanceof Player)
                                 && Bukkit.isOwnedByCurrentRegion(living)) {
-                            loaded(living);
+                            if (needsEntityLoadedCallback(living)) {
+                                loaded(living);
+                            }
                             if (hasSavedEffects(living)) {
                                 restore(living);
                             }
@@ -480,10 +504,7 @@ public abstract class LivingEffects implements Listener {
                 && !entity.isDead()
                 && Double.isFinite(event.getAmount())
                 && event.getAmount() > 0.0) {
-            Attribute maxHealthAttr = org.bukkit.Registry.ATTRIBUTE.get(NamespacedKey.minecraft("max_health"));
-            if (maxHealthAttr == null) {
-                maxHealthAttr = org.bukkit.Registry.ATTRIBUTE.get(NamespacedKey.minecraft("generic.max_health"));
-            }
+            Attribute maxHealthAttr = MaxHealthHolder.INSTANCE;
             AttributeInstance maxHealth = maxHealthAttr == null ? null : entity.getAttribute(maxHealthAttr);
             double max = maxHealth != null ? maxHealth.getValue() : 20.0;
             entity.setHealth(Math.min(max, entity.getHealth() + event.getAmount()));
@@ -513,7 +534,7 @@ public abstract class LivingEffects implements Listener {
                 if (this.sessions.get(session.entity.getUniqueId()) == session) {
                     if (session.clock.isEmpty() || !expired.isEmpty() || session.elapsed >= CHECKPOINT_TICKS) {
                         save(session);
-                    } else {
+                    } else if (session.elapsed % 20 == 0) {
                         session.entity.getPersistentDataContainer().set(this.elapsedKey, PersistentDataType.INTEGER, session.elapsed);
                     }
                 }
@@ -655,11 +676,24 @@ public abstract class LivingEffects implements Listener {
     @EventHandler
     public void added(EntityAddToWorldEvent event) {
         if (event.getEntity() instanceof LivingEntity living && !(living instanceof Player)) {
-            if (Bukkit.isOwnedByCurrentRegion(living) && hasSavedEffects(living)) {
-                restore(living);
+            boolean needsLoaded = needsEntityLoadedCallback(living);
+            boolean owned = Bukkit.isOwnedByCurrentRegion(living);
+            if (owned) {
+                if (hasSavedEffects(living)) {
+                    restore(living);
+                }
+                if (needsLoaded) {
+                    loaded(living);
+                }
+                return;
+            }
+            if (!needsLoaded && !hasSavedEffects(living)) {
+                return;
             }
             SafeScheduler.runEntity(this.plugin, living, () -> {
-                loaded(living);
+                if (needsLoaded) {
+                    loaded(living);
+                }
                 if (hasSavedEffects(living)) {
                     restore(living);
                 }
@@ -789,7 +823,7 @@ public abstract class LivingEffects implements Listener {
         if (instance == null) {
             return;
         }
-        NamespacedKey key = new NamespacedKey(this.namespace, name);
+        NamespacedKey key = this.attributeKeys.computeIfAbsent(name, entry -> new NamespacedKey(this.namespace, entry));
         AttributeModifier old = instance.getModifier(key);
         if (old != null && old.getAmount() == value && old.getOperation() == operation) {
             return;
