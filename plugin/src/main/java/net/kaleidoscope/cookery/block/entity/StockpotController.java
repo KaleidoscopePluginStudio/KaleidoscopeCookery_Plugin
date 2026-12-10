@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 
@@ -149,6 +150,7 @@ public class StockpotController extends BlockEntityController {
                 (float) super.blockEntity.pos.y() + 0.1f,
                 (float) super.blockEntity.pos.z() + 0.5f
         ));
+        CookeryExtensionRegistry.instance().fireStockpotCreated(this);
     }
 
     public void refreshDynamicElement(BiConsumer<StockpotElement, Player> consumer) {
@@ -430,6 +432,9 @@ public class StockpotController extends BlockEntityController {
     }
 
     public boolean addIngredient(Item item) {
+        if (CookeryExtensionRegistry.instance().isStockpotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.ADD)) {
+            return false;
+        }
         if (hasLid()) return false;
         if (stage != StockpotStage.PUT_INGREDIENT && stage != StockpotStage.COOKING) return false;
         if (ingredients.size() >= MAX_INGREDIENTS || ItemUtils.isEmpty(item) || StockpotIngredientRules.blocks(item)) return false;
@@ -451,6 +456,9 @@ public class StockpotController extends BlockEntityController {
     }
 
     public Item extractIngredient(Player player) {
+        if (CookeryExtensionRegistry.instance().isStockpotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.EXTRACT)) {
+            return Item.empty();
+        }
         if (hasLid()) return Item.empty();
         if (ingredients.isEmpty()) return Item.empty();
 
@@ -484,11 +492,15 @@ public class StockpotController extends BlockEntityController {
         return resultCarrier;
     }
 
+    public Item result() {
+        return this.result;
+    }
+
     public Item peekResult() {
         if (stage != StockpotStage.FINISHED || hasLid() || takeoutCount <= 0 || result.isEmpty()) {
             return Item.empty();
         }
-        return result.copyWithCount(1);
+        return CookeryExtensionRegistry.instance().transformStockpotServedItem(this, result.copyWithCount(1));
     }
 
     public Item takeOutResult() {
@@ -496,7 +508,7 @@ public class StockpotController extends BlockEntityController {
         if (hasLid()) return Item.empty();
         if (takeoutCount <= 0 || result.isEmpty()) return Item.empty();
 
-        Item toReturn = result.copyWithCount(1);
+        Item toReturn = CookeryExtensionRegistry.instance().transformStockpotServedItem(this, result.copyWithCount(1));
         takeoutCount--;
 
         if (takeoutCount <= 0) {
@@ -618,7 +630,9 @@ public class StockpotController extends BlockEntityController {
         this.seed = data.getLong(K_SEED, System.currentTimeMillis());
         this.soupBaseId = Key.of(data.getString(K_SOUP_BASE_ID, ItemKeys.WATER.asString()));
 
-        BlockEntityNbt.loadItems(data, K_INGREDIENTS, dataVersion, this.ingredients);
+        if (!CookeryExtensionRegistry.instance().isStockpotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.LOAD)) {
+            BlockEntityNbt.loadItems(data, K_INGREDIENTS, dataVersion, this.ingredients);
+        }
 
         // 存档损坏时解析返回 null 必须收口成空物品 后续到处调 isEmpty
         this.result = BlockEntityNbt.getItem(data, K_RESULT, dataVersion);

@@ -1,7 +1,7 @@
 package net.kaleidoscope.cookery.block.behavior;
 import net.kaleidoscope.cookery.block.entity.TeapotController;
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
-import net.kaleidoscope.cookery.nms.NmsBridgeProvider;
+import net.kaleidoscope.lib.compat.NmsCompat;
 
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -175,7 +175,7 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
         if (nmsPlayer == null) {
             return false;
         }
-        org.bukkit.entity.Player player = NmsBridgeProvider.bridge().bukkitPlayer(nmsPlayer);
+        org.bukkit.entity.Player player = NmsCompat.bukkitPlayer(nmsPlayer);
         return player != null && player.getGameMode() == GameMode.CREATIVE;
     }
 

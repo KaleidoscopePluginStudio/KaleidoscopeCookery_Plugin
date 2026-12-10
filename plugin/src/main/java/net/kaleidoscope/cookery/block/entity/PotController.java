@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 
 import net.kaleidoscope.cookery.util.MessageKeys;
@@ -110,6 +111,7 @@ public class PotController extends BlockEntityController {
         this.element = new PotElement(this, new WorldPosition(
                 null, (float) entity.pos.x() + 0.5f, (float) entity.pos.y() + 0.1f, (float) entity.pos.z() + 0.5f
         ));
+        CookeryExtensionRegistry.instance().firePotCreated(this);
     }
 
     @Override
@@ -416,6 +418,9 @@ public class PotController extends BlockEntityController {
 
     // 返回是否真的收下 一键投料据此决定扣不扣背包 拒收还扣就是凭空销毁材料
     public boolean addIngredient(Item item, boolean hasHeatSource, Player player) {
+        if (CookeryExtensionRegistry.instance().isPotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.ADD)) {
+            return false;
+        }
         if (stage == PotStage.COOKING && exactCooking != null && !processingBlocked) return false;
         if (!ApplianceFoodRegistry.instance().isAllowed(ApplianceType.POT, item.id())) {
             if (player != null) player.sendActionBar(Localization.component(MessageKeys.POT_NOT_INGREDIENT));
@@ -437,6 +442,9 @@ public class PotController extends BlockEntityController {
     }
 
     public Item extractItem(Player player) {
+        if (CookeryExtensionRegistry.instance().isPotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.EXTRACT)) {
+            return null;
+        }
         if (stage == PotStage.COOKING && exactCooking != null && !processingBlocked) return null;
         if (stage == PotStage.DONE || stage == PotStage.BURNT || animating || ingredients.isEmpty()) return null;
         if (this.hasOil && player != null) {
@@ -484,6 +492,7 @@ public class PotController extends BlockEntityController {
         element.refreshPackets();
         refreshDynamicElement(PotElement::hideAll);
         blockEntity.world.blockEntityChanged(blockEntity.pos);
+        CookeryExtensionRegistry.instance().afterPotReset(this);
     }
 
     // 盛出后按剩余份数等比例回收食材 无论食材有没有跟着减都必须落盘
@@ -581,9 +590,16 @@ public class PotController extends BlockEntityController {
         return result.isEmpty() ? 0 : result.count();
     }
 
+    public Item result() {
+        return this.result;
+    }
+
     // 只看不扣 供调用方在发可取消事件前预览
     public Item peekResult() {
-        return result.isEmpty() ? Item.empty() : result.copyWithCount(1);
+        if (result.isEmpty()) {
+            return Item.empty();
+        }
+        return CookeryExtensionRegistry.instance().transformPotServedItem(this, result.copyWithCount(1));
     }
 
     // 盛出后统一扣份数并落盘 别把 result 暴露出去让调用方自己改
@@ -672,7 +688,9 @@ public class PotController extends BlockEntityController {
         if (data == null) return;
 
         int dataVersion = data.getInt(K_DATA_VERSION, Config.itemDataFixerUpperFallbackVersion());
-        BlockEntityNbt.loadItems(data, K_INGREDIENTS, dataVersion, ingredients);
+        if (!CookeryExtensionRegistry.instance().isPotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.LOAD)) {
+            BlockEntityNbt.loadItems(data, K_INGREDIENTS, dataVersion, ingredients);
+        }
         List<Item> loadedResults = new ArrayList<>(1);
         BlockEntityNbt.loadItems(data, K_RESULTS, dataVersion, loadedResults);
         result = loadedResults.isEmpty() ? Item.empty() : loadedResults.get(0);

@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'maven-publish'
     id("com.gradleup.shadow") version "9.2.2"
 }
 
@@ -7,30 +8,41 @@ base {
     archivesName = 'KaleidoscopeCookeryPlugin'
 }
 
-def nmsVersions = [
-        nmsV121R1: [path: 'v1_21_R1', dependency: '1.21.1-R0.1-SNAPSHOT', classifier: 'remapped-mojang'],
-        nmsV121R2: [path: 'v1_21_R2', dependency: '1.21.3-R0.1-SNAPSHOT', classifier: 'remapped-mojang'],
-        nmsV121R3: [path: 'v1_21_R3', dependency: '1.21.4-R0.1-SNAPSHOT', classifier: 'remapped-mojang'],
-        nmsV121R4: [path: 'v1_21_R4', dependency: '1.21.5-R0.1-SNAPSHOT', classifier: 'remapped-mojang'],
-        nmsV121R5: [path: 'v1_21_R5', dependency: '1.21.8-R0.1-SNAPSHOT', classifier: 'remapped-mojang'],
-        nmsV121R6: [path: 'v1_21_R6', dependency: '1.21.10-R0.1-SNAPSHOT', classifier: 'remapped-mojang'],
-        nmsV121R7: [path: 'v1_21_R7', dependency: '1.21.11-R0.1-SNAPSHOT', classifier: 'remapped-mojang'],
-        nmsV261R1: [path: 'v26_1_R1', dependency: '26.1.2-R0.1-SNAPSHOT', javaVersion: 25],
-        nmsV262R1: [path: 'v26_2_R1', dependency: '26.2-R0.1-SNAPSHOT', javaVersion: 25],
-]
-
 def craftEngineVersion = providers.gradleProperty('craftEngineVersion').get()
+def serverDir = providers.gradleProperty('serverDir')
+        .orElse(providers.gradleProperty('binaryEffectsServerDir'))
+        .orElse(providers.environmentVariable('KALEIDOSCOPE_SERVER_DIR'))
+        .orNull
+def serverHome = serverDir != null ? file(serverDir) : null
+def nativeRuntime = providers.gradleProperty('binaryEffectsNativeJar')
+        .orElse(serverHome != null ? new File(serverHome, 'versions/26.3/shiroha-26.3.jar').absolutePath : '')
+        .get()
 
-nmsVersions.each { sourceSetName, version ->
-    sourceSets.create(sourceSetName) {
-        java.srcDir("src/nms/${version.path}/java")
-        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
-        runtimeClasspath += output + compileClasspath
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    disableAutoTargetJvm()
+    withJavadocJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(21)
+}
+
+sourceSets {
+    main {
+        java.srcDir('src/tundra-sync/v26_3/shared')
+    }
+    compat {
+        java.srcDir('src/compat/java')
     }
 }
 
 dependencies {
     implementation(project(':lib'))
+
     // Optional runtime plugin: never bundle its API or implementation.
     def ultimateApiJar = providers.gradleProperty('ultimateAdvancementApiJar').orNull
     if (ultimateApiJar != null) {
@@ -38,7 +50,9 @@ dependencies {
     } else {
         compileOnly('com.frengor:ultimateadvancementapi:2.8.1') { transitive = false }
     }
-    compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
+
+    // Main sourceSet strictly targets Paper 1.21.1 + CraftEngine 26.11 API (NO 26.3 server jar, NO ByteBuddy).
+    compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
     compileOnly("net.momirealms:craft-engine-bukkit:${craftEngineVersion}")
     compileOnly("net.momirealms:craft-engine-core:${craftEngineVersion}")
     compileOnly("net.momirealms:craft-engine-bukkit-proxy:${craftEngineVersion}")
@@ -54,54 +68,83 @@ dependencies {
     implementation("net.momirealms:antigrieflib:1.0.19")
     implementation("org.bstats:bstats-bukkit:3.2.1")
 
-    nmsVersions.each { sourceSetName, version ->
-        def notation = "org.spigotmc:spigot:${version.dependency}"
-        if (version.classifier != null) {
-            notation += ":${version.classifier}"
-        }
-        add("${sourceSetName}CompileOnly", notation) {
-            transitive = false
+    // Compat sourceSet isolates 26.3 / ByteBuddy adapters while still emitting Java 21 bytecode (major 65).
+    compatCompileOnly(files(project(':lib').tasks.named('jar')))
+    compatCompileOnly("io.papermc.paper:paper-api:26.3.build.222-stable")
+    if (nativeRuntime != null && !nativeRuntime.isEmpty() && file(nativeRuntime).isFile()) {
+        compatCompileOnly(files(nativeRuntime))
+    }
+    if (serverHome != null && serverHome.isDirectory()) {
+        compatCompileOnly(fileTree(new File(serverHome, 'libraries/io/netty')) { include '**/*.jar' })
+        compatCompileOnly(fileTree(new File(serverHome, 'libraries/it/unimi/dsi/fastutil')) { include '**/*.jar' })
+        compatCompileOnly(fileTree(new File(serverHome, 'libraries/com/mojang/datafixerupper')) { include '**/*.jar' })
+        compatCompileOnly(fileTree(new File(serverHome, 'plugins/CraftEngine/libs')) {
+            include 'net/bytebuddy/**/*-remapped.jar', 'net/kyori/**/*-remapped.jar'
+        })
+    }
+}
+
+sourceSets.named('compat') {
+    compileClasspath = configurations.compatCompileClasspath + sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath = output + compileClasspath
+}
+
+def nativeRuntimeFile = (nativeRuntime != null && !nativeRuntime.isEmpty()) ? new File(nativeRuntime) : null
+tasks.named('compileCompatJava') {
+    doFirst {
+        if (nativeRuntimeFile == null || !nativeRuntimeFile.isFile()) {
+            throw new GradleException("Missing MC 26.3 server jar. Pass -PserverDir=<Shiroha-26.3 dir> or -PbinaryEffectsNativeJar=<path>.")
         }
     }
 }
 
-shadowJar {
-    archiveClassifier.set('')
-    from(nmsVersions.keySet().collect { sourceSets.named(it).get().output })
-    relocate 'net.momirealms.antigrieflib', 'net.kaleidoscope.cookery.libs.antigrieflib'
-    relocate 'org.bstats', 'net.kaleidoscope.cookery.libs.bstats'
+def effectPack = tasks.register('kitchenEffectsPack', Zip) {
+    from('src/effects/v26_3/pack')
+    archiveFileName = 'kitchen-effects-pack.zip'
+    destinationDirectory = layout.buildDirectory.dir('generated/effect-pack')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
-jar {
-    enabled = false
+def toolEnchantmentsPack = tasks.register('kitchenToolEnchantmentsPack', Zip) {
+    from('src/effects/v26_3/datapacks/kaleido-kitchen-tool-enchantments')
+    archiveFileName = 'kaleido-kitchen-tool-enchantments.zip'
+    destinationDirectory = layout.buildDirectory.dir('generated/tool-enchantments-pack')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+processResources {
+    def props = [version: version]
+    inputs.properties props
+    filteringCharset 'UTF-8'
+    filesMatching('paper-plugin.yml') {
+        expand props
+    }
+    from(effectPack)
+    from(toolEnchantmentsPack)
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier.set('api')
+    from(sourceSets.compat.output)
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+shadowJar {
+    archiveClassifier.set('')
+    from(sourceSets.compat.output)
+    // Never relocate net.kaleidoscope.lib: all companion plugins share its classpath types.
+    relocate 'net.momirealms.antigrieflib', 'net.kaleidoscope.cookery.libs.antigrieflib'
+    relocate 'org.bstats', 'net.kaleidoscope.cookery.libs.bstats'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
 tasks.named('assemble') {
     dependsOn(tasks.named('shadowJar'))
     dependsOn('javadocJar')
-}
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
-    withJavadocJar()
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-    options.release.set(21)
-}
-
-nmsVersions.each { sourceSetName, version ->
-    if (version.javaVersion != null) {
-        tasks.named(sourceSets[sourceSetName].compileJavaTaskName, JavaCompile) {
-            options.release.set(21)
-            javaCompiler.set(javaToolchains.compilerFor {
-                languageVersion = JavaLanguageVersion.of(version.javaVersion)
-            })
-        }
-    }
 }
 
 tasks.withType(Javadoc).configureEach {
@@ -110,77 +153,35 @@ tasks.withType(Javadoc).configureEach {
     options.addBooleanOption('Xdoclint:none', true)
 }
 
-processResources {
-    def props = [version: version]
-    inputs.properties props
-    filteringCharset 'UTF-8'
-    filesMatching('plugin.yml') {
-        expand props
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            groupId = 'net.kaleidoscope'
+            artifactId = 'kaleidoscope-cookery'
+            version = project.version.toString()
+            artifact(tasks.named('jar')) {
+                classifier = null
+            }
+        }
     }
 }
 
-// Optional 26.3 compatibility build; merged into unified build in Phase 2.
-def effectServer = providers.gradleProperty('binaryEffectsServerDir')
-        .orElse(providers.gradleProperty('serverDir'))
-        .orNull
-if (effectServer != null) {
-    def nativeRuntime = providers.gradleProperty('binaryEffectsNativeJar').orElse("${effectServer}/versions/26.3/shiroha-26.3.jar").get()
-    sourceSets.create('binaryEffects') {
-        java.srcDir('src/tundra-sync/v26_3/shared')
-        java.srcDir('src/effects/v26_3/java')
-        resources.srcDir('src/effects/v26_3/resources')
-        compileClasspath = sourceSets.main.output + configurations.binaryEffectsCompileClasspath
+// Compat contract test for TundraSnowProjection
+sourceSets.create('compatTest') {
+    java.srcDir('src/effects/v26_3/test')
+    compileClasspath += sourceSets.compat.output + sourceSets.compat.compileClasspath
+    runtimeClasspath += compileClasspath
+}
+dependencies {
+    if (serverHome != null && serverHome.isDirectory()) {
+        compatTestRuntimeOnly(fileTree(new File(serverHome, 'libraries')) { include '**/*.jar' })
     }
-    dependencies {
-        binaryEffectsCompileOnly 'io.papermc.paper:paper-api:26.3.build.222-stable'
-        binaryEffectsCompileOnly "net.momirealms:craft-engine-core:${craftEngineVersion}"
-        binaryEffectsCompileOnly "net.momirealms:craft-engine-bukkit:${craftEngineVersion}"
-        binaryEffectsCompileOnly "net.momirealms:craft-engine-bukkit-proxy:${craftEngineVersion}"
-        binaryEffectsCompileOnly files(nativeRuntime)
-        binaryEffectsCompileOnly fileTree("${effectServer}/libraries/io/netty") { include '**/*.jar' }
-        binaryEffectsCompileOnly fileTree("${effectServer}/libraries/it/unimi/dsi/fastutil") { include '**/*.jar' }
-        binaryEffectsCompileOnly fileTree("${effectServer}/libraries/com/mojang/datafixerupper") { include '**/*.jar' }
-        binaryEffectsCompileOnly fileTree("${effectServer}/plugins/CraftEngine/libs/net/bytebuddy") { include '**/*-remapped.jar' }
-        binaryEffectsCompileOnly fileTree("${effectServer}/plugins/CraftEngine/libs/net/kyori") { include '**/*-remapped.jar' }
-    }
-    tasks.named('compileBinaryEffectsJava', JavaCompile) {
-        javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
-        options.release.set(25)
-    }
-    sourceSets.create('binaryEffectsTest') {
-        java.srcDir('src/effects/v26_3/test')
-        compileClasspath += sourceSets.binaryEffects.output + sourceSets.binaryEffects.compileClasspath
-        runtimeClasspath += compileClasspath
-    }
-    dependencies {
-        binaryEffectsTestRuntimeOnly fileTree("${effectServer}/libraries") { include '**/*.jar' }
-    }
-    tasks.named('compileBinaryEffectsTestJava', JavaCompile) {
-        javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
-        options.release.set(25)
-    }
-    tasks.register('verifyTundraSnowProjection', JavaExec) {
-        dependsOn(tasks.named('binaryEffectsTestClasses'))
-        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
-        classpath = sourceSets.binaryEffectsTest.runtimeClasspath
-        mainClass = 'ict.minesunshineone.cookery.effect.TundraSnowProjectionContract'
-    }
-    def effectPack = tasks.register('kitchenEffectsPack', Zip) {
-        from('src/effects/v26_3/pack')
-        archiveFileName = 'kitchen-effects-pack.zip'
-        destinationDirectory = layout.buildDirectory.dir('generated/effect-pack')
-        preserveFileTimestamps = false
-        reproducibleFileOrder = true
-    }
-    def toolEnchantmentsPack = tasks.register('kitchenToolEnchantmentsPack', Zip) {
-        from('src/effects/v26_3/datapacks/kaleido-kitchen-tool-enchantments')
-        archiveFileName = 'kaleido-kitchen-tool-enchantments.zip'
-        destinationDirectory = layout.buildDirectory.dir('generated/tool-enchantments-pack')
-        preserveFileTimestamps = false
-        reproducibleFileOrder = true
-    }
-    tasks.named('processBinaryEffectsResources') { from(effectPack); from(toolEnchantmentsPack) }
-    tasks.named('shadowJar') { from(sourceSets.binaryEffects.output) }
+}
+tasks.register('verifyTundraSnowProjection', JavaExec) {
+    dependsOn(tasks.named('compatTestClasses'))
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+    classpath = sourceSets.compatTest.runtimeClasspath
+    mainClass.set('ict.minesunshineone.cookery.effect.TundraSnowProjectionContract')
 }
 
 def tundraClientClasspath = providers.gradleProperty('tundraClientClasspathFile').orNull
@@ -216,13 +217,15 @@ sourceSets.create('tundraWireContract') {
 }
 tasks.register('verifyTundraPredictionWire', JavaExec) {
     dependsOn(tasks.named('tundraWireContractClasses'))
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.tundraWireContract.runtimeClasspath
-    mainClass = 'ict.minesunshineone.kaleido.tundra.TundraPredictionWireContract'
+    mainClass.set('ict.minesunshineone.kaleido.tundra.TundraPredictionWireContract')
 }
 def verifyEffectStatusLayout = tasks.register('verifyEffectStatusLayout', JavaExec) {
     dependsOn(tasks.named('tundraWireContractClasses'))
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.tundraWireContract.runtimeClasspath
-    mainClass = 'ict.minesunshineone.kaleido.tundra.EffectStatusLayoutCheck'
+    mainClass.set('ict.minesunshineone.kaleido.tundra.EffectStatusLayoutCheck')
 }
 tasks.named('check') { dependsOn(verifyEffectStatusLayout) }
 
@@ -231,6 +234,7 @@ sourceSets.create('millstoneContract') {
     runtimeClasspath = output + compileClasspath
 }
 def millstoneOutputContract = tasks.register('millstoneOutputContract', JavaExec) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.millstoneContract.runtimeClasspath
     mainClass.set('net.kaleidoscope.cookery.block.entity.MillstoneOutputContract')
 }
@@ -241,10 +245,12 @@ sourceSets.create('choppingContract') {
     runtimeClasspath = output + compileClasspath
 }
 def choppingKnifeWearContract = tasks.register('choppingKnifeWearContract', JavaExec) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.choppingContract.runtimeClasspath
     mainClass.set('net.kaleidoscope.cookery.block.behavior.ChoppingKnifeWearContract')
 }
 def kitchenToolEnchantmentsContract = tasks.register('kitchenToolEnchantmentsContract', JavaExec) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.choppingContract.runtimeClasspath
     mainClass.set('net.kaleidoscope.cookery.block.behavior.KitchenToolEnchantmentsContract')
 }
@@ -255,17 +261,23 @@ sourceSets.create('potContract') {
     runtimeClasspath = output + compileClasspath
 }
 def potServingContract = tasks.register('potServingContract', JavaExec) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.potContract.runtimeClasspath
     mainClass.set('net.kaleidoscope.cookery.block.behavior.PotServingContract')
 }
 tasks.named('check') { dependsOn(potServingContract) }
 
 sourceSets.create('teaCadenceContract') {
-    compileClasspath = sourceSets.main.output
+    compileClasspath = sourceSets.main.output + sourceSets.main.compileClasspath
     runtimeClasspath = output + compileClasspath
 }
 def teaCadenceContract = tasks.register('teaCadenceContract', JavaExec) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.teaCadenceContract.runtimeClasspath
     mainClass.set('net.kaleidoscope.cookery.block.entity.TeapotSourceCadenceContract')
 }
 tasks.named('check') { dependsOn(teaCadenceContract) }
+
+tasks.named('test') {
+    failOnNoDiscoveredTests = false
+}

@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 
 import net.kaleidoscope.cookery.api.ChoppingBoardKnives;
@@ -193,7 +194,8 @@ public final class ChoppingBoardBehavior extends BukkitBlockBehavior implements 
     }
 
     private void playSound(World world, Vec3d pos, Key sound, float pitch) {
-        world.playSound(pos, sound, DEFAULT_VOLUME, pitch, SoundSource.BLOCK);
+        Key resolved = CookeryExtensionRegistry.instance().resolveChopSound(world, pos, sound, pitch);
+        world.playSound(pos, resolved, DEFAULT_VOLUME, pitch, SoundSource.BLOCK);
     }
 
     // 菜刀扣 1 点耐久

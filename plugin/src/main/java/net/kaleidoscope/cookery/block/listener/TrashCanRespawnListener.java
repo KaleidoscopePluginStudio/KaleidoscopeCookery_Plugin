@@ -6,7 +6,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelPipeline;
 import net.kaleidoscope.cookery.block.entity.TrashCanController;
-import net.kaleidoscope.cookery.nms.NmsBridgeProvider;
+import net.kaleidoscope.lib.compat.NmsCompat;
 import net.momirealms.craftengine.bukkit.plugin.network.BukkitNetworkManager;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -98,7 +98,7 @@ public final class TrashCanRespawnListener {
 
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-            boolean respawn = NmsBridgeProvider.bridge().isPerformRespawnPacket(msg);
+            boolean respawn = NmsCompat.isPerformRespawnPacket(msg);
             super.channelRead(ctx, msg);
             if (respawn) {
                 FoliaUtil.run(

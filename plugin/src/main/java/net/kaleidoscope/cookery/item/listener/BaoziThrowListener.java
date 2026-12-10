@@ -178,7 +178,11 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
 
     private void feedWolf(Player player, Wolf wolf) {
         if (!player.isOnline() || !wolf.isValid() || wolf.isDead() || !canInteract.test(player, wolf.getLocation())) return;
-        var attribute = wolf.getAttribute(Attribute.MAX_HEALTH);
+        Attribute maxHealthAttr = org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.minecraft("max_health"));
+        if (maxHealthAttr == null) {
+            maxHealthAttr = org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.minecraft("generic.max_health"));
+        }
+        var attribute = maxHealthAttr == null ? null : wolf.getAttribute(maxHealthAttr);
         if (attribute == null) return;
         double missing = Math.max(0, attribute.getValue() - wolf.getHealth());
         var regain = new EntityRegainHealthEvent(wolf, missing, EntityRegainHealthEvent.RegainReason.CUSTOM);

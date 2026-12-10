@@ -1,6 +1,6 @@
 package net.kaleidoscope.cookery.util;
 
-import net.kaleidoscope.cookery.nms.NmsBridgeProvider;
+import net.kaleidoscope.lib.compat.NmsCompat;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -12,7 +12,7 @@ import net.momirealms.craftengine.proxy.minecraft.world.level.block.state.StateH
 public final class HeatSourceUtils {
     private HeatSourceUtils() {}
 
-    private static final Object LIT_PROPERTY = NmsBridgeProvider.bridge().litBlockStateProperty();
+    private static final Object LIT_PROPERTY = NmsCompat.litBlockStateProperty();
 
     private static final Key MAGMA_BLOCK = Key.of("minecraft:magma_block");
     private static final Key FIRE = Key.of("minecraft:fire");

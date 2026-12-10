@@ -3,7 +3,7 @@ import net.kaleidoscope.cookery.api.event.SteamerBreakFullEvent;
 import net.kaleidoscope.cookery.block.entity.SteamerController;
 import net.kaleidoscope.cookery.block.entity.SourcePrefilledSteamer;
 import net.kaleidoscope.cookery.block.entity.SteamerLayerItem;
-import net.kaleidoscope.cookery.nms.NmsBridgeProvider;
+import net.kaleidoscope.lib.compat.NmsCompat;
 import net.kaleidoscope.cookery.util.ConsoleMessages;
 
 import net.momirealms.craftengine.bukkit.block.behavior.WaterloggedBlockBehavior;
@@ -635,7 +635,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
     }
 
     private static org.bukkit.entity.Player bukkitPlayer(Object nmsPlayer) {
-        return NmsBridgeProvider.bridge().bukkitPlayer(nmsPlayer);
+        return NmsCompat.bukkitPlayer(nmsPlayer);
     }
 
     @Override
@@ -661,7 +661,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         ImmutableBlockState belowCustomState = BlockStateUtils.getOptionalCustomBlockState(belowState).orElse(null);
         if (belowCustomState != null && belowCustomState.owner().value() == super.blockDefinition) return false;
         if (FallingBlockProxy.INSTANCE.isFree(belowState)) return false;
-        if (StateHolderProxy.INSTANCE.hasProperty(belowState, NmsBridgeProvider.bridge().litBlockStateProperty()) ||
+        if (StateHolderProxy.INSTANCE.hasProperty(belowState, NmsCompat.litBlockStateProperty()) ||
                 (belowCustomState != null && belowCustomState.getProperty("lit") != null) || HeatSourceUtils.isHeatSource(level, belowNmsPos)) return true;
         return !SupportStateUtils.isSturdyUp(level, belowNmsPos, belowState);
     }

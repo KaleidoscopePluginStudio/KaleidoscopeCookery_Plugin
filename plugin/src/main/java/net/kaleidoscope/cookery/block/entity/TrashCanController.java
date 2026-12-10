@@ -7,7 +7,7 @@ import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.block.entity.render.Particles;
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
-import net.kaleidoscope.cookery.nms.NmsBridgeProvider;
+import net.kaleidoscope.lib.compat.NmsCompat;
 
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -574,7 +574,7 @@ public class TrashCanController extends FurnitureController {
     private static final class SpectateTeleportBlocker extends ChannelInboundHandlerAdapter {
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-            if (NmsBridgeProvider.bridge().isSpectatePacket(msg)) {
+            if (NmsCompat.isSpectatePacket(msg)) {
                 return;
             }
             super.channelRead(ctx, msg);

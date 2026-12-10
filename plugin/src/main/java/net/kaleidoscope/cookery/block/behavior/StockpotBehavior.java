@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -247,6 +248,11 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         if (!ItemMatch.is(itemInHand, recipeItemNoRecipe) && !ItemMatch.is(itemInHand, recipeItemHasRecipe)) {
             return InteractionResult.PASS;
         }
+        InteractionResult intercepted = CookeryExtensionRegistry.instance().beforeStockpotRecipe(
+                controller, player, hand, itemInHand);
+        if (intercepted != null) {
+            return intercepted;
+        }
 
         ItemStack bukkitStack = ItemStackUtils.getBukkitStack(itemInHand.minecraftItem());
 
@@ -314,6 +320,11 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
     private InteractionResult handleIngredient(StockpotController controller,
                                                Player player,
                                                InteractionHand hand, Item itemInHand) {
+        InteractionResult intercepted = CookeryExtensionRegistry.instance().beforeStockpotIngredient(
+                controller, player, hand, itemInHand);
+        if (intercepted != null) {
+            return intercepted;
+        }
         // 加入食材
         if (!itemInHand.isEmpty() && !isStockpotTool(itemInHand)
                 && controller.ingredients().size() < StockpotController.MAX_INGREDIENTS) {

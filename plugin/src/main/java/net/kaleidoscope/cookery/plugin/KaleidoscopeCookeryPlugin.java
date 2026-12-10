@@ -24,10 +24,11 @@ import net.kaleidoscope.cookery.item.listener.CaterpillarListener;
 import net.kaleidoscope.cookery.item.listener.BaoziThrowListener;
 import net.kaleidoscope.cookery.item.listener.DishCarrierListener;
 import net.kaleidoscope.cookery.item.listener.LunchBagListener;
+import ict.minesunshineone.cookery.effect.KitchenEffectRuntime;
 import net.kaleidoscope.cookery.api.BlockTags;
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.ItemTags;
 import net.kaleidoscope.cookery.api.MillstoneAnimals;
-import net.kaleidoscope.cookery.command.RecipeCommand;
 import net.kaleidoscope.cookery.recipe.DishCarriers;
 import net.kaleidoscope.cookery.recipe.FoodGroups;
 import net.kaleidoscope.cookery.recipe.FoodRecipeManager;
@@ -45,20 +46,12 @@ import net.kaleidoscope.cookery.util.PlacementGuard;
 import net.kaleidoscope.cookery.util.UniverseSpigotUtil;
 import net.momirealms.antigrieflib.AntiGriefLib;
 import org.bstats.bukkit.Metrics;
-import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import net.kaleidoscope.cookery.advancement.AdvancementTracker;
 import net.kaleidoscope.cookery.advancement.AdvancementPlacementListener;
 import net.kaleidoscope.cookery.advancement.AdvancementGameplayListener;
 
-public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements java.util.function.Function<String, Object> {
-    @Override public Object apply(String name) {
-        if ("ictVillagerWanted".equals(name)) return effectCallback("villagerWanted");
-        if ("ictOakTablePiston".equals(name)) return effectCallback("oakTablePiston");
-        if ("ictSulfurTarget".equals(name)) return ictSulfurTarget();
-        if ("ictSatiatedShield".equals(name)) return ictSatiatedShield();
-        return "ictTundra".equals(name) ? ictTundra() : null;
-    }
+public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     // bStats 插件 ID：https://bstats.org/plugin/bukkit/KaleidoscopeCookeryPlugin/32444
     private static final int BSTATS_PLUGIN_ID = 32444;
     private static final String PLACEHOLDER_EXPANSION_CLASS =
@@ -73,46 +66,33 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements java.
     private BaoziThrowListener baoziThrows;
     private SteamerTransientBlockListener steamerTransients;
     private ict.minesunshineone.cookery.teacup.TeaTrayShapes teaTrayShapes;
-    private volatile net.kaleidoscope.cookery.effect.EffectIntegration effectIntegration;
-    @Override public void onLoad() { VillageKitchenLifecycle.load(this); }
+    private volatile KitchenEffectRuntime effectRuntime;
 
-    private Object effectCallback(String name) { return effectIntegration == null ? null : effectIntegration.callback(name); }
-    public Object ictBinaryEffectApply() { return effectCallback("apply"); }
-    public Object ictBinaryEffectActive() { return effectCallback("active"); }
-    public Object ictBinaryEffectRemove() { return effectCallback("remove"); }
-    public Object ictEffectDurations() { return effectCallback("durations"); }
-    public Object ictBoostNewEffects() { return effectCallback("boost"); }
-    public Object ictTundra() { return effectCallback("tundra"); }
-    public Object ictSulfurTarget() { return effectCallback("sulfur"); }
-    public Object ictSatiatedShield() { return effectCallback("satiated"); }
-    public Object ictKitchenEffects() { return effectCallback("effects"); }
-    public Object ictNativeConsumptionDispatcher() { return effectCallback("dispatcher"); }
-    public Object ictNativeConsumptionHandler() { return effectCallback("consume"); }
-    public Object ictNativeConsumptionNesting() { return effectCallback("nesting"); }
-    public Object ictNativeConsumptionGate() { return effectCallback("gate"); }
-    public Object ictNativeConsumptionAfter() { return effectCallback("after"); }
-    public Object ictNativeConsumptionBefore() { return effectCallback("before"); }
-    public Object ictNestedFoodHandler() { return effectCallback("nested"); }
-    public Object ictPlacedFoodHandler() { return effectCallback("placed"); }
-    public Object ictLunchBagHandler() { return effectCallback("lunchbag"); }
-    public Object ictLunchBagActive() { return effectCallback("lunchbagActive"); }
-    @Override public void reloadConfig() { super.reloadConfig(); if (effectIntegration != null) effectIntegration.reload(); }
+    @Override
+    public void onLoad() {
+        VillageKitchenLifecycle.load(this);
+    }
+
+    public KitchenEffectRuntime effectRuntime() {
+        return this.effectRuntime;
+    }
+
+    @Override
+    public void reloadConfig() {
+        super.reloadConfig();
+        KitchenEffectRuntime runtime = this.effectRuntime;
+        if (runtime != null) {
+            runtime.reload();
+        }
+    }
 
     @Override
     public void onEnable() {
         VillageKitchenLifecycle.enable(this);
         instance = this;
         warmUpShutdownClasses();
-        if (getServer().getMinecraftVersion().equals("26.3")) {
-            try {
-                effectIntegration = (net.kaleidoscope.cookery.effect.EffectIntegration) Class.forName(
-                        "ict.minesunshineone.cookery.effect.KitchenEffectRuntime", true, getClassLoader())
-                        .getConstructor(JavaPlugin.class).newInstance(this);
-            } catch (ClassNotFoundException standardBuild) {
-                getLogger().info("当前构建不含26.3厨房通用效果组件。");
-            } catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot start kitchen effects", error); }
-        }
         saveDefaultConfig();
+        this.effectRuntime = new KitchenEffectRuntime(this);
         ConsoleMessages.load(this);
         RecipeMenuConfig.load();
         ItemIcons.generate();
@@ -152,7 +132,6 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements java.
             TrashCanRespawnListener.registerBukkitEvents(this);
         }
         getServer().getPluginManager().registerEvents(new AnvilTextPrompt(), this);
-        registerRecipeCommand();
         LootFormulas.register();
         Conditions.register();
         BlockBehaviors.register();
@@ -174,8 +153,16 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements java.
         VillageKitchenLifecycle.disable(this);
         ict.minesunshineone.cookery.dish.WideDishBreaks.close();
         if (teaTrayShapes != null) teaTrayShapes.close();
-        if (effectIntegration != null) try { effectIntegration.close(); }
-        catch (RuntimeException error) { getLogger().log(java.util.logging.Level.SEVERE, "Cannot close kitchen effects", error); }
+        KitchenEffectRuntime runtime = this.effectRuntime;
+        this.effectRuntime = null;
+        if (runtime != null) {
+            try {
+                runtime.close();
+            } catch (RuntimeException error) {
+                getLogger().log(java.util.logging.Level.SEVERE, "Cannot close kitchen effects", error);
+            }
+        }
+        CookeryExtensionRegistry.instance().unregisterAll(this);
         net.kaleidoscope.cookery.recipe.edit.RecipeEditService.close();
         net.kaleidoscope.cookery.recipe.RecipeLoadRecovery.close();
         net.kaleidoscope.cookery.recipe.FoodRecipeRegistry.instance().close();
@@ -202,17 +189,6 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements java.
     private void warmUpShutdownClasses() {
         UUIDUtils.uuidToIntArray(new UUID(0L, 0L));
         BlockEntityNbt.itemTag(Item.empty());
-    }
-
-    private void registerRecipeCommand() {
-        PluginCommand command = getCommand("kcrecipe");
-        if (command == null) {
-            getLogger().warning("plugin.yml 缺少 kcrecipe 指令定义 食谱菜单无法使用");
-            return;
-        }
-        RecipeCommand executor = new RecipeCommand();
-        command.setExecutor(executor);
-        command.setTabCompleter(executor);
     }
 
     // 根据配置决定是否启用 bStats 匿名统计（config.yml 中 metrics.enabled，默认 true）

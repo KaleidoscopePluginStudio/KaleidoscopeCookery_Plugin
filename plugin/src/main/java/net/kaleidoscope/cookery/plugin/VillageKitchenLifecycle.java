@@ -18,8 +18,8 @@ final class VillageKitchenLifecycle {
     static void load(JavaPlugin owner) {
         if (!Files.exists(owner.getDataFolder().toPath().resolve("village-kitchens"), LinkOption.NOFOLLOW_LINKS)) return;
         try {
-            if (!owner.getServer().getMinecraftVersion().equals("26.3")) throw new IllegalStateException("Native village kitchens require the 26.3 binary build");
-            AutoCloseable runtime = (AutoCloseable) Class.forName("ict.minesunshineone.cookery.worldgen.VillageKitchenRuntime", true, owner.getClass().getClassLoader())
+            if (!owner.getServer().getMinecraftVersion().equals("26.3")) throw new IllegalStateException("Native village kitchens require Minecraft 26.3");
+            AutoCloseable runtime = (AutoCloseable) Class.forName("ict.minesunshineone.cookery.worldgen.compat.VillageKitchenRuntime", true, owner.getClass().getClassLoader())
                     .getConstructor(JavaPlugin.class).newInstance(owner);
             STARTED.put(owner, new Boot(runtime, null));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {

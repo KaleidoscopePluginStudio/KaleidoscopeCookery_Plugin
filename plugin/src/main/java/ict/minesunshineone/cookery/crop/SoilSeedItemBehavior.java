@@ -1,5 +1,6 @@
 package ict.minesunshineone.cookery.crop;
 
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.item.behavior.BlockItemBehavior;
 import net.momirealms.craftengine.core.block.*;
@@ -12,7 +13,6 @@ import org.bukkit.*;
 
 /** Optional addon crop selection; CE still owns placement events, rollback and item cost. */
 public final class SoilSeedItemBehavior extends BlockItemBehavior {
-    private static final Key SOUL_PEPPER=Key.of("kaleidoscope_nether:soul_pepper");
     public SoilSeedItemBehavior(Key normalCrop){super(normalCrop);}
     // CE applies item block_state after the crop chooses its initial growth stage.
     @Override protected ImmutableBlockState updateBlockStateProperties(ImmutableBlockState state,net.momirealms.craftengine.core.item.Item item){return state;}
@@ -31,11 +31,12 @@ public final class SoilSeedItemBehavior extends BlockItemBehavior {
         var pos=context.getClickedPos();var world=(World)context.getLevel().platformWorld();var at=new Location(world,pos.x(),pos.y(),pos.z());
         if(!world.isChunkLoaded(pos.x()>>4,pos.z()>>4)||!Bukkit.isOwnedByCurrentRegion(at))return null;
         if(context.getPlayer()!=null&&!Bukkit.isOwnedByCurrentRegion((org.bukkit.entity.Player)context.getPlayer().platformPlayer()))return null;
-        if(context.getItem().id().asString().equals("kaleidoscopecookery:chili_seed")){
-            var soil=world.getBlockAt(pos.x(),pos.y()-1,pos.z()).getType();
-            if(soil==Material.SOUL_SOIL||soil==Material.SOUL_SAND){
-                var alternate=CraftEngineBlocks.byId(SOUL_PEPPER);
-                if(alternate!=null)return super.getPlacementState(context,alternate);
+        Material soil = world.getBlockAt(pos.x(), pos.y() - 1, pos.z()).getType();
+        Key override = CookeryExtensionRegistry.instance().resolveSoilSeedOverride(context.getItem().id(), soil);
+        if (override != null) {
+            BlockDefinition alternate = CraftEngineBlocks.byId(override);
+            if (alternate != null) {
+                return super.getPlacementState(context, alternate);
             }
         }
         return super.getPlacementState(context,normal);

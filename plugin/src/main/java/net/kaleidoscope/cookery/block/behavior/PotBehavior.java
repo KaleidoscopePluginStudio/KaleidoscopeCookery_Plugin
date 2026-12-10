@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.block.entity.PotStage;
 import net.kaleidoscope.cookery.block.entity.PotController;
@@ -160,7 +161,9 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         if (ApplianceFoodRegistry.instance().isAllowed(ApplianceType.POT, mainItem.id())) {
             return handleAddIngredient(context, controller, player, InteractionHand.MAIN_HAND, mainItem, hasHeatSource);
         }
-        return InteractionResult.PASS;
+        InteractionResult fallback = CookeryExtensionRegistry.instance().onPotUseFallback(
+                context, controller, player, state, hasHeatSource);
+        return fallback != null ? fallback : InteractionResult.PASS;
     }
 
     // 锅的工具类物品 锅铲 油瓶 食谱本 这些走副手优先
@@ -224,6 +227,10 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
 
     // 空手取出顶层食材
     private InteractionResult handleTakeIngredient(PotController controller, Player player, InteractionHand hand) {
+        InteractionResult intercepted = CookeryExtensionRegistry.instance().beforePotTakeIngredient(controller, player, hand);
+        if (intercepted != null) {
+            return intercepted;
+        }
         Item extracted = controller.extractItem(player);
         if (extracted == null || extracted.isEmpty()) return InteractionResult.PASS;
         InventoryUtils.giveOrHold(player, hand, extracted);
@@ -234,72 +241,87 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
     // 用带油锅铲倒油
     private InteractionResult handleAddOilWithShovel(UseOnContext context, PotController controller, Player player,
                                                       InteractionHand hand, Item shovel, boolean hasHeatSource) {
-        if (controller.hasOil()) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_HAS_OIL));
-        } else if (controller.stage() == PotStage.DONE || controller.stage() == PotStage.BURNT) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_OCCUPIED));
-        } else if (!hasHeatSource) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_NEED_HEAT));
-        } else {
-            controller.setHasOil(true);
-            KaleidoscopeAdvancements.recordEvent(player, "put_oil_in_pot");
-            if (!KitchenShovel.isLegacy(shovel)) {
-                KitchenShovel.setHasOil(shovel, false, shovelItem, shovelOilModel);
+        CookeryExtensionRegistry.instance().beforePotAddOil(controller, shovel);
+        try {
+            if (controller.hasOil()) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_HAS_OIL));
+            } else if (controller.stage() == PotStage.DONE || controller.stage() == PotStage.BURNT) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_OCCUPIED));
+            } else if (!hasHeatSource) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_NEED_HEAT));
+            } else {
+                controller.setHasOil(true);
+                KaleidoscopeAdvancements.recordEvent(player, "put_oil_in_pot");
+                if (!KitchenShovel.isLegacy(shovel)) {
+                    KitchenShovel.setHasOil(shovel, false, shovelItem, shovelOilModel);
+                }
+                context.getLevel().playSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ADD_OIL, DEFAULT_VOLUME, 1.0f, SoundSource.BLOCK);
+                player.swingHand(hand);
             }
-            context.getLevel().playSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ADD_OIL, DEFAULT_VOLUME, 1.0f, SoundSource.BLOCK);
-            player.swingHand(hand);
+            if (KitchenShovel.isLegacy(shovel)) {
+                KitchenShovel.migrateLegacy(player, hand, shovel, shovelItem, shovelOilModel, false);
+            }
+            return InteractionResult.SUCCESS_AND_CANCEL;
+        } finally {
+            CookeryExtensionRegistry.instance().afterPotAddOil(controller, shovel);
         }
-        if (KitchenShovel.isLegacy(shovel)) {
-            KitchenShovel.migrateLegacy(player, hand, shovel, shovelItem, shovelOilModel, false);
-        }
-        return InteractionResult.SUCCESS_AND_CANCEL;
     }
 
     // 用油壶倒油 扣一点耐久 耐久耗尽换成空壶 别让它碎掉
     private InteractionResult handleAddOilWithPot(UseOnContext context, PotController controller, Player player, InteractionHand hand, Item itemInHand, boolean hasHeatSource) {
-        if (controller.hasOil()) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_HAS_OIL));
-        } else if (controller.stage() == PotStage.DONE || controller.stage() == PotStage.BURNT) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_OCCUPIED));
-        } else if (!hasHeatSource) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_NEED_HEAT));
-        } else {
-            controller.setHasOil(true);
-            KaleidoscopeAdvancements.recordEvent(player, "put_oil_in_pot");
-            if (!player.canInstabuild()) {
-                // 先判断这是不是最后一次 是就直接换空壶
-                // 交给 hurtAndBreak 的话物品会先摔碎再补发 会多一声破碎音效和一帧空手
-                int max = itemInHand.maxDamage();
-                int damage = itemInHand.damage().orElse(0);
-                if (max > 0 && damage + 1 >= max) {
-                    player.setItemInHand(hand, InventoryUtils.createOrEmpty(oilPotEmptyItem));
-                } else {
-                    itemInHand.damage(damage + 1);
-                    player.setItemInHand(hand, itemInHand);
+        CookeryExtensionRegistry.instance().beforePotAddOil(controller, itemInHand);
+        try {
+            if (controller.hasOil()) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_HAS_OIL));
+            } else if (controller.stage() == PotStage.DONE || controller.stage() == PotStage.BURNT) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_OCCUPIED));
+            } else if (!hasHeatSource) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_NEED_HEAT));
+            } else {
+                controller.setHasOil(true);
+                KaleidoscopeAdvancements.recordEvent(player, "put_oil_in_pot");
+                if (!player.canInstabuild()) {
+                    // 先判断这是不是最后一次 是就直接换空壶
+                    // 交给 hurtAndBreak 的话物品会先摔碎再补发 会多一声破碎音效和一帧空手
+                    int max = itemInHand.maxDamage();
+                    int damage = itemInHand.damage().orElse(0);
+                    if (max > 0 && damage + 1 >= max) {
+                        player.setItemInHand(hand, InventoryUtils.createOrEmpty(oilPotEmptyItem));
+                    } else {
+                        itemInHand.damage(damage + 1);
+                        player.setItemInHand(hand, itemInHand);
+                    }
                 }
+                context.getLevel().playSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ADD_OIL, DEFAULT_VOLUME, 1.0f, SoundSource.BLOCK);
+                player.swingHand(hand);
             }
-            context.getLevel().playSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ADD_OIL, DEFAULT_VOLUME, 1.0f, SoundSource.BLOCK);
-            player.swingHand(hand);
+            return InteractionResult.SUCCESS_AND_CANCEL;
+        } finally {
+            CookeryExtensionRegistry.instance().afterPotAddOil(controller, itemInHand);
         }
-        return InteractionResult.SUCCESS_AND_CANCEL;
     }
 
     // 用油瓶倒油
     private InteractionResult handleAddOil(UseOnContext context, PotController controller, Player player, InteractionHand hand, Item itemInHand, boolean hasHeatSource) {
-        if (controller.hasOil()) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_HAS_OIL));
-        } else if (controller.stage() == PotStage.DONE || controller.stage() == PotStage.BURNT) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_OCCUPIED));
-        } else if (!hasHeatSource) {
-            player.sendActionBar(Localization.component(MessageKeys.POT_NEED_HEAT));
-        } else {
-            controller.setHasOil(true);
-            KaleidoscopeAdvancements.recordEvent(player, "put_oil_in_pot");
-            InventoryUtils.shrinkHeld(player, itemInHand, 1);
-            context.getLevel().playSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ADD_OIL, DEFAULT_VOLUME, 1.0f, SoundSource.BLOCK);
-            player.swingHand(hand);
+        CookeryExtensionRegistry.instance().beforePotAddOil(controller, itemInHand);
+        try {
+            if (controller.hasOil()) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_HAS_OIL));
+            } else if (controller.stage() == PotStage.DONE || controller.stage() == PotStage.BURNT) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_OCCUPIED));
+            } else if (!hasHeatSource) {
+                player.sendActionBar(Localization.component(MessageKeys.POT_NEED_HEAT));
+            } else {
+                controller.setHasOil(true);
+                KaleidoscopeAdvancements.recordEvent(player, "put_oil_in_pot");
+                InventoryUtils.shrinkHeld(player, itemInHand, 1);
+                context.getLevel().playSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ADD_OIL, DEFAULT_VOLUME, 1.0f, SoundSource.BLOCK);
+                player.swingHand(hand);
+            }
+            return InteractionResult.SUCCESS_AND_CANCEL;
+        } finally {
+            CookeryExtensionRegistry.instance().afterPotAddOil(controller, itemInHand);
         }
-        return InteractionResult.SUCCESS_AND_CANCEL;
     }
 
     // 翻炒 锅里翻炒不了(空/已完成/动画中)就不挥手 返回 PASS 让调用方继续走主手逻辑
@@ -326,6 +348,11 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
 
     // 食谱书 自动投料或记录食谱
     private InteractionResult handleRecipe(UseOnContext context, PotController controller, Player player, InteractionHand hand, Item itemInHand, boolean hasHeatSource) {
+        InteractionResult intercepted = CookeryExtensionRegistry.instance().beforePotRecipe(
+                context, controller, player, hand, itemInHand, hasHeatSource);
+        if (intercepted != null) {
+            return intercepted;
+        }
         ItemStack bukkitStack = ItemStackUtils.getBukkitStack(itemInHand.minecraftItem());
         if (RecipeUtils.hasRecipe(bukkitStack)) {
             if (controller.stage() == PotStage.IDLE && controller.ingredients().isEmpty()) {
@@ -386,6 +413,11 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
 
     // 投入单个食材
     private InteractionResult handleAddIngredient(UseOnContext context, PotController controller, Player player, InteractionHand hand, Item itemInHand, boolean hasHeatSource) {
+        InteractionResult intercepted = CookeryExtensionRegistry.instance().beforePotAddIngredient(
+                context, controller, player, hand, itemInHand, hasHeatSource);
+        if (intercepted != null) {
+            return intercepted;
+        }
         int preCount = controller.ingredients().size();
         controller.addIngredient(itemInHand.copyWithCount(1), hasHeatSource, player);
         if (preCount < controller.ingredients().size()) {

@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.item.behavior.KitchenToolEnchantments;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.BlockStates;
@@ -184,6 +185,7 @@ public class ChoppingBoardController extends BlockEntityController {
             return CutResult.ADVANCED;
         }
 
+        java.util.List<Runnable> afterChop = CookeryExtensionRegistry.instance().beforeChop(this);
         var outputs = cookingPlan.buildOutputs();
         if (outputs.isEmpty()) {
             blockProcessing();
@@ -195,6 +197,9 @@ public class ChoppingBoardController extends BlockEntityController {
             }
         }
         clearBoard();
+        for (Runnable callback : afterChop) {
+            callback.run();
+        }
         return CutResult.FINISHED;
     }
 

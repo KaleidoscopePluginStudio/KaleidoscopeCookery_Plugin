@@ -1,7 +1,7 @@
 package net.kaleidoscope.cookery.block.behavior;
 
 import net.kaleidoscope.cookery.block.entity.FruitBasketController;
-import net.kaleidoscope.cookery.nms.NmsBridgeProvider;
+import net.kaleidoscope.lib.compat.NmsCompat;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
@@ -75,7 +75,7 @@ public final class FruitBasketBehavior extends BukkitBlockBehavior implements En
 
     private static boolean isCreativePlayer(Object nmsPlayer) {
         if (nmsPlayer == null) return false;
-        org.bukkit.entity.Player player = NmsBridgeProvider.bridge().bukkitPlayer(nmsPlayer);
+        org.bukkit.entity.Player player = NmsCompat.bukkitPlayer(nmsPlayer);
         return player != null && player.getGameMode() == GameMode.CREATIVE;
     }
 

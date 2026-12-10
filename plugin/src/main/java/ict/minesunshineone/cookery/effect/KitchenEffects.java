@@ -1,0 +1,277 @@
+package ict.minesunshineone.cookery.effect;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.kaleidoscope.lib.combat.RangedActors;
+import net.kaleidoscope.lib.compat.InputCompat;
+import net.kaleidoscope.lib.effect.EffectCategory;
+import net.kaleidoscope.lib.effect.LivingEffects;
+import net.kaleidoscope.lib.plugin.LegacyMigrationRegistry;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+
+/** Unified kitchen custom status effects backed by kaleidoscope-lib LivingEffects and EffectService. */
+public final class KitchenEffects extends LivingEffects {
+    public static final String TUNDRA = "kaleidoscopecookery:tundra_strider";
+    public static final String HINDER = "kaleidoscopecookery:hinder";
+    public static final String WARMTH = "kaleidoscopecookery:warmth";
+    public static final String VIGOR = "kaleidoscopecookery:vigor";
+    public static final String PRESERVATION = "kaleidoscopecookery:preservation";
+    public static final String DODGE = "kaleidoscopecookery:projectile_dodge";
+    public static final String MUSTARD = "kaleidoscopecookery:mustard";
+    public static final String SULFUR = "kaleidoscopecookery:sulfur";
+    public static final String FLATULENCE = "kaleidoscopecookery:flatulence";
+    public static final String SATIATED = "kaleidoscopecookery:satiated_shield";
+    public static final String SMELTING = "kaleidoscopecookery:instant_smelting";
+    public static final String VITALITY = "kaleidoscopecookery:vitality";
+
+    private static final Set<String> SUPPORTED = Set.of(
+            TUNDRA, HINDER, WARMTH, VIGOR, PRESERVATION, DODGE,
+            MUSTARD, SULFUR, FLATULENCE, SATIATED, SMELTING, VITALITY);
+
+    private final KitchenCompatBridge compat;
+    private final AutoCloseable smelting;
+    private final VitalityRebirth vitality;
+    private final AutoCloseable satiated;
+    private final Set<UUID> satiatedUsers = ConcurrentHashMap.newKeySet();
+    private final SulfurRepulsion sulfur;
+    private final MustardRepulsion mustard;
+    private final ProjectileDodge dodge;
+    private final AutoCloseable coldClient;
+    private final AutoCloseable coldTracked;
+    private final Set<UUID> coldUsers = ConcurrentHashMap.newKeySet();
+    private AutoCloseable sneakListener;
+
+    public KitchenEffects(JavaPlugin plugin, KitchenCompatBridge compat) {
+        super(plugin, "kaleidoscopecookery");
+        if (!KitchenEffectColors.RGB.keySet().equals(SUPPORTED)) {
+            throw new IllegalStateException("Kitchen effect colors differ from supported effects");
+        }
+        this.compat = compat;
+        this.vitality = new VitalityRebirth(id -> this.has(id, VITALITY), compat);
+        this.smelting = compat.startInstantSmelting(plugin, actor -> this.amplifier(actor, SMELTING));
+        this.satiated = compat.createSatiatedShield(plugin.getConfig());
+        this.dodge = new ProjectileDodge(plugin, compat);
+        this.mustard = new MustardRepulsion(plugin, compat);
+        this.sulfur = new SulfurRepulsion(compat);
+        this.coldClient = compat.startTundraSnow(plugin);
+        this.coldTracked = compat.startTundraTracked(plugin);
+    }
+
+    @Override
+    protected void beforeRestore(LivingEntity actor) {
+        LegacyMigrationRegistry.instance().migrateAll(actor);
+    }
+
+    @Override
+    protected boolean hasSavedEffects(LivingEntity actor) {
+        return super.hasSavedEffects(actor) || LegacyMigrationRegistry.instance().hasLegacy(actor);
+    }
+
+    @Override
+    protected Set<String> supported() {
+        return SUPPORTED;
+    }
+
+    @Override
+    public EffectCategory effectCategory(String id) {
+        return SUPPORTED.contains(id) ? EffectCategory.BENEFICIAL : EffectCategory.NEUTRAL;
+    }
+
+    @Override
+    protected int effectColor(String id) {
+        Integer rgb = KitchenEffectColors.RGB.get(id);
+        return rgb == null ? -1 : rgb;
+    }
+
+    @Override
+    protected void changed(LivingEntity actor) {
+        this.compat.smeltingChanged(this.smelting, actor, this.has(actor, SMELTING));
+        boolean cold = this.has(actor, TUNDRA);
+        if (cold) {
+            this.coldUsers.add(actor.getUniqueId());
+        } else {
+            this.coldUsers.remove(actor.getUniqueId());
+        }
+        this.compat.tundraTrackedUpdate(this.coldTracked, actor, cold);
+        if (actor instanceof Player player) {
+            this.compat.tundraSnowUpdate(this.coldClient, player, cold);
+        }
+        this.mustard.carrier(actor, this.has(actor, MUSTARD));
+        if (actor instanceof Player && this.has(actor, SATIATED)) {
+            this.satiatedUsers.add(actor.getUniqueId());
+        } else {
+            this.satiatedUsers.remove(actor.getUniqueId());
+        }
+    }
+
+    @Override
+    protected void departed(LivingEntity actor) {
+        if (actor instanceof Player player) {
+            this.compat.tundraSnowStop(this.coldClient, player);
+        }
+        this.compat.smeltingForget(this.smelting, actor);
+        this.coldUsers.remove(actor.getUniqueId());
+        this.compat.tundraTrackedDeparted(this.coldTracked, actor);
+        this.satiatedUsers.remove(actor.getUniqueId());
+        this.mustard.departed(actor);
+        this.sulfur.departed(actor);
+    }
+
+    @Override
+    protected void ended(LivingEntity actor, String id, boolean expired) {
+        if (id.equals(SMELTING)) {
+            this.compat.smeltingForget(this.smelting, actor);
+        }
+    }
+
+    @Override
+    public void start() {
+        super.start();
+        Bukkit.getPluginManager().registerEvents(this.vitality, this.plugin);
+        this.sneakListener = InputCompat.onSneakPress(this.plugin, player -> {
+            if (this.has(player.getUniqueId(), FLATULENCE)
+                    && Bukkit.isOwnedByCurrentRegion(player)
+                    && player.isValid()
+                    && !player.isDead()) {
+                FlatulenceBoost.boost(player);
+            }
+        });
+    }
+
+    public void reloadSettings() {
+        this.compat.reloadSatiatedShield(this.satiated, this.plugin.getConfig());
+    }
+
+    public boolean satiatedNeeded() {
+        return this.compat.isSatiatedShieldEnabled(this.satiated) && !this.satiatedUsers.isEmpty();
+    }
+
+    public void satiatedDamage(Object actor, EntityDamageEvent event) {
+        if (this.satiatedNeeded() && this.has(event.getEntity().getUniqueId(), SATIATED)) {
+            this.compat.applySatiatedShieldDamage(this.satiated, actor, event);
+        }
+    }
+
+    @Override
+    protected void loaded(LivingEntity actor) {
+        this.mustard.install(actor);
+        this.sulfur.loaded(actor);
+    }
+
+    public void sulfurTarget(Object actor, Object target) {
+        this.sulfur.nativeTarget(actor, target);
+    }
+
+    @EventHandler
+    public void worldChanged(PlayerChangedWorldEvent event) {
+        Player actor = event.getPlayer();
+        Runnable refresh = () -> {
+            this.mustard.carrier(actor, this.has(actor, MUSTARD));
+            this.compat.tundraSnowUpdate(this.coldClient, actor, this.has(actor, TUNDRA));
+        };
+        if (Bukkit.isOwnedByCurrentRegion(actor)) {
+            refresh.run();
+        } else {
+            actor.getScheduler().run(this.plugin, task -> refresh.run(), null);
+        }
+    }
+
+    @Override
+    protected void tick(LivingEntity actor, int tick) {
+        int sulfurTicks = this.remaining(actor, SULFUR);
+        if (sulfurTicks > 0 && sulfurTicks % 5 == 0) {
+            this.sulfur.pulse(actor);
+        }
+        if (this.has(actor, VIGOR)) {
+            clearSprintExhaustion(actor);
+        }
+        int remaining = this.remaining(actor, WARMTH);
+        if (remaining > 0 && remaining % 20 == 0) {
+            this.compat.warmthTick(actor);
+        }
+    }
+
+    static void clearSprintExhaustion(LivingEntity actor) {
+        if (actor instanceof Player player && player.isSprinting()) {
+            player.setExhaustion(0);
+        }
+    }
+
+    public boolean tundraNeeded() {
+        return !this.coldUsers.isEmpty();
+    }
+
+    public static float tundraSpeed(float friction) {
+        return ict.minesunshineone.kaleido.tundra.TundraPredictionWire.speed(friction);
+    }
+
+    public Object tundraOverride(Object rawActor, String method) {
+        if (!this.tundraNeeded()) {
+            return null;
+        }
+        return this.compat.tundraOverride(rawActor, method, this.coldUsers::contains);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void hinder(EntityDamageEvent event) {
+        LivingEntity attacker = RangedActors.attacker(event.getDamageSource());
+        if (!(event.getEntity() instanceof LivingEntity target)
+                || attacker == null
+                || !this.has(attacker.getUniqueId(), HINDER)
+                || !Bukkit.isOwnedByCurrentRegion(target)) {
+            return;
+        }
+        target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 1));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void dodge(ProjectileHitEvent event) {
+        if (!(event.getHitEntity() instanceof LivingEntity actor) || !Bukkit.isOwnedByCurrentRegion(actor)
+                || !actor.isValid() || !this.has(actor, DODGE)) {
+            return;
+        }
+        event.setCancelled(true);
+        if (this.remaining(actor, DODGE) <= 200) {
+            this.remove(actor, DODGE);
+        } else {
+            this.spend(actor, DODGE, 200);
+        }
+        this.dodge.start(actor);
+    }
+
+    @Override
+    public void close() {
+        closeQuietly(this.sneakListener);
+        closeQuietly(this.coldClient);
+        closeQuietly(this.coldTracked);
+        this.vitality.close();
+        closeQuietly(this.smelting);
+        closeQuietly(this.satiated);
+        this.sulfur.close();
+        this.dodge.close();
+        this.mustard.close();
+        super.close();
+    }
+
+    private static void closeQuietly(AutoCloseable resource) {
+        if (resource == null) {
+            return;
+        }
+        try {
+            resource.close();
+        } catch (Exception error) {
+            throw new IllegalStateException("Cannot close kitchen effect resource", error);
+        }
+    }
+}

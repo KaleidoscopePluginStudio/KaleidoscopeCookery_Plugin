@@ -82,7 +82,11 @@ public final class AdvancementGameplayListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBucketSpawn(CreatureSpawnEvent event) {
-        if (event.getSpawnReason() != CreatureSpawnEvent.SpawnReason.BUCKET) return;
+        CreatureSpawnEvent.SpawnReason reason = event.getSpawnReason();
+        boolean bucketSpawn = "BUCKET".equals(reason.name())
+                || (!net.momirealms.craftengine.core.util.VersionHelper.isOrAbove1_21_4
+                && reason == CreatureSpawnEvent.SpawnReason.DEFAULT);
+        if (!bucketSpawn) return;
         BucketRelease release = releases.remove(Thread.currentThread());
         if (release == null || event.isCancelled() || release.event().isCancelled()
                 || event.getEntityType() != release.type() || !sameBlock(event.getLocation(), release.location())) return;

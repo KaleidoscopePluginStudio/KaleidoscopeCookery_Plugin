@@ -18,8 +18,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 
+import ict.minesunshineone.cookery.effect.KitchenEffectRuntime;
 import java.util.Set;
-import java.util.function.Predicate;
 
 // 普通物品菜吃完退还容器 家具菜走 ReturnCarrierFunction 两条路查同一张表
 public final class DishCarrierListener implements Listener {
@@ -59,10 +59,10 @@ public final class DishCarrierListener implements Listener {
         event.setItem(ItemStackUtils.getBukkitStack(normalized));
     }
 
-    @SuppressWarnings("unchecked")
     private static boolean lunchBagActive(PlayerItemConsumeEvent event) {
-        Object active = KaleidoscopeCookeryPlugin.instance().ictLunchBagActive();
-        return active instanceof Predicate<?> check && ((Predicate<org.bukkit.entity.Player>) check).test(event.getPlayer());
+        KaleidoscopeCookeryPlugin plugin = KaleidoscopeCookeryPlugin.instance();
+        KitchenEffectRuntime runtime = plugin == null ? null : plugin.effectRuntime();
+        return runtime != null && runtime.isLunchBagActive(event.getPlayer());
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)

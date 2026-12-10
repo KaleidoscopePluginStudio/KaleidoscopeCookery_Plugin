@@ -50,7 +50,9 @@ public class LunchBagListener implements Listener {
         if (!LunchBagContents.isEatingForm(eating)) {
             return;
         }
-        if(net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin.instance().ictLunchBagHandler()!=null)return;
+        if (net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin.instance().effectRuntime() != null) {
+            return;
+        }
         event.setCancelled(true);
         LunchBagEating.finish(event.getPlayer(), event.getHand(), eating);
     }

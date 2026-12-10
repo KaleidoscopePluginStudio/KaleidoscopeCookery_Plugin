@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.recipe;
 
+import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.AdventureHelper;
 import net.kaleidoscope.cookery.util.InventoryUtils;
@@ -372,6 +373,7 @@ public final class FoodRecipeRegistry {
     void unregisterAllowed(ApplianceType type, Key key) { atomicUpdate(() -> { Set<Key> allowed = state().allowed.get(type); if (allowed != null) allowed.remove(key); }); }
     void clearAllowed(ApplianceType type) { atomicUpdate(() -> state().allowed.remove(type)); }
     boolean isAllowed(ApplianceType type, Key key) {
+        key = CookeryExtensionRegistry.instance().normalizeIngredient(key);
         State view = state();
         Set<Key> allowed = view.allowed.getOrDefault(type, Set.of());
         if (allowed.contains(key)) return true;
@@ -443,10 +445,11 @@ public final class FoodRecipeRegistry {
 
     public CookingPlan planFlex(ApplianceType type, List<Key> inputs, Key liquid, int defaultWork, long worldSeed) {
         try {
+            List<Key> normalizedInputs = CookeryExtensionRegistry.instance().normalizeIngredients(inputs);
             State view = state();
-            ExactFoodRecipe exact = findExact(view, type, inputs, liquid);
-            if (exact != null) return stockVisuals(view, type, exact.plan(defaultWork, inputs, worldSeed));
-            FlexMatcher.Match match = match(view, type, inputs, liquid);
+            ExactFoodRecipe exact = findExact(view, type, normalizedInputs, liquid);
+            if (exact != null) return stockVisuals(view, type, exact.plan(defaultWork, normalizedInputs, worldSeed));
+            FlexMatcher.Match match = match(view, type, normalizedInputs, liquid);
             if (match == null) return stockVisuals(view, type, CookingPlan.unmatched(defaultWork));
             FlexFoodRecipe recipe = match.recipe();
             int configured = type == ApplianceType.POT ? recipe.stirFryCount() : recipe.cookingTime();
@@ -459,7 +462,8 @@ public final class FoodRecipeRegistry {
     }
 
     private static ExactFoodRecipe findExact(State view, ApplianceType type, List<Key> inputs, Key liquid) {
-        for (ExactFoodRecipe recipe : view.exactRecipes) if (recipe.matches(type, inputs, liquid)) return recipe;
+        List<Key> normalized = CookeryExtensionRegistry.instance().normalizeIngredients(inputs);
+        for (ExactFoodRecipe recipe : view.exactRecipes) if (recipe.matches(type, normalized, liquid)) return recipe;
         return null;
     }
 
@@ -873,17 +877,19 @@ public final class FoodRecipeRegistry {
     }
 
     public void registerChopping(ChoppingBoardRecipe r) {
+        ChoppingBoardRecipe transformed = CookeryExtensionRegistry.instance().transformChoppingRecipe(r);
         atomicUpdate(() -> {
             State view = state();
-            view.choppingRecipes.add(r);
+            view.choppingRecipes.add(transformed);
 
         });
     }
 
     public void registerMenuChopping(ChoppingBoardRecipe r) {
+        ChoppingBoardRecipe transformed = CookeryExtensionRegistry.instance().transformChoppingRecipe(r);
         atomicUpdate(() -> {
             State view = state();
-            view.menuChoppingRecipes.add(r);
+            view.menuChoppingRecipes.add(transformed);
 
         });
     }
@@ -1173,10 +1179,11 @@ public final class FoodRecipeRegistry {
 
     // 同上 但按当前汤底桶 id 过滤 配方声明 liquids 时当前汤底须命中其一 炒锅传 null 即可
     public Optional<FoodRecipeResult> cookFlex(ApplianceType type, List<Key> ingredientIds, Key liquid) {
+        List<Key> normalized = CookeryExtensionRegistry.instance().normalizeIngredients(ingredientIds);
         State view = state();
-        ExactFoodRecipe exact = findExact(view, type, ingredientIds, liquid);
-        if (exact != null) return exact.plan(1, ingredientIds, 0).buildResult();
-        FlexMatcher.Match match = match(view, type, ingredientIds, liquid);
+        ExactFoodRecipe exact = findExact(view, type, normalized, liquid);
+        if (exact != null) return exact.plan(1, normalized, 0).buildResult();
+        FlexMatcher.Match match = match(view, type, normalized, liquid);
         if (match == null) {
             return Optional.empty();
         }
@@ -1193,8 +1200,9 @@ public final class FoodRecipeRegistry {
 
     // 高汤锅的配方几乎都声明了 liquids 不带汤底查会被整条过滤掉 永远匹配不上
     public Optional<FlexFoodRecipe> findBestFlexRecipe(ApplianceType type, List<Key> ingredientIds, Key liquid) {
+        List<Key> normalized = CookeryExtensionRegistry.instance().normalizeIngredients(ingredientIds);
         State view = state();
-        FlexMatcher.Match match = match(view, type, ingredientIds, liquid);
+        FlexMatcher.Match match = match(view, type, normalized, liquid);
         return Optional.ofNullable(match == null ? null : match.recipe());
     }
 

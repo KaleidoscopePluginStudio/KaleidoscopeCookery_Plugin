@@ -70,6 +70,40 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         this.blacklist = blacklist;
     }
 
+    private static final java.lang.reflect.Method HAS_ITEM_COOLDOWN = resolveCooldownMethod("hasCooldown", org.bukkit.inventory.ItemStack.class);
+    private static final java.lang.reflect.Method SET_ITEM_COOLDOWN = resolveCooldownMethod("setCooldown", org.bukkit.inventory.ItemStack.class, int.class);
+
+    private static java.lang.reflect.Method resolveCooldownMethod(String name, Class<?>... params) {
+        try {
+            return org.bukkit.entity.HumanEntity.class.getMethod(name, params);
+        } catch (NoSuchMethodException legacyPaper1211) {
+            return null;
+        }
+    }
+
+    private static boolean hasItemCooldown(org.bukkit.entity.Player player, ItemStack stack) {
+        if (HAS_ITEM_COOLDOWN != null) {
+            try {
+                return (boolean) HAS_ITEM_COOLDOWN.invoke(player, stack);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot read item cooldown", error);
+            }
+        }
+        return player.hasCooldown(stack.getType());
+    }
+
+    private static void setItemCooldown(org.bukkit.entity.Player player, ItemStack stack, int ticks) {
+        if (SET_ITEM_COOLDOWN != null) {
+            try {
+                SET_ITEM_COOLDOWN.invoke(player, stack, ticks);
+                return;
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Cannot apply item cooldown", error);
+            }
+        }
+        player.setCooldown(stack.getType(), ticks);
+    }
+
     @Override
     public InteractionResult useOnBlock(UseOnContext context) {
         Player player = context.getPlayer();
@@ -81,7 +115,7 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
                 || bukkitPlayer.getGameMode() == org.bukkit.GameMode.SPECTATOR) return InteractionResult.FAIL;
         Item held = context.getItem();
         ItemStack heldStack = held instanceof BukkitItem bukkitItem ? bukkitItem.getBukkitItem() : null;
-        if (heldStack != null && bukkitPlayer.hasCooldown(heldStack)) {
+        if (heldStack != null && hasItemCooldown(bukkitPlayer, heldStack)) {
             return InteractionResult.PASS;
         }
 
@@ -110,7 +144,7 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
             held.hurtAndBreak(wear, player, null);
         }
         if (this.cooldownTicks > 0 && heldStack != null) {
-            bukkitPlayer.setCooldown(heldStack, this.cooldownTicks);
+            setItemCooldown(bukkitPlayer, heldStack, this.cooldownTicks);
         }
         return InteractionResult.SUCCESS_AND_CANCEL;
     }

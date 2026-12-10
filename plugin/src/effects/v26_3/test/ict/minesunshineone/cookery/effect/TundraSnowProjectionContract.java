@@ -1,5 +1,6 @@
 package ict.minesunshineone.cookery.effect;
 
+import ict.minesunshineone.cookery.effect.compat.TundraSnowProjection;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.common.ClientboundUpdateTagsPacket;
