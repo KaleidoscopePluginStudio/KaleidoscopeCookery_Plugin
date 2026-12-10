@@ -5,6 +5,7 @@ import ict.minesunshineone.cookery.util.CookeryPackRoot;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
 
@@ -13,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -64,10 +66,18 @@ public final class ItemIcons {
         try {
             Path resourcesRoot = ce.getDataFolder().toPath().resolve("resources");
             Path packRoot = resolvePackRoot(resourcesRoot);
+            Path generatedFile = packRoot.resolve(GENERATED_FILE);
+            if (!Files.isDirectory(packRoot.resolve(ASSETS))) {
+                int loaded = loadExistingConfig(generatedFile);
+                KaleidoscopeCookeryPlugin.instance().getLogger().info(
+                        "[icon] 外置资源包模式：已从 " + packRoot.getFileName() + "/" + GENERATED_FILE
+                                + " 加载 " + loaded + " 条物品图标索引");
+                return;
+            }
             Map<String, String> entries = new TreeMap<>();
             collectPackTextures(packRoot, entries);
             collectVanillaIds(packRoot, entries);
-            writeConfig(packRoot.resolve(GENERATED_FILE), entries);
+            writeConfig(generatedFile, entries);
             KaleidoscopeCookeryPlugin.instance().getLogger().info(
                     "[icon] 已在资源包 " + packRoot.getFileName() + " 生成 " + entries.size() + " 条物品图标字体");
         } catch (IOException e) {
@@ -77,12 +87,37 @@ public final class ItemIcons {
         }
     }
 
+    static int loadExistingConfig(Path generatedFile) {
+        if (!Files.isRegularFile(generatedFile)) {
+            return 0;
+        }
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(generatedFile.toFile());
+        ConfigurationSection images = yaml.getConfigurationSection("images");
+        if (images == null) {
+            return 0;
+        }
+        int count = 0;
+        for (String iconId : images.getKeys(false)) {
+            if (!iconId.startsWith(ID_PREFIX) || iconId.length() <= ID_PREFIX.length()) {
+                continue;
+            }
+            String name = iconId.substring(ID_PREFIX.length());
+            ConfigurationSection entry = images.getConfigurationSection(iconId);
+            String file = entry == null ? "" : entry.getString("file", "");
+            String itemNamespace = file.startsWith("minecraft:") ? "minecraft" : ItemKeys.NAMESPACE;
+            if (ICONS.putIfAbsent(Key.of(itemNamespace + ":" + name), iconId) == null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     // 单个厨房包仍可改名；同命名空间的附属包共存时只认明确的标准主包目录。
     static Path resolvePackRoot(Path resourcesRoot) throws IOException {
         if (!Files.isDirectory(resourcesRoot)) {
             throw new IOException("CraftEngine 资源包目录不存在: " + resourcesRoot);
         }
-        var matched = new ArrayList<Path>();
+        List<Path> matched = new ArrayList<>();
         try (Stream<Path> children = Files.list(resourcesRoot)) {
             for (Path candidate : children.filter(Files::isDirectory).toList()) {
                 Path metaFile = candidate.resolve("pack.yml");
