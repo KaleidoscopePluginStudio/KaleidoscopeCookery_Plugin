@@ -1,0 +1,130 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+version = providers.gradleProperty('libVersion').orElse('1.0.0').get()
+
+def craftEngineVersion = providers.gradleProperty('craftEngineVersion').get()
+def serverDir = providers.gradleProperty('serverDir')
+        .orElse(providers.gradleProperty('binaryEffectsServerDir'))
+        .orElse(providers.environmentVariable('KALEIDOSCOPE_SERVER_DIR'))
+        .orNull
+def serverHome = serverDir != null ? file(serverDir) : null
+def nativeRuntime = providers.gradleProperty('binaryEffectsNativeJar')
+        .orElse(serverHome != null ? new File(serverHome, 'versions/26.3/shiroha-26.3.jar').absolutePath : '')
+        .get()
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    disableAutoTargetJvm()
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(21)
+}
+
+sourceSets {
+    compat {
+        java.srcDir('src/compat/java')
+    }
+}
+
+dependencies {
+    // Main sourceSet strictly targets Paper 1.21.1 + CraftEngine 26.11 API (NO 26.3 server jar, NO ByteBuddy).
+    compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
+    compileOnly("net.momirealms:craft-engine-core:${craftEngineVersion}")
+    compileOnly("net.momirealms:craft-engine-bukkit:${craftEngineVersion}")
+    compileOnly("net.momirealms:craft-engine-bukkit-proxy:${craftEngineVersion}")
+    compileOnly("io.netty:netty-all:4.1.138.Final")
+    compileOnly("com.mojang:datafixerupper:10.0.21")
+    compileOnly("net.momirealms:sparrow-util:0.130")
+    compileOnly("net.momirealms:sparrow-nbt:0.25")
+    compileOnly("net.momirealms:sparrow-nbt-legacy-codec:0.25")
+    compileOnly("net.momirealms:sparrow-nbt-codec:0.25")
+    compileOnly("net.momirealms:sparrow-nbt-adventure:0.25")
+    compileOnly("net.momirealms:sparrow-reflection:0.34")
+    compileOnly("net.momirealms:antigrieflib:1.0.19")
+    if (serverHome != null && serverHome.isDirectory()) {
+        compileOnly(fileTree(new File(serverHome, 'libraries/it/unimi/dsi/fastutil')) { include '**/*.jar' })
+        compileOnly(fileTree(new File(serverHome, 'plugins/CraftEngine/libs')) {
+            include 'org/snakeyaml/**/*-remapped.jar', 'net/kyori/**/*-remapped.jar'
+        })
+    }
+
+    // Compat sourceSet isolates MC 26.3 / ByteBuddy adapters while still compiling to Java 21 (major 65).
+    compatCompileOnly("io.papermc.paper:paper-api:26.3.build.222-stable")
+    if (nativeRuntime != null && !nativeRuntime.isEmpty() && file(nativeRuntime).isFile()) {
+        compatCompileOnly(files(nativeRuntime))
+    }
+    if (serverHome != null && serverHome.isDirectory()) {
+        compatCompileOnly(fileTree(new File(serverHome, 'libraries/it/unimi/dsi/fastutil')) { include '**/*.jar' })
+        compatCompileOnly(fileTree(new File(serverHome, 'libraries/io/netty')) { include '**/*.jar' })
+        compatCompileOnly(fileTree(new File(serverHome, 'libraries/com/mojang/datafixerupper')) { include '**/*.jar' })
+        compatCompileOnly(fileTree(new File(serverHome, 'plugins/CraftEngine/libs')) {
+            include 'net/bytebuddy/**/*-remapped.jar', 'net/kyori/**/*-remapped.jar', 'org/snakeyaml/**/*-remapped.jar'
+        })
+    }
+}
+
+sourceSets.named('compat') {
+    compileClasspath = configurations.compatCompileClasspath + sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath = output + compileClasspath
+}
+
+sourceSets.named('test') {
+    compileClasspath = sourceSets.main.output + sourceSets.compat.output + sourceSets.compat.compileClasspath
+    runtimeClasspath = output + compileClasspath
+}
+
+def nativeRuntimeFile = (nativeRuntime != null && !nativeRuntime.isEmpty()) ? new File(nativeRuntime) : null
+tasks.named('compileCompatJava') {
+    doFirst {
+        if (nativeRuntimeFile == null || !nativeRuntimeFile.isFile()) {
+            throw new GradleException("Missing MC 26.3 server jar. Pass -PserverDir=<Shiroha-26.3 dir> or -PbinaryEffectsNativeJar=<path>.")
+        }
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveBaseName.set('kaleidoscope-lib')
+    from(sourceSets.compat.output)
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.named('sourcesJar', Jar) {
+    archiveBaseName.set('kaleidoscope-lib')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(sourceSets.compat.allSource)
+}
+
+def verifyLibContracts = tasks.register('verifyLibContracts', JavaExec) {
+    dependsOn(tasks.named('testClasses'))
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass.set('net.kaleidoscope.lib.KaleidoscopeLibContracts')
+}
+
+tasks.named('test') {
+    failOnNoDiscoveredTests = false
+}
+
+tasks.named('check') {
+    dependsOn(verifyLibContracts)
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            groupId = 'net.kaleidoscope'
+            artifactId = 'kaleidoscope-lib'
+            version = project.version.toString()
+            from components.java
+        }
+    }
+}

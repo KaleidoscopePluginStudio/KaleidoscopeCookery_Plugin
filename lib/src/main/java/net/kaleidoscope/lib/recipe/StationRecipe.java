@@ -1,0 +1,64 @@
+package net.kaleidoscope.lib.recipe;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Immutable workstation recipe supporting bipartite ingredient-group matching.
+ */
+public record StationRecipe(
+        String id,
+        String station,
+        List<Set<String>> ingredients,
+        String result,
+        int count,
+        int ticks,
+        String carrier,
+        String remainder
+) {
+    public StationRecipe {
+        ingredients = ingredients.stream().map(Set::copyOf).toList();
+        if (ingredients.isEmpty() || ingredients.size() > 16
+                || ingredients.stream().anyMatch(Set::isEmpty)
+                || count < 1 || count > 64 || ticks < 1 || result.isBlank()) {
+            throw new IllegalArgumentException("Invalid workstation recipe: " + id);
+        }
+    }
+
+    public boolean matches(List<String> input) {
+        return matches(this.ingredients, input);
+    }
+
+    public static boolean matches(List<Set<String>> ingredients, List<String> input) {
+        if (input.size() != ingredients.size()) {
+            return false;
+        }
+        int[] owners = new int[input.size()];
+        Arrays.fill(owners, -1);
+        for (int group = 0; group < ingredients.size(); group++) {
+            if (!assign(ingredients, input, owners, new boolean[input.size()], group)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean assign(List<Set<String>> ingredients, List<String> input,
+                                  int[] owners, boolean[] visited, int group) {
+        for (int slot = 0; slot < input.size(); slot++) {
+            if (!visited[slot] && ingredients.get(group).contains(input.get(slot))) {
+                visited[slot] = true;
+                if (owners[slot] == -1 || assign(ingredients, input, owners, visited, owners[slot])) {
+                    owners[slot] = group;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public boolean accepts(String item) {
+        return this.ingredients.stream().anyMatch(group -> group.contains(item));
+    }
+}

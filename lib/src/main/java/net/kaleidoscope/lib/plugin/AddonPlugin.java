@@ -1,0 +1,638 @@
+package net.kaleidoscope.lib.plugin;
+
+import io.papermc.paper.command.brigadier.BasicCommand;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.BiConsumer;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import net.kaleidoscope.lib.block.ItemDisplaySlots;
+import net.kaleidoscope.lib.block.WorkstationBehavior;
+import net.kaleidoscope.lib.block.WorkstationController;
+import net.kaleidoscope.lib.combat.DamageArmorHooks;
+import net.kaleidoscope.lib.consumption.ConsumptionService;
+import net.kaleidoscope.lib.doll.DollContent;
+import net.kaleidoscope.lib.effect.EffectHud;
+import net.kaleidoscope.lib.effect.EffectProfiles;
+import net.kaleidoscope.lib.effect.EffectService;
+import net.kaleidoscope.lib.effect.LivingEffects;
+import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.item.KnifeSupport;
+import net.kaleidoscope.lib.item.NativeItemUses;
+import net.kaleidoscope.lib.recipe.LootEquipment;
+import net.kaleidoscope.lib.recipe.RecipeBook;
+import net.kaleidoscope.lib.recipe.RecipeGuide;
+import net.kaleidoscope.lib.recipe.SourceLoot;
+import net.kaleidoscope.lib.recipe.StationRecipe;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.kaleidoscope.lib.util.CeYaml;
+import net.kaleidoscope.lib.util.OwnedEntityCleanup;
+import net.kaleidoscope.lib.world.TreasureTargetRegistry;
+import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
+import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
+import net.momirealms.craftengine.core.block.behavior.BlockBehaviors;
+import net.momirealms.craftengine.core.block.entity.BlockEntity;
+import net.momirealms.craftengine.core.plugin.CraftEngine;
+import net.momirealms.craftengine.core.plugin.config.ConfigParser;
+import net.momirealms.craftengine.core.registry.BuiltInRegistries;
+import net.momirealms.craftengine.core.util.Key;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.PluginDescriptionFile;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * Unified base plugin class shared by all Kaleidoscope addons.
+ * Provides pack installation, managed CraftEngine config parsers, Paper/Bukkit command registration,
+ * optional workstation/recipe-book/effect-profile/doll/knife/loot wiring, and automatic service
+ * cleanup on plugin disable with zero cross-plugin reflection.
+ */
+public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
+    private volatile long activation;
+    private volatile long contentGeneration;
+    private RecipeBook recipes;
+    private EffectProfiles effectProfiles;
+    private EffectHud effectHud;
+    private LootEquipment lootEquipment;
+    private KnifeSupport knives;
+    private DollContent dolls;
+    private RecipeGuide recipeGuide;
+    private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
+
+    public final long activation() {
+        return this.activation;
+    }
+
+    public long contentGeneration() {
+        return this.contentGeneration;
+    }
+
+    public abstract String namespace();
+
+    public abstract String commandName();
+
+    public LivingEffects effects() {
+        return null;
+    }
+
+    public WorkstationController createController(BlockEntity entity, String station) {
+        return null;
+    }
+
+    public RecipeBook recipes() {
+        return this.recipes;
+    }
+
+    public EffectProfiles effectProfiles() {
+        return this.effectProfiles;
+    }
+
+    public LootEquipment lootEquipment() {
+        return this.lootEquipment;
+    }
+
+    public final void refreshEffectHud(Player player) {
+        if (this.effectHud != null && effects() != null) {
+            this.effectHud.update(player, effects());
+        }
+    }
+
+    public final void clearEffectHud(Player player) {
+        if (this.effectHud != null) {
+            this.effectHud.remove(player);
+        }
+    }
+
+    protected boolean useManagedContentInstaller() {
+        return false;
+    }
+
+    protected boolean registerWorkstationSystem() {
+        return true;
+    }
+
+    protected boolean registerSourceLootSystem() {
+        return false;
+    }
+
+    protected boolean registerNativeItemUses() {
+        return false;
+    }
+
+    protected Set<String> halfTimeSmokerBlastFuels() {
+        return Set.of();
+    }
+
+    protected Set<String> additionalStations() {
+        return Set.of();
+    }
+
+    protected List<String> additionalRecipeDescriptions(String station) {
+        return List.of();
+    }
+
+    protected void additionalStatus(CommandSender sender) { }
+
+    protected EffectProfiles.LegacySecondProfile legacySecondProfiles() {
+        return (path, item, profile) -> false;
+    }
+
+    protected boolean skipBundledPackEntry(Path pack, String entry) throws IOException {
+        return false;
+    }
+
+    protected void registerConsumption(BiConsumer<LivingEntity, ItemStack> callback) {
+        registerConsumption(callback, callback);
+    }
+
+    protected void registerConsumption(BiConsumer<LivingEntity, ItemStack> callback,
+                                       BiConsumer<LivingEntity, ItemStack> nested) {
+        BiConsumer<LivingEntity, ItemStack> wrapped = wrapConsumption(callback);
+        BiConsumer<LivingEntity, ItemStack> wrappedNested = wrapConsumption(nested);
+        ConsumptionService.instance().registerConsume(this, wrapped);
+        ConsumptionService.instance().registerNestedFood(this, wrappedNested);
+    }
+
+    private BiConsumer<LivingEntity, ItemStack> wrapConsumption(BiConsumer<LivingEntity, ItemStack> callback) {
+        return (actor, food) -> {
+            if (food.getType() == Material.MILK_BUCKET && effects() != null) {
+                effects().cure(actor);
+            }
+            callback.accept(actor, food);
+        };
+    }
+
+    protected final void registerManagedParser(ConfigParser parser) {
+        ConfigParser existing = BuiltInRegistries.CONFIG_PARSER.getValue(parser.type());
+        if (existing != null) {
+            if (!(existing instanceof ManagedConfigParser managed)) {
+                throw new IllegalStateException("Another non-managed parser owns " + parser.type());
+            }
+            if (!getName().equals(managed.owner())) {
+                throw new IllegalStateException("Another plugin owns parser " + parser.type());
+            }
+            managed.activate(parser);
+            this.managedParsers.add(managed);
+            return;
+        }
+        ManagedConfigParser managed = new ManagedConfigParser(getName(), parser);
+        this.managedParsers.add(managed);
+        if (!CraftEngine.instance().packManager().registerConfigSectionParser(managed)) {
+            this.managedParsers.remove(managed);
+            managed.deactivate();
+            throw new IllegalStateException("Config section is already registered: " + parser.type());
+        }
+    }
+
+    private void retireManagedParsers() {
+        for (ManagedConfigParser parser : this.managedParsers) {
+            parser.deactivate();
+        }
+        this.managedParsers.clear();
+    }
+
+    protected final void registerRecipeGuide(Supplier<List<RecipeGuide.Entry>> recipeSupplier) {
+        this.recipeGuide = new RecipeGuide(this);
+        String name = commandName() + "recipe";
+        if (getPluginMeta() instanceof PluginDescriptionFile) {
+            PluginCommand cmd = Objects.requireNonNull(getCommand(name), "Missing command: " + name);
+            cmd.setExecutor((sender, command, label, args) -> {
+                openRecipeGuide(sender, recipeSupplier);
+                return true;
+            });
+        } else {
+            getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
+                    event.registrar().register(name, new BasicCommand() {
+                        @Override
+                        public void execute(CommandSourceStack source, String[] args) {
+                            openRecipeGuide(source.getSender(), recipeSupplier);
+                        }
+
+                        @Override
+                        public String permission() {
+                            return namespace() + ".recipe.browse";
+                        }
+                    }));
+        }
+    }
+
+    private void openRecipeGuide(CommandSender sender, Supplier<List<RecipeGuide.Entry>> recipeSupplier) {
+        if (!sender.hasPermission(namespace() + ".recipe.browse")) {
+            sender.sendMessage("没有配方浏览权限");
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("该命令仅限玩家使用");
+            return;
+        }
+        Runnable open = () -> {
+            if (isEnabled() && this.recipeGuide != null) {
+                this.recipeGuide.open(player, recipeSupplier.get());
+            }
+        };
+        if (Bukkit.isOwnedByCurrentRegion(player)) {
+            open.run();
+        } else {
+            SafeScheduler.runEntity(this, player, open);
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        if (useManagedContentInstaller()) {
+            Path root = getDataFolder().toPath().getParent().resolve("CraftEngine/resources/" + namespace());
+            try {
+                boolean hasKitchen = getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null;
+                ContentInstaller.install(getResource("pack.zip"), root, hasKitchen);
+            } catch (IOException error) {
+                throw new IllegalStateException("Cannot install " + namespace() + " CE content", error);
+            }
+        } else {
+            installPack();
+        }
+    }
+
+    @Override
+    public void onEnable() {
+        this.activation++;
+        OwnedEntityCleanup.install(this);
+        this.effectHud = new EffectHud(this, namespace());
+        saveDefaultConfig();
+        getServer().getPluginManager().registerEvents(new Listener() {
+            @EventHandler(priority = EventPriority.MONITOR)
+            public void quit(PlayerQuitEvent event) {
+                if (AddonPlugin.this.recipeGuide != null) {
+                    AddonPlugin.this.recipeGuide.quit(event.getPlayer());
+                }
+                ItemDisplaySlots.forget(event.getPlayer().getUniqueId(), event.getPlayer());
+            }
+
+            @EventHandler
+            public void close(InventoryCloseEvent event) {
+                if (AddonPlugin.this.recipeGuide != null && event.getPlayer() instanceof Player player) {
+                    AddonPlugin.this.recipeGuide.closed(player, event.getInventory());
+                }
+            }
+
+            @EventHandler(priority = EventPriority.MONITOR)
+            public void reload(CraftEngineReloadEvent event) {
+                AddonPlugin.this.contentGeneration++;
+            }
+        }, this);
+
+        if (registerWorkstationSystem()) {
+            this.recipes = new RecipeBook(this);
+            this.effectProfiles = new EffectProfiles(this, namespace(), legacySecondProfiles());
+            registerManagedParser(this.recipes);
+            registerManagedParser(this.effectProfiles);
+            BlockBehaviors.register(Key.of(namespace() + ":workstation"),
+                    (block, section) -> new WorkstationBehavior(block, this, section.getString("station", "")));
+        }
+
+        if (registerSourceLootSystem()) {
+            this.lootEquipment = new LootEquipment(this);
+            SourceLoot.register(namespace(), this::isEnabled, this.lootEquipment);
+        }
+
+        if (registerNativeItemUses()) {
+            getServer().getPluginManager().registerEvents(
+                    new NativeItemUses(namespace(), halfTimeSmokerBlastFuels()), this);
+        }
+
+        try (InputStream resource = getResource("knife.yml")) {
+            if (resource != null) {
+                this.knives = new KnifeSupport(this);
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("Cannot read knife profile", error);
+        }
+
+        try (InputStream resource = getResource("dolls.yml")) {
+            if (resource != null) {
+                this.dolls = new DollContent(this, namespace());
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("Cannot read source doll profile", error);
+        }
+
+        registerCommands();
+    }
+
+    protected void registerCommands() {
+        String name = commandName();
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        if (getPluginMeta() instanceof PluginDescriptionFile) {
+            PluginCommand cmd = getCommand(name);
+            if (cmd != null) {
+                cmd.setTabCompleter(this);
+            }
+        } else {
+            getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
+                    event.registrar().register(name, new BasicCommand() {
+                        @Override
+                        public void execute(CommandSourceStack source, String[] args) {
+                            executeCommand(source.getSender(), name, args);
+                        }
+
+                        @Override
+                        public Collection<String> suggest(CommandSourceStack source, String[] args) {
+                            return completeCommand(source.getSender(), args.length == 0 ? new String[] {""} : args);
+                        }
+                    }));
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        try {
+            if (this.lootEquipment != null) {
+                this.lootEquipment.close();
+            }
+        } finally {
+            try {
+                if (this.recipeGuide != null) {
+                    this.recipeGuide.close();
+                }
+            } finally {
+                try {
+                    if (this.dolls != null) {
+                        this.dolls.close();
+                    }
+                } finally {
+                    try {
+                        if (this.knives != null) {
+                            this.knives.close();
+                        }
+                    } finally {
+                        try {
+                            retireManagedParsers();
+                        } finally {
+                            try {
+                                if (this.effectHud != null) {
+                                    this.effectHud.close();
+                                }
+                            } finally {
+                                EffectService.instance().unregisterAll(this);
+                                ConsumptionService.instance().unregisterAll(this);
+                                DamageArmorHooks.instance().unregisterAll(this);
+                                TreasureTargetRegistry.instance().unregisterAll(this);
+                                InstantSmeltingPolicy.instance().unregisterAll(this);
+                                ItemDisplaySlots.close(this);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private void installPack() {
+        Path root = getDataFolder().toPath().getParent()
+                .resolve("CraftEngine/resources/" + namespace()).toAbsolutePath().normalize();
+        Path workstationFile = root.resolve("configuration/recipe/workstations.yml");
+        boolean hadWorkstationFile = Files.exists(workstationFile);
+        try (InputStream source = getResource("pack.zip")) {
+            if (source == null) {
+                return;
+            }
+            try (ZipInputStream zip = new ZipInputStream(source)) {
+                ZipEntry entry;
+                while ((entry = zip.getNextEntry()) != null) {
+                    Path target = root.resolve(entry.getName()).normalize();
+                    if (!target.startsWith(root)) {
+                        throw new IOException("Invalid content pack path");
+                    }
+                    if (entry.isDirectory() || skipBundledPackEntry(root, entry.getName())) {
+                        continue;
+                    }
+                    Files.createDirectories(target.getParent());
+                    if (!Files.exists(target)) {
+                        Files.copy(zip, target);
+                    }
+                }
+            }
+            Path legacy = getDataFolder().toPath().resolve("recipes.yml");
+            if (!hadWorkstationFile && Files.exists(legacy)) {
+                migrateLegacyRecipes(legacy, workstationFile);
+            }
+            Path compat = root.resolve("compat");
+            if (getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null
+                    && Files.isDirectory(compat)) {
+                Path installedCompat = root.resolve("configuration/compat");
+                Files.createDirectories(installedCompat);
+                try (Stream<Path> files = Files.list(compat)) {
+                    List<Path> ymls = files.filter(Files::isRegularFile)
+                            .filter(path -> path.getFileName().toString().endsWith(".yml"))
+                            .sorted()
+                            .toList();
+                    for (Path file : ymls) {
+                        Path installed = installedCompat.resolve(file.getFileName());
+                        if (!Files.exists(installed)) {
+                            Files.copy(file, installed);
+                        }
+                    }
+                }
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("Cannot install CraftEngine pack", error);
+        }
+    }
+
+    private void migrateLegacyRecipes(Path legacy, Path workstationFile) throws IOException {
+        try {
+            YamlConfiguration old = CeYaml.load(Files.readString(legacy));
+            ConfigurationSection entries = Objects.requireNonNull(old.getConfigurationSection("recipes"), "Legacy recipes section");
+            YamlConfiguration converted = new YamlConfiguration();
+            ConfigurationSection section = converted.createSection(namespace() + ":recipes");
+            for (String id : entries.getKeys(false)) {
+                ConfigurationSection sub = entries.getConfigurationSection(id);
+                if (sub != null) {
+                    section.set(id.contains(":") ? id : namespace() + ":" + id, sub.getValues(false));
+                }
+            }
+            Path backup = legacy.resolveSibling("recipes.pre-ce-migration.yml");
+            if (!Files.exists(backup)) {
+                Files.copy(legacy, backup);
+            }
+            converted.save(workstationFile.toFile());
+            getLogger().info("Migrated legacy recipes into CraftEngine configuration; preserved recipes.pre-ce-migration.yml.");
+        } catch (Exception error) {
+            Files.deleteIfExists(workstationFile);
+            throw new IOException("Legacy recipes could not be migrated; original file preserved", error);
+        }
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        return executeCommand(sender, label, args);
+    }
+
+    protected boolean executeCommand(CommandSender sender, String label, String[] args) {
+        if (args.length == 0) {
+            sender.sendMessage("/" + label + " recipes [设备] [页码] | status | give <玩家> <物品ID> [数量] | reload");
+            return true;
+        }
+        try {
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "recipes" -> {
+                    String station = args.length > 1 ? args[1] : "all";
+                    int page = args.length > 2 ? Math.max(1, Integer.parseInt(args[2])) : 1;
+                    List<String> list = new ArrayList<>();
+                    if (this.recipes != null) {
+                        for (StationRecipe recipe : this.recipes.all()) {
+                            if ("all".equals(station) || recipe.station().equals(station)) {
+                                String ingredientsText = String.join(" + ",
+                                        recipe.ingredients().stream().map(group -> String.join("/", group)).toList());
+                                list.add(recipe.station() + ": " + ingredientsText + " → " + recipe.result() + " ×" + recipe.count());
+                            }
+                        }
+                    }
+                    list.addAll(additionalRecipeDescriptions(station));
+                    sender.sendMessage("配方 " + station + " 第 " + page + "/" + Math.max(1, (list.size() + 5) / 6) + " 页");
+                    list.stream().skip((long) (page - 1) * 6).limit(6).forEach(sender::sendMessage);
+                }
+                case "status" -> {
+                    long items = CraftEngineItems.loadedItems().keySet().stream()
+                            .filter(key -> key.namespace().equals(namespace())).count();
+                    if (this.recipes != null) {
+                        Set<String> missing = new TreeSet<>();
+                        for (StationRecipe recipe : this.recipes.all()) {
+                            if (Items.create(recipe.result(), 1) == null) {
+                                missing.add(recipe.result());
+                            }
+                            for (Set<String> group : recipe.ingredients()) {
+                                if (group.stream().noneMatch(id -> Items.create(id, 1) != null)) {
+                                    missing.add(String.join("|", group));
+                                }
+                            }
+                        }
+                        sender.sendMessage(getName() + ": CE物品=" + items + ", 通用设备配方=" + this.recipes.all().size()
+                                + ", 未解析引用=" + missing.size());
+                        if (!missing.isEmpty()) {
+                            sender.sendMessage(String.join(", ", missing));
+                        }
+                    } else {
+                        sender.sendMessage(getName() + " CE物品=" + items);
+                    }
+                    if (this.effectProfiles != null && effects() != null) {
+                        Set<String> full = effects().fullySupportedIds();
+                        Set<String> partial = new HashSet<>(effects().supportedIds());
+                        partial.removeAll(full);
+                        Set<String> unsupported = this.effectProfiles.unimplemented(full, partial);
+                        sender.sendMessage("CE效果配置中未完整支持的自定义效果=" + unsupported.size());
+                        if (!unsupported.isEmpty()) {
+                            sender.sendMessage(String.join(", ", unsupported));
+                        }
+                    }
+                    additionalStatus(sender);
+                }
+                case "reload" -> {
+                    if (!admin(sender)) {
+                        return true;
+                    }
+                    reloadConfig();
+                    sender.sendMessage("插件设置已重载；设备配方和效果请执行 /ce reload all 重载");
+                }
+                case "give" -> {
+                    if (!admin(sender)) {
+                        return true;
+                    }
+                    if (args.length < 3) {
+                        throw new IllegalArgumentException("用法：give <玩家> <物品ID> [数量]");
+                    }
+                    Player target = Bukkit.getPlayerExact(args[1]);
+                    if (target == null) {
+                        throw new IllegalArgumentException("玩家未在线");
+                    }
+                    String id = args[2].contains(":") ? args[2] : namespace() + ":" + args[2];
+                    int count = args.length > 3 ? Integer.parseInt(args[3]) : 1;
+                    if (count < 1 || count > 64) {
+                        throw new IllegalArgumentException("数量必须为 1~64");
+                    }
+                    SafeScheduler.runEntity(this, target, () -> {
+                        ItemStack item = Items.create(id, count);
+                        if (item == null) {
+                            target.sendMessage("物品未注册：" + id);
+                        } else {
+                            Items.give(target, item);
+                        }
+                    });
+                    sender.sendMessage("已提交发放：" + id + " ×" + count);
+                }
+                default -> sender.sendMessage("未知子命令");
+            }
+        } catch (IllegalArgumentException error) {
+            sender.sendMessage(error.getMessage());
+        }
+        return true;
+    }
+
+    private boolean admin(CommandSender sender) {
+        if (sender.hasPermission(namespace() + ".admin")) {
+            return true;
+        }
+        sender.sendMessage("没有管理员权限");
+        return false;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        return completeCommand(sender, args);
+    }
+
+    protected List<String> completeCommand(CommandSender sender, String[] args) {
+        if (args.length == 1) {
+            return List.of("recipes", "status", "give", "reload").stream()
+                    .filter(s -> s.startsWith(args[0])).toList();
+        }
+        if (args.length == 2 && "recipes".equals(args[0])) {
+            Stream<String> bookStations = this.recipes == null
+                    ? Stream.empty()
+                    : this.recipes.all().stream().map(StationRecipe::station);
+            return Stream.concat(bookStations, additionalStations().stream()).distinct().toList();
+        }
+        if (args.length == 2 && "give".equals(args[0])) {
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                    .filter(name -> name.startsWith(args[1])).toList();
+        }
+        if (args.length == 3 && "give".equals(args[0])) {
+            return CraftEngineItems.loadedItems().keySet().stream()
+                    .filter(key -> key.namespace().equals(namespace()))
+                    .map(Key::asString)
+                    .filter(id -> id.startsWith(args[2]))
+                    .sorted()
+                    .toList();
+        }
+        return List.of();
+    }
+}
