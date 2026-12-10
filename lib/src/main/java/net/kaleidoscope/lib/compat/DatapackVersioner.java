@@ -196,6 +196,10 @@ public final class DatapackVersioner {
         if (dash >= 0) {
             clean = clean.substring(0, dash);
         }
+        int underscore = clean.indexOf('_');
+        if (underscore >= 0) {
+            clean = clean.substring(0, underscore);
+        }
         String[] parts = clean.split("\\.");
         try {
             int first = Integer.parseInt(parts[0]);

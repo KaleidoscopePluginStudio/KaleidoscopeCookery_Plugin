@@ -2,6 +2,7 @@ package net.kaleidoscope.lib.doll.compat;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,6 +29,7 @@ import org.bukkit.util.Vector;
 public final class DollNative {
     private static final MethodHandle GROUND_POS;
     private static final MethodHandle FLUID;
+    private static final MethodHandle NEEDS_SYNC_SETTER;
     private static volatile Method legacyInvulnerableMethod;
 
     static {
@@ -36,9 +38,24 @@ public final class DollNative {
             Method ground = Entity.class.getDeclaredMethod("getOnPos", float.class);
             ground.setAccessible(true);
             GROUND_POS = lookup.unreflect(ground);
-            Method fluid = Entity.class.getDeclaredMethod("updateFluidInteraction");
+
+            Method fluid;
+            try {
+                fluid = Entity.class.getDeclaredMethod("updateFluidInteraction");
+            } catch (NoSuchMethodException legacy) {
+                fluid = Entity.class.getDeclaredMethod("updateInWaterStateAndDoFluidPushing");
+            }
             fluid.setAccessible(true);
             FLUID = lookup.unreflect(fluid);
+
+            Field syncField;
+            try {
+                syncField = Entity.class.getDeclaredField("needsSync");
+            } catch (NoSuchFieldException legacy) {
+                syncField = Entity.class.getDeclaredField("hasImpulse");
+            }
+            syncField.setAccessible(true);
+            NEEDS_SYNC_SETTER = lookup.unreflectSetter(syncField);
         } catch (ReflectiveOperationException error) {
             throw new ExceptionInInitializerError(error);
         }
@@ -86,7 +103,11 @@ public final class DollNative {
     }
 
     public static void impulse(Object raw) {
-        ((Entity) raw).needsSync = true;
+        try {
+            NEEDS_SYNC_SETTER.invoke((Entity) raw, true);
+        } catch (Throwable error) {
+            throw new IllegalStateException("Native entity-doll impulse update failed", error);
+        }
     }
 
     public static boolean free(org.bukkit.entity.Entity entity, Object raw) {

@@ -12,6 +12,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.logging.Level;
+import net.kaleidoscope.lib.compat.ItemCompat;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.LivingEntity;
@@ -292,6 +293,22 @@ public final class ConsumptionService {
         }
     }
 
+    /**
+     * Raw NMS entry point invoked by NativeConsumptionHook without linking CraftItemStack in server advice.
+     * Returns {@code Object[]{Boolean cancelled, Object nmsReplacementOrNull, ItemStack bukkitFoodSnapshot}}.
+     */
+    public Object[] handleEnterRaw(LivingEntity actor, Object nativeStack) {
+        ItemStack foodCopy = ItemCompat.asBukkitCopy(nativeStack);
+        Object outcome = handleEnter(actor, foodCopy);
+        if (Boolean.FALSE.equals(outcome)) {
+            return new Object[] {Boolean.TRUE, null, foodCopy};
+        }
+        if (outcome instanceof ItemStack replacement) {
+            return new Object[] {Boolean.TRUE, ItemCompat.asNMSCopy(replacement), foodCopy};
+        }
+        return new Object[] {Boolean.FALSE, null, foodCopy};
+    }
+
     public synchronized void installIfNeeded() {
         if (this.nativeHook != null || Bukkit.getServer() == null) {
             return;
@@ -299,7 +316,7 @@ public final class ConsumptionService {
         try {
             Class<?> compat = Class.forName("net.kaleidoscope.lib.consumption.compat.NativeConsumptionHook");
             Method install = compat.getMethod("install", BiFunction.class, BiConsumer.class);
-            BiFunction<LivingEntity, ItemStack, Object> enterFn = this::handleEnter;
+            BiFunction<LivingEntity, Object, Object[]> enterFn = this::handleEnterRaw;
             BiConsumer<LivingEntity, ItemStack> exitFn = this::handleExit;
             this.nativeHook = (AutoCloseable) install.invoke(null, enterFn, exitFn);
         } catch (ReflectiveOperationException error) {

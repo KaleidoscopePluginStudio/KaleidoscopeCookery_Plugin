@@ -1,11 +1,14 @@
 package net.kaleidoscope.lib.block.compat;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 import net.kaleidoscope.lib.compat.EntityClassResolver;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -29,8 +32,41 @@ import org.bukkit.inventory.ItemStack;
 public final class FruitVineCompat {
     private static volatile Object itemUsedOnBlockTrigger;
     private static volatile Method triggerMethod;
+    private static volatile MethodHandle playSoundHandle;
 
     private FruitVineCompat() { }
+
+    private static MethodHandle resolvePlaySound() {
+        MethodHandle cached = playSoundHandle;
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            Method method;
+            try {
+                method = Level.class.getMethod("playSound",
+                        Entity.class, BlockPos.class, SoundEvent.class, SoundSource.class, float.class, float.class);
+            } catch (NoSuchMethodException legacy1214) {
+                method = Level.class.getMethod("playSound",
+                        net.minecraft.world.entity.player.Player.class, BlockPos.class,
+                        SoundEvent.class, SoundSource.class, float.class, float.class);
+            }
+            MethodHandle handle = MethodHandles.publicLookup().unreflect(method);
+            playSoundHandle = handle;
+            return handle;
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot resolve Level.playSound method", error);
+        }
+    }
+
+    private static void playSound(Level level, Entity except, BlockPos pos,
+                                  SoundEvent sound, SoundSource source, float volume, float pitch) {
+        try {
+            resolvePlaySound().invoke(level, except, pos, sound, source, volume, pitch);
+        } catch (Throwable error) {
+            throw new IllegalStateException("Cannot play vine sound", error);
+        }
+    }
 
     public static int randomAge(Object level) {
         return ((LevelAccessor) level).getRandom().nextInt(25);
@@ -59,7 +95,7 @@ public final class FruitVineCompat {
             }
         }
         float pitch = 0.8f + level.getRandom().nextFloat() * 0.4f;
-        level.playSound(null, pos, SoundEvents.CAVE_VINES_PICK_BERRIES, SoundSource.BLOCKS, 1.0f, pitch);
+        playSound(level, null, pos, SoundEvents.CAVE_VINES_PICK_BERRIES, SoundSource.BLOCKS, 1.0f, pitch);
         changed(level, pos, actor, (BlockState) rawReplacement);
     }
 
@@ -90,7 +126,7 @@ public final class FruitVineCompat {
         BlockState visualBefore = (BlockState) rawVisualBefore;
         boolean predicts = visualBefore.getBlock() instanceof GrowingPlantHeadBlock head && !head.isMaxAge(visualBefore);
         Entity except = predicts ? (Entity) BukkitAdaptor.adapt(actor).minecraftEntity() : null;
-        level.playSound(except, pos, SoundEvents.GROWING_PLANT_CROP, SoundSource.BLOCKS, 1.0f, 1.0f);
+        playSound(level, except, pos, SoundEvents.GROWING_PLANT_CROP, SoundSource.BLOCKS, 1.0f, 1.0f);
         changed(level, pos, actor, (BlockState) rawReplacement);
     }
 

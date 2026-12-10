@@ -115,12 +115,37 @@ public final class SpecialShapelessFactory {
                 builder = builder.method(ElementMatchers.is(isSpecialMethod))
                         .intercept(FixedValue.value(true));
             }
+            if (VersionHelper.isOrAbove1_21_2) {
+                Object notPlaceable = resolveNotPlaceable();
+                if (notPlaceable != null) {
+                    Method createPlacementInfo = findMethod(base, "createPlacementInfo");
+                    Method placementInfo = createPlacementInfo != null ? createPlacementInfo : findMethod(base, "placementInfo");
+                    if (placementInfo != null) {
+                        builder = builder.method(ElementMatchers.is(placementInfo))
+                                .intercept(FixedValue.value(notPlaceable));
+                    }
+                }
+                Method displayMethod = findMethod(base, "display");
+                if (displayMethod != null) {
+                    builder = builder.method(ElementMatchers.is(displayMethod))
+                            .intercept(FixedValue.value(List.of()));
+                }
+            }
             Class<?> generated = builder.make()
                     .load(SpecialShapelessFactory.class.getClassLoader(),
                             ClassLoadingStrategy.UsingLookup.of(MethodHandles.lookup()))
                     .getLoaded();
             generatedConstructor = findConstructor(generated, arguments);
             return generatedConstructor;
+        }
+    }
+
+    private static Object resolveNotPlaceable() {
+        try {
+            Class<?> placementInfoClass = Class.forName("net.minecraft.world.item.crafting.PlacementInfo");
+            return placementInfoClass.getField("NOT_PLACEABLE").get(null);
+        } catch (ReflectiveOperationException absent) {
+            return null;
         }
     }
 

@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import net.kaleidoscope.lib.compat.EntityClassResolver;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
@@ -63,6 +64,8 @@ final class NativeFeatureWeave implements AutoCloseable {
             ceClass.getDeclaredMethod("placeFeatures", CraftEngineFeatures.class, Object.class, Object.class, Object.class);
             ceClass.getDeclaredMethod("finishDecoration", Object.class, Object.class, Object.class, Runnable.class);
             boolean hasVanillaSplit = hasAddVanillaDecorations(ChunkGenerator.class);
+            boolean hasFeaturePlacer = EntityClassResolver.resolveOptional(
+                    "net.minecraft.world.level.levelgen.placement.FeaturePlacer") != null;
             this.bridge = NativeHookInstaller.injectClass(serverLoader, FeatureDecorationBridge.class);
             synchronized (this.bridge) {
                 Field registry = this.bridge.getField("providers");
@@ -73,7 +76,7 @@ final class NativeFeatureWeave implements AutoCloseable {
                     Field methodField = this.bridge.getField("featuresMethod");
                     methodField.set(null, featuresMethod);
                     try {
-                        this.bridge.getField("restore").set(null, install(hasVanillaSplit));
+                        this.bridge.getField("restore").set(null, install(hasVanillaSplit, hasFeaturePlacer));
                     } catch (RuntimeException | Error failure) {
                         methodField.set(null, null);
                         throw failure;
@@ -95,7 +98,7 @@ final class NativeFeatureWeave implements AutoCloseable {
         return false;
     }
 
-    private static Runnable install(boolean hasVanillaSplit) {
+    private static Runnable install(boolean hasVanillaSplit, boolean hasFeaturePlacer) {
         Instrumentation instrumentation = NativeHookInstaller.instrumentation();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Set<String> changed = ConcurrentHashMap.newKeySet();
@@ -116,7 +119,7 @@ final class NativeFeatureWeave implements AutoCloseable {
                 })
                 .type(namedOneOf(TARGET, CE_TARGET))
                 .transform((builder, type, l, module, domain) ->
-                        TARGET.equals(type.getName()) ? nativeVisitor(builder, hasVanillaSplit) : ceVisitor(builder))
+                        TARGET.equals(type.getName()) ? nativeVisitor(builder, hasVanillaSplit, hasFeaturePlacer) : ceVisitor(builder))
                 .installOn(instrumentation);
         if (failure.get() != null || !changed.containsAll(Set.of(TARGET, CE_TARGET))) {
             transformer.reset(instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
@@ -129,12 +132,12 @@ final class NativeFeatureWeave implements AutoCloseable {
         };
     }
 
-    static DynamicType.Builder<?> nativeVisitor(DynamicType.Builder<?> builder, boolean hasVanillaSplit) {
+    static DynamicType.Builder<?> nativeVisitor(DynamicType.Builder<?> builder, boolean hasVanillaSplit, boolean hasFeaturePlacer) {
         String loopMethod = hasVanillaSplit ? "addVanillaDecorations" : "applyBiomeDecoration";
         return builder
                 .visit(Advice.to(ApplyDecorationAdvice.class).on(named("applyBiomeDecoration").and(hasDescriptor(WRAPPER))))
                 .visit(new AsmVisitorWrapper.ForDeclaredMethods()
-                        .method(named(loopMethod).and(hasDescriptor(WRAPPER)), new StageVisitor(hasVanillaSplit))
+                        .method(named(loopMethod).and(hasDescriptor(WRAPPER)), new StageVisitor(hasFeaturePlacer))
                         .writerFlags(ClassWriter.COMPUTE_MAXS | ClassWriter.COMPUTE_FRAMES));
     }
 

@@ -52,6 +52,7 @@ public final class KaleidoscopeLibContracts {
     private static void verifyDatapackVersioner() throws IOException {
         assertEquals(12101, DatapackVersioner.parseMcVersion("1.21.1"), "parse 1.21.1");
         assertEquals(12111, DatapackVersioner.parseMcVersion("1.21.11-R0.1-SNAPSHOT"), "parse 1.21.11");
+        assertEquals(12111, DatapackVersioner.parseMcVersion("1.21.11_unobfuscated"), "parse 1.21.11_unobfuscated");
         assertEquals(260100, DatapackVersioner.parseMcVersion("26.1"), "parse 26.1");
         assertEquals(260300, DatapackVersioner.parseMcVersion("26.3"), "parse 26.3");
 

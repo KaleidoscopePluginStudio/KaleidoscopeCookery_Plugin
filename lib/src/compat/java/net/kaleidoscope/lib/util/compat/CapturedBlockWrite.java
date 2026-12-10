@@ -1,19 +1,24 @@
 package net.kaleidoscope.lib.util.compat;
 
-import io.papermc.paper.threadedregions.RegionizedWorldData;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import org.bukkit.craftbukkit.block.CraftBlockState;
 
 /**
- * Preserves native captured block records during tree generation rollback across Paper and Folia.
+ * Preserves native captured block records during tree generation rollback across Paper and Folia
+ * without statically linking Folia-only RegionizedWorldData.
  */
 public final class CapturedBlockWrite {
-    private static volatile Field legacyCaptureTreeField;
-    private static volatile Field legacyCapturedStatesField;
+    private static volatile Method foliaWorldDataMethod;
+    private static volatile Field foliaCaptureTreeField;
+    private static volatile Field foliaCapturedStatesField;
+    private static volatile Field paperCaptureTreeField;
+    private static volatile Field paperCapturedStatesField;
 
     private final Map<Object, Object> states;
     private final Object pos;
@@ -39,23 +44,37 @@ public final class CapturedBlockWrite {
             return null;
         }
         try {
-            RegionizedWorldData data = nativeLevel.getCurrentWorldData();
-            return data.captureTreeGeneration ? (Map) data.capturedBlockStates : null;
-        } catch (LinkageError nonFolia) {
-            try {
-                if (legacyCaptureTreeField == null) {
-                    Field capture = Level.class.getField("captureTreeGeneration");
-                    Field statesField = Level.class.getField("capturedBlockStates");
-                    legacyCaptureTreeField = capture;
-                    legacyCapturedStatesField = statesField;
+            if (VersionHelper.hasFoliaPatch) {
+                Method getter = foliaWorldDataMethod;
+                if (getter == null) {
+                    getter = Level.class.getMethod("getCurrentWorldData");
+                    foliaWorldDataMethod = getter;
                 }
-                if (legacyCaptureTreeField.getBoolean(nativeLevel)) {
-                    return (Map) legacyCapturedStatesField.get(nativeLevel);
+                Object data = getter.invoke(nativeLevel);
+                if (data == null) {
+                    return null;
                 }
-                return null;
-            } catch (ReflectiveOperationException ignored) {
-                return null;
+                Field capture = foliaCaptureTreeField;
+                Field statesField = foliaCapturedStatesField;
+                if (capture == null || statesField == null) {
+                    capture = data.getClass().getField("captureTreeGeneration");
+                    statesField = data.getClass().getField("capturedBlockStates");
+                    foliaCaptureTreeField = capture;
+                    foliaCapturedStatesField = statesField;
+                }
+                return capture.getBoolean(data) ? (Map) statesField.get(data) : null;
             }
+            Field capture = paperCaptureTreeField;
+            Field statesField = paperCapturedStatesField;
+            if (capture == null || statesField == null) {
+                capture = Level.class.getField("captureTreeGeneration");
+                statesField = Level.class.getField("capturedBlockStates");
+                paperCaptureTreeField = capture;
+                paperCapturedStatesField = statesField;
+            }
+            return capture.getBoolean(nativeLevel) ? (Map) statesField.get(nativeLevel) : null;
+        } catch (ReflectiveOperationException ignored) {
+            return null;
         }
     }
 

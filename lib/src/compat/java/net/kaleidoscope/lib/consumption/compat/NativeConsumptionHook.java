@@ -16,7 +16,6 @@ import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescr
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.bytecode.assign.Assigner;
 import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
-import org.bukkit.craftbukkit.inventory.CraftItemStack;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.ItemStack;
 
@@ -25,7 +24,8 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 
 /**
  * Multi-version (1.21.1-26.3) native ByteBuddy hook on ItemStack.finishUsingItem(Level, LivingEntity),
- * dispatching through {@link NativeHookRegistry} with zero plugin-manager scanning or reflection.
+ * dispatching raw NMS stacks through {@link NativeHookRegistry} without referencing CraftItemStack
+ * (avoiding 26.3 ItemInstance descriptor mismatch on 1.21.1-26.2).
  */
 public final class NativeConsumptionHook implements AutoCloseable {
     public static final String KEY_ENTER = "kaleidoscope:consume_enter";
@@ -34,12 +34,12 @@ public final class NativeConsumptionHook implements AutoCloseable {
     private final ClassLoader serverLoader;
     private final Instrumentation instrumentation;
     private final ResettableClassFileTransformer transformer;
-    private final BiFunction<LivingEntity, ItemStack, Object> enterCallback;
+    private final BiFunction<LivingEntity, Object, Object[]> enterCallback;
     private final BiConsumer<LivingEntity, ItemStack> exitCallback;
     private boolean closed;
 
     private NativeConsumptionHook(
-            BiFunction<LivingEntity, ItemStack, Object> enterCallback,
+            BiFunction<LivingEntity, Object, Object[]> enterCallback,
             BiConsumer<LivingEntity, ItemStack> exitCallback) {
         try {
             net.minecraft.world.item.ItemStack.class.getMethod(
@@ -85,7 +85,7 @@ public final class NativeConsumptionHook implements AutoCloseable {
     }
 
     public static AutoCloseable install(
-            BiFunction<LivingEntity, ItemStack, Object> enterCallback,
+            BiFunction<LivingEntity, Object, Object[]> enterCallback,
             BiConsumer<LivingEntity, ItemStack> exitCallback) {
         return new NativeConsumptionHook(enterCallback, exitCallback);
     }
@@ -106,24 +106,23 @@ public final class NativeConsumptionHook implements AutoCloseable {
     public static final class FinishAdvice {
         @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static boolean enter(@Advice.This net.minecraft.world.item.ItemStack nativeStack,
+        public static boolean enter(@Advice.This Object nativeStack,
                                     @Advice.Argument(1) Entity nativeActor,
                                     @Advice.Local("actor") LivingEntity actor,
                                     @Advice.Local("food") ItemStack food,
-                                    @Advice.Local("replacement") ItemStack replacement) {
+                                    @Advice.Local("replacement") Object replacement) {
             org.bukkit.entity.Entity bukkit = nativeActor.getBukkitEntity();
             if (bukkit instanceof LivingEntity living) {
                 actor = living;
-                food = CraftItemStack.asBukkitCopy(nativeStack);
                 Object callback = NativeHookRegistry.get(KEY_ENTER);
                 if (callback instanceof BiFunction enterFn) {
-                    Object outcome = enterFn.apply(actor, food);
-                    if (Boolean.FALSE.equals(outcome)) {
-                        return true;
-                    }
-                    if (outcome instanceof ItemStack stack) {
-                        replacement = stack;
-                        return true;
+                    Object outcome = enterFn.apply(actor, nativeStack);
+                    if (outcome instanceof Object[] tuple && tuple.length >= 3) {
+                        food = (ItemStack) tuple[2];
+                        if (Boolean.TRUE.equals(tuple[0])) {
+                            replacement = tuple[1];
+                            return true;
+                        }
                     }
                 }
             }
@@ -132,14 +131,14 @@ public final class NativeConsumptionHook implements AutoCloseable {
 
         @Advice.OnMethodExit
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static void exit(@Advice.This net.minecraft.world.item.ItemStack nativeStack,
+        public static void exit(@Advice.This Object nativeStack,
                                 @Advice.Enter boolean cancelled,
                                 @Advice.Return(readOnly = false, typing = Assigner.Typing.DYNAMIC) Object result,
                                 @Advice.Local("actor") LivingEntity actor,
                                 @Advice.Local("food") ItemStack food,
-                                @Advice.Local("replacement") ItemStack replacement) {
+                                @Advice.Local("replacement") Object replacement) {
             if (cancelled) {
-                result = replacement == null ? nativeStack : CraftItemStack.asNMSCopy(replacement);
+                result = replacement == null ? nativeStack : replacement;
                 return;
             }
             if (actor == null || food == null) {

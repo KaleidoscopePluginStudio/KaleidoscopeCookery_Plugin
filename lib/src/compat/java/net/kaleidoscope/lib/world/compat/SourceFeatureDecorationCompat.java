@@ -12,7 +12,6 @@ import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
-import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.momirealms.craftengine.bukkit.world.BukkitWorldManager;
 import net.momirealms.craftengine.bukkit.world.gen.ConditionalFeature;
@@ -24,6 +23,7 @@ import net.momirealms.craftengine.proxy.minecraft.core.HolderProxy;
  * Multi-version (1.21.1-26.3) native implementation backing {@link SourceFeatureDecoration}.
  */
 public final class SourceFeatureDecorationCompat implements AutoCloseable, Runnable {
+    private static volatile Method featurePlacerMethod;
     private static volatile Method legacyPlaceWithBiomeCheck;
 
     private record ResolvedProfile(SourceFeatureDecoration.Profile source, int step) { }
@@ -142,11 +142,17 @@ public final class SourceFeatureDecorationCompat implements AutoCloseable, Runna
     private static void placeWithBiomeCheck(
             PlacedFeature placedFeature, WorldGenLevel level, Object placerOrGenerator,
             WorldgenRandom random, BlockPos origin) {
-        if (placerOrGenerator instanceof FeaturePlacer placer) {
-            placer.placeWithBiomeCheck(placedFeature, random, origin);
-            return;
-        }
         try {
+            if (!(placerOrGenerator instanceof ChunkGenerator)) {
+                Method method = featurePlacerMethod;
+                if (method == null) {
+                    method = placerOrGenerator.getClass().getMethod(
+                            "placeWithBiomeCheck", PlacedFeature.class, RandomSource.class, BlockPos.class);
+                    featurePlacerMethod = method;
+                }
+                method.invoke(placerOrGenerator, placedFeature, random, origin);
+                return;
+            }
             Method method = legacyPlaceWithBiomeCheck;
             if (method == null) {
                 method = PlacedFeature.class.getMethod("placeWithBiomeCheck",
@@ -155,7 +161,7 @@ public final class SourceFeatureDecorationCompat implements AutoCloseable, Runna
             }
             method.invoke(placedFeature, level, placerOrGenerator, random, origin);
         } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot place feature via legacy PlacedFeature.placeWithBiomeCheck", error);
+            throw new IllegalStateException("Cannot place feature via placeWithBiomeCheck", error);
         }
     }
 
