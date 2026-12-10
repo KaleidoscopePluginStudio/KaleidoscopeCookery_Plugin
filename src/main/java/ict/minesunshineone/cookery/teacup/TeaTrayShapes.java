@@ -37,13 +37,9 @@ public final class TeaTrayShapes implements BlockShape, Listener, AutoCloseable 
             }
         }
     }
-    public Object getShape(Object block, Object[] args) { return shape; }
-    public Object getCollisionShape(Object block, Object[] args) { return shape; }
-    public Object getSupportShape(Object block, Object[] args) { return shape; }
-    // CE 26.10 uses typed shape arguments; retain its descriptors alongside the older published API.
-    public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
-    public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
-    public Object getSupportShape(Object block, Object state, Object world, Object pos) { return shape; }
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return shape; }
     @Override public void close() {
         bindings.forEach((block, binding) -> {
             if (block.shapeDelegate().value() != binding.installed) return;

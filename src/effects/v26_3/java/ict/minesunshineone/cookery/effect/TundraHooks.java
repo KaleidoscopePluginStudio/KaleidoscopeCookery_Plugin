@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.effect;
 
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.PowderSnowBlock;
 import net.momirealms.craftengine.libraries.bytebuddy.agent.ByteBuddyAgent;
 import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.*;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
@@ -17,9 +19,8 @@ public final class TundraHooks implements AutoCloseable {
     private final ResettableClassFileTransformer transformer;
     public TundraHooks() {
         try {
-            Class<?> entity = Class.forName("net.minecraft.world.entity.Entity");
-            entity.getDeclaredMethod("getBlockSpeedFactor");
-            Class.forName("net.minecraft.world.level.block.PowderSnowBlock").getDeclaredMethod("canEntityWalkOnPowderSnow", entity);
+            Entity.class.getDeclaredMethod("getBlockSpeedFactor");
+            PowderSnowBlock.class.getDeclaredMethod("canEntityWalkOnPowderSnow", Entity.class);
         } catch (ReflectiveOperationException error) { throw new IllegalStateException("Tundra native signatures changed", error); }
         Instrumentation agent;
         try { agent = ByteBuddyAgent.getInstrumentation(); } catch (IllegalStateException unavailable) { agent = ByteBuddyAgent.install(); }

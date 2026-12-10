@@ -47,12 +47,9 @@ public final class BambooTrayBehavior extends BukkitBlockBehavior implements Ent
     public BambooTrayBehavior(BlockDefinition block){super(block);BambooTrayRecipes.verify();}
     @Override public void initControllerId(int id){}
     @Override public BlockEntityController createBlockEntityController(BlockEntity entity){return new BambooTrayController(entity);}
-    public Object getShape(Object block,Object[] args){return shape;}
-    public Object getCollisionShape(Object block,Object[] args){return shape;}
-    public Object getSupportShape(Object block,Object[] args){return shape;}
-    public Object getShape(Object block,Object state,Object world,Object pos,Object ctx){return shape;}
-    public Object getCollisionShape(Object block,Object state,Object world,Object pos,Object ctx){return shape;}
-    public Object getSupportShape(Object block,Object state,Object world,Object pos){return shape;}
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object ctx) { return shape; }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object ctx) { return shape; }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return shape; }
     private static boolean tray(ImmutableBlockState state){return state!=null&&state.owner().value().id().equals(TYPE);}
     private static Location location(Object level,BlockPos p){return new Location(LevelProxy.INSTANCE.getWorld(level),p.x(),p.y(),p.z());}
     static BambooTrayController controller(Location at){

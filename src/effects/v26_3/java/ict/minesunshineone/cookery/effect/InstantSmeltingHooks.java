@@ -1,20 +1,38 @@
 package ict.minesunshineone.cookery.effect;
 
+import java.lang.instrument.Instrumentation;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemInstance;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
 import net.momirealms.craftengine.libraries.bytebuddy.agent.ByteBuddyAgent;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.*;
+import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
+import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.MemberSubstitution;
-import net.momirealms.craftengine.libraries.bytebuddy.description.modifier.*;
+import net.momirealms.craftengine.libraries.bytebuddy.description.modifier.FieldManifestation;
+import net.momirealms.craftengine.libraries.bytebuddy.description.modifier.Ownership;
+import net.momirealms.craftengine.libraries.bytebuddy.description.modifier.Visibility;
+import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
+import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.MethodCall;
 import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
-import java.lang.instrument.Instrumentation;
-import java.lang.invoke.MethodHandles;
-import java.lang.reflect.*;
-import java.util.List;
-import java.util.concurrent.atomic.*;
-import java.util.function.Function;
+
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.*;
 
 /** Only real dropResources calls are redirected; public loot previews remain untouched. */
@@ -22,45 +40,90 @@ public final class InstantSmeltingHooks implements AutoCloseable {
     private final Instrumentation instrumentation;
     private final ResettableClassFileTransformer transformer;
     private final Field callback;
-    private final Function<Object[],List<?>> handler;
-    public InstantSmeltingHooks(Function<Object[],List<?>> handler){
-        this.handler=handler;
-        try{
-            Class<?> block=Class.forName("net.minecraft.world.level.block.Block"),state=Class.forName("net.minecraft.world.level.block.state.BlockState"),level=Class.forName("net.minecraft.world.level.Level"),
-                serverLevel=Class.forName("net.minecraft.server.level.ServerLevel"),pos=Class.forName("net.minecraft.core.BlockPos"),blockEntity=Class.forName("net.minecraft.world.level.block.entity.BlockEntity"),
-                entity=Class.forName("net.minecraft.world.entity.Entity"),item=Class.forName("net.minecraft.world.item.ItemStack"),instance=Class.forName("net.minecraft.world.item.ItemInstance");
-            block.getDeclaredMethod("dropResources",state,level,pos,blockEntity,entity,item,boolean.class);
-            Method original=block.getDeclaredMethod("getDrops",state,serverLevel,pos,blockEntity,entity,instance);
-            String name="net.minecraft.world.level.block.IctKitchenSmeltingDrops";Class<?> bridge;
-            try{bridge=Class.forName(name,false,block.getClassLoader());}
-            catch(ClassNotFoundException absent){bridge=new ByteBuddy().subclass(Object.class).name(name)
-                .defineField("callback",Function.class,Visibility.PUBLIC,Ownership.STATIC,FieldManifestation.VOLATILE)
-                .defineMethod("drops",List.class,Visibility.PUBLIC,Ownership.STATIC).withParameters(original.getParameterTypes())
-                .intercept(MethodCall.invoke(original).withAllArguments())
-                .visit(Advice.to(DropsAdvice.class).on(named("drops")))
-                .make().load(block.getClassLoader(),ClassLoadingStrategy.UsingLookup.of(MethodHandles.privateLookupIn(block,MethodHandles.lookup()))).getLoaded();}
-            callback=bridge.getField("callback");callback.set(null,null);Method replacement=bridge.getMethod("drops",original.getParameterTypes());
-            Instrumentation agent;try{agent=ByteBuddyAgent.getInstrumentation();}catch(IllegalStateException missing){agent=ByteBuddyAgent.install();}instrumentation=agent;
-            var failure=new AtomicReference<Throwable>();var changed=new AtomicBoolean();
-            transformer=new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION).with(new AgentBuilder.Listener.Adapter(){
-                @Override public void onError(String type,ClassLoader loader,JavaModule module,boolean loaded,Throwable error){if(type.equals(block.getName()))failure.compareAndSet(null,error);}
-                @Override public void onTransformation(net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription type,ClassLoader loader,JavaModule module,boolean loaded,net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType dynamic){if(type.getName().equals(block.getName()))changed.set(true);}
-            }).type(named(block.getName())).transform((builder,type,loader,module,domain)->builder.visit(MemberSubstitution.strict()
-                .method(named("getDrops").and(isDeclaredBy(block)).and(takesArguments(original.getParameterTypes())))
-                .replaceWith(replacement).on(named("dropResources").and(takesArguments(7)))))
-                .installOn(instrumentation);
-            if(failure.get()!=null||!changed.get()){transformer.reset(instrumentation,AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);throw new IllegalStateException("Native non-player smelting hook incomplete",failure.get());}
-        }catch(ReflectiveOperationException error){throw new IllegalStateException("Cannot bind native non-player smelting drops",error);}
+    private final Function<Object[], List<?>> handler;
+
+    public InstantSmeltingHooks(Function<Object[], List<?>> handler) {
+        this.handler = handler;
+        try {
+            Block.class.getDeclaredMethod("dropResources", BlockState.class, Level.class, BlockPos.class, BlockEntity.class, Entity.class, ItemStack.class, boolean.class);
+            Method original = Block.class.getDeclaredMethod("getDrops", BlockState.class, ServerLevel.class, BlockPos.class, BlockEntity.class, Entity.class, ItemInstance.class);
+            String name = "net.minecraft.world.level.block.IctKitchenSmeltingDrops";
+            Class<?> bridge;
+            try {
+                bridge = Class.forName(name, false, Block.class.getClassLoader());
+            } catch (ClassNotFoundException absent) {
+                bridge = new ByteBuddy().subclass(Object.class).name(name)
+                        .defineField("callback", Function.class, Visibility.PUBLIC, Ownership.STATIC, FieldManifestation.VOLATILE)
+                        .defineMethod("drops", List.class, Visibility.PUBLIC, Ownership.STATIC).withParameters(original.getParameterTypes())
+                        .intercept(MethodCall.invoke(original).withAllArguments())
+                        .visit(Advice.to(DropsAdvice.class).on(named("drops")))
+                        .make().load(Block.class.getClassLoader(), ClassLoadingStrategy.UsingLookup.of(MethodHandles.privateLookupIn(Block.class, MethodHandles.lookup()))).getLoaded();
+            }
+            this.callback = bridge.getField("callback");
+            this.callback.set(null, null);
+            Method replacement = bridge.getMethod("drops", original.getParameterTypes());
+            Instrumentation agent;
+            try {
+                agent = ByteBuddyAgent.getInstrumentation();
+            } catch (IllegalStateException missing) {
+                agent = ByteBuddyAgent.install();
+            }
+            this.instrumentation = agent;
+            AtomicReference<Throwable> failure = new AtomicReference<>();
+            AtomicBoolean changed = new AtomicBoolean();
+            String blockName = Block.class.getName();
+            this.transformer = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
+                    .with(new AgentBuilder.Listener.Adapter() {
+                        @Override
+                        public void onError(String type, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
+                            if (type.equals(blockName)) {
+                                failure.compareAndSet(null, error);
+                            }
+                        }
+
+                        @Override
+                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
+                            if (type.getName().equals(blockName)) {
+                                changed.set(true);
+                            }
+                        }
+                    }).type(named(blockName)).transform((builder, type, loader, module, domain) -> builder.visit(MemberSubstitution.strict()
+                            .method(named("getDrops").and(isDeclaredBy(Block.class)).and(takesArguments(original.getParameterTypes())))
+                            .replaceWith(replacement).on(named("dropResources").and(takesArguments(7)))))
+                    .installOn(this.instrumentation);
+            if (failure.get() != null || !changed.get()) {
+                this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+                throw new IllegalStateException("Native non-player smelting hook incomplete", failure.get());
+            }
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot bind native non-player smelting drops", error);
+        }
     }
-    public void active(boolean active){try{callback.set(null,active?handler:null);}catch(IllegalAccessException error){throw new IllegalStateException("Cannot update smelting fast path",error);}}
-    @Override public void close(){active(false);if(!transformer.reset(instrumentation,AgentBuilder.RedefinitionStrategy.RETRANSFORMATION))throw new IllegalStateException("Native smelting reset rejected");}
+
+    public void active(boolean active) {
+        try {
+            this.callback.set(null, active ? this.handler : null);
+        } catch (IllegalAccessException error) {
+            throw new IllegalStateException("Cannot update smelting fast path", error);
+        }
+    }
+
+    @Override
+    public void close() {
+        this.active(false);
+        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
+            throw new IllegalStateException("Native smelting reset rejected");
+        }
+    }
+
     public static final class DropsAdvice {
         @Advice.OnMethodExit
-        @SuppressWarnings({"rawtypes","unchecked"})
-        public static void exit(@Advice.Argument(0) Object state,@Advice.Argument(1) Object level,@Advice.Argument(2) Object pos,@Advice.Argument(4) Object actor,
-                                @Advice.FieldValue("callback") Function callback,@Advice.Return(readOnly=false) List drops){
-            if(callback!=null&&actor!=null&&!drops.isEmpty()&&!actor.getClass().getName().equals("net.minecraft.server.level.ServerPlayer"))
-                drops=(List)callback.apply(new Object[]{state,level,pos,actor,drops});
+        @SuppressWarnings({"rawtypes", "unchecked"})
+        public static void exit(@Advice.Argument(0) Object state, @Advice.Argument(1) Object level, @Advice.Argument(2) Object pos, @Advice.Argument(4) Object actor,
+                                @Advice.FieldValue("callback") Function callback, @Advice.Return(readOnly = false) List drops) {
+            if (callback != null && actor != null && !drops.isEmpty() && !(actor instanceof ServerPlayer)) {
+                drops = (List) callback.apply(new Object[]{state, level, pos, actor, drops});
+            }
         }
     }
 }

@@ -55,32 +55,70 @@ public final class OakTableItemBehavior extends BlockItemBehavior {
     @Override protected boolean canPlace(BlockPlaceContext context, ImmutableBlockState state) {
         return fits(context, state) && super.canPlace(context, state);
     }
-    private boolean fits(BlockPlaceContext context, ImmutableBlockState state) { return fits(context, state, true) && fits(context, state, false); }
-    private boolean fits(BlockPlaceContext context, ImmutableBlockState state, boolean permissions) {
-        var p = context.getClickedPos(); var anchor = new Location((World) context.getLevel().platformWorld(), p.x(), p.y(), p.z());
-        var player = context.getPlayer();
-        if (player != null && !Bukkit.isOwnedByCurrentRegion((org.bukkit.entity.Player) player.platformPlayer())) return false;
-        var active = ACTIVE.get();
-        if (player != null && active != null) {
-            var actor = (org.bukkit.entity.Player) player.platformPlayer();
-            if (actor.getWorld() != anchor.getWorld() || actor.getLocation().distanceSquared(active.playerLocation()) != 0
-                    || player.getItemInHand(context.getHand()).minecraftItem() != context.getItem().minecraftItem()
-                    || !ItemStackUtils.getBukkitStack(context.getItem().minecraftItem()).equals(active.held())) return false;
+    private boolean isValidActor(BlockPlaceContext context, Location anchor) {
+        net.momirealms.craftengine.core.entity.player.Player player = context.getPlayer();
+        if (player == null) {
+            return true;
+        }
+        org.bukkit.entity.Player actor = (org.bukkit.entity.Player) player.platformPlayer();
+        if (!Bukkit.isOwnedByCurrentRegion(actor) || actor.getWorld() != anchor.getWorld()) {
+            return false;
+        }
+        Placement active = ACTIVE.get();
+        if (active == null) {
+            return true;
+        }
+        return actor.getLocation().distanceSquared(active.playerLocation()) == 0
+                && player.getItemInHand(context.getHand()).minecraftItem() == context.getItem().minecraftItem()
+                && ItemStackUtils.getBukkitStack(context.getItem().minecraftItem()).equals(active.held());
+    }
+
+    private boolean fits(BlockPlaceContext context, ImmutableBlockState state) {
+        BlockPos p = context.getClickedPos();
+        Location anchor = new Location((World) context.getLevel().platformWorld(), p.x(), p.y(), p.z());
+        if (!this.isValidActor(context, anchor)) {
+            return false;
+        }
+        net.momirealms.craftengine.core.entity.player.Player player = context.getPlayer();
+        if (player != null) {
+            org.bukkit.entity.Player actor = (org.bukkit.entity.Player) player.platformPlayer();
+            for (String part : OakTableRules.PARTS) {
+                if (!this.isValidActor(context, anchor)) {
+                    return false;
+                }
+                Location target = OakTableStructure.part(anchor, state, part);
+                if (!OakTableStructure.known(target)
+                        || !BukkitCraftEngine.instance().antiGriefProvider().test(actor, Flag.PLACE, target)) {
+                    return false;
+                }
+            }
+            if (!this.isValidActor(context, anchor)) {
+                return false;
+            }
         }
         try {
-            Object level = context.getLevel().minecraftWorld(), bounds = border.invoke(level);
+            Object level = context.getLevel().minecraftWorld();
+            Object bounds = this.border.invoke(level);
             for (String part : OakTableRules.PARTS) {
-                if (player != null && (!Bukkit.isOwnedByCurrentRegion((org.bukkit.entity.Player) player.platformPlayer())
-                        || ((org.bukkit.entity.Player) player.platformPlayer()).getWorld() != anchor.getWorld())) return false;
-                var target = OakTableStructure.part(anchor, state, part); if (!OakTableStructure.known(target)) return false;
-                var pos = new BlockPos(target.getBlockX(), target.getBlockY(), target.getBlockZ()); Object rawPos = LocationUtils.toBlockPos(pos);
-                if (!(boolean) within.invoke(bounds, rawPos) || !context.getLevel().getBlock(pos).canBeReplaced(context)
-                        || !CollisionGetterProxy.INSTANCE.isUnobstructed(level, state.with(state.<String>getProperty("part"), part).customBlockState().minecraftState(), rawPos, CollisionContextProxy.INSTANCE.empty())) return false;
-                if (player != null && (!(boolean) mayUse.invoke(player.minecraftPlayer(), rawPos, up, context.getItem().minecraftItem())
-                        || permissions && !BukkitCraftEngine.instance().antiGriefProvider().test((org.bukkit.entity.Player) player.platformPlayer(), Flag.PLACE, target))) return false;
+                Location target = OakTableStructure.part(anchor, state, part);
+                if (!OakTableStructure.known(target)) {
+                    return false;
+                }
+                BlockPos pos = new BlockPos(target.getBlockX(), target.getBlockY(), target.getBlockZ());
+                Object rawPos = LocationUtils.toBlockPos(pos);
+                if (!(boolean) this.within.invoke(bounds, rawPos)
+                        || !context.getLevel().getBlock(pos).canBeReplaced(context)
+                        || !CollisionGetterProxy.INSTANCE.isUnobstructed(level, state.with(state.<String>getProperty("part"), part).customBlockState().minecraftState(), rawPos, CollisionContextProxy.INSTANCE.empty())) {
+                    return false;
+                }
+                if (player != null && !(boolean) this.mayUse.invoke(player.minecraftPlayer(), rawPos, this.up, context.getItem().minecraftItem())) {
+                    return false;
+                }
             }
             return true;
-        } catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot check table placement", error); }
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot check table placement", error);
+        }
     }
     @Override protected boolean placeBlock(Location anchor, ImmutableBlockState state, List<BlockState> revert) {
         var active = ACTIVE.get(); if (active == null) throw new IllegalStateException("Table placement context is missing");

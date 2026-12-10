@@ -114,10 +114,7 @@ public final class LongBenchBehavior extends BukkitBlockBehavior implements Enti
         var state = BlockStateUtils.getOptionalCustomBlockState(raw).orElse(null);
         return state == null || axisX(state) ? eastWest : northSouth;
     }
-    public Object getShape(Object block,Object[] args) { return sourceShape(args[0]); }
-    public Object getCollisionShape(Object block,Object[] args) { return sourceShape(args[0]); }
-    public Object getSupportShape(Object block,Object[] args) { return sourceShape(args[0]); }
-    public Object getShape(Object block,Object state,Object world,Object pos,Object context) { return sourceShape(state); }
-    public Object getCollisionShape(Object block,Object state,Object world,Object pos,Object context) { return sourceShape(state); }
-    public Object getSupportShape(Object block,Object state,Object world,Object pos) { return sourceShape(state); }
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return sourceShape(state); }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return sourceShape(state); }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return sourceShape(state); }
 }

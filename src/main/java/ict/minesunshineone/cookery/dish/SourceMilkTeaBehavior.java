@@ -35,10 +35,7 @@ public final class SourceMilkTeaBehavior extends BukkitBlockBehavior implements 
         at.getWorld().playSound(at,Sound.BLOCK_DECORATED_POT_BREAK,SoundCategory.BLOCKS,1,1);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }
-    @Override public Object getShape(Object block,Object[] args){return shape;}
-    @Override public Object getCollisionShape(Object block,Object[] args){return shape;}
-    @Override public Object getSupportShape(Object block,Object[] args){return shape;}
-    public Object getShape(Object block,Object state,Object world,Object pos,Object context){return shape;}
-    public Object getCollisionShape(Object block,Object state,Object world,Object pos,Object context){return shape;}
-    public Object getSupportShape(Object block,Object state,Object world,Object pos){return shape;}
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return shape; }
 }

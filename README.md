@@ -7,7 +7,7 @@
 
 炒锅 · 高汤锅 · 蒸笼 · 搪瓷盆 · 砧板 · 石磨 · 沙威玛烤架 · 厨具架 · 垃圾桶 —— 一整套能玩的厨房与配套配方系统
 
-**简体中文** · [English](README_EN.md)
+**简体中文**
 
 ![CraftEngine](https://img.shields.io/badge/CraftEngine-required-4C8BF5?style=flat-square)
 ![Paper](https://img.shields.io/badge/Paper-1.21+-EF6C00?style=flat-square)

@@ -6,7 +6,7 @@ blocks:
       hardness: 0.5
       resistance: 0.5
       map_color: wood
-      push_reaction: destroy
+      push_reaction: popped
       can_occlude: false
       is_suffocating: false
       is_view_blocking: false

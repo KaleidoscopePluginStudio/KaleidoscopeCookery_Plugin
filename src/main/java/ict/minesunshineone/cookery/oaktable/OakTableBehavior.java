@@ -19,12 +19,9 @@ public final class OakTableBehavior extends BukkitBlockBehavior implements Entit
     private final Object selection = ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(0, 0, 0, 1, 1, 1));
     private final Object collision = ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(0, .75, 0, 1, 1, 1));
 
-    public Object getShape(Object block, Object[] args) { return selection; }
-    public Object getCollisionShape(Object block, Object[] args) { return collision; }
-    public Object getSupportShape(Object block, Object[] args) { return collision; }
-    public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return selection; }
-    public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return collision; }
-    public Object getSupportShape(Object block, Object state, Object world, Object pos) { return collision; }
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return selection; }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return collision; }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return collision; }
     private final KaleidoscopeCookeryPlugin plugin;
     public OakTableBehavior(BlockDefinition block, KaleidoscopeCookeryPlugin plugin) { super(block); this.plugin = plugin; }
     @Override public void initControllerId(int id) { }

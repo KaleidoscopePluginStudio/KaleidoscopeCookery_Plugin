@@ -17,23 +17,13 @@ abstract class TundraPayloadCodecMixin {
             target = "Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;codec(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$FallbackProvider;Ljava/util/List;)Lnet/minecraft/network/codec/StreamCodec;"))
     private static List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> kaleido$gameplayCodec(
             List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> vanilla) {
-        var types = new ArrayList<>(vanilla);
+        List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> types = new ArrayList<>(vanilla);
         types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.TYPE, TundraTrackedPayload.CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.TROPICAL_TYPE, TundraTrackedPayload.TROPICAL_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.LAVA_SWIM_TYPE, TundraTrackedPayload.LAVA_SWIM_CODEC));
         types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.GRASS_TYPE, TundraTrackedPayload.GRASS_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.DREAM_TYPE, TundraTrackedPayload.DREAM_CODEC));
         types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.NUMB_TYPE, TundraTrackedPayload.NUMB_CODEC));
         types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.TIPSY_TYPE, TundraTrackedPayload.TIPSY_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.CAPTAIN_TYPE, TundraTrackedPayload.CAPTAIN_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.CAPTAIN_OFFER, TundraTrackedPayload.CAPTAIN_OFFER_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.REVERSE_GRAVITY_TYPE, TundraTrackedPayload.REVERSE_GRAVITY_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.LIQUOR_MOTION_OFFER, TundraTrackedPayload.LIQUOR_MOTION_OFFER_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.MULTI_JUMP_TYPE, TundraTrackedPayload.MULTI_JUMP_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.GLASSWARE_TYPE, TundraTrackedPayload.GLASSWARE_CODEC));
         types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.WET_FLOOR_PAINTING, TundraTrackedPayload.WET_FLOOR_PAINTING_CODEC));
         types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.PAINTING_SHAPES, TundraTrackedPayload.PAINTING_SHAPES_CODEC));
-        types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.CHEF_APPEARANCE, TundraTrackedPayload.CHEF_APPEARANCE_CODEC));
         types.add(new CustomPacketPayload.TypeAndCodec<>(TundraTrackedPayload.OIL_PRESS, TundraTrackedPayload.OIL_PRESS_CODEC));
         return types;
     }

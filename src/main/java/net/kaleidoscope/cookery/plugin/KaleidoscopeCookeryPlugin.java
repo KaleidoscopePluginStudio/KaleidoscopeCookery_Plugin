@@ -55,6 +55,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements java.
     @Override public Object apply(String name) {
         if ("ictVillagerWanted".equals(name)) return effectCallback("villagerWanted");
         if ("ictOakTablePiston".equals(name)) return effectCallback("oakTablePiston");
+        if ("ictSulfurTarget".equals(name)) return ictSulfurTarget();
+        if ("ictSatiatedShield".equals(name)) return ictSatiatedShield();
         return "ictTundra".equals(name) ? ictTundra() : null;
     }
     // bStats 插件 ID：https://bstats.org/plugin/bukkit/KaleidoscopeCookeryPlugin/32444

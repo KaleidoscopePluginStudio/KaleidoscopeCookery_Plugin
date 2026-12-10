@@ -108,10 +108,7 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
         return true;
     }
     private Object shape(Object state){var custom=BlockStateUtils.getNullableCustomBlockState(state);return custom==null?empty:shapes[custom.get(age)];}
-    @Override public Object getShape(Object block,Object[] args){return shape(args[0]);}
-    @Override public Object getCollisionShape(Object block,Object[] args){return empty;}
-    @Override public Object getSupportShape(Object block,Object[] args){return empty;}
-    public Object getShape(Object block,Object state,Object world,Object pos,Object context){return shape(state);}
-    public Object getCollisionShape(Object block,Object state,Object world,Object pos,Object context){return empty;}
-    public Object getSupportShape(Object block,Object state,Object world,Object pos){return empty;}
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return shape(state); }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return empty; }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return empty; }
 }

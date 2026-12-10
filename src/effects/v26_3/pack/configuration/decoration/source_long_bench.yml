@@ -8,7 +8,7 @@ blocks:
       map_color: wood
       instrument: bass
       burnable: true
-      push_reaction: normal
+      push_reaction: push_pull
       can_occlude: false
       is_suffocating: false
       is_view_blocking: false

@@ -9,7 +9,7 @@ blocks:
       hardness: 0.3
       resistance: 0.3
       map_color: red
-      push_reaction: normal
+      push_reaction: push_pull
       can_occlude: false
       is_view_blocking: false
       is_suffocating: false

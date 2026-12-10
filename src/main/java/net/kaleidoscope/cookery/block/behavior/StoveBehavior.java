@@ -24,6 +24,7 @@ import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
+import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.BlockGetterProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.LevelWriterProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.state.BlockBehaviourProxy;
@@ -58,22 +59,21 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
     private Property<Boolean> litProperty;
     private Property<Direction> facingProperty;
     private int controllerId;
-    private final java.lang.reflect.Method rainAt, projectileAllowed, hitPosition, bukkitEntity, onFire;
+    private final java.lang.reflect.Method rainAt, projectileAllowed, hitPosition, onFire;
 
     public StoveBehavior(BlockDefinition blockDefinition, Property<Boolean> litProperty) {
         super(blockDefinition);
         this.litProperty = litProperty;
         try {
             Class<?> level = Class.forName("net.minecraft.world.level.Level"), pos = Class.forName("net.minecraft.core.BlockPos");
-            rainAt = level.getMethod("isRainingAt", pos);
+            this.rainAt = level.getMethod("isRainingAt", pos);
             Class<?> projectile = Class.forName("net.minecraft.world.entity.projectile.Projectile");
             java.lang.reflect.Method allowed;
             try { allowed = projectile.getMethod("mayInteract", Class.forName("net.minecraft.server.level.ServerLevel"), pos); }
             catch (NoSuchMethodException older) { allowed = projectile.getMethod("mayInteract", level, pos); }
-            projectileAllowed = allowed;
-            hitPosition = Class.forName("net.minecraft.world.phys.BlockHitResult").getMethod("getBlockPos");
-            Class<?> entity = Class.forName("net.minecraft.world.entity.Entity");
-            bukkitEntity = entity.getMethod("getBukkitEntity"); onFire = entity.getMethod("isOnFire");
+            this.projectileAllowed = allowed;
+            this.hitPosition = Class.forName("net.minecraft.world.phys.BlockHitResult").getMethod("getBlockPos");
+            this.onFire = Class.forName("net.minecraft.world.entity.Entity").getMethod("isOnFire");
         } catch (ReflectiveOperationException error) { throw new IllegalStateException("Native stove environment API unavailable", error); }
     }
 
@@ -259,8 +259,8 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
         var state = BlockStateUtils.getOptionalCustomBlockState(args[1]).orElse(null);
         if (state == null || state.get(litProperty)) return;
         try {
-            if (!(bukkitEntity.invoke(args[3]) instanceof org.bukkit.entity.Projectile projectile)
-                    || !org.bukkit.Bukkit.isOwnedByCurrentRegion(projectile) || !(boolean) onFire.invoke(args[3])) return;
+            if (!(EntityProxy.INSTANCE.getBukkitEntity(args[3]) instanceof org.bukkit.entity.Projectile projectile)
+                    || !org.bukkit.Bukkit.isOwnedByCurrentRegion(projectile) || !(boolean) this.onFire.invoke(args[3])) return;
             Object pos = hitPosition.invoke(args[2]); var at = LocationUtils.fromBlockPos(pos);
             var world = net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy.INSTANCE.getWorld(args[0]);
             var location = new org.bukkit.Location(world, at.x(), at.y(), at.z());

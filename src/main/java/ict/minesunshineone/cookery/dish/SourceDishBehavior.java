@@ -124,10 +124,7 @@ public class SourceDishBehavior extends BukkitBlockBehavior implements BlockShap
         var state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);
         return state == null ? 0 : SourceDishRules.signal(state.get(state.<Integer>getProperty("bites")));
     }
-    @Override public Object getShape(Object block, Object[] args) { return shape; }
-    @Override public Object getCollisionShape(Object block, Object[] args) { return shape; }
-    @Override public Object getSupportShape(Object block, Object[] args) { return shape; }
-    public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
-    public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
-    public Object getSupportShape(Object block, Object state, Object world, Object pos) { return shape; }
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return shape; }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return shape; }
 }

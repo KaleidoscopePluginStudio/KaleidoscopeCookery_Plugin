@@ -6,21 +6,14 @@ import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.entity.*;
 import net.momirealms.craftengine.core.util.Direction;
 import net.momirealms.craftengine.core.world.BlockPos;
-import java.lang.reflect.Method;
+import net.momirealms.craftengine.core.world.chunk.ChunkSubscription;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.*;
 
 /** Event-driven reconciliation only; a complete idle dish has no scheduled task. */
 public final class WideDishController extends BlockEntityController {
     private ScheduledTask pending;
-    private Object subscription;
-    private static final Method SUBSCRIBE, CANCEL;
-    static {
-        try {
-            SUBSCRIBE = BlockEntityController.class.getMethod("subscribeChunkLoad", BlockPos.class, Runnable.class);
-            CANCEL = Class.forName("net.momirealms.craftengine.core.world.chunk.ChunkSubscription").getMethod("cancel");
-        } catch (ReflectiveOperationException error) { throw new IllegalStateException("Wide dishes require CE chunk subscriptions", error); }
-    }
+    private ChunkSubscription subscription;
     private BlockPos subscribed;
     private boolean unloaded;
     WideDishController(BlockEntity entity) { super(entity); }
@@ -38,16 +31,21 @@ public final class WideDishController extends BlockEntityController {
         pending = Bukkit.getRegionScheduler().runDelayed(KaleidoscopeCookeryPlugin.instance(), location(), task -> { pending = null; validate(); }, delay);
     }
     private void watch(Location other) {
-        var target = new BlockPos(other.getBlockX(), other.getBlockY(), other.getBlockZ());
-        if (target.equals(subscribed)) return;
-        cancelSubscription();
-        try { subscribed = target; subscription = SUBSCRIBE.invoke(this, target, (Runnable) () -> queue(1)); }
-        catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot subscribe wide-dish neighbor chunk", error); }
+        BlockPos target = new BlockPos(other.getBlockX(), other.getBlockY(), other.getBlockZ());
+        if (target.equals(this.subscribed)) {
+            return;
+        }
+        this.cancelSubscription();
+        this.subscribed = target;
+        this.subscription = this.subscribeChunkLoad(target, () -> this.queue(1));
     }
+
     private void cancelSubscription() {
-        if (subscription == null) return;
-        try { CANCEL.invoke(subscription); subscription = null; }
-        catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot cancel wide-dish chunk subscription", error); }
+        if (this.subscription == null) {
+            return;
+        }
+        this.subscription.cancel();
+        this.subscription = null;
     }
     public void validate() {
         if (unloaded || !blockEntity.isValid()) return;

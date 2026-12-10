@@ -1,5 +1,8 @@
 package ict.minesunshineone.cookery.entity;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemStack;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.libraries.bytebuddy.agent.ByteBuddyAgent;
@@ -23,7 +26,7 @@ public final class VillagerWantedHooks implements AutoCloseable {
     private final ResettableClassFileTransformer transformer;
 
     public VillagerWantedHooks() {
-        try { Class.forName(TARGET).getDeclaredMethod("wantsToPickUp", Class.forName("net.minecraft.server.level.ServerLevel"), Class.forName("net.minecraft.world.item.ItemStack")); }
+        try { Villager.class.getDeclaredMethod("wantsToPickUp", ServerLevel.class, ItemStack.class); }
         catch (ReflectiveOperationException error) { throw new IllegalStateException("Villager pickup native signature changed", error); }
         Instrumentation current;
         try { current = ByteBuddyAgent.getInstrumentation(); } catch (IllegalStateException missing) { current = ByteBuddyAgent.install(); }

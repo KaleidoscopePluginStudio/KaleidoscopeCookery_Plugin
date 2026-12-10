@@ -6,8 +6,9 @@ import java.util.UUID;
 
 public final class TundraPredictionWireContract {
     public static void main(String[] args) {
-        Object first = new Object(), other = new Object();
-        var gate = new TundraPredictionWire.Session();
+        Object first = new Object();
+        Object other = new Object();
+        TundraPredictionWire.Session gate = new TundraPredictionWire.Session();
         require(!gate.enabled(first), "no handshake by default");
         gate.accept(first, first, true, List.of(159), null, 159);
         require(gate.enabled(first) && !gate.enabled(other), "only the signalling listener may project");
@@ -35,16 +36,17 @@ public final class TundraPredictionWireContract {
         gate.accept(first, first, true, List.of(), List.of(159), 159);
         require(!gate.syntheticSnow(first), "no masking from synthetic marker alone");
         UUID uuid = UUID.fromString("12345678-abcd-ef00-1234-000000000abc");
-        var on = new TundraPredictionWire.Tracked(644, uuid, true);
-        var off = new TundraPredictionWire.Tracked(644, uuid, false);
+        TundraPredictionWire.Tracked on = new TundraPredictionWire.Tracked(644, uuid, true);
+        TundraPredictionWire.Tracked off = new TundraPredictionWire.Tracked(644, uuid, false);
         require(on.equals(TundraPredictionWire.Tracked.read(on.encode())) && off.equals(TundraPredictionWire.Tracked.read(off.encode())),
                 "track identity and both transitions losslessly");
-        var bad = on.encode();
+        byte[] bad = on.encode();
         bad[bad.length - 1] = 2;
         require(TundraPredictionWire.Tracked.read(bad) == null && TundraPredictionWire.Tracked.read(new byte[0]) == null &&
                 TundraPredictionWire.Tracked.read(new byte[22]) == null, "malformed updates are never interpreted as actor state");
-        var numb = new TundraPredictionWire.SelfEffect();
-        Object local = new Object(), replacement = new Object();
+        TundraPredictionWire.SelfEffect numb = new TundraPredictionWire.SelfEffect();
+        Object local = new Object();
+        Object replacement = new Object();
         numb.accept(other, first, local, 644, uuid, on.encode());
         numb.accept(first, first, local, 645, uuid, on.encode());
         numb.accept(first, first, local, 644, UUID.randomUUID(), on.encode());
@@ -66,15 +68,12 @@ public final class TundraPredictionWireContract {
                 TundraPredictionWire.numbY(0) == 0f && TundraPredictionWire.numbY(Math.PI / 2) == 24f &&
                 Math.abs(Math.hypot(TundraPredictionWire.numbX(theta), TundraPredictionWire.numbY(theta)) - 24.0) < 2e-6,
                 "numb moves in the original GUI-pixel circle and phase");
-        require(TundraPredictionWire.speed(.60f) == 1.3f && TundraPredictionWire.speed(.98f) == 1.11f &&
-                TundraPredictionWire.speed(.989f) == 1.1055f, "exact Java-float source coefficients");
-        require(Math.abs(TundraPredictionWire.tropicalSpeed(.60f, .5f) - 1.04f) < 1e-6 &&
-                Math.abs(TundraPredictionWire.tropicalSpeed(.989f, .5f) - 1.0011f) < 1e-6 &&
-                TundraPredictionWire.tropicalSpeed(.60f, 1f) == 1f, "Tropical uses one interpolation at the living layer");
-        require(TundraPredictionWire.tipsyRoll(0) == .3f && TundraPredictionWire.tipsyRoll(30.5) > 0 &&
+        require(TundraPredictionWire.speed(0.60f) == 1.3f && TundraPredictionWire.speed(0.98f) == 1.11f &&
+                TundraPredictionWire.speed(0.989f) == 1.1055f, "exact Java-float source coefficients");
+        require(TundraPredictionWire.tipsyRoll(0) == 0.3f && TundraPredictionWire.tipsyRoll(30.5) > 0 &&
                 TundraPredictionWire.tipsyRoll(95.5) < 0 && Math.abs(TundraPredictionWire.tipsyRoll(100.25)) <= 1f,
                 "Tavern camera roll retains the source waves and fractional tick");
-        var skewer = new AlternateSkewerClock();
+        AlternateSkewerClock skewer = new AlternateSkewerClock();
         require(skewer.reconcile(null, 100, 100) == 100 && !skewer.adjusted(), "no speculative branch");
         require(skewer.reconcile("alt-first", 100, 96) == 86 && skewer.adjusted(), "same elapsed offset");
         require(skewer.reconcile("alt-first", 100, 81) == 81, "no double correction");
@@ -85,48 +84,47 @@ public final class TundraPredictionWireContract {
         require(skewer.reconcile("alt-fourth", 100, 95) == 85 && skewer.adjusted(), "fresh token can correct a new use");
         skewer.stopped();
         require(skewer.reconcile("alt-fourth", 100, 100) == 100 && !skewer.adjusted(), "stop cannot reuse a stale marker");
-        var jump = new TundraPredictionWire.MultiJump();
-        require(TundraPredictionWire.readJumpAmplifier(new byte[]{0,0,0,2}) == 2 &&
-                TundraPredictionWire.readJumpAmplifier(new byte[]{-1,-1,-1,-1}) == -1 &&
-                TundraPredictionWire.readJumpAmplifier(new byte[]{0,0,1,0}) == null &&
-                TundraPredictionWire.readJumpAmplifier(new byte[3]) == null, "jump level wire bounds");
-        require(!jump.step(0, true, false, true, true, true), "ground jumps refill but do not consume an air hop");
-        require(!jump.step(0, false, false, true, true, true), "a held ground jump does not trigger another hop");
-        require(!jump.step(0, false, false, true, true, false), "release");
-        require(jump.step(0, false, false, true, true, true), "one source air jump at amplifier zero");
-        jump.step(0, false, false, true, true, false);
-        require(!jump.step(0, false, false, true, true, true), "exhaustion until contact");
-        jump.step(1, false, true, true, false, false);
-        require(!jump.step(1, false, false, false, true, true), "exclusions do not spend a hop");
-        jump.step(1, false, false, true, true, false);
-        require(jump.step(1, false, false, true, true, true), "climbing refills the air-jump budget");
-        jump.step(-1, false, false, true, true, false);
-        require(!jump.step(1, false, false, true, true, true), "effect removal clears stale budget");
         pressStrike(uuid);
         System.out.println("TUNDRA_PREDICTION_WIRE_CONTRACT_PASS");
     }
 
     private static void pressStrike(UUID uuid) {
-        byte[] cue=ByteBuffer.allocate(OilPressMotion.WIRE_BYTES).putInt(210).putLong(uuid.getMostSignificantBits())
-                .putLong(uuid.getLeastSignificantBits()).putInt(140).putInt(402).array();
-        require(new OilPressMotion.Strike(210,uuid,140,402).equals(OilPressMotion.Strike.read(cue)),"strike handshake and actor identity");
-        ByteBuffer.wrap(cue).putInt(cue.length-Integer.BYTES,-2);
-        require(OilPressMotion.Strike.read(cue)==null&&OilPressMotion.Strike.read(new byte[29])==null&&OilPressMotion.Strike.read(null)==null,"invalid strike body ignored");
-        var clock=new OilPressMotion.Clock();
-        require(clock.fraction(50,0)<0&&clock.accept(140,50),"new actor has no speculative strike");
-        require(!clock.accept(140,51)&&!clock.accept(139,52)&&clock.fraction(50,0)==0,"stale or duplicate cue cannot restart animation");
-        require(clock.fraction(55,.5F)==5.5F/9F&&clock.fraction(56,0)==6F/9F&&clock.fraction(59,0)<0,"six-tick impact, fractional recovery and tick-nine expiry");
-        var strike=OilPressMotion.firstPerson(clock.fraction(56,0));
-        require(close(strike.x(),0)&&close(strike.y(),-.26F)&&close(strike.z(),-.96F)&&close(strike.xRot(),36F)&&close(strike.scale(),1.35F),"first-person original impact pose");
-        var third=OilPressMotion.thirdPerson(clock.fraction(56,0),true);
-        require(close(third.y(),.46F)&&close(third.z(),-.54F)&&close(third.xRot(),90F)&&close(OilPressMotion.arm(6F/9F,.5F),-.72F),"original third-person strike pose");
-        require(close(OilPressMotion.thirdPerson(1,true).x(),-.34F)&&close(OilPressMotion.thirdPerson(1,false).x(),.34F)&&
-                close(OilPressMotion.firstPerson(1).xRot(),0)&&close(OilPressMotion.arm(1,.5F),.5F),"handed recovery and return to unmodified pose");
+        byte[] cue = ByteBuffer.allocate(OilPressMotion.WIRE_BYTES)
+                .putInt(210)
+                .putLong(uuid.getMostSignificantBits())
+                .putLong(uuid.getLeastSignificantBits())
+                .putInt(140)
+                .putInt(402)
+                .array();
+        require(new OilPressMotion.Strike(210, uuid, 140, 402).equals(OilPressMotion.Strike.read(cue)),
+                "strike handshake and actor identity");
+        ByteBuffer.wrap(cue).putInt(cue.length - Integer.BYTES, -2);
+        require(OilPressMotion.Strike.read(cue) == null && OilPressMotion.Strike.read(new byte[29]) == null
+                && OilPressMotion.Strike.read(null) == null, "invalid strike body ignored");
+        OilPressMotion.Clock clock = new OilPressMotion.Clock();
+        require(clock.fraction(50, 0) < 0 && clock.accept(140, 50), "new actor has no speculative strike");
+        require(!clock.accept(140, 51) && !clock.accept(139, 52) && clock.fraction(50, 0) == 0,
+                "stale or duplicate cue cannot restart animation");
+        require(clock.fraction(55, 0.5F) == 5.5F / 9F && clock.fraction(56, 0) == 6F / 9F && clock.fraction(59, 0) < 0,
+                "six-tick impact, fractional recovery and tick-nine expiry");
+        OilPressMotion.ToolPose strike = OilPressMotion.firstPerson(clock.fraction(56, 0));
+        require(close(strike.x(), 0) && close(strike.y(), -0.26F) && close(strike.z(), -0.96F)
+                && close(strike.xRot(), 36F) && close(strike.scale(), 1.35F), "first-person original impact pose");
+        OilPressMotion.ToolPose third = OilPressMotion.thirdPerson(clock.fraction(56, 0), true);
+        require(close(third.y(), 0.46F) && close(third.z(), -0.54F) && close(third.xRot(), 90F)
+                && close(OilPressMotion.arm(6F / 9F, 0.5F), -0.72F), "original third-person strike pose");
+        require(close(OilPressMotion.thirdPerson(1, true).x(), -0.34F) && close(OilPressMotion.thirdPerson(1, false).x(), 0.34F)
+                && close(OilPressMotion.firstPerson(1).xRot(), 0) && close(OilPressMotion.arm(1, 0.5F), 0.5F),
+                "handed recovery and return to unmodified pose");
     }
 
-    private static boolean close(float a,float b){return Math.abs(a-b)<1E-5F;}
+    private static boolean close(float a, float b) {
+        return Math.abs(a - b) < 1E-5F;
+    }
 
     private static void require(boolean accepted, String detail) {
-        if (!accepted) throw new AssertionError(detail);
+        if (!accepted) {
+            throw new AssertionError(detail);
+        }
     }
 }

@@ -63,12 +63,9 @@ public final class TeaBannerBehavior extends BukkitBlockBehavior implements Enti
         var state = BlockStateUtils.getOptionalCustomBlockState(raw).orElse(null);
         return state == null || !wall(state) ? floor : facing(state).axis()==Direction.Axis.X ? longX : longZ;
     }
-    public Object getShape(Object block, Object[] args) { return outline(args[0]); }
-    public Object getShape(Object block, Object state, Object world, Object pos, Object ctx) { return outline(state); }
-    public Object getCollisionShape(Object block, Object[] args) { return empty; }
-    public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object ctx) { return empty; }
-    public Object getSupportShape(Object block, Object[] args) { return empty; }
-    public Object getSupportShape(Object block, Object state, Object world, Object pos) { return empty; }
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object ctx) { return outline(state); }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object ctx) { return empty; }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return empty; }
 
     private static boolean supported(ImmutableBlockState state, Object level, BlockPos p) {
         Direction towardSupport = support(state);

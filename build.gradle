@@ -71,20 +71,16 @@ dependencies {
     compileOnly("net.momirealms:craft-engine-core:${craftEngineVersion}")
     // The published Core API includes CraftEngine's relocated Adventure classes.
     compileOnly("net.momirealms:craft-engine-bukkit-proxy:${craftEngineVersion}")
-    compileOnly("net.momirealms:craft-engine-nms-helper-mojmap:1.0.234")
-    compileOnly("net.momirealms:craft-engine-nms-helper:1.0.234")
-    compileOnly("io.netty:netty-all:4.1.100.Final")
-    compileOnly("com.mojang:datafixerupper:8.0.16")
-    compileOnly("net.momirealms:sparrow-util:0.112")
-    compileOnly("net.momirealms:sparrow-nbt:0.18.8")
-    compileOnly("net.momirealms:sparrow-nbt-legacy-codec:0.18.8")
-    compileOnly("net.momirealms:sparrow-nbt-codec:0.18.4")
-    compileOnly("net.momirealms:sparrow-nbt-adventure:0.18.4")
-    compileOnly("net.momirealms:sparrow-heart:0.69")
-    compileOnly("net.momirealms:sparrow-metadata:1.13")
-    compileOnly("net.momirealms:sparrow-reflection:0.31")
+    compileOnly("io.netty:netty-all:4.1.138.Final")
+    compileOnly("com.mojang:datafixerupper:10.0.21")
+    compileOnly("net.momirealms:sparrow-util:0.130")
+    compileOnly("net.momirealms:sparrow-nbt:0.25")
+    compileOnly("net.momirealms:sparrow-nbt-legacy-codec:0.25")
+    compileOnly("net.momirealms:sparrow-nbt-codec:0.25")
+    compileOnly("net.momirealms:sparrow-nbt-adventure:0.25")
+    compileOnly("net.momirealms:sparrow-reflection:0.34")
     compileOnly("me.clip:placeholderapi:2.11.6")
-    implementation("net.momirealms:antigrieflib:1.0.11")
+    implementation("net.momirealms:antigrieflib:1.0.19")
     implementation("org.bstats:bstats-bukkit:3.2.1")
 
     nmsVersions.each { sourceSetName, version ->
@@ -160,16 +156,17 @@ if (effectServer != null) {
         java.srcDir('src/tundra-sync/v26_3/shared')
         java.srcDir('src/effects/v26_3/java')
         resources.srcDir('src/effects/v26_3/resources')
-        compileClasspath = files("${effectServer}/plugins/craft-engine-paper-plugin-26.10-SNAPSHOT.jar") +
-                sourceSets.main.output + configurations.binaryEffectsCompileClasspath
+        compileClasspath = sourceSets.main.output + configurations.binaryEffectsCompileClasspath
     }
     dependencies {
         binaryEffectsCompileOnly 'io.papermc.paper:paper-api:26.3.build.222-stable'
+        binaryEffectsCompileOnly "net.momirealms:craft-engine-core:${craftEngineVersion}"
+        binaryEffectsCompileOnly "net.momirealms:craft-engine-bukkit:${craftEngineVersion}"
+        binaryEffectsCompileOnly "net.momirealms:craft-engine-bukkit-proxy:${craftEngineVersion}"
         binaryEffectsCompileOnly files(nativeRuntime)
         binaryEffectsCompileOnly fileTree("${effectServer}/libraries/io/netty") { include '**/*.jar' }
         binaryEffectsCompileOnly fileTree("${effectServer}/libraries/it/unimi/dsi/fastutil") { include '**/*.jar' }
         binaryEffectsCompileOnly fileTree("${effectServer}/libraries/com/mojang/datafixerupper") { include '**/*.jar' }
-        binaryEffectsCompileOnly fileTree("${effectServer}/plugins/CraftEngine/libs/net/momirealms/craft-engine-bukkit-proxy") { include '**/*.jar' }
         binaryEffectsCompileOnly fileTree("${effectServer}/plugins/CraftEngine/libs/net/bytebuddy") { include '**/*-remapped.jar' }
         binaryEffectsCompileOnly fileTree("${effectServer}/plugins/CraftEngine/libs/net/kyori") { include '**/*-remapped.jar' }
     }

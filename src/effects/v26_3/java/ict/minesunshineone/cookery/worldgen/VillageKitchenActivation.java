@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.lang.instrument.Instrumentation;
-import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -14,6 +14,7 @@ import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.util.RecipeUtils;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.inventory.ItemStack;
 
@@ -132,16 +133,20 @@ public final class VillageKitchenActivation implements AutoCloseable {
         catch(NoSuchAlgorithmException unavailable) { throw new AssertionError(unavailable); }
     }
 
-    private static void verifyHidden(Object ordinary,Object hidden) {
+    private static void verifyHidden(Object ordinary, Object hidden) {
+        if (ordinary == hidden || !(hidden instanceof LootTable) || !(ordinary instanceof LootTable)) {
+            throw new IllegalArgumentException("Missing registered village loot tables");
+        }
         try {
-            var table=Class.forName("net.minecraft.world.level.storage.loot.LootTable");
-            if (ordinary==hidden || !table.isInstance(hidden) || !table.isInstance(ordinary)) throw new IllegalArgumentException("Missing registered village loot tables");
-            var sequence=table.getDeclaredField("randomSequence");
-            if(!sequence.trySetAccessible())throw new IllegalAccessException("loot randomSequence");
-            if(!((Optional<?>)sequence.get(hidden)).map(Object::toString).orElse("").equals(HIDDEN_SEQUENCE))
+            Field sequence = LootTable.class.getDeclaredField("randomSequence");
+            if (!sequence.trySetAccessible()) {
+                throw new IllegalAccessException("loot randomSequence");
+            }
+            if (!((Optional<?>) sequence.get(hidden)).map(Object::toString).orElse("").equals(HIDDEN_SEQUENCE)) {
                 throw new IllegalArgumentException("Unverified hidden loot table identity");
-        } catch(ReflectiveOperationException changed) {
-            throw new IllegalStateException("Cannot read native hidden loot table",changed instanceof InvocationTargetException i?i.getCause():changed);
+            }
+        } catch (ReflectiveOperationException changed) {
+            throw new IllegalStateException("Cannot read native hidden loot table", changed);
         }
     }
 
