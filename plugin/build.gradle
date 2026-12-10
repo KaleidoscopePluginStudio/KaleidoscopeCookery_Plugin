@@ -40,6 +40,8 @@ sourceSets {
     }
 }
 
+def libJar = project(':lib').tasks.named('jar')
+
 dependencies {
     implementation(project(':lib'))
 
@@ -69,7 +71,7 @@ dependencies {
     implementation("org.bstats:bstats-bukkit:3.2.1")
 
     // Compat sourceSet isolates 26.3 / ByteBuddy adapters while still emitting Java 21 bytecode (major 65).
-    compatCompileOnly(files(project(':lib').tasks.named('jar')))
+    compatCompileOnly(files(libJar))
     compatCompileOnly("io.papermc.paper:paper-api:26.3.build.222-stable")
     if (nativeRuntime != null && !nativeRuntime.isEmpty() && file(nativeRuntime).isFile()) {
         compatCompileOnly(files(nativeRuntime))
