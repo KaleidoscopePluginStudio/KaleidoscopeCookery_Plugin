@@ -34,6 +34,8 @@ import net.momirealms.craftengine.core.util.UUIDUtils;
 import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.core.world.WorldPosition;
 import net.momirealms.craftengine.core.world.context.InteractEntityContext;
+import net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import net.momirealms.craftengine.libraries.nbt.CompoundTag;
 import net.momirealms.craftengine.libraries.nbt.ListTag;
 import net.momirealms.craftengine.libraries.nbt.Tag;
@@ -174,6 +176,11 @@ public class MillstoneController extends FurnitureController {
     private float currentAngle = 0f;
 
     private LivingEntity pullingAnimal = null;
+    private Object pullingAnimalRaw = null;
+    private int lastCheckedBlockX = Integer.MIN_VALUE;
+    private int lastCheckedBlockY = Integer.MIN_VALUE;
+    private int lastCheckedBlockZ = Integer.MIN_VALUE;
+    private int standCheckCooldown = 0;
     private boolean animalWasAI = true;
     private boolean animalHadGravity = true;
 
@@ -652,6 +659,9 @@ public class MillstoneController extends FurnitureController {
             ACTIVE_ANIMAL_PULLERS.remove(pullingAnimalId, this);
             pullingAnimal = null;
         }
+        pullingAnimalRaw = null;
+        lastCheckedBlockX = Integer.MIN_VALUE;
+        standCheckCooldown = 0;
         pullingAnimalId = null;
         pendingAnimalUUID = null;
         animalMovement = null;
@@ -675,6 +685,9 @@ public class MillstoneController extends FurnitureController {
             restoreReleasedAnimal(pullingAnimal, animalWasAI, animalHadGravity);
             pullingAnimal = null;
         }
+        pullingAnimalRaw = null;
+        lastCheckedBlockX = Integer.MIN_VALUE;
+        standCheckCooldown = 0;
         returnEscrowedLead(leadRecipient);
         sourceOrbit = false;
         pullingAnimalId = null;
@@ -737,31 +750,28 @@ public class MillstoneController extends FurnitureController {
     private void tickAnimalDriven() {
         if (pullingAnimal == null || !Bukkit.isOwnedByCurrentRegion(pullingAnimal)) return;
         float anglePerTick = MillstoneAnimals.anglePerTick(currentSeconds);
-        AnimalMovement movement = moveAnimal(anglePerTick);
-        if (movement == null) return;
-        if (!FoliaUtil.isFolia() && movement.complete) {
-            if (movement.successful) commitAnimalMovement(movement);
-            else stopSpinning();
-        } else {
-            animalMovement = movement;
-        }
+        moveAnimalDirect(anglePerTick);
     }
 
-    private void commitAnimalMovement(AnimalMovement movement) {
-        orbitAngle = movement.targetAngle;
-        if (movement.degrees <= 0) return;
-        currentAngle += movement.degrees;
+    private void commitAnimalStep(float nextAngle, float degrees) {
+        orbitAngle = nextAngle;
+        if (degrees <= 0f) return;
+        currentAngle += degrees;
         if (rawTick % VISUAL_UPDATE_INTERVAL == 0) element.updateRotation(currentAngle, VISUAL_UPDATE_INTERVAL);
         if (rawTick % SHOVE_INTERVAL == 0) {
             shoveBystanders();
         }
         grindEffects();
         rawTick++;
-        advanceGrind(sourceOrbit ? 360f / sourceBatchPeriod : movement.degrees, sourceOrbit);
+        advanceGrind(sourceOrbit ? 360f / sourceBatchPeriod : degrees, sourceOrbit);
         wrapOrbitAngle();
         if (!sourceOrbit && grindIsEmpty()) {
             settleAnimalRotation();
         }
+    }
+
+    private void commitAnimalMovement(AnimalMovement movement) {
+        commitAnimalStep(movement.targetAngle, movement.degrees);
     }
 
     private void settleAnimalRotation() {
@@ -972,69 +982,90 @@ public class MillstoneController extends FurnitureController {
         }
     }
 
-    // 目标区域未归属/未加载时暂停；Folia 只在传送确认后由家具 tick 提交研磨进度。
-    private AnimalMovement moveAnimal(float degrees) {
+    // Same-region step uses zero-allocation EntityProxy.setPos + setRotation instead of 20Hz teleportAsync.
+    private void moveAnimalDirect(float degrees) {
         LivingEntity animal = pullingAnimal;
-        if (animal == null || !Bukkit.isOwnedByCurrentRegion(animal)) return null;
+        if (animal == null || !Bukkit.isOwnedByCurrentRegion(animal)) {
+            return;
+        }
         if (!animal.isValid() || animal.isDead()) {
             stopSpinning();
-            return null;
+            return;
         }
-
-        // getLocation 每次都新建一个 Location 这是每 tick 路径 只取一次
-        Location currentLoc = animal.getLocation();
-        WorldPosition pos = furniture().position();
-        double cx = currentLoc.getX() - pos.x, cy = currentLoc.getY() - pos.y, cz = currentLoc.getZ() - pos.z;
-        if (currentLoc.getWorld() != getBukkitWorld() || (sourceOrbit
-                ? cx * cx + cy * cy + cz * cz >= 25.0 || animal.getFallDistance() > .5f
-                : Math.abs(cy) > 1.0)) {
+        World world = getBukkitWorld();
+        if (animal.getWorld() != world) {
             stopSpinning();
-            return null;
+            return;
+        }
+        Object raw = this.pullingAnimalRaw;
+        if (raw == null) {
+            raw = CraftEntityProxy.INSTANCE.getEntity(animal);
+            this.pullingAnimalRaw = raw;
+        }
+        double curX = EntityProxy.INSTANCE.getX(raw);
+        double curY = EntityProxy.INSTANCE.getY(raw);
+        double curZ = EntityProxy.INSTANCE.getZ(raw);
+        WorldPosition pos = furniture().position();
+        double cx = curX - pos.x;
+        double cy = curY - pos.y;
+        double cz = curZ - pos.z;
+        if (sourceOrbit
+                ? (cx * cx + cy * cy + cz * cz >= 25.0 || animal.getFallDistance() > 0.5f)
+                : Math.abs(cy) > 1.0) {
+            stopSpinning();
+            return;
         }
 
         float nextAngle = orbitAngle + degrees;
-        Vector3f targetOffset = animalOffset(currentRadius, nextAngle, sourceOrbit);
-        double targetX = pos.x + targetOffset.x;
-        double targetZ = pos.z + targetOffset.z;
-
-        World world = getBukkitWorld();
-        int targetChunkX = ((int) Math.floor(targetX)) >> 4;
-        int targetChunkZ = ((int) Math.floor(targetZ)) >> 4;
-        if (!Bukkit.isOwnedByCurrentRegion(world, targetChunkX, targetChunkZ)
-                || !world.isChunkLoaded(targetChunkX, targetChunkZ)) return null;
-        // The original checks for suffocation at the current position, not collision
-        // between the target orbit and furniture's synthetic shulker hitboxes.
-        if (sourceOrbit ? animal.getEyeLocation().getBlock().getType().isOccluding()
-                : !canStandAt(targetX, currentLoc.getY(), targetZ)) {
-            stopSpinning();
-            return null;
+        double targetX;
+        double targetZ;
+        if (sourceOrbit) {
+            double rad = Math.toRadians(nextAngle);
+            targetX = pos.x + currentRadius * Math.sin(rad);
+            targetZ = pos.z + currentRadius * Math.cos(rad);
+        } else {
+            double totalRad = Math.toRadians(-pos.yRot() + nextAngle);
+            double cos = Math.cos(totalRad);
+            double sin = Math.sin(totalRad);
+            targetX = pos.x + (-currentRadius * cos + ORBIT_LATERAL_OFFSET * sin);
+            targetZ = pos.z + (currentRadius * sin + ORBIT_LATERAL_OFFSET * cos);
         }
 
-        double dx = targetX - currentLoc.getX();
-        double dz = targetZ - currentLoc.getZ();
+        int targetBx = (int) Math.floor(targetX);
+        int targetBz = (int) Math.floor(targetZ);
+        int targetChunkX = targetBx >> 4;
+        int targetChunkZ = targetBz >> 4;
+        if (!Bukkit.isOwnedByCurrentRegion(world, targetChunkX, targetChunkZ)
+                || !world.isChunkLoaded(targetChunkX, targetChunkZ)) {
+            return;
+        }
+
+        int checkBx = sourceOrbit ? (int) Math.floor(curX) : targetBx;
+        int checkBy = sourceOrbit ? (int) Math.floor(EntityProxy.INSTANCE.getEyeY(raw)) : (int) Math.floor(curY);
+        int checkBz = sourceOrbit ? (int) Math.floor(curZ) : targetBz;
+        if (checkBx != this.lastCheckedBlockX
+                || checkBy != this.lastCheckedBlockY
+                || checkBz != this.lastCheckedBlockZ
+                || --this.standCheckCooldown <= 0) {
+            this.lastCheckedBlockX = checkBx;
+            this.lastCheckedBlockY = checkBy;
+            this.lastCheckedBlockZ = checkBz;
+            this.standCheckCooldown = 10;
+            if (sourceOrbit
+                    ? (checkBy >= world.getMinHeight() && checkBy < world.getMaxHeight()
+                            && world.getBlockAt(checkBx, checkBy, checkBz).getType().isOccluding())
+                    : !canStandAt(targetX, curY, targetZ)) {
+                stopSpinning();
+                return;
+            }
+        }
+
+        double dx = targetX - curX;
+        double dz = targetZ - curZ;
         float yaw = dx * dx + dz * dz > YAW_UPDATE_EPSILON
                 ? (float) Math.toDegrees(Math.atan2(-dx, dz))
-                : currentLoc.getYaw();
+                : EntityProxy.INSTANCE.getYRot(raw);
 
-        // setAI(false) 的生物不吃 setVelocity 只能每 tick 重定位 位移仍走 clampStep 限幅免得瞬移
-        Vector step = clampStep(dx, dz);
-        // currentLoc 是 getLocation 刚建的新对象 原地改即可 不必再拷一份
-        currentLoc.setX(currentLoc.getX() + step.getX());
-        currentLoc.setZ(currentLoc.getZ() + step.getZ());
-        if (sourceOrbit) currentLoc.setY(pos.y);
-        currentLoc.setYaw(yaw);
-        AnimalMovement movement = new AnimalMovement(nextAngle, degrees);
-        if (FoliaUtil.isFolia()) {
-            animal.teleportAsync(currentLoc).whenComplete((success, error) ->
-                    movement.finish(error == null && Boolean.TRUE.equals(success)));
-        } else {
-            movement.finish(animal.teleport(currentLoc));
-        }
-        return movement;
-    }
-
-    // 朝目标推进 单 tick 位移不超过 MAX_STEP 免得生物被甩飞
-    private static Vector clampStep(double dx, double dz) {
         double vx = dx * STEP_FACTOR;
         double vz = dz * STEP_FACTOR;
         double speedSq = vx * vx + vz * vz;
@@ -1043,7 +1074,19 @@ public class MillstoneController extends FurnitureController {
             vx *= scale;
             vz *= scale;
         }
-        return new Vector(vx, 0, vz);
+        double nextX = curX + vx;
+        double nextY = sourceOrbit ? pos.y : curY;
+        double nextZ = curZ + vz;
+        int nextChunkX = ((int) Math.floor(nextX)) >> 4;
+        int nextChunkZ = ((int) Math.floor(nextZ)) >> 4;
+        if ((nextChunkX != targetChunkX || nextChunkZ != targetChunkZ)
+                && (!Bukkit.isOwnedByCurrentRegion(world, nextChunkX, nextChunkZ)
+                        || !world.isChunkLoaded(nextChunkX, nextChunkZ))) {
+            return;
+        }
+        EntityProxy.INSTANCE.setPos(raw, nextX, nextY, nextZ);
+        animal.setRotation(yaw, EntityProxy.INSTANCE.getXRot(raw));
+        commitAnimalStep(nextAngle, degrees);
     }
 
     // owner 为触发绑定的玩家 停止时退还拴绳 怪物蛋触发时传 null
@@ -1077,6 +1120,9 @@ public class MillstoneController extends FurnitureController {
         // 交给生物拉之后产出不再算在推磨玩家头上 不清会让产出事件归属到很久以前推过的人
         this.lastPusher = null;
         this.pullingAnimal = animal;
+        this.pullingAnimalRaw = CraftEntityProxy.INSTANCE.getEntity(animal);
+        this.lastCheckedBlockX = Integer.MIN_VALUE;
+        this.standCheckCooldown = 0;
         this.pullingAnimalId = id;
         this.leadEscrowed = escrowLead;
         this.orbitAngle = this.currentAngle;

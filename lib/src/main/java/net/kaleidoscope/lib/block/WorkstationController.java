@@ -38,6 +38,8 @@ public class WorkstationController extends BlockEntityController {
     protected ItemStack pending;
     protected ItemStack remainder;
     protected int remaining;
+    private final int chunkX;
+    private final int chunkZ;
     private int tickCounter;
     private boolean delivering;
     private long revision;
@@ -46,6 +48,8 @@ public class WorkstationController extends BlockEntityController {
         super(entity);
         this.plugin = plugin;
         this.station = station;
+        this.chunkX = entity.pos.x() >> 4;
+        this.chunkZ = entity.pos.z() >> 4;
     }
 
     public InteractionResult use(Player player) {
@@ -138,7 +142,7 @@ public class WorkstationController extends BlockEntityController {
     }
 
     public void tick() {
-        if (this.delivering || !this.plugin.isEnabled() || this.pending == null) {
+        if (this.pending == null || this.delivering || !this.plugin.isEnabled()) {
             return;
         }
         this.remaining--;
@@ -148,6 +152,10 @@ public class WorkstationController extends BlockEntityController {
             this.tickCounter = 0;
             changed();
         }
+    }
+
+    protected final boolean isIdle() {
+        return this.pending == null && this.inputs.isEmpty() && this.outputs.isEmpty();
     }
 
     protected void finish() {
@@ -177,12 +185,12 @@ public class WorkstationController extends BlockEntityController {
     }
 
     protected final boolean sourceOwned() {
-        if (!this.plugin.isEnabled() || this.blockEntity.world == null || !this.blockEntity.isValid()) {
+        if (this.blockEntity.world == null || !this.blockEntity.isValid() || !this.plugin.isEnabled()) {
             return false;
         }
         World world = (World) this.blockEntity.world.world().platformWorld();
-        return world.isChunkLoaded(this.blockEntity.pos.x() >> 4, this.blockEntity.pos.z() >> 4)
-                && Bukkit.isOwnedByCurrentRegion(world, this.blockEntity.pos.x() >> 4, this.blockEntity.pos.z() >> 4);
+        return world.isChunkLoaded(this.chunkX, this.chunkZ)
+                && Bukkit.isOwnedByCurrentRegion(world, this.chunkX, this.chunkZ);
     }
 
     private boolean claimAllowed(Player player, boolean breaking) {
@@ -297,11 +305,11 @@ public class WorkstationController extends BlockEntityController {
     }
 
     public List<ItemStack> contents() {
-        return List.copyOf(this.inputs);
+        return this.inputs.isEmpty() ? List.of() : List.copyOf(this.inputs);
     }
 
     public List<ItemStack> results() {
-        return List.copyOf(this.outputs);
+        return this.outputs.isEmpty() ? List.of() : List.copyOf(this.outputs);
     }
 
     public int remainingTicks() {

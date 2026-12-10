@@ -1,5 +1,8 @@
 package ict.minesunshineone.cookery.dish;
 
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.momirealms.craftengine.bukkit.api.*;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -12,24 +15,102 @@ import org.bukkit.*;
 
 /** Event-driven reconciliation only; a complete idle dish has no scheduled task. */
 public final class WideDishController extends BlockEntityController {
+    private static final AtomicInteger TOTAL_LOADED = new AtomicInteger();
+    private static final ConcurrentHashMap<UUID, ConcurrentHashMap<Long, AtomicInteger>> LOADED_CHUNKS = new ConcurrentHashMap<>();
+
     private ScheduledTask pending;
     private ChunkSubscription subscription;
     private BlockPos subscribed;
     private boolean unloaded;
-    WideDishController(BlockEntity entity) { super(entity); }
-    private Location location() { return new Location((World) blockEntity.world.world().platformWorld(), blockEntity.pos.x(), blockEntity.pos.y(), blockEntity.pos.z()); }
+    private boolean indexed;
+    private UUID indexedWorld;
+    private long indexedChunkKey;
+
+    WideDishController(BlockEntity entity) {
+        super(entity);
+    }
+
+    private static long chunkKey(int chunkX, int chunkZ) {
+        return (((long) chunkX) << 32) | (chunkZ & 0xFFFFFFFFL);
+    }
+
+    static boolean hasLoadedInChunk(UUID worldId, int chunkX, int chunkZ) {
+        if (TOTAL_LOADED.get() <= 0) {
+            return false;
+        }
+        ConcurrentHashMap<Long, AtomicInteger> chunks = LOADED_CHUNKS.get(worldId);
+        if (chunks == null || chunks.isEmpty()) {
+            return false;
+        }
+        AtomicInteger count = chunks.get(chunkKey(chunkX, chunkZ));
+        return count != null && count.get() > 0;
+    }
+
+    static void clearLoadedIndex() {
+        TOTAL_LOADED.set(0);
+        LOADED_CHUNKS.clear();
+    }
+
+    private void trackLoaded() {
+        if (this.indexed || this.blockEntity.world == null) {
+            return;
+        }
+        UUID worldId = ((World) this.blockEntity.world.world().platformWorld()).getUID();
+        long key = chunkKey(this.blockEntity.pos.x() >> 4, this.blockEntity.pos.z() >> 4);
+        this.indexed = true;
+        this.indexedWorld = worldId;
+        this.indexedChunkKey = key;
+        ConcurrentHashMap<Long, AtomicInteger> chunks = LOADED_CHUNKS.computeIfAbsent(worldId, ignored -> new ConcurrentHashMap<>());
+        chunks.compute(key, (k, existing) -> {
+            if (existing == null) {
+                return new AtomicInteger(1);
+            }
+            existing.incrementAndGet();
+            return existing;
+        });
+        TOTAL_LOADED.incrementAndGet();
+    }
+
+    private void untrackLoaded() {
+        if (!this.indexed) {
+            return;
+        }
+        this.indexed = false;
+        UUID worldId = this.indexedWorld;
+        long key = this.indexedChunkKey;
+        this.indexedWorld = null;
+        if (TOTAL_LOADED.decrementAndGet() < 0) {
+            TOTAL_LOADED.set(0);
+        }
+        if (worldId != null) {
+            ConcurrentHashMap<Long, AtomicInteger> chunks = LOADED_CHUNKS.get(worldId);
+            if (chunks != null) {
+                chunks.computeIfPresent(key, (k, existing) -> existing.decrementAndGet() <= 0 ? null : existing);
+            }
+        }
+    }
+
+    private Location location() {
+        return new Location((World) blockEntity.world.world().platformWorld(), blockEntity.pos.x(), blockEntity.pos.y(), blockEntity.pos.z());
+    }
+
     static void request(Location at) {
-        var plugin = KaleidoscopeCookeryPlugin.instance();
+        KaleidoscopeCookeryPlugin plugin = KaleidoscopeCookeryPlugin.instance();
         if (!plugin.isEnabled() || !at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return;
         if (!Bukkit.isOwnedByCurrentRegion(at)) { Bukkit.getRegionScheduler().execute(plugin, at, () -> request(at)); return; }
         if (!WideDishStructure.known(at)) return;
-        var entity = BukkitAdaptor.adapt(at.getWorld()).storageWorld().getBlockEntityAtIfLoaded(new BlockPos(at.getBlockX(), at.getBlockY(), at.getBlockZ()));
-        if (entity != null) { var controller = entity.controller.get(WideDishController.class, 0); if (controller != null) controller.queue(1); }
+        BlockEntity entity = BukkitAdaptor.adapt(at.getWorld()).storageWorld().getBlockEntityAtIfLoaded(new BlockPos(at.getBlockX(), at.getBlockY(), at.getBlockZ()));
+        if (entity != null) {
+            WideDishController controller = entity.controller.get(WideDishController.class, 0);
+            if (controller != null) controller.queue(1);
+        }
     }
+
     private void queue(long delay) {
         if (unloaded || pending != null || !blockEntity.isValid() || !KaleidoscopeCookeryPlugin.instance().isEnabled()) return;
         pending = Bukkit.getRegionScheduler().runDelayed(KaleidoscopeCookeryPlugin.instance(), location(), task -> { pending = null; validate(); }, delay);
     }
+
     private void watch(Location other) {
         BlockPos target = new BlockPos(other.getBlockX(), other.getBlockY(), other.getBlockZ());
         if (target.equals(this.subscribed)) {
@@ -47,38 +128,60 @@ public final class WideDishController extends BlockEntityController {
         this.subscription.cancel();
         this.subscription = null;
     }
+
     public void validate() {
         if (unloaded || !blockEntity.isValid()) return;
-        var state = blockEntity.blockState; if (!WideDishStructure.wide(state)) return;
-        Location at = location(), other = WideDishStructure.other(at, state); watch(other);
+        ImmutableBlockState state = blockEntity.blockState;
+        if (!WideDishStructure.wide(state)) return;
+        Location at = location();
+        Location other = WideDishStructure.other(at, state);
+        watch(other);
         if (WideDishStructure.editing(at, state)) { queue(1); return; }
         if (!other.getWorld().isChunkLoaded(other.getBlockX() >> 4, other.getBlockZ() >> 4)) return;
         if (!WideDishStructure.known(other)) { queue(20); return; }
-        var neighbor = CraftEngineBlocks.getCustomBlockState(other.getBlock());
+        ImmutableBlockState neighbor = CraftEngineBlocks.getCustomBlockState(other.getBlock());
         if (!WideDishStructure.matches(state, neighbor)) {
             boolean drops = WideDishStructure.part(state) == 1 && Boolean.TRUE.equals(at.getWorld().getGameRuleValue(GameRule.DO_TILE_DROPS));
-            CraftEngineBlocks.remove(at.getBlock(), null, false, drops, false); return;
+            CraftEngineBlocks.remove(at.getBlock(), null, false, drops, false);
+            return;
         }
         if (neighbor != WideDishStructure.otherState(state)) {
             Location anchor = WideDishStructure.anchor(at, state);
-            try (var ignored = WideDishStructure.edit(anchor)) {
+            try (WideDishStructure.Scope ignored = WideDishStructure.edit(anchor)) {
                 if (WideDishStructure.part(state) == 0) CraftEngineBlocks.place(at, WideDishStructure.otherState(neighbor), false);
                 else CraftEngineBlocks.place(other, WideDishStructure.otherState(state), false);
             }
         }
     }
-    @Override public void onLoad() { unloaded = false; queue(1); }
-    @Override public void preBlockStateChange(ImmutableBlockState next) {
-        var previous = blockEntity.blockState;
+
+    @Override
+    public void onLoad() {
+        unloaded = false;
+        trackLoaded();
+        queue(1);
+    }
+
+    @Override
+    public void preBlockStateChange(ImmutableBlockState next) {
+        ImmutableBlockState previous = blockEntity.blockState;
         if (WideDishStructure.wide(next) && (WideDishStructure.part(previous) != WideDishStructure.part(next)
                 || previous.get(previous.<Direction>getProperty("facing")) != next.get(next.<Direction>getProperty("facing")))) queue(1);
     }
-    @Override public void onUnload() {
-        unloaded = true; if (pending != null) { pending.cancel(); pending = null; }
-        cancelSubscription(); subscribed = null;
+
+    @Override
+    public void onUnload() {
+        unloaded = true;
+        untrackLoaded();
+        if (pending != null) { pending.cancel(); pending = null; }
+        cancelSubscription();
+        subscribed = null;
     }
-    @Override public void onRemove() {
-        Location at = location(); var state = blockEntity.blockState; onUnload();
+
+    @Override
+    public void onRemove() {
+        Location at = location();
+        ImmutableBlockState state = blockEntity.blockState;
+        onUnload();
         if (!WideDishStructure.editing(at, state)) request(WideDishStructure.other(at, state));
     }
 }
