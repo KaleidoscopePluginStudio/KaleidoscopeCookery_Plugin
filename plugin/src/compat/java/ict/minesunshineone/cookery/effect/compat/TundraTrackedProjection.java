@@ -1,21 +1,20 @@
 package ict.minesunshineone.cookery.effect.compat;
 
 import ict.minesunshineone.kaleido.tundra.TundraPredictionWire;
+import io.netty.buffer.Unpooled;
 import io.papermc.paper.event.player.PlayerTrackEntityEvent;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.network.protocol.common.custom.DiscardedPayload;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.momirealms.craftengine.proxy.minecraft.network.protocol.common.ClientboundCustomPayloadPacketProxy;
+import net.momirealms.craftengine.proxy.minecraft.network.protocol.common.custom.DiscardedPayloadProxy;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -28,7 +27,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** Supplements local prediction with entity-specific state on the native tracking audience (1.21.1-26.3 safe). */
 public final class TundraTrackedProjection implements Listener, AutoCloseable {
     private static final Object CHANNEL = createChannelId(TundraPredictionWire.NAMESPACE, TundraPredictionWire.TRACKED_CHANNEL);
-    private static final Constructor<DiscardedPayload> DISCARDED_CTOR = resolveDiscardedCtor();
     private static final Method BROADCAST = resolveBroadcast();
 
     private final JavaPlugin plugin;
@@ -46,14 +44,6 @@ public final class TundraTrackedProjection implements Listener, AutoCloseable {
             return factory.invoke(null, namespace, path);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot resolve Minecraft resource identifier class", error);
-        }
-    }
-
-    private static Constructor<DiscardedPayload> resolveDiscardedCtor() {
-        try {
-            return DiscardedPayload.class.getConstructor(CHANNEL.getClass(), byte[].class);
-        } catch (NoSuchMethodException error) {
-            throw new IllegalStateException("Cannot resolve DiscardedPayload constructor", error);
         }
     }
 
@@ -127,20 +117,21 @@ public final class TundraTrackedProjection implements Listener, AutoCloseable {
         }
     }
 
-    private static ClientboundCustomPayloadPacket packet(LivingEntity actor, boolean enabled) {
+    private static Packet<?> packet(LivingEntity actor, boolean enabled) {
         return payload(new TundraPredictionWire.Tracked(actor.getEntityId(), actor.getUniqueId(), enabled).encode());
     }
 
-    private static ClientboundCustomPayloadPacket payload(byte[] data) {
-        try {
-            CustomPacketPayload discarded = DISCARDED_CTOR.newInstance(CHANNEL, data);
-            return new ClientboundCustomPayloadPacket(discarded);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot create Tundra payload packet", error);
+    private static Packet<?> payload(byte[] data) {
+        if (DiscardedPayloadProxy.CONSTRUCTOR == null) {
+            throw new IllegalStateException("DiscardedPayload constructor proxy unavailable");
         }
+        Object discarded = DiscardedPayloadProxy.CONSTRUCTOR.newInstance(
+                CHANNEL,
+                DiscardedPayloadProxy.PAPER_PATCH ? data : Unpooled.wrappedBuffer(data));
+        return (Packet<?>) ClientboundCustomPayloadPacketProxy.INSTANCE.newInstance(discarded);
     }
 
-    private static void send(Player viewer, ClientboundCustomPayloadPacket packet) {
+    private static void send(Player viewer, Packet<?> packet) {
         if (BukkitAdaptor.adapt(viewer).minecraftEntity() instanceof ServerPlayer nativeViewer && nativeViewer.connection != null) {
             nativeViewer.connection.send(packet);
         }
@@ -151,7 +142,7 @@ public final class TundraTrackedProjection implements Listener, AutoCloseable {
         this.closed = true;
         HandlerList.unregisterAll(this);
         if (!this.carriers.isEmpty()) {
-            ClientboundCustomPayloadPacket reset = payload(new byte[0]);
+            Packet<?> reset = payload(new byte[0]);
             for (Player viewer : Bukkit.getOnlinePlayers()) {
                 send(viewer, reset);
             }

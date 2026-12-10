@@ -1,27 +1,26 @@
 package net.kaleidoscope.lib.effect.compat;
 
+import io.netty.buffer.Unpooled;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.network.protocol.common.custom.DiscardedPayload;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.momirealms.craftengine.proxy.minecraft.network.protocol.common.ClientboundCustomPayloadPacketProxy;
+import net.momirealms.craftengine.proxy.minecraft.network.protocol.common.custom.DiscardedPayloadProxy;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
 /**
  * Multi-version (1.21.1-26.3) native custom-payload sender for {@link net.kaleidoscope.lib.effect.TrackedLivingEffect}.
- * Handles ServerChunkCache.sendToTrackingPlayers (>=1.21.9) and broadcast (1.21.1-1.21.8).
+ * Handles ServerChunkCache.sendToTrackingPlayers (>=1.21.9) and broadcast (1.21.1-1.21.8),
+ * plus Paper 1.21.1-1.21.3 ByteBuf vs >=1.21.4 byte[] DiscardedPayload via CE proxies.
  */
 public final class TrackedLivingEffectCompat {
-    private static volatile Constructor<?> discardedCtor;
     private static volatile MethodHandle sendTrackingHandle;
 
     private TrackedLivingEffectCompat() { }
@@ -54,7 +53,7 @@ public final class TrackedLivingEffectCompat {
         if (!(nms.level() instanceof ServerLevel level)) {
             return;
         }
-        ClientboundCustomPayloadPacket packet = createPacket(channelId, data);
+        Packet<?> packet = createPacket(channelId, data);
         if (nms instanceof ServerPlayer player && player.connection != null) {
             player.connection.send(packet);
         }
@@ -72,27 +71,13 @@ public final class TrackedLivingEffectCompat {
         }
     }
 
-    private static ClientboundCustomPayloadPacket createPacket(Object channelId, byte[] data) {
-        try {
-            Constructor<?> ctor = discardedCtor;
-            if (ctor == null) {
-                for (Constructor<?> candidate : DiscardedPayload.class.getDeclaredConstructors()) {
-                    Class<?>[] params = candidate.getParameterTypes();
-                    if (params.length == 2 && params[1] == byte[].class) {
-                        candidate.setAccessible(true);
-                        ctor = candidate;
-                        discardedCtor = candidate;
-                        break;
-                    }
-                }
-            }
-            if (ctor == null) {
-                throw new IllegalStateException("DiscardedPayload(id, byte[]) constructor not found");
-            }
-            CustomPacketPayload payload = (CustomPacketPayload) ctor.newInstance(channelId, data);
-            return new ClientboundCustomPayloadPacket(payload);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot build custom payload packet", error);
+    private static Packet<?> createPacket(Object channelId, byte[] data) {
+        if (DiscardedPayloadProxy.CONSTRUCTOR == null) {
+            throw new IllegalStateException("DiscardedPayload constructor proxy unavailable");
         }
+        Object payload = DiscardedPayloadProxy.CONSTRUCTOR.newInstance(
+                channelId,
+                DiscardedPayloadProxy.PAPER_PATCH ? data : Unpooled.wrappedBuffer(data));
+        return (Packet<?>) ClientboundCustomPayloadPacketProxy.INSTANCE.newInstance(payload);
     }
 }
