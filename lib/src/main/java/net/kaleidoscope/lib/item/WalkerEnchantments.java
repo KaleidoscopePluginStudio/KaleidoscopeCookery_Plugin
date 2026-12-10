@@ -2,8 +2,10 @@ package net.kaleidoscope.lib.item;
 
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -48,17 +50,40 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
             {-1, 0, 1}, {-1, 0, 0}, {-1, -1, 0}, {-1, 0, -1}
     };
 
-    private static volatile Method uuidMethod;
-    private static volatile Method movementYMethod;
-    private static volatile Method withYMethod;
-    private static volatile Method setOnGroundMethod;
-    private static volatile Method collideWithBlockMethod;
+    private static final class CompatHolder {
+        static final Constructor<?> CTOR;
+        static final MethodHandle SET_ACTIVE;
+        static final MethodHandle UUID_HANDLE;
+        static final MethodHandle MOVEMENT_Y;
+        static final MethodHandle WITH_Y;
+        static final MethodHandle SET_ON_GROUND;
+        static final MethodHandle COLLIDE_WITH_BLOCK;
+
+        static {
+            try {
+                Class<?> compat = Class.forName("net.kaleidoscope.lib.item.compat.WalkerCompat");
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                CTOR = compat.getConstructor(String.class, boolean.class, BiFunction.class);
+                SET_ACTIVE = lookup.unreflect(compat.getMethod("setActive", boolean.class))
+                        .asType(MethodType.methodType(void.class, Object.class, boolean.class));
+                UUID_HANDLE = lookup.unreflect(compat.getMethod("entityUuid", Object.class));
+                MOVEMENT_Y = lookup.unreflect(compat.getMethod("movementY", Object.class));
+                WITH_Y = lookup.unreflect(compat.getMethod("withY", Object.class, double.class));
+                SET_ON_GROUND = lookup.unreflect(compat.getMethod("setOnGround", Object.class, boolean.class));
+                COLLIDE_WITH_BLOCK = lookup.unreflect(
+                        compat.getMethod("collideWithBlock", Object.class, Object.class, int.class, int.class, int.class));
+            } catch (ReflectiveOperationException error) {
+                throw new ExceptionInInitializerError(error);
+            }
+        }
+    }
 
     private final Mode mode;
     private final Enchantment enchantment;
     private final AutoCloseable hooks;
     private final Listener equipmentListener;
     private final Map<UUID, LivingEntity> holders = new ConcurrentHashMap<>();
+    private boolean hookActive;
     private volatile boolean closed;
 
     public WalkerEnchantments(JavaPlugin plugin, NamespacedKey enchantmentKey, Mode mode) {
@@ -73,27 +98,31 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
 
     private static AutoCloseable createCompat(String key, boolean lava, BiFunction<Object, Object, Object> callback) {
         try {
-            Class<?> compat = Class.forName("net.kaleidoscope.lib.item.compat.WalkerCompat");
-            ensureCompat(compat);
-            Constructor<?> ctor = compat.getConstructor(String.class, boolean.class, BiFunction.class);
-            return (AutoCloseable) ctor.newInstance(key, lava, callback);
+            return (AutoCloseable) CompatHolder.CTOR.newInstance(key, lava, callback);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot initialize WalkerCompat", error);
         }
     }
 
-    private static void ensureCompat(Class<?> compat) throws NoSuchMethodException {
-        if (uuidMethod == null) {
-            uuidMethod = compat.getMethod("entityUuid", Object.class);
-            movementYMethod = compat.getMethod("movementY", Object.class);
-            withYMethod = compat.getMethod("withY", Object.class, double.class);
-            setOnGroundMethod = compat.getMethod("setOnGround", Object.class, boolean.class);
-            collideWithBlockMethod = compat.getMethod("collideWithBlock", Object.class, Object.class, int.class, int.class, int.class);
-        }
-    }
-
     public boolean active() {
         return !this.closed && !this.holders.isEmpty();
+    }
+
+    private void syncHookActive() {
+        synchronized (this.holders) {
+            boolean needed = !this.closed && !this.holders.isEmpty();
+            if (this.hookActive != needed) {
+                this.hookActive = needed;
+                try {
+                    CompatHolder.SET_ACTIVE.invokeExact((Object) this.hooks, needed);
+                } catch (Throwable error) {
+                    if (error instanceof Error err) {
+                        throw err;
+                    }
+                    throw new IllegalStateException("Cannot toggle WalkerCompat active state", error);
+                }
+            }
+        }
     }
 
     private void update(LivingEntity actor) {
@@ -107,6 +136,7 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
         } else {
             this.holders.remove(actor.getUniqueId());
         }
+        syncHookActive();
     }
 
     @EventHandler
@@ -127,7 +157,9 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
 
     @EventHandler
     public void removed(EntityRemoveFromWorldEvent event) {
-        this.holders.remove(event.getEntity().getUniqueId());
+        if (this.holders.remove(event.getEntity().getUniqueId()) != null) {
+            syncHookActive();
+        }
     }
 
     private static Block loaded(World world, int x, int y, int z) {
@@ -140,8 +172,11 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
     public Object modify(Object nativeActor, Object input) {
         UUID entityId;
         try {
-            entityId = (UUID) uuidMethod.invoke(null, nativeActor);
-        } catch (ReflectiveOperationException error) {
+            entityId = (UUID) CompatHolder.UUID_HANDLE.invokeExact(nativeActor);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
             throw new IllegalStateException("Cannot resolve walker entity UUID", error);
         }
         LivingEntity actor = this.holders.get(entityId);
@@ -179,9 +214,9 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
                 if (below == null || !below.getType().isAir()) {
                     return null;
                 }
-                return collideWithBlockMethod.invoke(null, nativeActor, input, location.getBlockX(), belowY, location.getBlockZ());
+                return CompatHolder.COLLIDE_WITH_BLOCK.invokeExact(nativeActor, input, location.getBlockX(), belowY, location.getBlockZ());
             }
-            double moveY = (double) movementYMethod.invoke(null, input);
+            double moveY = (double) CompatHolder.MOVEMENT_Y.invokeExact(input);
             if (moveY > 0.0) {
                 return null;
             }
@@ -207,9 +242,12 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
                 return null;
             }
             actor.setFallDistance(0.0f);
-            setOnGroundMethod.invoke(null, nativeActor, true);
-            return withYMethod.invoke(null, input, highest);
-        } catch (ReflectiveOperationException error) {
+            CompatHolder.SET_ON_GROUND.invokeExact(nativeActor, true);
+            return CompatHolder.WITH_Y.invokeExact(input, highest);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
             throw new IllegalStateException("Cannot apply walker movement", error);
         }
     }
@@ -220,6 +258,7 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
         EquipmentChangeCompat.unregister(this.equipmentListener);
         HandlerList.unregisterAll(this);
         this.holders.clear();
+        syncHookActive();
         try {
             this.hooks.close();
         } catch (Exception error) {

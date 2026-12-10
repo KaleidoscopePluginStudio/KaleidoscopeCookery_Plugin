@@ -1,5 +1,9 @@
 package ict.minesunshineone.cookery.effect.compat;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.lang.instrument.Instrumentation;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -31,23 +35,31 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 public final class SatiatedShieldHooks implements AutoCloseable {
     public static final String HOOK_KEY = "kitchen:satiated_shield";
 
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.PARAMETER)
+    public @interface HookSlot { }
+
     private final ClassLoader serverLoader;
+    private final int slot;
     private final BiConsumer<Object, EntityDamageEvent> callback;
     private final Instrumentation instrumentation;
     private final ResettableClassFileTransformer transformer;
     private final Listener fallbackListener;
+    private volatile boolean active;
+    private boolean closed;
 
     public SatiatedShieldHooks(JavaPlugin plugin, BiConsumer<Object, EntityDamageEvent> callback) {
         this.serverLoader = LivingEntity.class.getClassLoader();
         this.callback = callback;
         boolean hasNativeHook = hasHandleEntityDamage();
         if (!hasNativeHook) {
+            this.slot = -1;
             this.instrumentation = null;
             this.transformer = null;
             this.fallbackListener = new Listener() {
                 @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
                 public void onDamage(EntityDamageEvent event) {
-                    if (event.getEntity() instanceof Player player) {
+                    if (SatiatedShieldHooks.this.active && event.getEntity() instanceof Player player) {
                         callback.accept(CraftEntityProxy.INSTANCE.getEntity(player), event);
                     }
                 }
@@ -56,10 +68,11 @@ public final class SatiatedShieldHooks implements AutoCloseable {
             return;
         }
         this.fallbackListener = null;
-        NativeHookInstaller.bind(this.serverLoader, HOOK_KEY, callback);
+        this.slot = NativeHookInstaller.allocateSlot(this.serverLoader, HOOK_KEY);
         this.instrumentation = NativeHookInstaller.instrumentation();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         AtomicBoolean applied = new AtomicBoolean();
+        int boundSlot = this.slot;
         this.transformer = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
                 .with(new AgentBuilder.Listener.Adapter() {
                     @Override
@@ -73,12 +86,26 @@ public final class SatiatedShieldHooks implements AutoCloseable {
                     }
                 }).type(named(LivingEntity.class.getName()))
                 .transform((builder, type, loader, module, domain) ->
-                        builder.visit(Advice.to(DamageAdvice.class).on(named("handleEntityDamage").and(takesArguments(3)))))
+                        builder.visit(Advice.withCustomMapping().bind(HookSlot.class, boundSlot).to(DamageAdvice.class)
+                                .on(named("handleEntityDamage").and(takesArguments(3)))))
                 .installOn(this.instrumentation);
         if (failure.get() != null || !applied.get()) {
-            NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, callback);
             this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
             throw new IllegalStateException("Native satiated shield damage hook not installed", failure.get());
+        }
+    }
+
+    public synchronized void setActive(boolean active) {
+        if (this.closed || this.active == active) {
+            return;
+        }
+        this.active = active;
+        if (this.slot >= 0) {
+            if (active) {
+                NativeHookInstaller.bindSlot(this.serverLoader, this.slot, this.callback);
+            } else {
+                NativeHookInstaller.unbindSlot(this.serverLoader, this.slot, this.callback);
+            }
         }
     }
 
@@ -92,12 +119,17 @@ public final class SatiatedShieldHooks implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
+        if (this.closed) {
+            return;
+        }
+        this.closed = true;
+        this.active = false;
         if (this.fallbackListener != null) {
             HandlerList.unregisterAll(this.fallbackListener);
             return;
         }
-        NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
+        NativeHookInstaller.unbindSlot(this.serverLoader, this.slot, this.callback);
         if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
             throw new IllegalStateException("Native satiated shield reset rejected");
         }
@@ -106,11 +138,12 @@ public final class SatiatedShieldHooks implements AutoCloseable {
     public static final class DamageAdvice {
         @Advice.OnMethodExit
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static void exit(@Advice.This Object actor, @Advice.Return EntityDamageEvent event) {
-            if (event == null || event.isCancelled() || !(event.getEntity() instanceof Player)) {
+        public static void exit(@Advice.This Object actor, @HookSlot int slot, @Advice.Return EntityDamageEvent event) {
+            if ((NativeHookRegistry.activeMask & (1L << slot)) == 0L
+                    || event == null || event.isCancelled() || !(event.getEntity() instanceof Player)) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(HOOK_KEY);
+            Object callback = NativeHookRegistry.getSlot(slot);
             if (callback instanceof BiConsumer consumer) {
                 consumer.accept(actor, event);
             }

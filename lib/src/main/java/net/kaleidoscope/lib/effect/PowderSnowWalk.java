@@ -1,5 +1,7 @@
 package net.kaleidoscope.lib.effect;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,10 +38,24 @@ public final class PowderSnowWalk {
         Set<Pos> shown = Set.of();
     }
 
+    private static final class PhysicsGateHolder {
+        static final MethodHandle SET_ACTIVE = resolve();
+
+        private static MethodHandle resolve() {
+            try {
+                Class<?> patch = Class.forName("net.kaleidoscope.lib.effect.compat.PowderSnowPhysicsPatch");
+                return MethodHandles.publicLookup().unreflect(patch.getMethod("setActive", boolean.class));
+            } catch (ReflectiveOperationException unavailable) {
+                return null;
+            }
+        }
+    }
+
     private final Plugin plugin;
     private final Key surfaceBlockId;
     private final Predicate<UUID> activeCheck;
     private final Map<UUID, State> states = new ConcurrentHashMap<>();
+    private boolean gateActive;
 
     public PowderSnowWalk(Plugin plugin, Key surfaceBlockId, Predicate<UUID> activeCheck) {
         this.plugin = plugin;
@@ -63,6 +79,7 @@ public final class PowderSnowWalk {
             return;
         }
         State state = this.states.computeIfAbsent(player.getUniqueId(), uuid -> new State());
+        syncPhysicsGate();
         long generation = ++state.generation;
         int y = origin.getBlockY() - 1;
         Map<ChunkKey, List<Pos>> chunks = new HashMap<>();
@@ -112,6 +129,7 @@ public final class PowderSnowWalk {
 
     public void clear(Player player) {
         State state = this.states.remove(player.getUniqueId());
+        syncPhysicsGate();
         if (state != null && state.world != null) {
             for (Pos pos : state.shown) {
                 restore(player, state.world, pos);
@@ -121,6 +139,26 @@ public final class PowderSnowWalk {
 
     public void quit(Player player) {
         this.states.remove(player.getUniqueId());
+        syncPhysicsGate();
+    }
+
+    private void syncPhysicsGate() {
+        synchronized (this.states) {
+            boolean needed = !this.states.isEmpty();
+            if (this.gateActive != needed) {
+                this.gateActive = needed;
+                MethodHandle handle = PhysicsGateHolder.SET_ACTIVE;
+                if (handle != null) {
+                    try {
+                        handle.invokeExact(needed);
+                    } catch (Throwable error) {
+                        if (error instanceof Error err) {
+                            throw err;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private void restore(Player player, World world, Pos pos) {

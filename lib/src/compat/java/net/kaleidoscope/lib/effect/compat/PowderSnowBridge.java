@@ -14,9 +14,18 @@ import org.bukkit.persistence.PersistentDataType;
 public final class PowderSnowBridge {
     private static final NamespacedKey WALK = new NamespacedKey("kaleidoscope_addons", "tundra_walk");
 
+    public static volatile boolean active;
+
     private PowderSnowBridge() { }
 
+    public static void setActive(boolean value) {
+        active = value;
+    }
+
     public static boolean canWalk(Object entity) {
+        if (!active) {
+            return false;
+        }
         org.bukkit.entity.Entity bukkit = ((Entity) entity).getBukkitEntity();
         if (bukkit instanceof LivingEntity living && Bukkit.isOwnedByCurrentRegion(living)) {
             return living.getPersistentDataContainer().getOrDefault(WALK, PersistentDataType.BYTE, (byte) 0) == 1;
@@ -25,6 +34,9 @@ public final class PowderSnowBridge {
     }
 
     public static float speedFactor(Object entity, float original) {
+        if (!active) {
+            return original;
+        }
         org.bukkit.entity.Entity bukkit = ((Entity) entity).getBukkitEntity();
         if (!(bukkit instanceof LivingEntity living) || bukkit instanceof Player || !Bukkit.isOwnedByCurrentRegion(living)) {
             return original;

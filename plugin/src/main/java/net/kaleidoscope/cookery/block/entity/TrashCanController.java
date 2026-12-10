@@ -80,6 +80,10 @@ public class TrashCanController extends FurnitureController {
 
     private static final Map<BlockKey, TrashCanController> BY_BLOCK = new ConcurrentHashMap<>();
 
+    public static boolean hasAny() {
+        return !BY_BLOCK.isEmpty();
+    }
+
     private record BlockKey(UUID world, int x, int y, int z) {}
     private static final Map<UUID, TrashCanController> BY_OCCUPANT = new ConcurrentHashMap<>();
 

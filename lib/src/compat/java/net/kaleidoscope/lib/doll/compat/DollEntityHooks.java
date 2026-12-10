@@ -29,16 +29,10 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 
 /**
  * Multi-version (1.21.1-26.3) native ByteBuddy hooks for entity dolls, dispatching through a
- * single shared transformer and {@link NativeHookRegistry} across all doll-owning addons.
+ * single shared transformer, {@link NativeHookRegistry#activeMask} bit-gate (~0.5ns when 0 dolls),
+ * and an O(1) active-actor set so non-doll Interaction entities (e.g. CE furniture) bypass scans.
  */
 public final class DollEntityHooks implements AutoCloseable {
-    public static final String KEY_TICK = "kaleidoscope:doll:shared:tick";
-    public static final String KEY_OWNS = "kaleidoscope:doll:shared:owns";
-    public static final String KEY_POSE = "kaleidoscope:doll:shared:pose";
-    public static final String KEY_ATTACHMENT = "kaleidoscope:doll:shared:attachment";
-    public static final String KEY_HURT = "kaleidoscope:doll:shared:hurt";
-    public static final String KEY_PICK = "kaleidoscope:doll:shared:pick";
-
     private record Entry(
             String prefix,
             Consumer<Object> tick,
@@ -50,13 +44,20 @@ public final class DollEntityHooks implements AutoCloseable {
 
     private static final Object SHARED_LOCK = new Object();
     private static final List<Entry> ENTRIES = new CopyOnWriteArrayList<>();
+    private static final Set<Object> ACTIVE_ACTORS = ConcurrentHashMap.newKeySet();
 
     private static final Consumer<Object> TICK_DISPATCH = actor -> {
+        if (!ACTIVE_ACTORS.contains(actor)) {
+            return;
+        }
         for (Entry entry : ENTRIES) {
             entry.tick().accept(actor);
         }
     };
     private static final Predicate<Object> OWNS_DISPATCH = actor -> {
+        if (!ACTIVE_ACTORS.contains(actor)) {
+            return false;
+        }
         for (Entry entry : ENTRIES) {
             if (entry.owns().test(actor)) {
                 return true;
@@ -65,11 +66,17 @@ public final class DollEntityHooks implements AutoCloseable {
         return false;
     };
     private static final Consumer<Object> POSE_DISPATCH = actor -> {
+        if (!ACTIVE_ACTORS.contains(actor)) {
+            return;
+        }
         for (Entry entry : ENTRIES) {
             entry.pose().accept(actor);
         }
     };
     private static final Function<Object, Object> ATTACHMENT_DISPATCH = actor -> {
+        if (!ACTIVE_ACTORS.contains(actor)) {
+            return null;
+        }
         for (Entry entry : ENTRIES) {
             Object value = entry.attachment().apply(actor);
             if (value != null) {
@@ -79,6 +86,9 @@ public final class DollEntityHooks implements AutoCloseable {
         return null;
     };
     private static final BiFunction<Object, Object[], Boolean> HURT_DISPATCH = (actor, args) -> {
+        if (!ACTIVE_ACTORS.contains(actor)) {
+            return null;
+        }
         for (Entry entry : ENTRIES) {
             Boolean value = entry.hurt().apply(actor, args);
             if (value != null) {
@@ -88,6 +98,9 @@ public final class DollEntityHooks implements AutoCloseable {
         return null;
     };
     private static final Function<Object, Object> PICK_DISPATCH = actor -> {
+        if (!ACTIVE_ACTORS.contains(actor)) {
+            return null;
+        }
         for (Entry entry : ENTRIES) {
             Object value = entry.pick().apply(actor);
             if (value != null) {
@@ -100,6 +113,7 @@ public final class DollEntityHooks implements AutoCloseable {
     private static ClassLoader sharedServerLoader;
     private static Instrumentation sharedAgent;
     private static ResettableClassFileTransformer sharedTransformer;
+    private static boolean slotActive;
 
     private final Entry entry;
     private boolean closed;
@@ -122,6 +136,38 @@ public final class DollEntityHooks implements AutoCloseable {
                     ENTRIES.remove(this.entry);
                     throw error;
                 }
+            }
+        }
+    }
+
+    public static void trackActor(Object raw) {
+        if (raw == null) {
+            return;
+        }
+        if (ACTIVE_ACTORS.add(raw)) {
+            syncActiveBit();
+        }
+    }
+
+    public static void untrackActor(Object raw) {
+        if (raw == null) {
+            return;
+        }
+        if (ACTIVE_ACTORS.remove(raw)) {
+            syncActiveBit();
+        }
+    }
+
+    private static void syncActiveBit() {
+        synchronized (SHARED_LOCK) {
+            ClassLoader loader = sharedServerLoader;
+            if (loader == null) {
+                return;
+            }
+            boolean needed = !ACTIVE_ACTORS.isEmpty();
+            if (slotActive != needed) {
+                slotActive = needed;
+                NativeHookInstaller.setSlotActive(loader, NativeHookRegistry.SLOT_DOLL, needed);
             }
         }
     }
@@ -197,6 +243,9 @@ public final class DollEntityHooks implements AutoCloseable {
         sharedServerLoader = loader;
         sharedAgent = agent;
         sharedTransformer = transformer;
+        boolean needed = !ACTIVE_ACTORS.isEmpty();
+        slotActive = needed;
+        NativeHookInstaller.setSlotActive(loader, NativeHookRegistry.SLOT_DOLL, needed);
     }
 
     private static boolean hasDeclaredMethod(Class<?> type, String name) {
@@ -209,21 +258,22 @@ public final class DollEntityHooks implements AutoCloseable {
     }
 
     private static void bindShared(ClassLoader loader) {
-        NativeHookInstaller.bind(loader, KEY_TICK, TICK_DISPATCH);
-        NativeHookInstaller.bind(loader, KEY_OWNS, OWNS_DISPATCH);
-        NativeHookInstaller.bind(loader, KEY_POSE, POSE_DISPATCH);
-        NativeHookInstaller.bind(loader, KEY_ATTACHMENT, ATTACHMENT_DISPATCH);
-        NativeHookInstaller.bind(loader, KEY_HURT, HURT_DISPATCH);
-        NativeHookInstaller.bind(loader, KEY_PICK, PICK_DISPATCH);
+        NativeHookInstaller.bindSlot(loader, NativeHookRegistry.SLOT_DOLL_TICK, TICK_DISPATCH);
+        NativeHookInstaller.bindSlot(loader, NativeHookRegistry.SLOT_DOLL_POSE, POSE_DISPATCH);
+        NativeHookInstaller.bindSlot(loader, NativeHookRegistry.SLOT_DOLL_ATTACHMENT, ATTACHMENT_DISPATCH);
+        NativeHookInstaller.bindSlot(loader, NativeHookRegistry.SLOT_DOLL_HURT, HURT_DISPATCH);
+        NativeHookInstaller.bindSlot(loader, NativeHookRegistry.SLOT_DOLL_PICK, PICK_DISPATCH);
+        NativeHookInstaller.bindSlot(loader, NativeHookRegistry.SLOT_DOLL, OWNS_DISPATCH);
+        NativeHookInstaller.setSlotActive(loader, NativeHookRegistry.SLOT_DOLL, !ACTIVE_ACTORS.isEmpty());
     }
 
     private static void unbindShared(ClassLoader loader) {
-        NativeHookInstaller.unbind(loader, KEY_TICK, TICK_DISPATCH);
-        NativeHookInstaller.unbind(loader, KEY_OWNS, OWNS_DISPATCH);
-        NativeHookInstaller.unbind(loader, KEY_POSE, POSE_DISPATCH);
-        NativeHookInstaller.unbind(loader, KEY_ATTACHMENT, ATTACHMENT_DISPATCH);
-        NativeHookInstaller.unbind(loader, KEY_HURT, HURT_DISPATCH);
-        NativeHookInstaller.unbind(loader, KEY_PICK, PICK_DISPATCH);
+        NativeHookInstaller.unbindSlot(loader, NativeHookRegistry.SLOT_DOLL, OWNS_DISPATCH);
+        NativeHookInstaller.unbindSlot(loader, NativeHookRegistry.SLOT_DOLL_TICK, TICK_DISPATCH);
+        NativeHookInstaller.unbindSlot(loader, NativeHookRegistry.SLOT_DOLL_POSE, POSE_DISPATCH);
+        NativeHookInstaller.unbindSlot(loader, NativeHookRegistry.SLOT_DOLL_ATTACHMENT, ATTACHMENT_DISPATCH);
+        NativeHookInstaller.unbindSlot(loader, NativeHookRegistry.SLOT_DOLL_HURT, HURT_DISPATCH);
+        NativeHookInstaller.unbindSlot(loader, NativeHookRegistry.SLOT_DOLL_PICK, PICK_DISPATCH);
     }
 
     @Override
@@ -241,6 +291,8 @@ public final class DollEntityHooks implements AutoCloseable {
                 sharedServerLoader = null;
                 sharedAgent = null;
                 sharedTransformer = null;
+                slotActive = false;
+                ACTIVE_ACTORS.clear();
                 unbindShared(loader);
                 if (!transformer.reset(agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
                     throw new IllegalStateException("Native entity-doll hook reset rejected");
@@ -253,10 +305,11 @@ public final class DollEntityHooks implements AutoCloseable {
         @Advice.OnMethodExit
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.This Object actor) {
-            if (!(actor instanceof Interaction)) {
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L
+                    || !(actor instanceof Interaction)) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(KEY_TICK);
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL_TICK);
             if (callback instanceof Consumer tick) {
                 tick.accept(actor);
             }
@@ -268,10 +321,12 @@ public final class DollEntityHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.This Object actor,
                                 @Advice.Return(readOnly = false) boolean value) {
-            if (value || !(actor instanceof Interaction)) {
+            if (value
+                    || (NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L
+                    || !(actor instanceof Interaction)) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(KEY_OWNS);
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL);
             if (callback instanceof Predicate owns && owns.test(actor)) {
                 value = true;
             }
@@ -283,10 +338,10 @@ public final class DollEntityHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.This Object actor,
                                 @Advice.Return(readOnly = false) boolean value) {
-            if (!value) {
+            if (!value || (NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(KEY_OWNS);
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL);
             if (callback instanceof Predicate owns && owns.test(actor)) {
                 value = false;
             }
@@ -297,7 +352,10 @@ public final class DollEntityHooks implements AutoCloseable {
         @Advice.OnMethodEnter
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static boolean enter(@Advice.This Object actor) {
-            Object callback = NativeHookRegistry.get(KEY_OWNS);
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L) {
+                return false;
+            }
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL);
             return callback instanceof Predicate owns && owns.test(actor);
         }
 
@@ -314,7 +372,10 @@ public final class DollEntityHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static Boolean enter(@Advice.This Object actor, @Advice.Argument(1) Object source,
                                     @Advice.Argument(2) float amount) {
-            Object callback = NativeHookRegistry.get(KEY_HURT);
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L) {
+                return null;
+            }
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL_HURT);
             if (callback instanceof BiFunction hurt) {
                 return (Boolean) hurt.apply(actor, new Object[] {source, amount});
             }
@@ -334,7 +395,10 @@ public final class DollEntityHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static Boolean enter(@Advice.This Object actor, @Advice.Argument(0) Object source,
                                     @Advice.Argument(1) float amount) {
-            Object callback = NativeHookRegistry.get(KEY_HURT);
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L) {
+                return null;
+            }
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL_HURT);
             if (callback instanceof BiFunction hurt) {
                 return (Boolean) hurt.apply(actor, new Object[] {source, amount});
             }
@@ -354,10 +418,11 @@ public final class DollEntityHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.This Object actor,
                                 @Advice.Return(readOnly = false, typing = Assigner.Typing.DYNAMIC) Object value) {
-            if (!(actor instanceof Interaction)) {
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L
+                    || !(actor instanceof Interaction)) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(KEY_PICK);
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL_PICK);
             if (callback instanceof Function pick) {
                 Object item = pick.apply(actor);
                 if (item != null) {
@@ -373,10 +438,11 @@ public final class DollEntityHooks implements AutoCloseable {
         public static void exit(@Advice.This Object actor,
                                 @Advice.Origin("#m") String method,
                                 @Advice.Return(readOnly = false, typing = Assigner.Typing.DYNAMIC) Object value) {
-            if (!(actor instanceof Interaction)) {
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L
+                    || !(actor instanceof Interaction)) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(KEY_OWNS);
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL);
             if (callback instanceof Predicate owns && owns.test(actor)) {
                 value = Enum.valueOf(((Enum) value).getDeclaringClass(),
                         "getMovementEmission".equals(method) ? "NONE" : "NORMAL");
@@ -388,10 +454,11 @@ public final class DollEntityHooks implements AutoCloseable {
         @Advice.OnMethodExit
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.This Object actor) {
-            if (!(actor instanceof Interaction)) {
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L
+                    || !(actor instanceof Interaction)) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(KEY_POSE);
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL_POSE);
             if (callback instanceof Consumer update) {
                 update.accept(actor);
             }
@@ -403,10 +470,11 @@ public final class DollEntityHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.This Object actor,
                                 @Advice.Return(readOnly = false, typing = Assigner.Typing.DYNAMIC) Object value) {
-            if (!(actor instanceof Interaction)) {
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L
+                    || !(actor instanceof Interaction)) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(KEY_ATTACHMENT);
+            Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL_ATTACHMENT);
             if (callback instanceof Function attachment) {
                 Object pos = attachment.apply(actor);
                 if (pos != null) {

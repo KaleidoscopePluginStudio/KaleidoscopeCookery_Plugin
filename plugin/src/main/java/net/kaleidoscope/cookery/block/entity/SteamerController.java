@@ -112,8 +112,9 @@ public class SteamerController extends BlockEntityController {
 
     public void tick() {
         hydrateLegacyPlans();
-        if (!environmentInitialized || ++tickCounter >= 5) {
-            tickCounter = environmentInitialized ? 0 : Math.floorMod(super.blockEntity.pos.x() * 31 + super.blockEntity.pos.z(), 5);
+        int envInterval = (this.itemCount == 0 && this.litLevel == 0) ? 20 : 5;
+        if (!environmentInitialized || ++tickCounter >= envInterval) {
+            tickCounter = environmentInitialized ? 0 : Math.floorMod(super.blockEntity.pos.x() * 31 + super.blockEntity.pos.z(), envInterval);
             environmentInitialized = true;
             aboveSteamerCache = isAboveSteamer();
             updateLitLevel();

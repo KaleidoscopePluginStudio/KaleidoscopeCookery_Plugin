@@ -1,6 +1,8 @@
 package net.kaleidoscope.lib.effect.compat;
 
 import java.lang.instrument.Instrumentation;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
@@ -27,6 +29,8 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 public final class PowderSnowPhysicsPatch implements AutoCloseable {
     public static final NamespacedKey WALK = new NamespacedKey("kaleidoscope_addons", "tundra_walk");
 
+    private static volatile MethodHandle setActiveHandle;
+
     private final ResettableClassFileTransformer transformer;
     private final Instrumentation instrumentation;
     private boolean closed;
@@ -39,7 +43,8 @@ public final class PowderSnowPhysicsPatch implements AutoCloseable {
             if (LivingEntity.class.getDeclaredMethod("getBlockSpeedFactor").getReturnType() != float.class) {
                 throw new IllegalStateException("Block speed method is unavailable on this server");
             }
-            NativeHookInstaller.injectClass(Entity.class.getClassLoader(), PowderSnowBridge.class);
+            Class<?> bridge = NativeHookInstaller.injectClass(Entity.class.getClassLoader(), PowderSnowBridge.class);
+            setActiveHandle = MethodHandles.publicLookup().unreflect(bridge.getMethod("setActive", boolean.class));
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Server snow implementation is unavailable", error);
         }
@@ -71,11 +76,27 @@ public final class PowderSnowPhysicsPatch implements AutoCloseable {
         }
     }
 
+    public static void setActive(boolean active) {
+        MethodHandle handle = setActiveHandle;
+        if (handle == null) {
+            return;
+        }
+        try {
+            handle.invokeExact(active);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException("Cannot toggle PowderSnowBridge active state", error);
+        }
+    }
+
     @Override
     public synchronized void close() {
         if (this.closed) {
             return;
         }
+        setActive(false);
         if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
             throw new IllegalStateException("Cannot restore powder snow physics");
         }

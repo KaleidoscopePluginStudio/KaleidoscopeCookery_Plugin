@@ -16,6 +16,7 @@ import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.CEWorld;
 import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.core.world.World;
+import net.momirealms.craftengine.core.world.chunk.CEChunk;
 import org.bukkit.Particle;
 
 import java.util.concurrent.ThreadLocalRandom;
@@ -49,6 +50,13 @@ public final class StoveController extends BlockEntityController {
         if (!BlockStates.value(state, litProperty, false)) {
             return;
         }
+        CEWorld ceWorld = super.blockEntity.world();
+        int chunkX = pos.x() >> 4;
+        int chunkZ = pos.z() >> 4;
+        CEChunk chunk = ceWorld.getChunkAtIfLoaded(chunkX, chunkZ);
+        if (chunk == null || chunk.getTrackedBy().isEmpty()) {
+            return;
+        }
 
         ThreadLocalRandom random = ThreadLocalRandom.current();
         double x = pos.x() + 0.5;
@@ -77,7 +85,6 @@ public final class StoveController extends BlockEntityController {
         double fy = pos.y() + 0.25 + random.nextDouble() * 6.0 / 16.0;
         double fz = z + zOffset;
 
-        CEWorld ceWorld = super.blockEntity.world();
         int count = behavior.particleCount;
         // 末两参是区块坐标 会原样喂给 Bukkit.getRegionScheduler() 传方块坐标会调度到错误的 region
         FoliaUtil.run(() -> {
@@ -86,6 +93,6 @@ public final class StoveController extends BlockEntityController {
             }
             Particles.emit(ceWorld, Particle.SMOKE, sx, sy, sz, count, 0.08, 0.12, 0.08, 0.02, null);
             Particles.emit(ceWorld, Particle.FLAME, fx, fy, fz, count, 0.05, 0.06, 0.05, 0.0, null);
-        }, level, pos.x() >> 4, pos.z() >> 4);
+        }, level, chunkX, chunkZ);
     }
 }

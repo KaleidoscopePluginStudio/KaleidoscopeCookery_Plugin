@@ -336,8 +336,13 @@ public final class InstantSmelting implements Listener, AutoCloseable {
         return item;
     }
 
+    private static final class OreTagHolder {
+        static final Tag<Material> COMMON_ORES = Bukkit.getTag(
+                Tag.REGISTRY_BLOCKS, NamespacedKey.fromString("c:ores"), Material.class);
+    }
+
     private static boolean ore(Material material) {
-        Tag<Material> common = Bukkit.getTag(Tag.REGISTRY_BLOCKS, NamespacedKey.fromString("c:ores"), Material.class);
+        Tag<Material> common = OreTagHolder.COMMON_ORES;
         return (common != null && common.isTagged(material)) || Tag.COAL_ORES.isTagged(material) || Tag.COPPER_ORES.isTagged(material)
                 || Tag.DIAMOND_ORES.isTagged(material) || Tag.EMERALD_ORES.isTagged(material) || Tag.GOLD_ORES.isTagged(material)
                 || Tag.IRON_ORES.isTagged(material) || Tag.LAPIS_ORES.isTagged(material) || Tag.REDSTONE_ORES.isTagged(material)

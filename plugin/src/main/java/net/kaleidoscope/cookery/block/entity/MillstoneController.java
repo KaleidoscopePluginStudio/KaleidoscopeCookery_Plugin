@@ -132,6 +132,7 @@ public class MillstoneController extends FurnitureController {
     private boolean pushVisualPending;
     // 接触判定每 tick 每个追踪玩家读一次坐标 getLocation 每次都新建 复用同一个游标
     private final Location scratchLoc = new Location(null, 0, 0, 0);
+    private BoundingBox contactFootprint;
     // 最近一次推磨的玩家 只用于产出事件的归属 不落盘
     private UUID lastPusher;
 
@@ -551,11 +552,23 @@ public class MillstoneController extends FurnitureController {
     }
 
     private void acquireSourceContact() {
+        if (furniture().getTrackedBy().isEmpty()) {
+            return;
+        }
         World world = getBukkitWorld();
-        if (world.getGameTime() % 5 != 4) return;
+        int interval = (hasProcessableGrind() || !outputs.isEmpty()) ? 5 : 20;
+        if (world.getGameTime() % interval != 4) {
+            return;
+        }
         WorldPosition p = furniture().position();
-        double x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
-        BoundingBox footprint = new BoundingBox(x - 1, y, z - 1, x + 2, y + 1, z + 2);
+        BoundingBox footprint = this.contactFootprint;
+        if (footprint == null) {
+            double x = Math.floor(p.x);
+            double y = Math.floor(p.y);
+            double z = Math.floor(p.z);
+            footprint = new BoundingBox(x - 1, y, z - 1, x + 2, y + 1, z + 2);
+            this.contactFootprint = footprint;
+        }
         if (!ownsLoadedBounds(footprint)) return;
         for (Entity entity : world.getNearbyEntities(footprint)) {
             if (!(entity instanceof LivingEntity animal) || !Bukkit.isOwnedByCurrentRegion(animal)) continue;

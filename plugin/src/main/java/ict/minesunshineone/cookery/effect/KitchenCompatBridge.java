@@ -69,6 +69,10 @@ public interface KitchenCompatBridge {
 
     void setTundraActive(boolean active);
 
+    void setSatiatedActive(boolean active);
+
+    void setSulfurActive(boolean active);
+
     AutoCloseable createSatiatedShield(ConfigurationSection config);
 
     void reloadSatiatedShield(AutoCloseable shield, ConfigurationSection config);

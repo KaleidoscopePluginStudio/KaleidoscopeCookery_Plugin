@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import net.kaleidoscope.cookery.recipe.DishQuality;
@@ -126,11 +127,29 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
                 section.getBoolean("quality", false)));
     }
 
+    private static final Map<String, PotionEffectType> VANILLA_EFFECT_CACHE = new ConcurrentHashMap<>();
+
+    private static PotionEffectType resolveVanillaEffect(String id) {
+        if (!id.startsWith("minecraft:")) {
+            return null;
+        }
+        PotionEffectType cached = VANILLA_EFFECT_CACHE.get(id);
+        if (cached != null) {
+            return cached;
+        }
+        NamespacedKey key = NamespacedKey.fromString(id);
+        PotionEffectType resolved = key == null ? null : Registry.EFFECT.get(key);
+        if (resolved != null) {
+            VANILLA_EFFECT_CACHE.putIfAbsent(id, resolved);
+        }
+        return resolved;
+    }
+
     private Effect effect(String id, ConfigSection data) {
         int duration = data.getInt("duration", 0);
         int amplifier = data.getInt("amplifier", 0);
         double probability = data.getDouble("probability", 1);
-        PotionEffectType vanilla = id.startsWith("minecraft:") ? Registry.EFFECT.get(NamespacedKey.fromString(id)) : null;
+        PotionEffectType vanilla = resolveVanillaEffect(id);
         if ((vanilla == null && !this.effects.supportedIds().contains(id)) || duration < 1 || amplifier < 0 || amplifier > 255
                 || !Double.isFinite(probability) || probability < 0 || probability > 1) {
             throw new IllegalArgumentException("Invalid Kitchen food effect profile: " + id);

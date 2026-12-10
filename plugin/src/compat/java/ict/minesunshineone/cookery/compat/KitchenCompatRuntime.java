@@ -70,6 +70,8 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
     private final WarmthHeatSources warmthHeatSources = new WarmthHeatSources();
     private final WarmthPulse warmthPulse = new WarmthPulse();
     private volatile TundraHooks tundraHooks;
+    private volatile SatiatedShieldHooks satiatedShieldHooks;
+    private volatile SulfurHooks sulfurHooks;
 
     private static Map<Block, Float> buildColdSpeeds() {
         Map<Block, Float> speeds = new IdentityHashMap<>();
@@ -244,6 +246,22 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
     }
 
     @Override
+    public void setSatiatedActive(boolean active) {
+        SatiatedShieldHooks hooks = this.satiatedShieldHooks;
+        if (hooks != null) {
+            hooks.setActive(active);
+        }
+    }
+
+    @Override
+    public void setSulfurActive(boolean active) {
+        SulfurHooks hooks = this.sulfurHooks;
+        if (hooks != null) {
+            hooks.setActive(active);
+        }
+    }
+
+    @Override
     public AutoCloseable createSatiatedShield(ConfigurationSection config) {
         return new SatiatedShield(config);
     }
@@ -273,8 +291,12 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
             TundraHooks tundra = new TundraHooks(tundraFn);
             this.tundraHooks = tundra;
             hooks.add(tundra);
-            hooks.add(new SulfurHooks(sulfurFn));
-            hooks.add(new SatiatedShieldHooks(plugin, satiatedFn));
+            SulfurHooks sulfur = new SulfurHooks(sulfurFn);
+            this.sulfurHooks = sulfur;
+            hooks.add(sulfur);
+            SatiatedShieldHooks satiated = new SatiatedShieldHooks(plugin, satiatedFn);
+            this.satiatedShieldHooks = satiated;
+            hooks.add(satiated);
             hooks.add(new VillagerWantedHooks());
             hooks.add(new OakTablePistonSync(plugin));
             hooks.add(new KitchenEnchantmentTable(plugin));
@@ -282,6 +304,8 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
             hooks.add(new LegacySickleMigration(plugin));
             return () -> {
                 this.tundraHooks = null;
+                this.sulfurHooks = null;
+                this.satiatedShieldHooks = null;
                 RuntimeException failure = null;
                 for (int index = hooks.size() - 1; index >= 0; index--) {
                     try {
@@ -301,6 +325,8 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
             };
         } catch (RuntimeException | Error error) {
             this.tundraHooks = null;
+            this.sulfurHooks = null;
+            this.satiatedShieldHooks = null;
             for (int index = hooks.size() - 1; index >= 0; index--) {
                 try {
                     hooks.get(index).close();

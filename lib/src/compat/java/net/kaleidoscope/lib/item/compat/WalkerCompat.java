@@ -34,19 +34,22 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 /**
- * Multi-version (1.21.1-26.3) native ByteBuddy hooks & collision helpers for boot walker enchantments.
+ * Multi-version (1.21.1-26.3) native ByteBuddy hooks & collision helpers for boot walker enchantments,
+ * gated by {@link NativeHookRegistry#activeMask} for ~0.5ns idle fast path.
  */
 public final class WalkerCompat implements AutoCloseable {
     @Retention(RetentionPolicy.RUNTIME)
     @Target(ElementType.PARAMETER)
-    public @interface HookKey { }
+    public @interface HookSlot { }
 
     private static final MethodHandle COLLIDE = bindCollide();
 
-    private final String hookKey;
+    private final int slot;
     private final ClassLoader serverLoader;
+    private final BiFunction<Object, Object, Object> callback;
     private final Instrumentation instrumentation;
     private final ResettableClassFileTransformer transformer;
+    private boolean active;
     private boolean closed;
 
     private static MethodHandle bindCollide() {
@@ -60,7 +63,8 @@ public final class WalkerCompat implements AutoCloseable {
     }
 
     public WalkerCompat(String hookKey, boolean lava, BiFunction<Object, Object, Object> callback) {
-        this.hookKey = hookKey;
+        this.slot = lava ? NativeHookRegistry.SLOT_WALKER_LAVA : NativeHookRegistry.SLOT_WALKER_VOID;
+        this.callback = callback;
         try {
             Entity.class.getDeclaredMethod("collide", Vec3.class);
             net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod(lava ? "tick" : "jumpFromGround");
@@ -68,11 +72,12 @@ public final class WalkerCompat implements AutoCloseable {
             throw new IllegalStateException("Native walker hook signatures changed", error);
         }
         this.serverLoader = Entity.class.getClassLoader();
-        NativeHookInstaller.bind(this.serverLoader, hookKey, callback);
+        NativeHookInstaller.ensureRegistryInjected(this.serverLoader);
         this.instrumentation = NativeHookInstaller.instrumentation();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Set<String> applied = ConcurrentHashMap.newKeySet();
         Set<String> targets = Set.of("net.minecraft.world.entity.Entity", "net.minecraft.world.entity.LivingEntity");
+        int boundSlot = this.slot;
         this.transformer = new AgentBuilder.Default()
                 .disableClassFormatChanges()
                 .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
@@ -91,21 +96,32 @@ public final class WalkerCompat implements AutoCloseable {
                 .type(namedOneOf(targets.toArray(String[]::new)))
                 .transform((builder, type, loader, module, domain) -> {
                     if (type.getName().endsWith(".Entity")) {
-                        return builder.visit(Advice.withCustomMapping().bind(HookKey.class, hookKey)
+                        return builder.visit(Advice.withCustomMapping().bind(HookSlot.class, boundSlot)
                                 .to(Collision.class).on(named("collide").and(takesArguments(1))));
                     }
                     if (lava) {
-                        return builder.visit(Advice.withCustomMapping().bind(HookKey.class, hookKey)
+                        return builder.visit(Advice.withCustomMapping().bind(HookSlot.class, boundSlot)
                                 .to(Tick.class).on(named("tick").and(takesArguments(0))));
                     }
-                    return builder.visit(Advice.withCustomMapping().bind(HookKey.class, hookKey)
+                    return builder.visit(Advice.withCustomMapping().bind(HookSlot.class, boundSlot)
                             .to(Jump.class).on(named("jumpFromGround").and(takesArguments(0))));
                 })
                 .installOn(this.instrumentation);
         if (failure.get() != null || !applied.containsAll(targets)) {
             this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            NativeHookInstaller.unbind(this.serverLoader, hookKey);
             throw new IllegalStateException("Native walker hooks not installed", failure.get());
+        }
+    }
+
+    public synchronized void setActive(boolean active) {
+        if (this.closed || this.active == active) {
+            return;
+        }
+        this.active = active;
+        if (active) {
+            NativeHookInstaller.bindSlot(this.serverLoader, this.slot, this.callback);
+        } else {
+            NativeHookInstaller.unbindSlot(this.serverLoader, this.slot, this.callback);
         }
     }
 
@@ -142,7 +158,8 @@ public final class WalkerCompat implements AutoCloseable {
             return;
         }
         this.closed = true;
-        NativeHookInstaller.unbind(this.serverLoader, this.hookKey);
+        this.active = false;
+        NativeHookInstaller.unbindSlot(this.serverLoader, this.slot, this.callback);
         if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
             throw new IllegalStateException("Native walker hooks reset rejected");
         }
@@ -151,9 +168,12 @@ public final class WalkerCompat implements AutoCloseable {
     public static final class Collision {
         @Advice.OnMethodExit
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static void exit(@Advice.This Object actor, @HookKey String hookKey,
+        public static void exit(@Advice.This Object actor, @HookSlot int slot,
                                 @Advice.Return(readOnly = false, typing = Assigner.Typing.DYNAMIC) Object result) {
-            Object callback = NativeHookRegistry.get(hookKey);
+            if ((NativeHookRegistry.activeMask & (1L << slot)) == 0L) {
+                return;
+            }
+            Object callback = NativeHookRegistry.getSlot(slot);
             if (callback instanceof BiFunction function) {
                 Object changed = function.apply(actor, result);
                 if (changed != null) {
@@ -166,8 +186,11 @@ public final class WalkerCompat implements AutoCloseable {
     public static final class Tick {
         @Advice.OnMethodExit
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static void exit(@Advice.This Object actor, @HookKey String hookKey) {
-            Object callback = NativeHookRegistry.get(hookKey);
+        public static void exit(@Advice.This Object actor, @HookSlot int slot) {
+            if ((NativeHookRegistry.activeMask & (1L << slot)) == 0L) {
+                return;
+            }
+            Object callback = NativeHookRegistry.getSlot(slot);
             if (callback instanceof BiFunction function) {
                 function.apply(actor, "tick");
             }
@@ -177,8 +200,11 @@ public final class WalkerCompat implements AutoCloseable {
     public static final class Jump {
         @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static boolean enter(@Advice.This Object actor, @HookKey String hookKey) {
-            Object callback = NativeHookRegistry.get(hookKey);
+        public static boolean enter(@Advice.This Object actor, @HookSlot int slot) {
+            if ((NativeHookRegistry.activeMask & (1L << slot)) == 0L) {
+                return false;
+            }
+            Object callback = NativeHookRegistry.getSlot(slot);
             if (callback instanceof BiFunction function) {
                 return Boolean.TRUE.equals(function.apply(actor, "jump"));
             }

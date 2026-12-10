@@ -16,6 +16,9 @@ public final class TrashCanLandListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
+        if (!TrashCanController.hasAny() || !event.hasChangedPosition()) {
+            return;
+        }
         Player player = event.getPlayer();
         if (!player.isOnGround() || player.getVehicle() != null) {
             return;

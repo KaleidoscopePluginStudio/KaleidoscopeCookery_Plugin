@@ -127,12 +127,21 @@ public class PotController extends BlockEntityController {
         TrackedPlayers.forEach(blockEntity, player -> consumer.accept(element, player));
     }
 
+    private boolean hasHeatBelowCached() {
+        if (this.heatCheckTick++ % 20 == 0) {
+            this.heated = hasHeatBelow();
+        }
+        return this.heated;
+    }
+
     public void tick() {
         if (processingBlocked) return;
         if (stage == PotStage.IDLE) {
-            if (hasOil && currentTick > 0 && hasHeatBelow()) {
+            if (hasOil && currentTick > 0 && hasHeatBelowCached()) {
                 currentTick--;
-                blockEntity.world.blockEntityChanged(blockEntity.pos);
+                if (currentTick % 20 == 0 || currentTick == 0) {
+                    blockEntity.world.blockEntityChanged(blockEntity.pos);
+                }
                 if (currentTick == 0) {
                     // shortcut: automatic preparation applies only to exact recipes; legacy flex pots retain manual startup.
                     FoodRecipeRegistry.instance().findExactRecipe(ApplianceType.POT,
@@ -147,11 +156,14 @@ public class PotController extends BlockEntityController {
             if (exactCooking != null) {
                 if (stirAnimationTicks > 0) stirAnimationTicks--;
                 animating = stirAnimationTicks > 0;
-                boolean hasHeat = hasHeatBelow();
+                boolean hasHeat = hasHeatBelowCached();
                 boolean finished = exactCooking.tick(hasHeat);
                 if (hasHeat) {
-                    blockEntity.world.blockEntityChanged(blockEntity.pos);
-                    if (exactCooking.remainingTicks() % 20 == 0) playCookingSound();
+                    int remaining = exactCooking.remainingTicks();
+                    if (remaining % 20 == 0 || finished) {
+                        blockEntity.world.blockEntityChanged(blockEntity.pos);
+                    }
+                    if (remaining % 20 == 0) playCookingSound();
                 }
                 if (finished) completeCooking(null);
                 stirringPlayer = null;
@@ -175,12 +187,13 @@ public class PotController extends BlockEntityController {
         }
 
         if (stage == PotStage.DONE || stage == PotStage.BURNT) {
-            if (exactCooking != null || heatCheckTick++ % 20 == 0) heated = hasHeatBelow();
-            if (!heated) return;
+            if (!hasHeatBelowCached()) return;
         }
         if (currentTick <= 0) return;
         currentTick--;
-        if (exactCooking != null) blockEntity.world.blockEntityChanged(blockEntity.pos);
+        if (exactCooking != null && (currentTick % 20 == 0 || currentTick == 0)) {
+            blockEntity.world.blockEntityChanged(blockEntity.pos);
+        }
 
         if (currentTick % 20 == 0) {
             playCookingSound();

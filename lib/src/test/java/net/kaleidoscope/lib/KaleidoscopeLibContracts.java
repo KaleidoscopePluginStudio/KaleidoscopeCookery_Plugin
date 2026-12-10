@@ -181,6 +181,10 @@ public final class KaleidoscopeLibContracts {
             assertEquals(1.0f, hooks.evaluate(DamageArmorHooks.Stage.ARMOR, null, null, 25.0f), "priority 10 overrides");
             assertEquals(5.0f, hooks.evaluate(DamageArmorHooks.Stage.ARMOR, null, null, 10.0f), "priority 100 fallback");
             assertTrue(hooks.evaluate(DamageArmorHooks.Stage.MAGIC, null, null, 10.0f) == null, "magic stage empty");
+            hooks.setActive(null, DamageArmorHooks.Stage.ARMOR, false);
+            assertTrue(hooks.evaluate(DamageArmorHooks.Stage.ARMOR, null, null, 25.0f) == null, "inactive armor skipped");
+            hooks.setActive(null, DamageArmorHooks.Stage.ARMOR, true);
+            assertEquals(1.0f, hooks.evaluate(DamageArmorHooks.Stage.ARMOR, null, null, 25.0f), "reactivated armor overrides");
         } finally {
             hooks.resetForTest();
         }
@@ -209,6 +213,22 @@ public final class KaleidoscopeLibContracts {
         assertTrue(NativeHookRegistry.get("test:hook") == cb1, "unbind wrong pair keeps binding");
         NativeHookRegistry.unbind("test:hook", cb1);
         assertTrue(NativeHookRegistry.get("test:hook") == null, "unbind exact pair removes");
+
+        int slotA = NativeHookRegistry.allocateSlot("contract:slot_a");
+        int slotA2 = NativeHookRegistry.allocateSlot("contract:slot_a");
+        int slotB = NativeHookRegistry.allocateSlot("contract:slot_b");
+        assertTrue(slotA >= 16 && slotA == slotA2 && slotB == slotA + 1, "dynamic slot allocation is idempotent");
+        assertTrue(!NativeHookRegistry.isSlotActive(slotA), "fresh slot starts inactive");
+        NativeHookRegistry.bindSlot(slotA, cb1);
+        assertTrue(NativeHookRegistry.isSlotActive(slotA) && NativeHookRegistry.getSlot(slotA) == cb1, "bindSlot activates bit & stores cb");
+        NativeHookRegistry.setSlotActive(slotA, false);
+        assertTrue(!NativeHookRegistry.isSlotActive(slotA) && NativeHookRegistry.getSlot(slotA) == cb1, "setSlotActive(false) keeps cb");
+        NativeHookRegistry.setSlotActive(slotA, true);
+        assertTrue(NativeHookRegistry.isSlotActive(slotA), "setSlotActive(true) restores bit");
+        NativeHookRegistry.unbindSlot(slotA, cb2);
+        assertTrue(NativeHookRegistry.isSlotActive(slotA) && NativeHookRegistry.getSlot(slotA) == cb1, "unbindSlot wrong pair keeps binding");
+        NativeHookRegistry.unbindSlot(slotA, cb1);
+        assertTrue(!NativeHookRegistry.isSlotActive(slotA) && NativeHookRegistry.getSlot(slotA) == null, "unbindSlot exact pair clears");
     }
 
     private static void verifyPureRules() {

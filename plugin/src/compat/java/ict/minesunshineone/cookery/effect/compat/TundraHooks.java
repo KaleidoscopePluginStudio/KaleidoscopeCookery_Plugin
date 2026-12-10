@@ -1,5 +1,9 @@
 package ict.minesunshineone.cookery.effect.compat;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.lang.instrument.Instrumentation;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,11 +24,16 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-/** Multi-version (1.21.1-26.3) Tundra Strider speed and powder-snow walking hooks via NativeHookRegistry. */
+/** Multi-version (1.21.1-26.3) Tundra Strider speed and powder-snow walking hooks via NativeHookRegistry slot & activeMask. */
 public final class TundraHooks implements AutoCloseable {
     public static final String HOOK_KEY = "kitchen:tundra";
 
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.PARAMETER)
+    public @interface HookSlot { }
+
     private final ClassLoader serverLoader;
+    private final int slot;
     private final BiFunction<Object, String, Object> callback;
     private final Instrumentation instrumentation;
     private final ResettableClassFileTransformer transformer;
@@ -40,9 +49,11 @@ public final class TundraHooks implements AutoCloseable {
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Tundra native signatures changed", error);
         }
+        this.slot = NativeHookInstaller.allocateSlot(this.serverLoader, HOOK_KEY);
         this.instrumentation = NativeHookInstaller.instrumentation();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Set<String> applied = ConcurrentHashMap.newKeySet();
+        int boundSlot = this.slot;
         this.transformer = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
                 .with(new AgentBuilder.Listener.Adapter() {
                     @Override
@@ -56,8 +67,10 @@ public final class TundraHooks implements AutoCloseable {
                     }
                 }).type(namedOneOf("net.minecraft.world.entity.Entity", "net.minecraft.world.level.block.PowderSnowBlock"))
                 .transform((builder, type, loader, module, domain) -> type.getName().endsWith(".Entity")
-                        ? builder.visit(Advice.to(SpeedAdvice.class).on(named("getBlockSpeedFactor").and(takesArguments(0))))
-                        : builder.visit(Advice.to(WalkAdvice.class).on(named("canEntityWalkOnPowderSnow").and(takesArguments(1)))))
+                        ? builder.visit(Advice.withCustomMapping().bind(HookSlot.class, boundSlot).to(SpeedAdvice.class)
+                                .on(named("getBlockSpeedFactor").and(takesArguments(0))))
+                        : builder.visit(Advice.withCustomMapping().bind(HookSlot.class, boundSlot).to(WalkAdvice.class)
+                                .on(named("canEntityWalkOnPowderSnow").and(takesArguments(1)))))
                 .installOn(this.instrumentation);
         if (failure.get() != null || applied.size() != 2) {
             this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
@@ -71,9 +84,9 @@ public final class TundraHooks implements AutoCloseable {
         }
         this.active = active;
         if (active) {
-            NativeHookInstaller.bind(this.serverLoader, HOOK_KEY, this.callback);
+            NativeHookInstaller.bindSlot(this.serverLoader, this.slot, this.callback);
         } else {
-            NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
+            NativeHookInstaller.unbindSlot(this.serverLoader, this.slot, this.callback);
         }
     }
 
@@ -84,7 +97,7 @@ public final class TundraHooks implements AutoCloseable {
         }
         this.closed = true;
         this.active = false;
-        NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
+        NativeHookInstaller.unbindSlot(this.serverLoader, this.slot, this.callback);
         if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
             throw new IllegalStateException("Native tundra reset rejected");
         }
@@ -93,8 +106,11 @@ public final class TundraHooks implements AutoCloseable {
     public static final class SpeedAdvice {
         @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static Float enter(@Advice.This Object actor) {
-            Object callback = NativeHookRegistry.get(HOOK_KEY);
+        public static Float enter(@Advice.This Object actor, @HookSlot int slot) {
+            if ((NativeHookRegistry.activeMask & (1L << slot)) == 0L) {
+                return null;
+            }
+            Object callback = NativeHookRegistry.getSlot(slot);
             return callback instanceof BiFunction function ? (Float) function.apply(actor, "speed") : null;
         }
 
@@ -109,8 +125,11 @@ public final class TundraHooks implements AutoCloseable {
     public static final class WalkAdvice {
         @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static Boolean enter(@Advice.Argument(0) Object actor) {
-            Object callback = NativeHookRegistry.get(HOOK_KEY);
+        public static Boolean enter(@Advice.Argument(0) Object actor, @HookSlot int slot) {
+            if ((NativeHookRegistry.activeMask & (1L << slot)) == 0L) {
+                return null;
+            }
+            Object callback = NativeHookRegistry.getSlot(slot);
             return callback instanceof BiFunction function ? (Boolean) function.apply(actor, "walk") : null;
         }
 

@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Phantom;
 import org.bukkit.util.BoundingBox;
@@ -31,6 +32,20 @@ public final class SulfurRepulsion implements AutoCloseable {
         if (actor instanceof Phantom phantom && Bukkit.isOwnedByCurrentRegion(phantom)) {
             LivingEntity target = phantom.getTarget();
             this.update(phantom, target == null ? null : target.getUniqueId());
+        }
+    }
+
+    public void syncNearbyPhantoms(LivingEntity holder) {
+        if (this.closed || !Bukkit.isOwnedByCurrentRegion(holder) || !holder.isValid()) {
+            return;
+        }
+        for (Entity nearby : holder.getNearbyEntities(16.0, 24.0, 16.0)) {
+            if (nearby instanceof Phantom phantom && Bukkit.isOwnedByCurrentRegion(phantom) && phantom.isValid()) {
+                LivingEntity target = phantom.getTarget();
+                if (target != null) {
+                    this.update(phantom, target.getUniqueId());
+                }
+            }
         }
     }
 

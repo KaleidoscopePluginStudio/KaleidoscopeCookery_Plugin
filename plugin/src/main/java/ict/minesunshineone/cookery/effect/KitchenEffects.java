@@ -46,7 +46,10 @@ public final class KitchenEffects extends LivingEffects {
     private final VitalityRebirth vitality;
     private final AutoCloseable satiated;
     private final Set<UUID> satiatedUsers = ConcurrentHashMap.newKeySet();
+    private boolean satiatedHookActive;
     private final SulfurRepulsion sulfur;
+    private final Set<UUID> sulfurUsers = ConcurrentHashMap.newKeySet();
+    private boolean sulfurHookActive;
     private final MustardRepulsion mustard;
     private final ProjectileDodge dodge;
     private final AutoCloseable coldClient;
@@ -112,11 +115,20 @@ public final class KitchenEffects extends LivingEffects {
             this.compat.tundraSnowUpdate(this.coldClient, player, cold);
         }
         this.mustard.carrier(actor, this.has(actor, MUSTARD));
+        if (this.has(actor, SULFUR)) {
+            if (this.sulfurUsers.add(actor.getUniqueId())) {
+                this.sulfur.syncNearbyPhantoms(actor);
+            }
+        } else {
+            this.sulfurUsers.remove(actor.getUniqueId());
+        }
+        syncSulfurActive();
         if (actor instanceof Player && this.has(actor, SATIATED)) {
             this.satiatedUsers.add(actor.getUniqueId());
         } else {
             this.satiatedUsers.remove(actor.getUniqueId());
         }
+        syncSatiatedActive();
     }
 
     @Override
@@ -129,6 +141,9 @@ public final class KitchenEffects extends LivingEffects {
         syncTundraActive();
         this.compat.tundraTrackedDeparted(this.coldTracked, actor);
         this.satiatedUsers.remove(actor.getUniqueId());
+        syncSatiatedActive();
+        this.sulfurUsers.remove(actor.getUniqueId());
+        syncSulfurActive();
         this.mustard.departed(actor);
         this.sulfur.departed(actor);
     }
@@ -156,6 +171,7 @@ public final class KitchenEffects extends LivingEffects {
 
     public void reloadSettings() {
         this.compat.reloadSatiatedShield(this.satiated, this.plugin.getConfig());
+        syncSatiatedActive();
     }
 
     public boolean satiatedNeeded() {
@@ -190,6 +206,26 @@ public final class KitchenEffects extends LivingEffects {
             if (this.tundraHookActive != needed) {
                 this.tundraHookActive = needed;
                 this.compat.setTundraActive(needed);
+            }
+        }
+    }
+
+    private void syncSatiatedActive() {
+        synchronized (this.satiatedUsers) {
+            boolean needed = this.satiatedNeeded();
+            if (this.satiatedHookActive != needed) {
+                this.satiatedHookActive = needed;
+                this.compat.setSatiatedActive(needed);
+            }
+        }
+    }
+
+    private void syncSulfurActive() {
+        synchronized (this.sulfurUsers) {
+            boolean needed = !this.sulfurUsers.isEmpty();
+            if (this.sulfurHookActive != needed) {
+                this.sulfurHookActive = needed;
+                this.compat.setSulfurActive(needed);
             }
         }
     }
@@ -279,6 +315,10 @@ public final class KitchenEffects extends LivingEffects {
     public void close() {
         this.coldUsers.clear();
         syncTundraActive();
+        this.satiatedUsers.clear();
+        syncSatiatedActive();
+        this.sulfurUsers.clear();
+        syncSulfurActive();
         closeQuietly(this.sneakListener);
         closeQuietly(this.coldClient);
         closeQuietly(this.coldTracked);

@@ -142,6 +142,15 @@ public final class DollNative {
         return ((Entity) raw).getRemovalReason() == Entity.RemovalReason.CHANGED_DIMENSION;
     }
 
+    public static boolean isStationaryAt(Object raw, double x, double y, double z, float yaw, float pitch) {
+        Entity entity = (Entity) raw;
+        return entity.getX() == x
+                && entity.getY() == y
+                && entity.getZ() == z
+                && entity.getYRot() == yaw
+                && entity.getXRot() == pitch;
+    }
+
     public static boolean mayPlace(org.bukkit.entity.Player player, Block block, BlockFace face,
                                    org.bukkit.inventory.ItemStack stack) {
         return ((Player) raw(player)).mayUseItemAt(
