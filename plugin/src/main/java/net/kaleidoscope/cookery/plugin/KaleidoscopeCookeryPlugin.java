@@ -78,6 +78,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     @Override
     public void onLoad() {
         EffectHudAssets.install(this);
+        KitchenBasePackAssets.install(this);
         VillageKitchenLifecycle.load(this);
     }
 

@@ -1,0 +1,193 @@
+items:
+  show:kaleidoscopecookery/tea_tray/barley_tea/1_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count1_1
+  show:kaleidoscopecookery/tea_tray/barley_tea/2_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count2_1
+  show:kaleidoscopecookery/tea_tray/barley_tea/2_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count2_2
+  show:kaleidoscopecookery/tea_tray/barley_tea/3_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count3_1
+  show:kaleidoscopecookery/tea_tray/barley_tea/3_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count3_2
+  show:kaleidoscopecookery/tea_tray/barley_tea/3_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count3_3
+  show:kaleidoscopecookery/tea_tray/barley_tea/4_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count4_1
+  show:kaleidoscopecookery/tea_tray/barley_tea/4_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count4_2
+  show:kaleidoscopecookery/tea_tray/barley_tea/4_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count4_3
+  show:kaleidoscopecookery/tea_tray/barley_tea/4_4:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/barley_tea/count4_4
+  show:kaleidoscopecookery/tea_tray/biluochun/1_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count1_1
+  show:kaleidoscopecookery/tea_tray/biluochun/2_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count2_1
+  show:kaleidoscopecookery/tea_tray/biluochun/2_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count2_2
+  show:kaleidoscopecookery/tea_tray/biluochun/3_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count3_1
+  show:kaleidoscopecookery/tea_tray/biluochun/3_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count3_2
+  show:kaleidoscopecookery/tea_tray/biluochun/3_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count3_3
+  show:kaleidoscopecookery/tea_tray/biluochun/4_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count4_1
+  show:kaleidoscopecookery/tea_tray/biluochun/4_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count4_2
+  show:kaleidoscopecookery/tea_tray/biluochun/4_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count4_3
+  show:kaleidoscopecookery/tea_tray/biluochun/4_4:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/biluochun/count4_4
+  show:kaleidoscopecookery/tea_tray/flower_tea/1_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count1_1
+  show:kaleidoscopecookery/tea_tray/flower_tea/2_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count2_1
+  show:kaleidoscopecookery/tea_tray/flower_tea/2_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count2_2
+  show:kaleidoscopecookery/tea_tray/flower_tea/3_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count3_1
+  show:kaleidoscopecookery/tea_tray/flower_tea/3_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count3_2
+  show:kaleidoscopecookery/tea_tray/flower_tea/3_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count3_3
+  show:kaleidoscopecookery/tea_tray/flower_tea/4_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count4_1
+  show:kaleidoscopecookery/tea_tray/flower_tea/4_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count4_2
+  show:kaleidoscopecookery/tea_tray/flower_tea/4_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count4_3
+  show:kaleidoscopecookery/tea_tray/flower_tea/4_4:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/flower_tea/count4_4
+  show:kaleidoscopecookery/tea_tray/oolong/1_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count1_1
+  show:kaleidoscopecookery/tea_tray/oolong/2_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count2_1
+  show:kaleidoscopecookery/tea_tray/oolong/2_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count2_2
+  show:kaleidoscopecookery/tea_tray/oolong/3_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count3_1
+  show:kaleidoscopecookery/tea_tray/oolong/3_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count3_2
+  show:kaleidoscopecookery/tea_tray/oolong/3_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count3_3
+  show:kaleidoscopecookery/tea_tray/oolong/4_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count4_1
+  show:kaleidoscopecookery/tea_tray/oolong/4_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count4_2
+  show:kaleidoscopecookery/tea_tray/oolong/4_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count4_3
+  show:kaleidoscopecookery/tea_tray/oolong/4_4:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/oolong/count4_4
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count1_1
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count2_1
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count2_2
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count3_1
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count3_2
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count3_3
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count4_1
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count4_2
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count4_3
+  show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_4:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/sakura_fubuki/count4_4
+  show:kaleidoscopecookery/tea_tray/tieguanyin/1_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count1_1
+  show:kaleidoscopecookery/tea_tray/tieguanyin/2_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count2_1
+  show:kaleidoscopecookery/tea_tray/tieguanyin/2_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count2_2
+  show:kaleidoscopecookery/tea_tray/tieguanyin/3_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count3_1
+  show:kaleidoscopecookery/tea_tray/tieguanyin/3_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count3_2
+  show:kaleidoscopecookery/tea_tray/tieguanyin/3_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count3_3
+  show:kaleidoscopecookery/tea_tray/tieguanyin/4_1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count4_1
+  show:kaleidoscopecookery/tea_tray/tieguanyin/4_2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count4_2
+  show:kaleidoscopecookery/tea_tray/tieguanyin/4_3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count4_3
+  show:kaleidoscopecookery/tea_tray/tieguanyin/4_4:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/tieguanyin/count4_4
+  show:kaleidoscopecookery/tea_tray/empty_cup_stack/1_0:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/empty_cup/count1
+  show:kaleidoscopecookery/tea_tray/empty_cup_stack/2_0:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/empty_cup/count2
+  show:kaleidoscopecookery/tea_tray/empty_cup_stack/3_0:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/empty_cup/count3
+  show:kaleidoscopecookery/tea_tray/empty_cup_stack/4_0:
+    material: minecraft:paper
+    model: kaleidoscopecookery:block/source_teacup/empty_cup/count4

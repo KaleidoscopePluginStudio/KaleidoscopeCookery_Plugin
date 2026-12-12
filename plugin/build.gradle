@@ -117,6 +117,21 @@ tasks.named('compileCompatJava') {
 }
 
 def includeResourcePack = providers.gradleProperty('includeResourcePack').map { it.toBoolean() }.orElse(true).get()
+def basePack = tasks.register('kitchenBasePack', Zip) {
+    inputs.property('includeResourcePack', includeResourcePack)
+    from('../Kaleidoscope/kaleidoscopecookery') {
+        if (includeResourcePack) {
+            exclude('configuration/font/generated_item_icons.yml')
+        } else {
+            exclude('resourcepack/**')
+        }
+    }
+    archiveFileName = 'kitchen-base-pack.zip'
+    destinationDirectory = layout.buildDirectory.dir('generated/base-pack')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
 def effectPack = tasks.register('kitchenEffectsPack', Zip) {
     inputs.property('includeResourcePack', includeResourcePack)
     from('src/effects/v26_3/pack') {
@@ -145,6 +160,7 @@ processResources {
     filesMatching('paper-plugin.yml') {
         expand props
     }
+    from(basePack)
     from(effectPack)
     from(toolEnchantmentsPack)
 }
