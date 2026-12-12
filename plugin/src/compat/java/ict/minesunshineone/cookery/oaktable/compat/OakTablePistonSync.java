@@ -24,6 +24,11 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 public final class OakTablePistonSync implements AutoCloseable {
     public static final String HOOK_KEY = "kitchen:oak_table_piston";
 
+    // The native enum was renamed and reordered in 26.3. Never link its new fields on older servers.
+    private static final PushReaction BLOCKED = PushReaction.values()[
+            net.momirealms.craftengine.core.block.setting.PushReaction.IMMOVEABLE.minecraftIndex(
+                    net.momirealms.craftengine.core.util.VersionHelper.isOrAbove26_3)];
+
     private final ClassLoader serverLoader;
     private final Consumer<Object[]> callback;
     private final NativeHookInstaller.InstalledHook hook;
@@ -58,7 +63,7 @@ public final class OakTablePistonSync implements AutoCloseable {
         BlockPos front = piston.relative(state.getValue(PistonBaseBlock.FACING), 2);
         Location at = new Location(level.getWorld(), front.getX(), front.getY(), front.getZ());
         if (!OakTableStructure.known(at) || !OakTableStructure.table(CraftEngineBlocks.getCustomBlockState(at.getBlock()))
-                || level.getBlockState(front).getPistonPushReaction() != PushReaction.IMMOVEABLE) {
+                || level.getBlockState(front).getPistonPushReaction() != BLOCKED) {
             return;
         }
         SafeScheduler.runRegionDelayed(owner, at, () -> {

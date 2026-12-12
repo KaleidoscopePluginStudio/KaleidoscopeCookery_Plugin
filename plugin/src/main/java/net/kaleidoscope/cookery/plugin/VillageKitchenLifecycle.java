@@ -16,7 +16,14 @@ final class VillageKitchenLifecycle {
     private VillageKitchenLifecycle() {}
 
     static void load(JavaPlugin owner) {
-        if (!Files.exists(owner.getDataFolder().toPath().resolve("village-kitchens"), LinkOption.NOFOLLOW_LINKS)) return;
+        var root = owner.getDataFolder().toPath().resolve("village-kitchens");
+        // A stray file or an empty directory is not an opt-in. Never bypass an existing world fence,
+        // even if the administrator has removed part of its configuration or permissions changed.
+        if (Files.notExists(root, LinkOption.NOFOLLOW_LINKS) || Files.isRegularFile(root, LinkOption.NOFOLLOW_LINKS)) return;
+        if (Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
+                && Files.notExists(root.resolve("has-generated-village-kitchens.v1"), LinkOption.NOFOLLOW_LINKS)
+                && Files.notExists(root.resolve("contract.json"), LinkOption.NOFOLLOW_LINKS)
+                && Files.notExists(root.resolve("source-profile.json"), LinkOption.NOFOLLOW_LINKS)) return;
         try {
             if (!owner.getServer().getMinecraftVersion().equals("26.3")) throw new IllegalStateException("Native village kitchens require Minecraft 26.3");
             AutoCloseable runtime = (AutoCloseable) Class.forName("ict.minesunshineone.cookery.worldgen.compat.VillageKitchenRuntime", true, owner.getClass().getClassLoader())

@@ -6,11 +6,18 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -28,9 +35,14 @@ import net.kyori.adventure.text.TranslatableComponent;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.item.KnifeRepairRules;
+import net.kaleidoscope.lib.plugin.ContentInstaller;
+import net.kaleidoscope.lib.recipe.RecipeEntry;
+import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.lib.recipe.SourceRules;
 import net.kaleidoscope.lib.recipe.StationRecipe;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.kaleidoscope.lib.util.AtomicFiles;
+import net.kaleidoscope.lib.util.ItemReturnLedger;
 import net.kaleidoscope.lib.world.TreasureTargetRegistry;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
@@ -49,8 +61,245 @@ public final class KaleidoscopeLibContracts {
         verifyDamageArmorHooks();
         verifyTreasureTargetRegistry();
         verifyNativeHookRegistry();
+        verifyContentInstallerAndAtomicFiles();
+        verifyItemReturnLedger();
+        verifyRecipeHubContracts();
         verifyPureRules();
         System.out.println("KaleidoscopeLibContracts: ALL PASSED");
+    }
+
+    private static void verifyItemReturnLedger() throws Exception {
+        Path root = Files.createTempDirectory("item-return-test-");
+        try {
+            verifyReturnMigrationAndBatch(root);
+            verifyReturnRetryAndRecovery(root);
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(path);
+                }
+            }
+        }
+    }
+
+    private static void verifyReturnMigrationAndBatch(Path root) throws Exception {
+        UUID owner = UUID.randomUUID(), other = UUID.randomUUID();
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID(), c = UUID.randomUUID();
+        Path file = root.resolve("returns"), items = root.resolve("returns.items");
+        Path first = items.resolve(a + ".bin"), keep = items.resolve(b + ".bin"), last = items.resolve(c + ".bin");
+        String legacy = "v1\r\n" + a + "|" + owner + "|AAH/\r\n" + b + "|" + other + "|BA==";
+        Files.writeString(file, legacy);
+        ItemReturnLedger ledger = new ItemReturnLedger(file);
+        byte[] original = {0, 1, -1};
+        ledger.remember(a, owner, original);
+        assertTrue(Arrays.equals(original, ledger.prepareDelivery(owner).getFirst().item()), "v1 reads raw bytes");
+        assertTrue(Files.notExists(items) && legacy.equals(Files.readString(file)), "v1 stays untouched until mutation");
+
+        // Fail the second payload after the first has been staged. No partial migration may be published.
+        Files.createDirectories(keep);
+        byte[] added = {5, 6};
+        expectReturnFailure(() -> ledger.remember(c, owner, added), "blocked v1 migration");
+        added[0] = 0;
+        assertEquals(legacy, Files.readString(file), "failed migration retains v1");
+        assertTrue(Files.notExists(first) && ledger.entries(owner).size() == 2, "only staged bytes are discarded");
+        Files.delete(keep);
+        ledger.remember(c, owner, new byte[]{5, 6});
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        HexFormat hex = HexFormat.of();
+        String retained = b + "|" + other + "|" + hex.formatHex(sha.digest(new byte[]{4})) + "\n";
+        String manifest = "v2\n" + a + "|" + owner + "|" + hex.formatHex(sha.digest(original)) + "\n"
+                + retained + c + "|" + owner + "|" + hex.formatHex(sha.digest(new byte[]{5, 6})) + "\n";
+        assertEquals(manifest, Files.readString(file), "v2 manifest uses ordered ticket|player|sha256 records");
+        assertTrue(Arrays.equals(original, Files.readAllBytes(first)) && Arrays.equals(new byte[]{5, 6}, Files.readAllBytes(last)),
+                "v2 stores immutable raw payloads beside the manifest");
+
+        ItemReturnLedger loaded = new ItemReturnLedger(file);
+        var batch = loaded.entries(owner);
+        assertEquals(List.of(a, c), batch.stream().map(ItemReturnLedger.Entry::ticket).toList(), "per-player FIFO");
+        batch.getFirst().item()[0] = 99;
+        assertTrue(Arrays.equals(original, loaded.first(owner).item()), "entry bytes are defensive copies");
+        FileTime past = FileTime.fromMillis(1_000_000L);
+        Files.setLastModifiedTime(file, past);
+        Files.setLastModifiedTime(keep, past);
+        loaded.remember(a, owner, original);
+        try {
+            loaded.remember(a, owner, new byte[]{9});
+            throw new AssertionError("Changed return ticket was accepted");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(Arrays.equals(original, loaded.first(owner).item()), "ticket conflict retains original bytes");
+        }
+        assertTrue(loaded.acknowledgeAll(List.of()), "empty batch is a no-op");
+        assertTrue(!loaded.acknowledgeAll(List.of(batch.getFirst(), batch.getFirst())), "reject duplicate ticket");
+        assertTrue(!loaded.acknowledgeAll(List.of(batch.getFirst(), ledger.entries(owner).getLast())), "reject stale entry");
+        assertEquals(past, Files.getLastModifiedTime(file), "no rewrite on clean retry or rejected batch");
+
+        Path saved = Files.move(file, root.resolve("saved"));
+        Files.createDirectory(file);
+        expectReturnFailure(() -> loaded.acknowledgeAll(batch), "blocked batch commit");
+        assertEquals(batch, loaded.entries(owner), "failed commit retains identity and order");
+        assertTrue(loaded.hasPending(owner) && Files.exists(first) && Files.exists(last), "failed commit keeps payloads");
+        Files.delete(file);
+        Files.move(saved, file);
+        assertTrue(loaded.acknowledgeAll(batch) && !loaded.acknowledgeAll(batch), "batch commits only once");
+        assertTrue(!loaded.hasPending(owner) && loaded.first(owner) == null && loaded.entries(owner).isEmpty(),
+                "last acknowledgement removes the owner index");
+        assertTrue(Files.notExists(first) && Files.notExists(last), "committed batch removes its payloads");
+        assertEquals(past, Files.getLastModifiedTime(keep), "other players' bytes are not rewritten");
+        assertEquals("v2\n" + retained, Files.readString(file), "batch preserves unrelated manifest lines");
+        assertEquals(b, new ItemReturnLedger(file).first(other).ticket(), "remaining ticket survives restart");
+    }
+
+    private static void verifyReturnRetryAndRecovery(Path root) throws IOException {
+        Path file = root.resolve("pending"), items = root.resolve("pending.items");
+        UUID ticket = UUID.randomUUID(), player = UUID.randomUUID();
+        Path payload = items.resolve(ticket + ".bin");
+        ItemReturnLedger ledger = new ItemReturnLedger(file);
+        byte[] item = {7, 8, 9};
+        Files.createDirectory(file); // Payload write succeeds, manifest replacement fails.
+        expectReturnFailure(() -> ledger.remember(ticket, player, item), "blocked manifest");
+        expectReturnFailure(() -> ledger.prepareDelivery(player), "unsaved ticket cannot be delivered");
+        assertTrue(ledger.hasPending(player) && Files.notExists(payload), "failed save keeps only the in-memory ticket");
+        Files.delete(file);
+        assertEquals(1, ledger.prepareDelivery(player).size(), "delivery retries failed save without duplicating");
+        assertTrue(Arrays.equals(item, new ItemReturnLedger(file).first(player).item()), "retry restores payload before commit");
+
+        String manifest = Files.readString(file);
+        Path orphan = Files.write(items.resolve(UUID.randomUUID() + ".bin"), item);
+        Path unrelated = Files.writeString(items.resolve("notes.bin"), "retain");
+        Path directory = Files.createDirectory(items.resolve(UUID.randomUUID() + ".bin"));
+        Files.writeString(file, "v2");
+        expectReturnFailure(() -> new ItemReturnLedger(file), "truncated header is not an empty v2 ledger");
+        assertTrue(Files.exists(orphan) && Files.exists(payload), "truncated header cannot authorize cleanup");
+        Files.writeString(file, "v2\n" + ticket + "|" + player + "|BwgJ\n");
+        expectReturnFailure(() -> new ItemReturnLedger(file), "v2 rejects inline v1 bytes");
+        Files.writeString(file, manifest + manifest.substring(3));
+        expectReturnFailure(() -> new ItemReturnLedger(file), "duplicate v2 ticket");
+        assertTrue(Files.exists(orphan), "invalid manifest never triggers cleanup");
+        Files.writeString(file, manifest);
+        Files.write(payload, new byte[]{7, 8, 0});
+        expectReturnFailure(() -> new ItemReturnLedger(file), "v2 checksum mismatch");
+        Files.write(payload, new byte[2_097_153]);
+        expectReturnFailure(() -> new ItemReturnLedger(file), "oversized v2 payload");
+        Files.delete(payload);
+        expectReturnFailure(() -> new ItemReturnLedger(file), "missing v2 payload");
+        assertTrue(Files.exists(orphan) && manifest.equals(Files.readString(file)), "damaged returns retained for recovery");
+        Files.write(payload, item);
+        ItemReturnLedger recovered = new ItemReturnLedger(file);
+        assertTrue(Files.notExists(orphan) && Files.isRegularFile(unrelated) && Files.isDirectory(directory),
+                "verified v2 cleans only unreferenced ticket files");
+        assertTrue(recovered.acknowledge(recovered.first(player)), "single acknowledgement");
+        assertEquals("v2\n", Files.readString(file), "last commit leaves a valid empty v2 manifest");
+        assertTrue(Files.notExists(payload), "last committed payload removed");
+        Files.write(payload, item); // Simulate a crash after manifest replacement but before deletion.
+        assertTrue(!new ItemReturnLedger(file).hasPending(player) && Files.notExists(payload), "clean residue without replay");
+    }
+
+    @FunctionalInterface
+    private interface ReturnOperation {
+        void run() throws IOException;
+    }
+
+    private static void expectReturnFailure(ReturnOperation operation, String message) {
+        try {
+            operation.run();
+            throw new AssertionError("Expected IOException: " + message);
+        } catch (IOException expected) {
+            // The ledger must signal failure to the inventory transaction.
+        }
+    }
+
+    private static void verifyContentInstallerAndAtomicFiles() throws IOException {
+        Path tempRoot = Files.createTempDirectory("kaleidoscope-installer-test-");
+        try {
+            Path target = tempRoot.resolve("nested/sample.txt");
+            AtomicFiles.writeAtomic(target, "hello".getBytes(StandardCharsets.UTF_8));
+            assertEquals("hello", Files.readString(target), "AtomicFiles.writeAtomic creates file");
+
+            ByteArrayOutputStream zipV1 = new ByteArrayOutputStream();
+            try (ZipOutputStream zos = new ZipOutputStream(zipV1)) {
+                putEntry(zos, "configuration/a.yml", "version: 1\n");
+            }
+            Path packRoot = tempRoot.resolve("pack");
+            ContentInstaller.install(new ByteArrayInputStream(zipV1.toByteArray()), packRoot, false);
+            Path installed = packRoot.resolve("configuration/a.yml");
+            assertEquals("version: 1\n", Files.readString(installed), "initial install writes file");
+
+            // Touch mtime to an old timestamp and verify identical reinstall does NOT rewrite file
+            FileTime past = FileTime.fromMillis(1_000_000L);
+            Files.setLastModifiedTime(installed, past);
+            ContentInstaller.install(new ByteArrayInputStream(zipV1.toByteArray()), packRoot, false);
+            assertEquals(past, Files.getLastModifiedTime(installed), "identical content skips rewrite");
+
+            // User edits file; upstream still v1 -> no .new file should be created
+            Files.writeString(installed, "version: user\n");
+            ContentInstaller.install(new ByteArrayInputStream(zipV1.toByteArray()), packRoot, false);
+            assertEquals("version: user\n", Files.readString(installed), "user edit retained");
+            assertTrue(!Files.exists(packRoot.resolve("configuration/a.yml.new")),
+                    "no .new when upstream unchanged");
+
+            // Upstream updates to v2 while user edited -> .new file created once, then not rewritten on repeat
+            ByteArrayOutputStream zipV2 = new ByteArrayOutputStream();
+            try (ZipOutputStream zos = new ZipOutputStream(zipV2)) {
+                putEntry(zos, "configuration/a.yml", "version: 2\n");
+            }
+            ContentInstaller.install(new ByteArrayInputStream(zipV2.toByteArray()), packRoot, false);
+            Path newFile = packRoot.resolve("configuration/a.yml.new");
+            assertTrue(Files.exists(newFile), ".new created when upstream changed");
+            assertEquals("version: 2\n", Files.readString(newFile), ".new has upstream content");
+            Files.setLastModifiedTime(newFile, past);
+            ContentInstaller.install(new ByteArrayInputStream(zipV2.toByteArray()), packRoot, false);
+            assertEquals(past, Files.getLastModifiedTime(newFile), "unchanged .new not rewritten");
+        } finally {
+            try (java.util.stream.Stream<Path> walk = Files.walk(tempRoot)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException ignored) {
+                    }
+                });
+            }
+        }
+    }
+
+    private static void verifyRecipeHubContracts() {
+        RecipeHub.clearForTest();
+        try {
+            // 0-input liquid-only recipe must be allowed
+            RecipeEntry zeroInput = RecipeEntry.builder("demo:aged_wine", "minecraft:potion", 1)
+                    .liquid("minecraft:water_bucket", "葡萄汁", 1000)
+                    .carrier("minecraft:glass_bottle")
+                    .byproduct("minecraft:sugar", 1, 0.25)
+                    .note("陈酿 3 天")
+                    .searchTerm("葡萄酒")
+                    .build();
+            assertEquals(0, zeroInput.inputs().size(), "0-input RecipeEntry allowed");
+            assertEquals(1, zeroInput.liquids().size(), "liquid preserved");
+            assertEquals(1, zeroInput.carriers().size(), "carrier preserved");
+            assertEquals(1, zeroInput.byproducts().size(), "byproduct preserved");
+
+            // Ordered recipe with non-consumed tool
+            RecipeEntry ordered = RecipeEntry.builder("demo:mooncake", "minecraft:cookie", 2)
+                    .ordered(true)
+                    .input("minecraft:wheat", 2)
+                    .input(List.of("minecraft:egg", "minecraft:sugar"), 1)
+                    .tool("minecraft:stick")
+                    .build();
+            assertTrue(ordered.ordered(), "ordered flag preserved");
+            assertTrue(ordered.inputs().get(2).notConsumed(), "tool notConsumed preserved");
+
+            RecipeHub.Station station = RecipeHub.Station.of(
+                    "barrel", "橡木桶", "minecraft:barrel", () -> List.of(zeroInput, ordered));
+            RecipeHub.registerAddon(RecipeHub.AddonEntry.of(
+                    null, "demo_addon", "演示附属", "minecraft:barrel", List.of(station)));
+            assertTrue(RecipeHub.hasAddon("demo_addon"), "RecipeHub registers addon");
+            assertTrue(RecipeHub.hasStation("demo_addon", "barrel"), "RecipeHub resolves station");
+            assertTrue(RecipeHub.hasExternalAddons("kaleidoscopecookery"), "external addon detected");
+            assertEquals(1, RecipeHub.externalAddonCount("kaleidoscopecookery"), "external addon count");
+            RecipeHub.unregisterAddon("demo_addon");
+            assertTrue(!RecipeHub.hasAddon("demo_addon"), "unregisterAddon removes addon");
+        } finally {
+            RecipeHub.clearForTest();
+        }
     }
 
     private static void verifyDatapackVersioner() throws IOException {

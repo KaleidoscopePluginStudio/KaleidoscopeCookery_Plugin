@@ -9,11 +9,14 @@ items:
           nutrition: 0
           saturation: 0
           can_always_eat: true
-        minecraft:consumable:
-          consume_seconds: 3
-          animation: bow
-          has_consume_particles: false
-          sound: minecraft:intentionally_empty
+          $$<1.21.2:
+            eat_seconds: 3.0
+        $$>=1.21.2:
+          minecraft:consumable:
+            consume_seconds: 3
+            animation: bow
+            has_consume_particles: false
+            sound: minecraft:intentionally_empty
     model:
       type: minecraft:condition
       property: minecraft:using_item
@@ -81,7 +84,10 @@ items:
           nutrition: 6
           saturation: 5.4
           can_always_eat: true
-        minecraft:consumable:
-          consume_seconds: 0.8
-          animation: eat
+          $$<1.21.2:
+            eat_seconds: 0.8
+        $$>=1.21.2:
+          minecraft:consumable:
+            consume_seconds: 0.8
+            animation: eat
     texture: minecraft:item/custom/cook/food/mantou

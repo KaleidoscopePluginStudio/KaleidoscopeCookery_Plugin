@@ -41,11 +41,14 @@ import org.bukkit.World;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class StockpotController extends BlockEntityController {
@@ -101,6 +104,8 @@ public class StockpotController extends BlockEntityController {
     private Item lidItem = Item.empty();
     private long seed = System.currentTimeMillis();
     private boolean animationRunning;
+    private Map<String, Object> extensionData;
+    private Map<String, CompoundTag> preservedExtensionTags;
 
     private final RenderTracker renderTracker = new RenderTracker();
 
@@ -181,6 +186,11 @@ public class StockpotController extends BlockEntityController {
     }
 
     public void tick() {
+        tickInternal();
+        CookeryExtensionRegistry.instance().fireStockpotTick(this);
+    }
+
+    private void tickInternal() {
         if (stage == StockpotStage.COOKING && cookingPlan == null) {
             cookingPlan = buildCookingPlan().withWorkRequired(Math.max(1, currentTick));
             super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
@@ -296,6 +306,7 @@ public class StockpotController extends BlockEntityController {
                 servings = 1;
             }
             stage = StockpotStage.FINISHED;
+            this.result = CookeryExtensionRegistry.instance().transformStockpotCookedResult(this, this.result);
             currentTick = -1;
             progressDirty = false;
             servings = Math.min(servings, MAX_INGREDIENTS);
@@ -496,6 +507,59 @@ public class StockpotController extends BlockEntityController {
         return this.result;
     }
 
+    public void setResult(Item result) {
+        this.result = result == null ? Item.empty() : result;
+        markDirty();
+    }
+
+    public void markDirty() {
+        if (super.blockEntity.world != null) {
+            super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
+        }
+    }
+
+    public Object getExtensionData(String key) {
+        return this.extensionData == null ? null : this.extensionData.get(key);
+    }
+
+    public <T> T getExtensionData(String key, Class<T> type) {
+        Object value = getExtensionData(key);
+        return type.isInstance(value) ? type.cast(value) : null;
+    }
+
+    public void setExtensionData(String key, Object value) {
+        if (value == null) {
+            removeExtensionData(key);
+            return;
+        }
+        if (this.extensionData == null) {
+            this.extensionData = new HashMap<>(4);
+        }
+        this.extensionData.put(key, value);
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> T computeExtensionDataIfAbsent(String key, Function<String, T> factory) {
+        if (this.extensionData == null) {
+            this.extensionData = new HashMap<>(4);
+        }
+        return (T) this.extensionData.computeIfAbsent(key, factory);
+    }
+
+    public Object removeExtensionData(String key) {
+        return this.extensionData == null ? null : this.extensionData.remove(key);
+    }
+
+    public CompoundTag getPreservedExtensionTag(String key) {
+        return this.preservedExtensionTags == null ? null : this.preservedExtensionTags.get(key);
+    }
+
+    public void removePreservedExtensionTag(String key) {
+        if (this.preservedExtensionTags != null) {
+            this.preservedExtensionTags.remove(key);
+        }
+    }
+
     public Item peekResult() {
         if (stage != StockpotStage.FINISHED || hasLid() || takeoutCount <= 0 || result.isEmpty()) {
             return Item.empty();
@@ -539,6 +603,7 @@ public class StockpotController extends BlockEntityController {
         this.refreshRendering();
         refreshDynamicElement(StockpotElement::clearAll);
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
+        CookeryExtensionRegistry.instance().afterStockpotReset(this);
     }
 
     private void updateBlockState() {
@@ -570,7 +635,20 @@ public class StockpotController extends BlockEntityController {
     }
 
     @Override
+    public void onLoad() {
+        super.onLoad();
+        CookeryExtensionRegistry.instance().fireStockpotLoad(this);
+    }
+
+    @Override
+    public void onUnload() {
+        CookeryExtensionRegistry.instance().fireStockpotUnload(this);
+        super.onUnload();
+    }
+
+    @Override
     public void onRemove() {
+        CookeryExtensionRegistry.instance().fireStockpotRemove(this);
         if (!ingredients.isEmpty()) {
             for (Item item : ingredients) {
                 DropUtils.dropOnRemove(super.blockEntity, item);
@@ -607,14 +685,37 @@ public class StockpotController extends BlockEntityController {
         }
         BlockEntityNbt.putItem(data, K_LID_ITEM, lidItem);
         tag.put(DATA_KEY, data);
+        if (this.preservedExtensionTags != null && !this.preservedExtensionTags.isEmpty()) {
+            for (Map.Entry<String, CompoundTag> entry : this.preservedExtensionTags.entrySet()) {
+                tag.put(entry.getKey(), entry.getValue().copy());
+            }
+        }
+        CookeryExtensionRegistry.instance().saveStockpotCustomData(this, tag);
     }
 
     @Override
     public void loadCustomData(CompoundTag tag) {
         progressDirty = false;
         heatCacheInitialized = false;
+        if (this.preservedExtensionTags != null) {
+            this.preservedExtensionTags.clear();
+        }
+        for (String key : tag.keySet()) {
+            if (!DATA_KEY.equals(key) && key.indexOf(':') > 0) {
+                CompoundTag extra = tag.getCompound(key);
+                if (extra != null) {
+                    if (this.preservedExtensionTags == null) {
+                        this.preservedExtensionTags = new HashMap<>(2);
+                    }
+                    this.preservedExtensionTags.put(key, extra.copy());
+                }
+            }
+        }
         CompoundTag data = tag.getCompound(DATA_KEY);
-        if (data == null) return;
+        if (data == null) {
+            CookeryExtensionRegistry.instance().loadStockpotCustomData(this, tag);
+            return;
+        }
 
         int dataVersion = data.getInt(K_DATA_VERSION, Config.itemDataFixerUpperFallbackVersion());
 
@@ -641,6 +742,7 @@ public class StockpotController extends BlockEntityController {
         this.lidItem = BlockEntityNbt.getItem(data, K_LID_ITEM, dataVersion);
 
         this.refreshRendering();
+        CookeryExtensionRegistry.instance().loadStockpotCustomData(this, tag);
     }
 
     public StockpotStage stage() {

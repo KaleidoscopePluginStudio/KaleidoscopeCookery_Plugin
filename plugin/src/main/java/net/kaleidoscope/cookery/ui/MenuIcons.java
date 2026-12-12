@@ -11,6 +11,7 @@ import net.kaleidoscope.cookery.recipe.TeapotLiquid;
 import net.kaleidoscope.cookery.ui.input.DialogChoicePrompt;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.util.Localization;
+import net.kaleidoscope.lib.ui.GuiIcons;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;
@@ -33,7 +34,7 @@ public final class MenuIcons {
     }
 
     public static Component text(String value, NamedTextColor color) {
-        return Component.text(value).color(color).decoration(TextDecoration.ITALIC, false);
+        return GuiIcons.text(value, color);
     }
 
     // 菜单里一律显示物品名
@@ -141,16 +142,12 @@ public final class MenuIcons {
     }
 
     public static Component gray(String value) {
-        return text(value, NamedTextColor.GRAY);
+        return GuiIcons.gray(value);
     }
 
     // 食谱中的真实物品直接使用 CE 在当前玩家语境下生成的名称和说明。
     public static Item nativePreview(Key id, Player viewer) {
-        Item item = InventoryUtils.createOrEmpty(id, viewer);
-        if (ItemUtils.isEmpty(item)) {
-            item = InventoryUtils.createOrEmpty(iconKey(MenuButton.INVALID), viewer);
-        }
-        return ItemUtils.isEmpty(item) ? item : item.copy();
+        return GuiIcons.nativePreview(id, 1, iconKey(MenuButton.INVALID), viewer);
     }
 
     // 按 id 建图标 id 无效时退回屏障
@@ -176,13 +173,7 @@ public final class MenuIcons {
 
     // 在菜单自有图标上追加提示，不重解析或覆盖 CE 已生成的物品说明。
     static Item appendLore(Item item, List<Component> extra) {
-        if (ItemUtils.isEmpty(item) || extra == null || extra.isEmpty()) {
-            return item;
-        }
-        List<Component> combined = new ArrayList<>(item.loreComponent().orElse(List.of()));
-        combined.addAll(extra);
-        item.loreComponent(combined);
-        return item;
+        return GuiIcons.appendLore(item, extra);
     }
 
     public static Item icon(Key id, Player viewer, Component name) {
@@ -204,39 +195,20 @@ public final class MenuIcons {
 
     // 边框玻璃 隐藏 tooltip
     public static GuiElement filler(Player viewer) {
-        Item item = InventoryUtils.createOrEmpty(iconKey(MenuButton.FILLER), viewer);
-        if (!ItemUtils.isEmpty(item)) {
-            item.customNameComponent(Component.empty());
-            hideTooltip(item);
-        }
-        return GuiElement.constant(item, (e, click) -> click.cancel());
-    }
-
-    private static void hideTooltip(Item item) {
-        try {
-            item.setComponent(Key.of("minecraft:tooltip_display"), Map.of("hide_tooltip", true));
-        } catch (Exception ignored) {
-            try {
-                item.setComponent(Key.of("minecraft:hide_tooltip"), Map.of());
-            } catch (Exception ignored2) {
-            }
-        }
+        return GuiIcons.filler(iconKey(MenuButton.FILLER), viewer);
     }
 
     public static GuiElement empty() {
-        return GuiElement.constant(null, (e, click) -> click.cancel());
+        return GuiIcons.empty();
     }
 
     // 按钮一律先 cancel 再跑逻辑 任何一条分支漏 cancel 都是刷物品口子
     public static GuiElement button(Item item, Runnable action) {
-        return GuiElement.constant(item, (e, click) -> {
-            click.cancel();
-            action.run();
-        });
+        return GuiIcons.button(item, action);
     }
 
     public static GuiElement back(Player viewer, Runnable action) {
-        return button(icon(MenuButton.BACK, viewer, text("返回", NamedTextColor.YELLOW)), action);
+        return GuiIcons.back(iconKey(MenuButton.BACK), viewer, "返回", action);
     }
 
     static GuiElement editingHelp(Player viewer, String... lines) {
@@ -252,36 +224,16 @@ public final class MenuIcons {
         item = item.copy();
         item.customNameComponent(text("注意：料理品质", NamedTextColor.GOLD));
         item.loreComponent(lore("投料越接近理想配比 品质越高", "多放杂料会拉低品质"));
-        try {
-            item.setComponent(Key.of("minecraft:tooltip_display"), Map.of("hide_tooltip", false));
-        } catch (RuntimeException unsupported) {
-            try {
-                item.removeComponent(Key.of("minecraft:hide_tooltip"));
-            } catch (RuntimeException ignored) {
-                // Older servers do not have a tooltip-hiding component.
-            }
-        }
+        GuiIcons.showTooltip(item);
         return GuiElement.constant(item, (element, click) -> click.cancel());
     }
 
     public static GuiElement previousPage(Player viewer) {
-        return GuiElement.paged(e -> {
-            int page = ((PagedGui) e.gui()).currentPage();
-            if (page <= 1) {
-                return null;
-            }
-            return icon(MenuButton.PREVIOUS_PAGE, viewer, text("上一页 " + (page - 1), NamedTextColor.AQUA));
-        }, false);
+        return GuiIcons.previousPage(iconKey(MenuButton.PREVIOUS_PAGE), viewer);
     }
 
     public static GuiElement nextPage(Player viewer) {
-        return GuiElement.paged(e -> {
-            PagedGui gui = (PagedGui) e.gui();
-            if (!gui.hasNextPage()) {
-                return null;
-            }
-            return icon(MenuButton.NEXT_PAGE, viewer, text("下一页 " + (gui.currentPage() + 1), NamedTextColor.AQUA));
-        }, true);
+        return GuiIcons.nextPage(iconKey(MenuButton.NEXT_PAGE), viewer);
     }
 
     // 厨具名与厨具图标的默认值在 RecipeMenuStyle 里 外部可逐个覆盖
@@ -304,10 +256,6 @@ public final class MenuIcons {
     }
 
     public static List<Component> lore(String... lines) {
-        List<Component> out = new ArrayList<>(lines.length);
-        for (String line : lines) {
-            out.add(gray(line));
-        }
-        return out;
+        return GuiIcons.lore(lines);
     }
 }

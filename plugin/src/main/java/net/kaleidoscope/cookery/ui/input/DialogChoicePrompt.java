@@ -1,15 +1,12 @@
 package net.kaleidoscope.cookery.ui.input;
 
-import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import net.momirealms.craftengine.core.util.VersionHelper;
 import org.bukkit.entity.Player;
 
-// 带预设选项的 dialog 常用值直接给按钮；1.21.1-1.21.5 无 Dialog API 时回退到自定义输入
+// 带预设选项的 dialog（委托 kaleidoscope-lib DialogChoicePrompt）
 public final class DialogChoicePrompt {
-    private static volatile Method openChoiceMethod;
-
     private DialogChoicePrompt() { }
 
     public record Choice(String label, String translationKey, String value) {
@@ -24,21 +21,12 @@ public final class DialogChoicePrompt {
 
     public static void open(Player player, String title, String description, List<Choice> choices,
                             Consumer<String> onPick, Runnable onCustom, Runnable onCancel) {
-        if (!VersionHelper.isOrAbove1_21_6) {
-            onCustom.run();
-            return;
+        List<net.kaleidoscope.lib.ui.input.DialogChoicePrompt.Choice> mapped = new ArrayList<>(choices.size());
+        for (Choice choice : choices) {
+            mapped.add(new net.kaleidoscope.lib.ui.input.DialogChoicePrompt.Choice(
+                    choice.label(), choice.translationKey(), choice.value()));
         }
-        try {
-            Method method = openChoiceMethod;
-            if (method == null) {
-                Class<?> compat = Class.forName("net.kaleidoscope.cookery.ui.input.compat.DialogPromptCompat");
-                method = compat.getMethod("openChoice", Player.class, String.class, String.class, List.class,
-                        Consumer.class, Runnable.class, Runnable.class);
-                openChoiceMethod = method;
-            }
-            method.invoke(null, player, title, description, choices, onPick, onCustom, onCancel);
-        } catch (ReflectiveOperationException | LinkageError fallback) {
-            onCustom.run();
-        }
+        net.kaleidoscope.lib.ui.input.DialogChoicePrompt.open(
+                player, title, description, mapped, onPick, onCustom, onCancel);
     }
 }

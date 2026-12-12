@@ -3,7 +3,6 @@ package net.kaleidoscope.lib.plugin;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -16,6 +15,7 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import net.kaleidoscope.lib.util.AtomicFiles;
 
 /**
  * Installs and upgrades managed CraftEngine pack defaults while preserving local administrator edits
@@ -49,14 +49,13 @@ public final class ContentInstaller {
                 previous.load(stream);
             }
         }
+        Properties original = (Properties) previous.clone();
         String compatibility = "configuration/compat/cookery.yml";
         if (!kitchen && previous.containsKey(compatibility)) {
             Path target = normalizedRoot.resolve(compatibility);
             if (Files.exists(target)) {
-                if (Files.isSymbolicLink(target) || Files.isSymbolicLink(target.getParent())) {
-                    throw new IOException("Symbolic link in kitchen compatibility destination");
-                }
-                Path backup = normalizedRoot.resolve("compat");
+                checkedPath(normalizedRoot, index, compatibility);
+                Path backup = checkedPath(normalizedRoot, index, "compat");
                 Files.createDirectories(backup);
                 Path saved = Files.createTempFile(backup, "cookery-disabled-", ".yml");
                 Files.copy(target, saved, StandardCopyOption.REPLACE_EXISTING);
@@ -64,6 +63,7 @@ public final class ContentInstaller {
             }
             previous.remove(compatibility);
         }
+        boolean configurationFound = false;
         Map<String, byte[]> variants = new HashMap<>();
         try (ZipInputStream zip = new ZipInputStream(Objects.requireNonNull(input, "Embedded content pack"))) {
             ZipEntry entry;
@@ -74,6 +74,7 @@ public final class ContentInstaller {
                 String name = kitchen && "compat/cookery.yml".equals(entry.getName())
                         ? compatibility
                         : entry.getName();
+                configurationFound |= name.startsWith("configuration/");
                 byte[] bytes = zip.readAllBytes();
                 if (KITCHEN_VARIANTS.containsKey(name)) {
                     variants.put(name, bytes);
@@ -93,16 +94,53 @@ public final class ContentInstaller {
                 installFile(normalizedRoot, index, previous, current, pair.getKey(), content);
             }
         }
-        previous.forEach(current::putIfAbsent);
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        current.store(output, "Managed CE defaults; user changes are retained");
-        replace(index, output.toByteArray());
+        // A slim archive intentionally omits textures; never retire anything outside CE configuration.
+        if (!configurationFound) {
+            throw new IOException("Embedded content pack contains no configuration");
+        }
+        for (String name : previous.stringPropertyNames()) {
+            if (current.containsKey(name)) continue;
+            if (name.startsWith("configuration/") && (name.endsWith(".yml") || name.endsWith(".yaml"))
+                    && !name.equals("configuration/font/generated_item_icons.yml")) {
+                Path target = checkedPath(normalizedRoot, index, name);
+                if (!Files.exists(target)) continue;
+                if (Files.isRegularFile(target) && hash(Files.readAllBytes(target)).equals(previous.getProperty(name))) {
+                    Path backup = checkedPath(normalizedRoot, index, ".retired/" + name + "." + previous.getProperty(name) + ".bak");
+                    Files.createDirectories(backup.getParent());
+                    AtomicFiles.moveReplace(target, backup);
+                    continue;
+                }
+            }
+            current.setProperty(name, previous.getProperty(name));
+        }
+        writeIndex(index, original, current);
     }
 
-    private static void installFile(Path root, Path index, Properties previous, Properties current,
-                                    String name, byte[] bytes) throws IOException {
+    /** Apply the same conflict rules to defaults computed after the pack is installed. */
+    public static void installGenerated(Path root, String name, byte[] bytes) throws IOException {
+        Path normalized = root.toAbsolutePath().normalize();
+        Path index = normalized.resolve(".kaleidoscope-managed.properties");
+        Properties previous = new Properties();
+        if (Files.exists(index)) {
+            try (InputStream stream = Files.newInputStream(index)) { previous.load(stream); }
+        }
+        Properties current = (Properties) previous.clone();
+        installFile(normalized, index, previous, current, name, bytes);
+        writeIndex(index, previous, current);
+    }
+
+    private static void writeIndex(Path index, Properties previous, Properties current) throws IOException {
+        if (!Files.exists(index) || !current.equals(previous)) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            current.store(output, "Managed CE defaults; user changes are retained");
+            replace(index, output.toByteArray());
+        }
+    }
+
+    private static Path checkedPath(Path root, Path index, String name) throws IOException {
         Path target = root.resolve(name).normalize();
-        if (!target.startsWith(root) || target.equals(index)) {
+        if (!target.startsWith(root) || target.equals(index) || name.contains("\\")
+                || !root.relativize(target).toString().replace('\\', '/').equals(name)) {
             throw new IOException("Unsafe content pack entry: " + name);
         }
         for (Path cursor = target; cursor != null && cursor.startsWith(root); cursor = cursor.getParent()) {
@@ -110,18 +148,38 @@ public final class ContentInstaller {
                 throw new IOException("Symbolic link in content pack destination: " + cursor);
             }
         }
+        return target;
+    }
+
+    private static void installFile(Path root, Path index, Properties previous, Properties current,
+                                    String name, byte[] bytes) throws IOException {
+        Path target = checkedPath(root, index, name);
         String nextHash = hash(bytes);
         String oldHash = previous.getProperty(name);
-        if (!Files.exists(target)
-                || hash(Files.readAllBytes(target)).equals(nextHash)
-                || (oldHash != null && hash(Files.readAllBytes(target)).equals(oldHash))) {
+        if (!Files.exists(target)) {
             replace(target, bytes);
             current.setProperty(name, nextHash);
-        } else {
-            replace(target.resolveSibling(target.getFileName() + ".new"), bytes);
-            if (oldHash != null) {
-                current.setProperty(name, oldHash);
+            return;
+        }
+        String diskHash = hash(Files.readAllBytes(target));
+        if (diskHash.equals(nextHash)) {
+            current.setProperty(name, nextHash);
+            return;
+        }
+        if (oldHash != null && diskHash.equals(oldHash)) {
+            replace(target, bytes);
+            current.setProperty(name, nextHash);
+            return;
+        }
+        if (oldHash != null) {
+            current.setProperty(name, oldHash);
+            if (oldHash.equals(nextHash)) {
+                return;
             }
+        }
+        Path candidate = checkedPath(root, index, name + ".new");
+        if (!Files.exists(candidate) || !hash(Files.readAllBytes(candidate)).equals(nextHash)) {
+            replace(candidate, bytes);
         }
     }
 
@@ -134,17 +192,6 @@ public final class ContentInstaller {
     }
 
     private static void replace(Path target, byte[] bytes) throws IOException {
-        Files.createDirectories(target.getParent());
-        Path temporary = Files.createTempFile(target.getParent(), ".addon-", ".tmp");
-        try {
-            Files.write(temporary, bytes);
-            try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
+        AtomicFiles.writeAtomic(target, bytes);
     }
 }

@@ -49,10 +49,13 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.Collections;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public class PotController extends BlockEntityController {
     static final int MAX_INGREDIENTS = 9;
@@ -102,6 +105,8 @@ public class PotController extends BlockEntityController {
     private int cookedIngredientCount = 0;
     private int cookedDishCount = 0;
     private BiConsumer<Player, PotController> onStirFryCallback;
+    private Map<String, Object> extensionData;
+    private Map<String, CompoundTag> preservedExtensionTags;
 
     private final PotBehavior behavior;
 
@@ -135,6 +140,11 @@ public class PotController extends BlockEntityController {
     }
 
     public void tick() {
+        tickInternal();
+        CookeryExtensionRegistry.instance().firePotTick(this);
+    }
+
+    private void tickInternal() {
         if (processingBlocked) return;
         if (stage == PotStage.IDLE) {
             if (hasOil && currentTick > 0 && hasHeatBelowCached()) {
@@ -227,6 +237,7 @@ public class PotController extends BlockEntityController {
         cookedDishCount = Math.max(1, prevCount);
 
         stage = PotStage.BURNT;
+        result = CookeryExtensionRegistry.instance().transformPotCookedResult(this, result, stage);
         currentTick = burntToCharcoalTime();
         lastSentBrightness = -1;
         updateBlockState();
@@ -411,6 +422,7 @@ public class PotController extends BlockEntityController {
             if (triggerPlayer != null) notifyCooker(triggerPlayer, Localization.component(MessageKeys.POT_ALL_BURNT));
         }
         cookingPlan = null;
+        result = CookeryExtensionRegistry.instance().transformPotCookedResult(this, result, stage);
         cookedIngredientCount = ingredients.size();
         cookedDishCount = result.isEmpty() ? 0 : result.count();
         heated = hasHeatBelow();
@@ -607,6 +619,59 @@ public class PotController extends BlockEntityController {
         return this.result;
     }
 
+    public void setResult(Item result) {
+        this.result = result == null ? Item.empty() : result;
+        markDirty();
+    }
+
+    public void markDirty() {
+        if (this.blockEntity.world != null) {
+            this.blockEntity.world.blockEntityChanged(this.blockEntity.pos);
+        }
+    }
+
+    public Object getExtensionData(String key) {
+        return this.extensionData == null ? null : this.extensionData.get(key);
+    }
+
+    public <T> T getExtensionData(String key, Class<T> type) {
+        Object value = getExtensionData(key);
+        return type.isInstance(value) ? type.cast(value) : null;
+    }
+
+    public void setExtensionData(String key, Object value) {
+        if (value == null) {
+            removeExtensionData(key);
+            return;
+        }
+        if (this.extensionData == null) {
+            this.extensionData = new HashMap<>(4);
+        }
+        this.extensionData.put(key, value);
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> T computeExtensionDataIfAbsent(String key, Function<String, T> factory) {
+        if (this.extensionData == null) {
+            this.extensionData = new HashMap<>(4);
+        }
+        return (T) this.extensionData.computeIfAbsent(key, factory);
+    }
+
+    public Object removeExtensionData(String key) {
+        return this.extensionData == null ? null : this.extensionData.remove(key);
+    }
+
+    public CompoundTag getPreservedExtensionTag(String key) {
+        return this.preservedExtensionTags == null ? null : this.preservedExtensionTags.get(key);
+    }
+
+    public void removePreservedExtensionTag(String key) {
+        if (this.preservedExtensionTags != null) {
+            this.preservedExtensionTags.remove(key);
+        }
+    }
+
     // 只看不扣 供调用方在发可取消事件前预览
     public Item peekResult() {
         if (result.isEmpty()) {
@@ -651,7 +716,14 @@ public class PotController extends BlockEntityController {
     }
 
     @Override
+    public void onLoad() {
+        super.onLoad();
+        CookeryExtensionRegistry.instance().firePotLoad(this);
+    }
+
+    @Override
     public void onRemove() {
+        CookeryExtensionRegistry.instance().firePotRemove(this);
         element.deactivate();
         animating = false;
         stirAnimationTicks = 0;
@@ -665,6 +737,7 @@ public class PotController extends BlockEntityController {
 
     @Override
     public void onUnload() {
+        CookeryExtensionRegistry.instance().firePotUnload(this);
         element.deactivate();
         stirringPlayer = null;
         super.onUnload();
@@ -693,12 +766,35 @@ public class PotController extends BlockEntityController {
         data.putInt(K_COOKED_ING, cookedIngredientCount);
         data.putInt(K_COOKED_DISH, cookedDishCount);
         tag.put(DATA_KEY, data);
+        if (this.preservedExtensionTags != null && !this.preservedExtensionTags.isEmpty()) {
+            for (Map.Entry<String, CompoundTag> entry : this.preservedExtensionTags.entrySet()) {
+                tag.put(entry.getKey(), entry.getValue().copy());
+            }
+        }
+        CookeryExtensionRegistry.instance().savePotCustomData(this, tag);
     }
 
     @Override
     public void loadCustomData(CompoundTag tag) {
+        if (this.preservedExtensionTags != null) {
+            this.preservedExtensionTags.clear();
+        }
+        for (String key : tag.keySet()) {
+            if (!DATA_KEY.equals(key) && key.indexOf(':') > 0) {
+                CompoundTag extra = tag.getCompound(key);
+                if (extra != null) {
+                    if (this.preservedExtensionTags == null) {
+                        this.preservedExtensionTags = new HashMap<>(2);
+                    }
+                    this.preservedExtensionTags.put(key, extra.copy());
+                }
+            }
+        }
         CompoundTag data = tag.getCompound(DATA_KEY);
-        if (data == null) return;
+        if (data == null) {
+            CookeryExtensionRegistry.instance().loadPotCustomData(this, tag);
+            return;
+        }
 
         int dataVersion = data.getInt(K_DATA_VERSION, Config.itemDataFixerUpperFallbackVersion());
         if (!CookeryExtensionRegistry.instance().isPotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.LOAD)) {
@@ -746,5 +842,6 @@ public class PotController extends BlockEntityController {
             heated = false;
         }
         element.refreshPackets();
+        CookeryExtensionRegistry.instance().loadPotCustomData(this, tag);
     }
 }

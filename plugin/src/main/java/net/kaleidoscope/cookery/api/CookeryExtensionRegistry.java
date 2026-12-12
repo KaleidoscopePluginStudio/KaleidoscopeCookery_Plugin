@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.kaleidoscope.cookery.block.entity.ChoppingBoardController;
 import net.kaleidoscope.cookery.block.entity.PotController;
+import net.kaleidoscope.cookery.block.entity.PotStage;
 import net.kaleidoscope.cookery.block.entity.StockpotController;
 import net.kaleidoscope.cookery.recipe.ChoppingBoardRecipe;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -20,6 +21,7 @@ import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
+import net.momirealms.craftengine.libraries.nbt.CompoundTag;
 import org.bukkit.Material;
 import org.bukkit.plugin.Plugin;
 
@@ -36,6 +38,18 @@ public final class CookeryExtensionRegistry {
 
     public interface PotExtension {
         default void onCreated(PotController controller) { }
+
+        default void onLoad(PotController controller) { }
+
+        default void onUnload(PotController controller) { }
+
+        default void onRemove(PotController controller) { }
+
+        default void onTick(PotController controller) { }
+
+        default void loadCustomData(PotController controller, CompoundTag tag) { }
+
+        default void saveCustomData(PotController controller, CompoundTag tag) { }
 
         default InteractionResult beforeRecipe(UseOnContext context, PotController controller, Player player,
                                                InteractionHand hand, Item item, boolean hasHeatSource) {
@@ -66,6 +80,10 @@ public final class CookeryExtensionRegistry {
 
         default void afterReset(PotController controller) { }
 
+        default Item transformCookedResult(PotController controller, Item result, PotStage stage) {
+            return result;
+        }
+
         default Item transformServedItem(PotController controller, Item item) {
             return item;
         }
@@ -73,6 +91,18 @@ public final class CookeryExtensionRegistry {
 
     public interface StockpotExtension {
         default void onCreated(StockpotController controller) { }
+
+        default void onLoad(StockpotController controller) { }
+
+        default void onUnload(StockpotController controller) { }
+
+        default void onRemove(StockpotController controller) { }
+
+        default void onTick(StockpotController controller) { }
+
+        default void loadCustomData(StockpotController controller, CompoundTag tag) { }
+
+        default void saveCustomData(StockpotController controller, CompoundTag tag) { }
 
         default InteractionResult beforeRecipe(StockpotController controller, Player player,
                                                InteractionHand hand, Item item) {
@@ -86,6 +116,12 @@ public final class CookeryExtensionRegistry {
 
         default boolean guardIngredientTransfer(StockpotController controller, TransferKind kind) {
             return false;
+        }
+
+        default void afterReset(StockpotController controller) { }
+
+        default Item transformCookedResult(StockpotController controller, Item result) {
+            return result;
         }
 
         default Item transformServedItem(StockpotController controller, Item item) {
@@ -230,6 +266,73 @@ public final class CookeryExtensionRegistry {
         }
     }
 
+    public void firePotLoad(PotController controller) {
+        for (PotEntry entry : this.potExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().onLoad(controller);
+            }
+        }
+    }
+
+    public void firePotUnload(PotController controller) {
+        for (PotEntry entry : this.potExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().onUnload(controller);
+            }
+        }
+    }
+
+    public void firePotRemove(PotController controller) {
+        for (PotEntry entry : this.potExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().onRemove(controller);
+            }
+        }
+    }
+
+    public void firePotTick(PotController controller) {
+        if (this.potExtensions.isEmpty()) {
+            return;
+        }
+        for (PotEntry entry : this.potExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().onTick(controller);
+            }
+        }
+    }
+
+    public void loadPotCustomData(PotController controller, CompoundTag tag) {
+        if (this.potExtensions.isEmpty()) {
+            return;
+        }
+        for (PotEntry entry : this.potExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().loadCustomData(controller, tag);
+            }
+        }
+    }
+
+    public void savePotCustomData(PotController controller, CompoundTag tag) {
+        if (this.potExtensions.isEmpty()) {
+            return;
+        }
+        for (PotEntry entry : this.potExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().saveCustomData(controller, tag);
+            }
+        }
+    }
+
+    public Item transformPotCookedResult(PotController controller, Item result, PotStage stage) {
+        Item current = result;
+        for (PotEntry entry : this.potExtensions) {
+            if (isActive(entry.owner())) {
+                current = entry.extension().transformCookedResult(controller, current, stage);
+            }
+        }
+        return current == null ? Item.empty() : current;
+    }
+
     public InteractionResult beforePotRecipe(UseOnContext context, PotController controller, Player player,
                                              InteractionHand hand, Item item, boolean hasHeatSource) {
         for (PotEntry entry : this.potExtensions) {
@@ -334,6 +437,81 @@ public final class CookeryExtensionRegistry {
                 entry.extension().onCreated(controller);
             }
         }
+    }
+
+    public void fireStockpotLoad(StockpotController controller) {
+        for (StockpotEntry entry : this.stockpotExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().onLoad(controller);
+            }
+        }
+    }
+
+    public void fireStockpotUnload(StockpotController controller) {
+        for (StockpotEntry entry : this.stockpotExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().onUnload(controller);
+            }
+        }
+    }
+
+    public void fireStockpotRemove(StockpotController controller) {
+        for (StockpotEntry entry : this.stockpotExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().onRemove(controller);
+            }
+        }
+    }
+
+    public void fireStockpotTick(StockpotController controller) {
+        if (this.stockpotExtensions.isEmpty()) {
+            return;
+        }
+        for (StockpotEntry entry : this.stockpotExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().onTick(controller);
+            }
+        }
+    }
+
+    public void loadStockpotCustomData(StockpotController controller, CompoundTag tag) {
+        if (this.stockpotExtensions.isEmpty()) {
+            return;
+        }
+        for (StockpotEntry entry : this.stockpotExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().loadCustomData(controller, tag);
+            }
+        }
+    }
+
+    public void saveStockpotCustomData(StockpotController controller, CompoundTag tag) {
+        if (this.stockpotExtensions.isEmpty()) {
+            return;
+        }
+        for (StockpotEntry entry : this.stockpotExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().saveCustomData(controller, tag);
+            }
+        }
+    }
+
+    public void afterStockpotReset(StockpotController controller) {
+        for (StockpotEntry entry : this.stockpotExtensions) {
+            if (isActive(entry.owner())) {
+                entry.extension().afterReset(controller);
+            }
+        }
+    }
+
+    public Item transformStockpotCookedResult(StockpotController controller, Item result) {
+        Item current = result;
+        for (StockpotEntry entry : this.stockpotExtensions) {
+            if (isActive(entry.owner())) {
+                current = entry.extension().transformCookedResult(controller, current);
+            }
+        }
+        return current == null ? Item.empty() : current;
     }
 
     public InteractionResult beforeStockpotRecipe(StockpotController controller, Player player,

@@ -22,7 +22,7 @@ public final class SafeScheduler {
         try {
             Class.forName("io.papermc.paper.threadedregions.RegionizedServer");
             return true;
-        } catch (ClassNotFoundException absent) {
+        } catch (ClassNotFoundException | LinkageError absent) {
             return false;
         }
     }
@@ -105,6 +105,28 @@ public final class SafeScheduler {
         } catch (IllegalPluginAccessException shuttingDown) {
             return false;
         }
+    }
+
+    public static void runRegionOrNow(Plugin plugin, Location location, Runnable task) {
+        if (location == null || location.getWorld() == null) {
+            return;
+        }
+        if (Bukkit.isOwnedByCurrentRegion(location)) {
+            task.run();
+            return;
+        }
+        runRegion(plugin, location, task);
+    }
+
+    public static void runRegionOrNow(Plugin plugin, World world, int chunkX, int chunkZ, Runnable task) {
+        if (world == null) {
+            return;
+        }
+        if (Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ)) {
+            task.run();
+            return;
+        }
+        runRegion(plugin, world, chunkX, chunkZ, task);
     }
 
     public static ScheduledTask runRegionDelayed(Plugin plugin, Location location, Runnable task, long delayTicks) {

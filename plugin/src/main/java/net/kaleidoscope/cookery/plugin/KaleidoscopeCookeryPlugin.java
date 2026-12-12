@@ -33,7 +33,9 @@ import net.kaleidoscope.cookery.recipe.DishCarriers;
 import net.kaleidoscope.cookery.recipe.FoodGroups;
 import net.kaleidoscope.cookery.recipe.FoodRecipeManager;
 import net.kaleidoscope.cookery.ui.RecipeMenuConfig;
+import net.kaleidoscope.cookery.ui.RecipeMenus;
 import net.kaleidoscope.cookery.ui.input.AnvilTextPrompt;
+import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.cookery.item.ItemIcons;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.ConsoleMessages;
@@ -72,6 +74,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     private BaoziThrowListener baoziThrows;
     private SteamerTransientBlockListener steamerTransients;
     private ict.minesunshineone.cookery.teacup.TeaTrayShapes teaTrayShapes;
+    private net.kaleidoscope.lib.block.NativeShapeUnload teaTrayShapeUnload;
     private volatile KitchenEffectRuntime effectRuntime;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
 
@@ -141,7 +144,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         } else {
             TrashCanRespawnListener.registerBukkitEvents(this);
         }
-        getServer().getPluginManager().registerEvents(new AnvilTextPrompt(), this);
+        AnvilTextPrompt.ensureRegistered(this);
+        RecipeMenus.registerInRecipeHub(this);
         LootFormulas.register();
         Conditions.register();
         BlockBehaviors.register();
@@ -149,6 +153,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         teaTrayShapes = new ict.minesunshineone.cookery.teacup.TeaTrayShapes();
         getServer().getPluginManager().registerEvents(teaTrayShapes, this);
         teaTrayShapes.bind();
+        this.teaTrayShapeUnload = new net.kaleidoscope.lib.block.NativeShapeUnload(teaTrayShapes::close);
         getServer().getPluginManager().registerEvents(new ict.minesunshineone.cookery.dish.WideDishBreaks(), this);
         FurnitureBehaviors.register();
         getServer().getPluginManager().registerEvents(new AdvancementPlacementListener(), this);
@@ -163,6 +168,10 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     public void onDisable() {
         VillageKitchenLifecycle.disable(this);
         ict.minesunshineone.cookery.dish.WideDishBreaks.close();
+        if (this.teaTrayShapeUnload != null) {
+            this.teaTrayShapeUnload.close();
+            this.teaTrayShapeUnload = null;
+        }
         if (teaTrayShapes != null) teaTrayShapes.close();
         KitchenEffectRuntime runtime = this.effectRuntime;
         this.effectRuntime = null;
@@ -176,6 +185,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         retireManagedParsers();
         net.kaleidoscope.cookery.recipe.edit.RecipeTemplateReplayGuard.deactivateTracker();
         CookeryExtensionRegistry.instance().unregisterAll(this);
+        RecipeHub.unregisterOwner(this);
         net.kaleidoscope.cookery.recipe.edit.RecipeEditService.close();
         net.kaleidoscope.cookery.recipe.RecipeLoadRecovery.close();
         net.kaleidoscope.cookery.recipe.FoodRecipeRegistry.instance().close();

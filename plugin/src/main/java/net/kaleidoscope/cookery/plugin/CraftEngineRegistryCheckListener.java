@@ -2,6 +2,7 @@ package net.kaleidoscope.cookery.plugin;
 
 import net.kaleidoscope.cookery.item.ItemNames;
 import net.kaleidoscope.cookery.ui.RecipeMenuConfig;
+import net.kaleidoscope.lib.ui.GuiIcons;
 
 import net.kaleidoscope.cookery.util.ConsoleMessages;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
@@ -17,17 +18,17 @@ import java.util.Map;
 
 public final class CraftEngineRegistryCheckListener implements Listener {
     private static final List<ExpectedBlock> EXPECTED_BLOCKS = List.of(
-            block("kaleidoscopecookery:chopping_board", "custom/configuration/appliance/chopping_board.yml"),
-            block("kaleidoscopecookery:enamel_basin", "custom/configuration/appliance/enamel_basin.yml"),
-            block("kaleidoscopecookery:kitchenware_racks", "custom/configuration/appliance/kitchenware_racks.yml"),
-            block("kaleidoscopecookery:pot", "custom/configuration/appliance/pot.yml"),
-            block("kaleidoscopecookery:shawarma_spit", "custom/configuration/appliance/shawarma_spit.yml"),
-            block("kaleidoscopecookery:steamer", "custom/configuration/appliance/steamer.yml"),
-            block("kaleidoscopecookery:stockpot", "custom/configuration/appliance/stockpot.yml"),
-            block("kaleidoscopecookery:stove", "custom/configuration/appliance/stove.yml"),
-            block("kaleidoscopecookery:fruit_basket", "custom/configuration/furniture/fruit_basket.yml"),
-            block("kaleidoscopecookery:teapot", "custom/configuration/furniture/teapot.yml"),
-            block("kaleidoscopecookery:teacup_coaster", "custom/configuration/furniture/teapot.yml")
+            block("kaleidoscopecookery:chopping_board", "kaleidoscopecookery/configuration/appliance/chopping_board.yml"),
+            block("kaleidoscopecookery:enamel_basin", "kaleidoscopecookery/configuration/appliance/enamel_basin.yml"),
+            block("kaleidoscopecookery:kitchenware_racks", "kaleidoscopecookery/configuration/appliance/kitchenware_racks.yml"),
+            block("kaleidoscopecookery:pot", "kaleidoscopecookery/configuration/appliance/pot.yml"),
+            block("kaleidoscopecookery:shawarma_spit", "kaleidoscopecookery/configuration/appliance/shawarma_spit.yml"),
+            block("kaleidoscopecookery:steamer", "kaleidoscopecookery/configuration/appliance/steamer.yml"),
+            block("kaleidoscopecookery:stockpot", "kaleidoscopecookery/configuration/appliance/stockpot.yml"),
+            block("kaleidoscopecookery:stove", "kaleidoscopecookery/configuration/appliance/stove.yml"),
+            block("kaleidoscopecookery:fruit_basket", "kaleidoscopecookery/configuration/furniture/fruit_basket.yml"),
+            block("kaleidoscopecookery:teapot", "kaleidoscopecookery/configuration/furniture/teapot.yml"),
+            block("kaleidoscopecookery:teacup_coaster", "kaleidoscopecookery/configuration/furniture/teapot.yml")
     );
 
     private final KaleidoscopeCookeryPlugin plugin;
@@ -41,6 +42,8 @@ public final class CraftEngineRegistryCheckListener implements Listener {
         ConsoleMessages.reloadFromDisk(plugin);
         // 物品显示名跟着配置走 重载后必须重算
         ItemNames.clearCache();
+        if (!event.isFirstReload()) net.kaleidoscope.cookery.item.ItemIcons.reload();
+        GuiIcons.clearNameCache();
         // 顺带重读 config.yml 的菜单外观 改完图标标题不必重启
         plugin.reloadConfig();
         RecipeMenuConfig.load();

@@ -21,30 +21,38 @@ def sha256_file(path: Path) -> str:
 
 def check_jar(jar_path: Path, inner_pack: str, expect_rp: bool) -> tuple[int, int]:
     max_major = 0
-    gt65 = 0
     rp_count = 0
     pack_names = [p.strip() for p in inner_pack.split(",") if p.strip()]
+    if not pack_names:
+        raise SystemExit("ERROR: no embedded pack specified")
     with zipfile.ZipFile(jar_path) as zf:
-        for name in zf.namelist():
-            if name.endswith(".class") and not name.startswith("META-INF/versions/"):
-                hdr = zf.read(name)[:8]
-                if len(hdr) == 8 and hdr[:4] == b"\xca\xfe\xba\xbe":
-                    maj = struct.unpack(">H", hdr[6:8])[0]
-                    if maj > max_major:
-                        max_major = maj
-                    if maj > 65:
-                        gt65 += 1
+        for info in zf.infolist():
+            if not info.filename.endswith(".class"):
+                continue
+            # The distribution contract also covers multi-release classes and duplicate entries.
+            with zf.open(info) as stream:
+                hdr = stream.read(8)
+            if len(hdr) != 8 or hdr[:4] != b"\xca\xfe\xba\xbe":
+                raise SystemExit(f"ERROR: {jar_path.name}: invalid class header: {info.filename}")
+            major = struct.unpack(">H", hdr[6:8])[0]
+            if major > 65:
+                raise SystemExit(f"ERROR: {jar_path.name}: {info.filename} has class major {major} > 65")
+            max_major = max(max_major, major)
+        if not max_major:
+            raise SystemExit(f"ERROR: {jar_path.name}: no plugin classes")
         for pack_name in pack_names:
-            pack_bytes = zf.read(pack_name)
-            with zipfile.ZipFile(io.BytesIO(pack_bytes)) as iz:
-                count = sum(1 for n in iz.namelist() if n.startswith("resourcepack/") and not n.endswith("/"))
-            if expect_rp and count == 0:
-                raise SystemExit(f"ERROR: Bundled {jar_path.name} has 0 resourcepack files inside {pack_name}")
-            if not expect_rp and count != 0:
-                raise SystemExit(f"ERROR: Slim {jar_path.name} unexpectedly has {count} resourcepack files inside {pack_name}")
-            rp_count += count
-    if gt65 > 0:
-        raise SystemExit(f"ERROR: {jar_path.name} has {gt65} class files > Java 21 (maxMajor={max_major})")
+            with zipfile.ZipFile(io.BytesIO(zf.read(pack_name))) as pack:
+                files = {n for n in pack.namelist() if not n.endswith("/")}
+                if "pack.yml" not in files or not any(n.startswith("configuration/") and n.endswith((".yml", ".yaml")) for n in files):
+                    raise SystemExit(f"ERROR: {jar_path.name}: missing pack metadata or configuration in {pack_name}")
+                if pack_name == "kitchen-base-pack.zip" and not expect_rp:
+                    icons = "configuration/font/generated_item_icons.yml"
+                    if icons not in files or b"kaleidoscopecookery:icon_" not in pack.read(icons):
+                        raise SystemExit(f"ERROR: {jar_path.name}: missing prebuilt item icons")
+                count = sum(n.startswith("resourcepack/") for n in files)
+                if bool(count) != expect_rp:
+                    raise SystemExit(f"ERROR: {jar_path.name}: unexpected resourcepack file count {count} in {pack_name}")
+                rp_count += count
     print(f"OK {jar_path.name}: size={jar_path.stat().st_size / (1024*1024):.2f} MiB, maxMajor={max_major}, rp_files={rp_count}")
     return max_major, rp_count
 
