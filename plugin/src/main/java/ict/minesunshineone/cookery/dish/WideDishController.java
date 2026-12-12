@@ -4,6 +4,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.*;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.entity.*;
@@ -97,7 +99,7 @@ public final class WideDishController extends BlockEntityController {
     static void request(Location at) {
         KaleidoscopeCookeryPlugin plugin = KaleidoscopeCookeryPlugin.instance();
         if (!plugin.isEnabled() || !at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return;
-        if (!Bukkit.isOwnedByCurrentRegion(at)) { Bukkit.getRegionScheduler().execute(plugin, at, () -> request(at)); return; }
+        if (!Bukkit.isOwnedByCurrentRegion(at)) { SafeScheduler.runRegion(plugin, at, () -> request(at)); return; }
         if (!WideDishStructure.known(at)) return;
         BlockEntity entity = BukkitAdaptor.adapt(at.getWorld()).storageWorld().getBlockEntityAtIfLoaded(new BlockPos(at.getBlockX(), at.getBlockY(), at.getBlockZ()));
         if (entity != null) {
@@ -108,7 +110,7 @@ public final class WideDishController extends BlockEntityController {
 
     private void queue(long delay) {
         if (unloaded || pending != null || !blockEntity.isValid() || !KaleidoscopeCookeryPlugin.instance().isEnabled()) return;
-        pending = Bukkit.getRegionScheduler().runDelayed(KaleidoscopeCookeryPlugin.instance(), location(), task -> { pending = null; validate(); }, delay);
+        pending = SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), location(), () -> { pending = null; validate(); }, delay);
     }
 
     private void watch(Location other) {
@@ -141,7 +143,7 @@ public final class WideDishController extends BlockEntityController {
         if (!WideDishStructure.known(other)) { queue(20); return; }
         ImmutableBlockState neighbor = CraftEngineBlocks.getCustomBlockState(other.getBlock());
         if (!WideDishStructure.matches(state, neighbor)) {
-            boolean drops = WideDishStructure.part(state) == 1 && Boolean.TRUE.equals(at.getWorld().getGameRuleValue(GameRule.DO_TILE_DROPS));
+            boolean drops = WideDishStructure.part(state) == 1 && GameRuleCompat.blockDrops(at.getWorld());
             CraftEngineBlocks.remove(at.getBlock(), null, false, drops, false);
             return;
         }

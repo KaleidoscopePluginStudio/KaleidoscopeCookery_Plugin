@@ -2,6 +2,7 @@ package ict.minesunshineone.cookery.crop;
 
 import net.kaleidoscope.cookery.block.behavior.HarvestableCrop;
 import net.kaleidoscope.cookery.util.InteractGuard;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.*;
 import net.momirealms.craftengine.bukkit.util.*;
@@ -102,7 +103,7 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
         var event=new PlayerHarvestBlockEvent(actor,at.getBlock(),hand,drops);
         if(!event.callEvent()||!unchanged(actor,before,at,state))return false;
         if(!LevelWriterProxy.INSTANCE.setBlock(world.minecraftWorld(),LocationUtils.toBlockPos(pos),state.with(age,sickle?0:3).customBlockState().minecraftState(),UpdateFlags.UPDATE_CLIENTS))return false;
-        if(Boolean.TRUE.equals(at.getWorld().getGameRuleValue(GameRule.DO_TILE_DROPS)))for(var item:event.getItemsHarvested())if(item!=null&&!item.isEmpty())at.getWorld().dropItemNaturally(at.clone().add(.5,.5,.5),item);
+        if(GameRuleCompat.blockDrops(at.getWorld()))for(var item:event.getItemsHarvested())if(item!=null&&!item.isEmpty())at.getWorld().dropItemNaturally(at.clone().add(.5,.5,.5),item);
         world.playBlockSound(center,Key.of("minecraft:block.crop.break"),1,1);
         at.getWorld().sendGameEvent(actor,GameEvent.BLOCK_CHANGE,at.toVector());
         return true;

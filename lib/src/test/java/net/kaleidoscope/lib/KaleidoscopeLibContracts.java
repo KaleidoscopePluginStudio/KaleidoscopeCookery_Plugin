@@ -21,12 +21,16 @@ import net.kaleidoscope.lib.consumption.ConsumptionService;
 import net.kaleidoscope.lib.effect.EffectCategory;
 import net.kaleidoscope.lib.effect.EffectClock;
 import net.kaleidoscope.lib.effect.EffectDefinition;
+import net.kaleidoscope.lib.effect.EffectHud;
 import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.effect.HotFoodRules;
+import net.kyori.adventure.text.TranslatableComponent;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
+import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.item.KnifeRepairRules;
 import net.kaleidoscope.lib.recipe.SourceRules;
 import net.kaleidoscope.lib.recipe.StationRecipe;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.world.TreasureTargetRegistry;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
@@ -262,6 +266,30 @@ public final class KaleidoscopeLibContracts {
         assertTrue(recipe.matches(List.of("b", "a")), "StationRecipe bipartite match");
         assertTrue(!recipe.matches(List.of("a", "a")), "StationRecipe rejects unmatched");
         assertTrue(DisplayTickSampling.chance(0, 0, 0, 16) > 0.0, "DisplayTickSampling chance");
+        assertTrue(!SafeScheduler.isFolia(), "SafeScheduler.isFolia false offline");
+        boolean rejectedBlank = false;
+        try {
+            Items.decodeBytes("   ");
+        } catch (IllegalArgumentException expected) {
+            rejectedBlank = true;
+        }
+        assertTrue(rejectedBlank, "Items.decodeBytes rejects blank");
+        boolean rejectedOversized = false;
+        try {
+            Items.decodeBytes("AAAA", 3);
+        } catch (IllegalArgumentException expected) {
+            rejectedOversized = true;
+        }
+        assertTrue(rejectedOversized, "Items.decodeBytes rejects oversized payload");
+        assertEquals("Tundra Strider", EffectHud.humanize("tundra_strider"), "EffectHud.humanize");
+        TranslatableComponent effectName = (TranslatableComponent) EffectHud.effectName("kaleidoscopecookery:tundra_strider");
+        assertEquals("effect.kaleidoscopecookery.tundra_strider", effectName.key(), "EffectHud.effectName key");
+        assertEquals("Tundra Strider", effectName.fallback(), "EffectHud.effectName fallback");
+        try (var stream = EffectHud.class.getResourceAsStream("/net/kaleidoscope/lib/effect/transparent_boss_bar.png")) {
+            assertTrue(stream != null && stream.readAllBytes().length > 32, "transparent_boss_bar.png bundled");
+        } catch (IOException error) {
+            throw new AssertionError("Failed reading bundled transparent_boss_bar.png", error);
+        }
     }
 
     private static void putEntry(ZipOutputStream zos, String name, String content) throws IOException {

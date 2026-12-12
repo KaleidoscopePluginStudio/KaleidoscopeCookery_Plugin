@@ -42,16 +42,23 @@ public final class DeferredItemReturns implements Listener {
         }
     }
 
+    public void remember(UUID ticket, UUID player, byte[] item) {
+        if (ticket == null || player == null || item == null || item.length == 0) {
+            return;
+        }
+        try {
+            this.ledger.remember(ticket, player, item);
+        } catch (IOException failure) {
+            this.plugin.getLogger().log(Level.SEVERE,
+                    "Deferred item remains in memory but could not be saved for " + player, failure);
+        }
+    }
+
     public void defer(Player player, ItemStack item) {
         if (item == null || item.isEmpty()) {
             return;
         }
-        try {
-            this.ledger.remember(UUID.randomUUID(), player.getUniqueId(), item.serializeAsBytes());
-        } catch (IOException failure) {
-            this.plugin.getLogger().log(Level.SEVERE,
-                    "Food container remains in memory but could not be saved for " + player.getUniqueId(), failure);
-        }
+        remember(UUID.randomUUID(), player.getUniqueId(), item.serializeAsBytes());
         retry(player);
     }
 

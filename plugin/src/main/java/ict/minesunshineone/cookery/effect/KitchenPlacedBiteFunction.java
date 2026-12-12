@@ -5,6 +5,7 @@ import ict.minesunshineone.cookery.dish.SourceDishRules;
 import java.util.List;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.util.InteractGuard;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.momirealms.craftengine.bukkit.api.event.FurnitureBreakEvent;
 import net.momirealms.craftengine.bukkit.entity.furniture.BukkitFurniture;
 import net.momirealms.craftengine.core.entity.furniture.Furniture;
@@ -18,7 +19,6 @@ import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextPar
 import org.bukkit.Bukkit;
 import org.bukkit.GameEvent;
 import org.bukkit.GameMode;
-import org.bukkit.GameRule;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
@@ -100,7 +100,7 @@ public final class KitchenPlacedBiteFunction implements Function<Context> {
             if (breaking.isCancelled() || !ready(actor, furniture, variant, source)) {
                 return;
             }
-            if (breaking.dropItems() && Boolean.TRUE.equals(entity.getWorld().getGameRuleValue(GameRule.DO_TILE_DROPS))) {
+            if (breaking.dropItems() && GameRuleCompat.blockDrops(entity.getWorld())) {
                 Function.execute(context, this.finish);
             } else {
                 furniture.destroy();

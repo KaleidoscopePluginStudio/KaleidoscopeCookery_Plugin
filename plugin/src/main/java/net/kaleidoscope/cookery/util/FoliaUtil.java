@@ -20,6 +20,10 @@ public final class FoliaUtil {
         return FOLIA;
     }
 
+    public static void reset() {
+        disabled = false;
+    }
+
     public static void shutdown() {
         disabled = true;
     }

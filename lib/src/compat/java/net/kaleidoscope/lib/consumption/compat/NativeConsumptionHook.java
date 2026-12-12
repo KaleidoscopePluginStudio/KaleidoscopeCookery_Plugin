@@ -1,21 +1,13 @@
 package net.kaleidoscope.lib.consumption.compat;
 
-import java.lang.instrument.Instrumentation;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.bytecode.assign.Assigner;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.ItemStack;
 
@@ -32,8 +24,7 @@ public final class NativeConsumptionHook implements AutoCloseable {
     public static final String KEY_EXIT = "kaleidoscope:consume_exit";
 
     private final ClassLoader serverLoader;
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final BiFunction<LivingEntity, Object, Object[]> enterCallback;
     private final BiConsumer<LivingEntity, ItemStack> exitCallback;
     private boolean closed;
@@ -52,35 +43,17 @@ public final class NativeConsumptionHook implements AutoCloseable {
         this.exitCallback = exitCallback;
         NativeHookInstaller.bind(this.serverLoader, KEY_ENTER, enterCallback);
         NativeHookInstaller.bind(this.serverLoader, KEY_EXIT, exitCallback);
-        this.instrumentation = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        AtomicInteger applied = new AtomicInteger();
-        this.transformer = new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                 boolean loaded, DynamicType dynamic) {
-                        if ("net.minecraft.world.item.ItemStack".equals(type.getName())) {
-                            applied.incrementAndGet();
-                        }
-                    }
-                })
-                .type(named("net.minecraft.world.item.ItemStack"))
-                .transform((builder, type, loader, module, domain) -> builder.visit(
-                        Advice.to(FinishAdvice.class).on(named("finishUsingItem").and(takesArguments(2)))))
-                .installOn(this.instrumentation);
-        if (failure.get() != null || applied.get() != 1) {
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+        try {
+            this.hook = NativeHookInstaller.retransform(
+                    "NativeConsumptionHook",
+                    named("net.minecraft.world.item.ItemStack"),
+                    1,
+                    (builder, type, loader, module, domain) -> builder.visit(
+                            Advice.to(FinishAdvice.class).on(named("finishUsingItem").and(takesArguments(2)))));
+        } catch (Throwable error) {
             NativeHookInstaller.unbind(this.serverLoader, KEY_ENTER, enterCallback);
             NativeHookInstaller.unbind(this.serverLoader, KEY_EXIT, exitCallback);
-            throw new IllegalStateException("Native food completion advice was not fully installed", failure.get());
+            throw error;
         }
     }
 
@@ -98,9 +71,7 @@ public final class NativeConsumptionHook implements AutoCloseable {
         this.closed = true;
         NativeHookInstaller.unbind(this.serverLoader, KEY_ENTER, this.enterCallback);
         NativeHookInstaller.unbind(this.serverLoader, KEY_EXIT, this.exitCallback);
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Native consumption advice reset was rejected");
-        }
+        this.hook.close();
     }
 
     public static final class FinishAdvice {

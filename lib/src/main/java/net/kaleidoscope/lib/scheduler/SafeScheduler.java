@@ -14,7 +14,22 @@ import org.bukkit.plugin.Plugin;
  * SafeScheduler, SafeScheduling, and FoliaUtil helpers across all modules.
  */
 public final class SafeScheduler {
+    private static final boolean FOLIA = detectFolia();
+
     private SafeScheduler() { }
+
+    private static boolean detectFolia() {
+        try {
+            Class.forName("io.papermc.paper.threadedregions.RegionizedServer");
+            return true;
+        } catch (ClassNotFoundException absent) {
+            return false;
+        }
+    }
+
+    public static boolean isFolia() {
+        return FOLIA;
+    }
 
     public static boolean runEntity(Plugin plugin, Entity entity, Runnable task) {
         return runEntity(plugin, entity, task, null);
@@ -103,6 +118,30 @@ public final class SafeScheduler {
         }
     }
 
+    public static ScheduledTask runRegionDelayed(Plugin plugin, World world, int chunkX, int chunkZ, Runnable task, long delayTicks) {
+        if (plugin == null || !plugin.isEnabled() || world == null) {
+            return null;
+        }
+        try {
+            return Bukkit.getRegionScheduler().runDelayed(plugin, world, chunkX, chunkZ, ignored -> task.run(), Math.max(1L, delayTicks));
+        } catch (IllegalPluginAccessException shuttingDown) {
+            return null;
+        }
+    }
+
+    public static ScheduledTask runRegionAtFixedRate(Plugin plugin, World world, int chunkX, int chunkZ,
+                                                     Consumer<ScheduledTask> task, long initialDelay, long period) {
+        if (plugin == null || !plugin.isEnabled() || world == null) {
+            return null;
+        }
+        try {
+            return Bukkit.getRegionScheduler().runAtFixedRate(
+                    plugin, world, chunkX, chunkZ, task, Math.max(1L, initialDelay), Math.max(1L, period));
+        } catch (IllegalPluginAccessException shuttingDown) {
+            return null;
+        }
+    }
+
     public static boolean runGlobal(Plugin plugin, Runnable task) {
         if (plugin == null || !plugin.isEnabled()) {
             return false;
@@ -124,5 +163,39 @@ public final class SafeScheduler {
         } catch (IllegalPluginAccessException shuttingDown) {
             return null;
         }
+    }
+
+    public static ScheduledTask runGlobalAtFixedRate(Plugin plugin, Consumer<ScheduledTask> task, long initialDelay, long period) {
+        if (plugin == null || !plugin.isEnabled()) {
+            return null;
+        }
+        try {
+            return Bukkit.getGlobalRegionScheduler().runAtFixedRate(
+                    plugin, task, Math.max(1L, initialDelay), Math.max(1L, period));
+        } catch (IllegalPluginAccessException shuttingDown) {
+            return null;
+        }
+    }
+
+    public static void teleportThen(Plugin plugin, Entity entity, Location destination, Runnable after) {
+        if (entity == null || destination == null) {
+            return;
+        }
+        entity.teleportAsync(destination).thenAccept(success -> {
+            if (Boolean.TRUE.equals(success) && after != null) {
+                runEntityOrNow(plugin, entity, after);
+            }
+        });
+    }
+
+    public static void teleportThen(Entity entity, Location destination, Runnable after) {
+        if (entity == null || destination == null) {
+            return;
+        }
+        entity.teleportAsync(destination).thenAccept(success -> {
+            if (Boolean.TRUE.equals(success) && after != null) {
+                after.run();
+            }
+        });
     }
 }

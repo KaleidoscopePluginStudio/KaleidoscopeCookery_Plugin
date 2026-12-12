@@ -2,6 +2,7 @@ package net.kaleidoscope.lib.util.compat;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -12,20 +13,22 @@ import net.momirealms.craftengine.core.util.VersionHelper;
 import org.bukkit.craftbukkit.block.CraftBlockState;
 
 /**
- * Preserves native captured block records during tree generation rollback across Paper and Folia
- * and MC 1.21.1-26.3 (getFlag/getFlags, setFlag/setFlags, setData/setBlock) without statically
- * linking Folia-only RegionizedWorldData.
+ * Preserves native captured block records during tree generation rollback and inspects Paper/Folia
+ * block-capture state across MC 1.21.1-26.3 without statically linking Folia-only RegionizedWorldData.
  */
 public final class CapturedBlockWrite {
     private static final MethodHandle GET_FLAGS = resolveGetFlags();
     private static final MethodHandle SET_FLAGS = resolveSetFlags();
     private static final MethodHandle SET_BLOCK = resolveSetBlock();
+    private static final CaptureAccess CAPTURE = resolveCaptureAccess();
 
-    private static volatile Method foliaWorldDataMethod;
-    private static volatile Field foliaCaptureTreeField;
-    private static volatile Field foliaCapturedStatesField;
-    private static volatile Field paperCaptureTreeField;
-    private static volatile Field paperCapturedStatesField;
+    private record CaptureAccess(
+            MethodHandle currentWorldData,
+            MethodHandle captureBlockStates,
+            MethodHandle captureTreeGeneration,
+            MethodHandle capturedBlockStates,
+            MethodHandle capturedTileEntities
+    ) { }
 
     private final Map<Object, Object> states;
     private final Object pos;
@@ -43,6 +46,123 @@ public final class CapturedBlockWrite {
         this.before = states.get(pos);
         this.beforeState = this.before == null ? null : ((CraftBlockState) this.before).getHandle();
         this.beforeFlags = this.before == null ? 0 : readFlags((CraftBlockState) this.before);
+    }
+
+    private static CaptureAccess resolveCaptureAccess() {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        try {
+            if (VersionHelper.hasFoliaPatch) {
+                Method getter = Level.class.getMethod("getCurrentWorldData");
+                Class<?> dataClass = getter.getReturnType();
+                MethodHandle worldData = lookup.unreflect(getter)
+                        .asType(MethodType.methodType(Object.class, Object.class));
+                return buildAccess(lookup, worldData, dataClass);
+            }
+            return buildAccess(lookup, null, Level.class);
+        } catch (ReflectiveOperationException ignored) {
+            return null;
+        }
+    }
+
+    private static CaptureAccess buildAccess(MethodHandles.Lookup lookup, MethodHandle worldData, Class<?> holder)
+            throws ReflectiveOperationException {
+        MethodHandle blockStates = unreflectOptionalBoolean(lookup, holder, "captureBlockStates");
+        MethodHandle treeGen = unreflectOptionalBoolean(lookup, holder, "captureTreeGeneration");
+        MethodHandle capturedBlocks = unreflectOptionalMap(lookup, holder, "capturedBlockStates");
+        MethodHandle capturedTiles = unreflectOptionalMap(lookup, holder, "capturedTileEntities");
+        return new CaptureAccess(worldData, blockStates, treeGen, capturedBlocks, capturedTiles);
+    }
+
+    private static MethodHandle unreflectOptionalBoolean(MethodHandles.Lookup lookup, Class<?> holder, String name) {
+        try {
+            return lookup.unreflectGetter(holder.getField(name))
+                    .asType(MethodType.methodType(boolean.class, Object.class));
+        } catch (ReflectiveOperationException absent) {
+            return null;
+        }
+    }
+
+    private static MethodHandle unreflectOptionalMap(MethodHandles.Lookup lookup, Class<?> holder, String name) {
+        try {
+            return lookup.unreflectGetter(holder.getField(name))
+                    .asType(MethodType.methodType(Map.class, Object.class));
+        } catch (ReflectiveOperationException absent) {
+            return null;
+        }
+    }
+
+    private static Object resolveHolder(Object level) throws Throwable {
+        if (CAPTURE == null || !(level instanceof Level)) {
+            return null;
+        }
+        return CAPTURE.currentWorldData != null ? CAPTURE.currentWorldData.invokeExact(level) : level;
+    }
+
+    /**
+     * Returns true if Paper or Folia is actively capturing block states or tree generation writes
+     * on the given native Level/ServerLevel.
+     */
+    public static boolean isCapturingBlockStates(Object level) {
+        if (CAPTURE == null || !(level instanceof Level)) {
+            return false;
+        }
+        try {
+            Object holder = resolveHolder(level);
+            if (holder == null) {
+                return false;
+            }
+            boolean blocks = CAPTURE.captureBlockStates != null && (boolean) CAPTURE.captureBlockStates.invokeExact(holder);
+            boolean tree = CAPTURE.captureTreeGeneration != null && (boolean) CAPTURE.captureTreeGeneration.invokeExact(holder);
+            return blocks || tree;
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException("Cannot inspect native block capture state", error);
+        }
+    }
+
+    /**
+     * Returns true if no Paper/Folia block or tree capture transaction is active and both
+     * capturedBlockStates and capturedTileEntities are empty (or false if Folia world data is unavailable).
+     */
+    public static boolean isTransactionIdle(Object level) {
+        if (CAPTURE == null) {
+            return true;
+        }
+        if (!(level instanceof Level)) {
+            return false;
+        }
+        try {
+            Object holder = resolveHolder(level);
+            if (holder == null) {
+                return false;
+            }
+            if (CAPTURE.captureBlockStates != null && (boolean) CAPTURE.captureBlockStates.invokeExact(holder)) {
+                return false;
+            }
+            if (CAPTURE.captureTreeGeneration != null && (boolean) CAPTURE.captureTreeGeneration.invokeExact(holder)) {
+                return false;
+            }
+            if (CAPTURE.capturedBlockStates != null) {
+                Map<?, ?> blocks = (Map<?, ?>) CAPTURE.capturedBlockStates.invokeExact(holder);
+                if (blocks != null && !blocks.isEmpty()) {
+                    return false;
+                }
+            }
+            if (CAPTURE.capturedTileEntities != null) {
+                Map<?, ?> tiles = (Map<?, ?>) CAPTURE.capturedTileEntities.invokeExact(holder);
+                if (tiles != null && !tiles.isEmpty()) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException("Cannot inspect native capture transaction state", error);
+        }
     }
 
     private static MethodHandle resolveGetFlags() {
@@ -128,40 +248,19 @@ public final class CapturedBlockWrite {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static Map<Object, Object> activeStates(Object level) {
-        if (!(level instanceof Level nativeLevel)) {
+        if (CAPTURE == null || CAPTURE.captureTreeGeneration == null || CAPTURE.capturedBlockStates == null
+                || !(level instanceof Level)) {
             return null;
         }
         try {
-            if (VersionHelper.hasFoliaPatch) {
-                Method getter = foliaWorldDataMethod;
-                if (getter == null) {
-                    getter = Level.class.getMethod("getCurrentWorldData");
-                    foliaWorldDataMethod = getter;
-                }
-                Object data = getter.invoke(nativeLevel);
-                if (data == null) {
-                    return null;
-                }
-                Field capture = foliaCaptureTreeField;
-                Field statesField = foliaCapturedStatesField;
-                if (capture == null || statesField == null) {
-                    capture = data.getClass().getField("captureTreeGeneration");
-                    statesField = data.getClass().getField("capturedBlockStates");
-                    foliaCaptureTreeField = capture;
-                    foliaCapturedStatesField = statesField;
-                }
-                return capture.getBoolean(data) ? (Map) statesField.get(data) : null;
+            Object holder = resolveHolder(level);
+            if (holder == null) {
+                return null;
             }
-            Field capture = paperCaptureTreeField;
-            Field statesField = paperCapturedStatesField;
-            if (capture == null || statesField == null) {
-                capture = Level.class.getField("captureTreeGeneration");
-                statesField = Level.class.getField("capturedBlockStates");
-                paperCaptureTreeField = capture;
-                paperCapturedStatesField = statesField;
-            }
-            return capture.getBoolean(nativeLevel) ? (Map) statesField.get(nativeLevel) : null;
-        } catch (ReflectiveOperationException ignored) {
+            return (boolean) CAPTURE.captureTreeGeneration.invokeExact(holder)
+                    ? (Map) CAPTURE.capturedBlockStates.invokeExact(holder)
+                    : null;
+        } catch (Throwable ignored) {
             return null;
         }
     }

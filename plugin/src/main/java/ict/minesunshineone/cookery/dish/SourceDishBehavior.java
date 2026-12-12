@@ -1,6 +1,7 @@
 package ict.minesunshineone.cookery.dish;
 
 import net.kaleidoscope.cookery.util.InteractGuard;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -115,7 +116,7 @@ public class SourceDishBehavior extends BukkitBlockBehavior implements BlockShap
         var drops = state.getDrops(ContextHolder.builder().withParameter(DirectContextParameters.CUSTOM_BLOCK_STATE, state)
                 .withParameter(DirectContextParameters.POSITION, position).build(), context.getLevel(), context.getPlayer());
         if (!remove(at, state)) return InteractionResult.FAIL;
-        if (event.isDropItems() && Boolean.TRUE.equals(at.getWorld().getGameRuleValue(GameRule.DO_TILE_DROPS)))
+        if (event.isDropItems() && GameRuleCompat.blockDrops(at.getWorld()))
             for (var drop : drops) context.getLevel().dropItemNaturally(position, drop);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }

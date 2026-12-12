@@ -11,6 +11,8 @@ import java.lang.instrument.Instrumentation;
 import java.nio.file.*;
 import java.util.*;
 import java.util.logging.Level;
+import net.kaleidoscope.lib.compat.NativeHookInstaller;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
@@ -24,7 +26,6 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.ByteBuddyAgent;
 import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.CraftServer;
 import org.bukkit.event.EventHandler;
@@ -56,16 +57,8 @@ public final class VillageKitchenRuntime implements Listener, Runnable, AutoClos
             throw new IOException("Village configuration folder must not be a symlink");
         }
         this.journal = this.root.resolve("has-generated-village-kitchens.v1");
-        this.agent = instrumentation();
+        this.agent = NativeHookInstaller.instrumentation();
         this.cold = new VillageKitchenColdFence(this.agent);
-    }
-
-    private static Instrumentation instrumentation() {
-        try {
-            return ByteBuddyAgent.getInstrumentation();
-        } catch (IllegalStateException unavailable) {
-            return ByteBuddyAgent.install();
-        }
     }
 
     @Override
@@ -108,7 +101,7 @@ public final class VillageKitchenRuntime implements Listener, Runnable, AutoClos
 
     private void enqueue() {
         if (this.serverReady && this.ceReady) {
-            Bukkit.getGlobalRegionScheduler().execute(this.owner, this::startReady);
+            SafeScheduler.runGlobal(this.owner, this::startReady);
         }
     }
 

@@ -58,16 +58,33 @@ public final class EffectStatusOverlay {
     private static List<Entry> decode(Component title){
         if(title.getContents()!=PlainTextContents.EMPTY)return List.of();
         var parts=title.getSiblings();
-        if(parts.size()<2||parts.size()>17||(parts.size()+1)%3!=0)return List.of();
-        var list=new ArrayList<Entry>((parts.size()+1)/3);
-        for(int i=0;i<parts.size();i+=3){
-            var icon=parts.get(i);var time=parts.get(i+1);
-            if(!icon.getSiblings().isEmpty()||!time.getSiblings().isEmpty()||
-               !(time.getContents() instanceof PlainTextContents plain)||plain.text().length()>24||!plain.text().startsWith(" ")||
-               (i+2<parts.size()&&!parts.get(i+2).getString(4).equals("   ")))return List.of();
+        if(parts.size()<2||parts.size()>23)return List.of();
+        var list=new ArrayList<Entry>(6);
+        int i=0;
+        while(i<parts.size()){
+            if(list.size()>=6||i+1>=parts.size())return List.of();
+            var icon=parts.get(i++);
+            if(!icon.getSiblings().isEmpty())return List.of();
+            Component time=parts.get(i++);
+            if(!isDurationPart(time)){
+                if(i>=parts.size())return List.of();
+                time=parts.get(i++);
+                if(!isDurationPart(time))return List.of();
+            }
+            if(i<parts.size()){
+                if(!parts.get(i++).getString(4).equals("   ")||i>=parts.size())return List.of();
+            }
+            var plain=(PlainTextContents)time.getContents();
             list.add(new Entry(icon,Component.empty().append(icon).append(time),decodeInventory(icon,plain.text())));
         }
         return List.copyOf(list);
+    }
+
+    private static boolean isDurationPart(Component part){
+        return part.getSiblings().isEmpty()
+                && part.getContents() instanceof PlainTextContents plain
+                && plain.text().length()<=24
+                && plain.text().startsWith(" ");
     }
 
     private static InventoryEntry decodeInventory(Component icon,String durationLabel){

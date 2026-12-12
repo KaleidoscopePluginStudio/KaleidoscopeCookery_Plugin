@@ -1,6 +1,7 @@
 package net.kaleidoscope.lib.effect.compat;
 
-import java.lang.instrument.Instrumentation;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -11,8 +12,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
@@ -21,12 +20,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.LivingEntity;
@@ -47,11 +42,11 @@ public final class NativeEffectParticles implements AutoCloseable {
 
     private final UUID owner = UUID.randomUUID();
     private final Plugin plugin;
-    private final Method update;
-    private final Method remove;
-    private final Method discard;
-    private final Method disable;
-    private final Method unregister;
+    private final MethodHandle update;
+    private final MethodHandle remove;
+    private final MethodHandle discard;
+    private final MethodHandle disable;
+    private final MethodHandle unregister;
     private final ConcurrentMap<UUID, Actor> actors = new ConcurrentHashMap<>();
     private final Map<Integer, ColorParticleOption> colors = new ConcurrentHashMap<>();
     private final AtomicBoolean reported = new AtomicBoolean();
@@ -79,12 +74,17 @@ public final class NativeEffectParticles implements AutoCloseable {
                     particleField.get(null),
                     ambientField.get(null)
             );
-            this.update = bridge.getMethod("update", UUID.class, Object.class, UUID.class, List.class);
-            this.remove = bridge.getMethod("remove", UUID.class, Object.class, UUID.class);
-            this.discard = bridge.getMethod("discard", UUID.class, Object.class, UUID.class);
-            this.disable = bridge.getMethod("disable", UUID.class);
-            this.unregister = bridge.getMethod("unregister", UUID.class);
-            Supplier<AutoCloseable> controlFactory = () -> new Control(updateMethodName);
+            MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+            this.update = lookup.unreflect(bridge.getMethod("update", UUID.class, Object.class, UUID.class, List.class));
+            this.remove = lookup.unreflect(bridge.getMethod("remove", UUID.class, Object.class, UUID.class));
+            this.discard = lookup.unreflect(bridge.getMethod("discard", UUID.class, Object.class, UUID.class));
+            this.disable = lookup.unreflect(bridge.getMethod("disable", UUID.class));
+            this.unregister = lookup.unreflect(bridge.getMethod("unregister", UUID.class));
+            Supplier<AutoCloseable> controlFactory = () -> NativeHookInstaller.retransform(
+                    "native status particle",
+                    named(TARGET),
+                    1,
+                    (builder, type, cl, module, domain) -> visitor(builder, updateMethodName));
             bridge.getMethod("register", UUID.class, Supplier.class).invoke(null, this.owner, controlFactory);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot bind native status particles", error);
@@ -136,8 +136,11 @@ public final class NativeEffectParticles implements AutoCloseable {
                 }
                 this.actors.put(actor.id(), actor);
             }
-            this.update.invoke(null, this.owner, actor.nativeEntity(), actor.id(), values);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            this.update.invoke(this.owner, actor.nativeEntity(), actor.id(), values);
+        } catch (Throwable error) {
+            if (error instanceof Error err && !(err instanceof LinkageError)) {
+                throw err;
+            }
             report(error);
         }
     }
@@ -154,11 +157,14 @@ public final class NativeEffectParticles implements AutoCloseable {
             if (Bukkit.isOwnedByCurrentRegion(actor.entity())
                     && actor.entity().isValid()
                     && CraftEntityProxy.INSTANCE.getEntity(actor.entity()) == actor.nativeEntity()) {
-                this.remove.invoke(null, this.owner, actor.nativeEntity(), actor.id());
+                this.remove.invoke(this.owner, actor.nativeEntity(), actor.id());
             } else {
-                this.discard.invoke(null, this.owner, actor.nativeEntity(), actor.id());
+                this.discard.invoke(this.owner, actor.nativeEntity(), actor.id());
             }
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+        } catch (Throwable error) {
+            if (error instanceof Error err && !(err instanceof LinkageError)) {
+                throw err;
+            }
             report(error);
         }
     }
@@ -180,8 +186,11 @@ public final class NativeEffectParticles implements AutoCloseable {
             retiring = List.copyOf(this.actors.values());
         }
         try {
-            this.disable.invoke(null, this.owner);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            this.disable.invoke(this.owner);
+        } catch (Throwable error) {
+            if (error instanceof Error err && !(err instanceof LinkageError)) {
+                throw err;
+            }
             report(error);
         }
         Plugin scheduler = Bukkit.getPluginManager().getPlugin("CraftEngine");
@@ -199,8 +208,11 @@ public final class NativeEffectParticles implements AutoCloseable {
             };
             Runnable retired = () -> {
                 try {
-                    this.discard.invoke(null, this.owner, actor.nativeEntity(), actor.id());
-                } catch (ReflectiveOperationException error) {
+                    this.discard.invoke(this.owner, actor.nativeEntity(), actor.id());
+                } catch (Throwable error) {
+                    if (error instanceof Error err && !(err instanceof LinkageError)) {
+                        throw err;
+                    }
                     report(error);
                 } finally {
                     this.actors.remove(actor.id(), actor);
@@ -225,8 +237,11 @@ public final class NativeEffectParticles implements AutoCloseable {
         CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) -> {
             this.colors.clear();
             try {
-                this.unregister.invoke(null, this.owner);
-            } catch (ReflectiveOperationException failure) {
+                this.unregister.invoke(this.owner);
+            } catch (Throwable failure) {
+                if (failure instanceof Error err && !(err instanceof LinkageError)) {
+                    throw err;
+                }
                 report(failure);
             }
         });
@@ -243,49 +258,6 @@ public final class NativeEffectParticles implements AutoCloseable {
         public static void exit(@Advice.This Object actor, @Advice.FieldValue("uuid") UUID id, @Advice.Origin("#m") String method) {
             boolean isNativeRefresh = !"removeEffectParticles".equals(method);
             EffectParticleBridge.refresh(actor, id, isNativeRefresh);
-        }
-    }
-
-    private static final class Control implements AutoCloseable {
-        final Instrumentation instrumentation;
-        final ResettableClassFileTransformer transformer;
-
-        Control(String updateMethodName) {
-            this.instrumentation = NativeHookInstaller.instrumentation();
-            AtomicReference<Throwable> failure = new AtomicReference<>();
-            AtomicInteger changed = new AtomicInteger();
-            this.transformer = new AgentBuilder.Default()
-                    .disableClassFormatChanges()
-                    .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                    .with(new AgentBuilder.Listener.Adapter() {
-                        @Override
-                        public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                            if (name.equals(TARGET)) {
-                                failure.compareAndSet(null, error);
-                            }
-                        }
-
-                        @Override
-                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
-                            if (type.getName().equals(TARGET)) {
-                                changed.incrementAndGet();
-                            }
-                        }
-                    })
-                    .type(named(TARGET))
-                    .transform((builder, type, loader, module, domain) -> visitor(builder, updateMethodName))
-                    .installOn(this.instrumentation);
-            if (failure.get() != null || changed.get() != 1) {
-                this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-                throw new IllegalStateException("Native status particle hook incomplete", failure.get());
-            }
-        }
-
-        @Override
-        public void close() {
-            if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-                throw new IllegalStateException("Cannot restore native status particle methods");
-            }
         }
     }
 }

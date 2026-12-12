@@ -1,12 +1,10 @@
 package ict.minesunshineone.cookery.oaktable.compat;
 
 import ict.minesunshineone.cookery.oaktable.OakTableStructure;
-import java.lang.instrument.Instrumentation;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -15,13 +13,7 @@ import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.plugin.Plugin;
 
@@ -34,8 +26,7 @@ public final class OakTablePistonSync implements AutoCloseable {
 
     private final ClassLoader serverLoader;
     private final Consumer<Object[]> callback;
-    private final Instrumentation agent;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
 
     public OakTablePistonSync(Plugin owner) {
         this.serverLoader = PistonBaseBlock.class.getClassLoader();
@@ -46,29 +37,16 @@ public final class OakTablePistonSync implements AutoCloseable {
             throw new IllegalStateException("Piston block event signature changed", error);
         }
         NativeHookInstaller.bind(this.serverLoader, HOOK_KEY, this.callback);
-        this.agent = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        AtomicBoolean applied = new AtomicBoolean();
-        this.transformer = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
-                        applied.set(true);
-                    }
-                })
-                .type(named(PistonBaseBlock.class.getName()))
-                .transform((builder, type, loader, module, domain) -> builder.visit(Advice.to(Retraction.class)
-                        .on(named("triggerEvent").and(takesArguments(BlockState.class, Level.class, BlockPos.class, int.class, int.class)))))
-                .installOn(this.agent);
-        if (failure.get() != null || !applied.get()) {
+        try {
+            this.hook = NativeHookInstaller.retransform(
+                    "Oak Table sticky-piston projection",
+                    named(PistonBaseBlock.class.getName()),
+                    1,
+                    (builder, type, loader, module, domain) -> builder.visit(Advice.to(Retraction.class)
+                            .on(named("triggerEvent").and(takesArguments(BlockState.class, Level.class, BlockPos.class, int.class, int.class)))));
+        } catch (Throwable error) {
             NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
-            this.transformer.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            throw new IllegalStateException("Oak Table sticky-piston projection hook failed", failure.get());
+            throw error;
         }
     }
 
@@ -83,7 +61,7 @@ public final class OakTablePistonSync implements AutoCloseable {
                 || level.getBlockState(front).getPistonPushReaction() != PushReaction.IMMOVEABLE) {
             return;
         }
-        Bukkit.getRegionScheduler().runDelayed(owner, at, task -> {
+        SafeScheduler.runRegionDelayed(owner, at, () -> {
             if (owner.isEnabled() && OakTableStructure.known(at)
                     && OakTableStructure.table(CraftEngineBlocks.getCustomBlockState(at.getBlock()))) {
                 level.getChunkSource().blockChanged(front);
@@ -94,9 +72,7 @@ public final class OakTablePistonSync implements AutoCloseable {
     @Override
     public void close() {
         NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
-        if (!this.transformer.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Oak Table piston hook reset rejected");
-        }
+        this.hook.close();
     }
 
     public static final class Retraction {

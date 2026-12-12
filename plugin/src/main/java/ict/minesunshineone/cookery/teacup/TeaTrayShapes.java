@@ -17,6 +17,10 @@ public final class TeaTrayShapes implements BlockShape, Listener, AutoCloseable 
     private final Map<DelegatingBlock, Binding> bindings = new IdentityHashMap<>();
     private final Object shape = ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(1d/16, 0, 1d/16, 15d/16, 2d/16, 15d/16));
     @EventHandler public void reload(CraftEngineReloadEvent event) {
+        bind();
+    }
+
+    public void bind() {
         close();
         for (var block : CraftEngineBlocks.loadedBlocks().values()) {
             BlockShape installed = ict.minesunshineone.cookery.dish.SourceDishBehavior.from(block.defaultState());

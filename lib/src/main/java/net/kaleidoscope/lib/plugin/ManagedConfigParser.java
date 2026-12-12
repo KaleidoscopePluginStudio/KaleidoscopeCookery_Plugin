@@ -4,19 +4,23 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.momirealms.craftengine.core.pack.CachedConfigSection;
+import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigParser;
 import net.momirealms.craftengine.core.plugin.config.IdConfigParser;
 import net.momirealms.craftengine.core.plugin.config.ResourceException;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
+import net.momirealms.craftengine.core.registry.BuiltInRegistries;
 import net.momirealms.craftengine.core.util.Key;
+import org.bukkit.plugin.Plugin;
 
 /**
  * CraftEngine retains CONFIG_PARSER entries across reloads; this wrapper delegates to an active
  * plugin parser and cleanly retires it on disable without reflection.
  */
-public final class ManagedConfigParser extends IdConfigParser {
+public final class ManagedConfigParser extends IdConfigParser implements AutoCloseable {
     private final String owner;
     private final Key type;
     private final String[] sections;
@@ -31,6 +35,49 @@ public final class ManagedConfigParser extends IdConfigParser {
         this.sections = parser.sectionId().clone();
         this.stage = parser.loadingStage();
         activate(parser);
+    }
+
+    public static ManagedConfigParser register(Plugin owner, ConfigParser parser) {
+        return register(owner, null, parser);
+    }
+
+    public static ManagedConfigParser register(Plugin owner, List<ManagedConfigParser> tracker, ConfigParser parser) {
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(parser, "parser");
+        String ownerName = owner.getName();
+        ConfigParser existing = BuiltInRegistries.CONFIG_PARSER.getValue(parser.type());
+        if (existing != null) {
+            if (!(existing instanceof ManagedConfigParser managed)) {
+                throw new IllegalStateException("Another non-managed parser owns " + parser.type());
+            }
+            if (!ownerName.equals(managed.owner())) {
+                throw new IllegalStateException("Another plugin owns parser " + parser.type());
+            }
+            managed.activate(parser);
+            if (tracker != null) {
+                tracker.add(managed);
+            }
+            return managed;
+        }
+        ManagedConfigParser managed = new ManagedConfigParser(ownerName, parser);
+        if (!CraftEngine.instance().packManager().registerConfigSectionParser(managed)) {
+            managed.deactivate();
+            throw new IllegalStateException("Config section is already registered: " + parser.type());
+        }
+        if (tracker != null) {
+            tracker.add(managed);
+        }
+        return managed;
+    }
+
+    public static void retireAll(List<ManagedConfigParser> parsers) {
+        if (parsers == null || parsers.isEmpty()) {
+            return;
+        }
+        for (ManagedConfigParser parser : parsers) {
+            parser.deactivate();
+        }
+        parsers.clear();
     }
 
     public String owner() {
@@ -55,6 +102,11 @@ public final class ManagedConfigParser extends IdConfigParser {
                 ids.clearIdToPath();
             }
         }
+    }
+
+    @Override
+    public void close() {
+        deactivate();
     }
 
     @Override

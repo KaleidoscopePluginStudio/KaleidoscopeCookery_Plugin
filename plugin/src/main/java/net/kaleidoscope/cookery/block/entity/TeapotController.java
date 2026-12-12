@@ -86,6 +86,7 @@ public final class TeapotController extends BlockEntityController {
 
     private final TeapotBehavior behavior;
     private final TeapotElement element;
+    private final int vanillaPositionHash;
 
     private int status = PUT_INGREDIENT;
     private Key fluid;
@@ -116,6 +117,7 @@ public final class TeapotController extends BlockEntityController {
     public TeapotController(BlockEntity blockEntity, TeapotBehavior behavior) {
         super(blockEntity);
         this.behavior = behavior;
+        this.vanillaPositionHash = LocationUtils.toBlockPos(blockEntity.pos).hashCode();
         this.dirtyTick = Math.floorMod(blockEntity.pos.x() * 31 + blockEntity.pos.z(), 20);
         this.element = new TeapotElement(this);
     }
@@ -293,8 +295,7 @@ public final class TeapotController extends BlockEntityController {
                 return;
             }
             if (sourceCadence) {
-                int vanillaPositionHash = LocationUtils.toBlockPos(blockEntity.pos).hashCode();
-                if (!TeapotSourceCadence.due(gameTime, vanillaPositionHash) || lastSourcePoll == gameTime) return;
+                if (!TeapotSourceCadence.due(gameTime, this.vanillaPositionHash) || lastSourcePoll == gameTime) return;
                 lastSourcePoll = gameTime;
                 if (!heated()) {
                     flushProgress();

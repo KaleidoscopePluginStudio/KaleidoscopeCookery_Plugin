@@ -26,5 +26,8 @@ public final class DatapackBootstrapCompat {
                 throw new IllegalStateException("Cannot discover native datapack " + name, error);
             }
         });
+        context.getLifecycleManager().registerEventHandler(
+                LifecycleEvents.DATAPACK_DISCOVERY.newHandler(event ->
+                        NativeDatapackTitle.prepareAll(event.registrar())).monitor());
     }
 }
