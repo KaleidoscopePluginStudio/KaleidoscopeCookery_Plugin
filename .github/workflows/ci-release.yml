@@ -105,8 +105,8 @@ jobs:
             dist-release \
             'Kaleidoscope Cookery' \
             "${{ steps.meta.outputs.version }}" \
-            'kitchen-effects-pack.zip' \
-            '森罗物语核心插件（已内置同版本共享库 `kaleidoscope-lib`），供所有附属插件前置依赖。'
+            'kitchen-base-pack.zip,kitchen-effects-pack.zip' \
+            '森罗物语核心插件（已内置同版本共享库 `kaleidoscope-lib` 与完整基础资源包，开箱即用），供所有附属插件前置依赖。若同时安装多款附属插件，建议在 `plugins/CraftEngine/config.yml` 将 `block.serverside-blocks` 调大至 `10000`。'
 
       - name: Upload CI build artifacts
         uses: actions/upload-artifact@v4

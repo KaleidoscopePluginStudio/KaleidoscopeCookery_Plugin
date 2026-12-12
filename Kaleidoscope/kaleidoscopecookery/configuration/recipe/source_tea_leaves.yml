@@ -1,0 +1,131 @@
+recipes:
+  kaleidoscopecookery:source_tea/smelting:
+    type: smelting
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+    result:
+      id: kaleidoscopecookery:dried_tea_leaves
+      count: 1
+    time: 200
+    experience: 0.1
+  kaleidoscopecookery:source_tea/campfire_cooking:
+    type: campfire_cooking
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+    result:
+      id: kaleidoscopecookery:dried_tea_leaves
+      count: 1
+    time: 600
+    experience: 0.1
+pot_food_raw:
+  items:
+    - kaleidoscopecookery:fresh_tea_leaves
+pot_exact_foods:
+  kaleidoscopecookery:source_tea/pot/1:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 1
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3
+  kaleidoscopecookery:source_tea/pot/2:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 2
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3
+  kaleidoscopecookery:source_tea/pot/3:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 3
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3
+  kaleidoscopecookery:source_tea/pot/4:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 4
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3
+  kaleidoscopecookery:source_tea/pot/5:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 5
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3
+  kaleidoscopecookery:source_tea/pot/6:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 6
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3
+  kaleidoscopecookery:source_tea/pot/7:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 7
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3
+  kaleidoscopecookery:source_tea/pot/8:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 8
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3
+  kaleidoscopecookery:source_tea/pot/9:
+    result: kaleidoscopecookery:dried_tea_leaves
+    count: 9
+    ingredients:
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+      - kaleidoscopecookery:fresh_tea_leaves
+    carrier: minecraft:air
+    cooking_time: 200
+    stir_fry_count: 3

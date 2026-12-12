@@ -1,0 +1,199 @@
+items:
+  kaleidoscopecookery:fresh_tea_leaves:
+    material: minecraft:paper
+    data:
+      item_name: <!i><lang:item.kaleidoscopecookery.fresh_tea_leaves>
+    model: kaleidoscopecookery:source_tea/item/fresh_tea_leaves
+  kaleidoscopecookery:dried_tea_leaves:
+    material: minecraft:paper
+    data:
+      item_name: <!i><lang:item.kaleidoscopecookery.dried_tea_leaves>
+    model: kaleidoscopecookery:source_tea/item/dried_tea_leaves
+  kaleidoscopecookery:tea_seed:
+    material: minecraft:paper
+    data:
+      item_name: <!i><lang:item.kaleidoscopecookery.tea_seed>
+      components:
+        minecraft:compostable:
+          layers: minecraft:compostable/low
+    model: kaleidoscopecookery:source_tea/item/tea_seed
+    behavior:
+      type: kaleidoscopecookery:soil_seed
+      block: kaleidoscopecookery:tea_tree
+    settings:
+      compost_probability: 0.3
+  show:kaleidoscopecookery/tea_tree/0:
+    material: minecraft:paper
+    model: kaleidoscopecookery:source_tea/block/crop/tea_tree/stage0
+  show:kaleidoscopecookery/tea_tree/1:
+    material: minecraft:paper
+    model: kaleidoscopecookery:source_tea/block/crop/tea_tree/stage1
+  show:kaleidoscopecookery/tea_tree/2:
+    material: minecraft:paper
+    model: kaleidoscopecookery:source_tea/block/crop/tea_tree/stage2
+  show:kaleidoscopecookery/tea_tree/3:
+    material: minecraft:paper
+    model: kaleidoscopecookery:source_tea/block/crop/tea_tree/stage3
+  show:kaleidoscopecookery/tea_tree/4:
+    material: minecraft:paper
+    model: kaleidoscopecookery:source_tea/block/crop/tea_tree/stage4
+  show:kaleidoscopecookery/tea_tree/5:
+    material: minecraft:paper
+    model: kaleidoscopecookery:source_tea/block/crop/tea_tree/stage5
+blocks:
+  kaleidoscopecookery:tea_tree:
+    settings:
+      item: kaleidoscopecookery:tea_seed
+      hardness: 0
+      resistance: 0
+      push_reaction: popped
+      is_randomly_ticking: true
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      sounds:
+        break: minecraft:block.crop.break
+        place: minecraft:item.crop.plant
+        step: minecraft:block.grass.step
+        hit: minecraft:block.grass.hit
+        fall: minecraft:block.grass.fall
+    behaviors:
+      - type: liquid_flowable_block
+      - type: bush_block
+        bottom_block_tags:
+          - minecraft:dirt
+      - type: kaleidoscopecookery:tea_tree
+        is_bone_meal_target: true
+        bone_meal_age_bonus:
+          type: uniform
+          min: 1
+          max: 1
+    states:
+      properties:
+        age:
+          type: int
+          min: 0
+          max: 5
+          default: 0
+      appearances:
+        '0':
+          state: minecraft:wheat[age=0]
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/tea_tree/0
+        '1':
+          state: minecraft:wheat[age=1]
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/tea_tree/1
+        '2':
+          state: minecraft:wheat[age=2]
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/tea_tree/2
+        '3':
+          state: minecraft:wheat[age=3]
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/tea_tree/3
+        '4':
+          state: minecraft:wheat[age=4]
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/tea_tree/4
+        '5':
+          state: minecraft:wheat[age=5]
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/tea_tree/5
+      variants:
+        age=0:
+          appearance: '0'
+        age=1:
+          appearance: '1'
+        age=2:
+          appearance: '2'
+        age=3:
+          appearance: '3'
+        age=4:
+          appearance: '4'
+        age=5:
+          appearance: '5'
+    loot:
+      pools:
+        - rolls: 1
+          conditions:
+            - type: match_block_property
+              properties:
+                age: '0'
+          entries:
+            - type: item
+              item: kaleidoscopecookery:tea_seed
+              functions:
+                - type: explosion_decay
+        - rolls: 1
+          conditions:
+            - type: match_block_property
+              properties:
+                age: '1'
+          entries:
+            - type: item
+              item: kaleidoscopecookery:tea_seed
+              functions:
+                - type: explosion_decay
+        - rolls: 1
+          conditions:
+            - type: match_block_property
+              properties:
+                age: '2'
+          entries:
+            - type: item
+              item: kaleidoscopecookery:tea_seed
+              functions:
+                - type: explosion_decay
+        - rolls: 1
+          conditions:
+            - type: match_block_property
+              properties:
+                age: '3'
+          entries:
+            - type: item
+              item: kaleidoscopecookery:tea_seed
+              functions:
+                - type: explosion_decay
+        - rolls: 1
+          conditions:
+            - type: match_block_property
+              properties:
+                age: '4'
+          entries:
+            - type: item
+              item: kaleidoscopecookery:tea_seed
+              functions:
+                - type: explosion_decay
+        - rolls: 1
+          conditions:
+            - type: match_block_property
+              properties:
+                age: '5'
+          entries:
+            - type: item
+              item: kaleidoscopecookery:fresh_tea_leaves
+              functions:
+                - type: explosion_decay
+        - rolls: 1
+          conditions:
+            - type: match_block_property
+              properties:
+                age: '5'
+          entries:
+            - type: item
+              item: kaleidoscopecookery:tea_seed
+              functions:
+                - type: apply_bonus
+                  enchantment: minecraft:fortune
+                  formula:
+                    type: binomial_with_bonus_count
+                    extra: 3
+                    probability: 0.5714286
+                - type: explosion_decay

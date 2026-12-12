@@ -1,0 +1,17 @@
+lang#source_tea:
+  en_us:
+    item.kaleidoscopecookery.fresh_tea_leaves: Fresh Tea Leaves
+    item.kaleidoscopecookery.dried_tea_leaves: Dried Tea Leaves
+    item.kaleidoscopecookery.tea_seed: Tea Seed
+  es_es: {}
+  ja_jp: {}
+  ko_kr: {}
+  lol_us: {}
+  lzh: {}
+  pt_br: {}
+  ru_ru: {}
+  zh_cn:
+    item.kaleidoscopecookery.fresh_tea_leaves: 鲜茶叶
+    item.kaleidoscopecookery.dried_tea_leaves: 干茶叶
+    item.kaleidoscopecookery.tea_seed: 茶籽
+  zh_tw: {}

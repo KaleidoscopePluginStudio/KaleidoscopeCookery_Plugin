@@ -23,6 +23,7 @@ def check_jar(jar_path: Path, inner_pack: str, expect_rp: bool) -> tuple[int, in
     max_major = 0
     gt65 = 0
     rp_count = 0
+    pack_names = [p.strip() for p in inner_pack.split(",") if p.strip()]
     with zipfile.ZipFile(jar_path) as zf:
         for name in zf.namelist():
             if name.endswith(".class") and not name.startswith("META-INF/versions/"):
@@ -33,15 +34,17 @@ def check_jar(jar_path: Path, inner_pack: str, expect_rp: bool) -> tuple[int, in
                         max_major = maj
                     if maj > 65:
                         gt65 += 1
-        pack_bytes = zf.read(inner_pack)
-    with zipfile.ZipFile(io.BytesIO(pack_bytes)) as iz:
-        rp_count = sum(1 for n in iz.namelist() if n.startswith("resourcepack/") and not n.endswith("/"))
+        for pack_name in pack_names:
+            pack_bytes = zf.read(pack_name)
+            with zipfile.ZipFile(io.BytesIO(pack_bytes)) as iz:
+                count = sum(1 for n in iz.namelist() if n.startswith("resourcepack/") and not n.endswith("/"))
+            if expect_rp and count == 0:
+                raise SystemExit(f"ERROR: Bundled {jar_path.name} has 0 resourcepack files inside {pack_name}")
+            if not expect_rp and count != 0:
+                raise SystemExit(f"ERROR: Slim {jar_path.name} unexpectedly has {count} resourcepack files inside {pack_name}")
+            rp_count += count
     if gt65 > 0:
         raise SystemExit(f"ERROR: {jar_path.name} has {gt65} class files > Java 21 (maxMajor={max_major})")
-    if expect_rp and rp_count == 0:
-        raise SystemExit(f"ERROR: Bundled {jar_path.name} has 0 resourcepack files inside {inner_pack}")
-    if not expect_rp and rp_count != 0:
-        raise SystemExit(f"ERROR: Slim {jar_path.name} unexpectedly has {rp_count} resourcepack files inside {inner_pack}")
     print(f"OK {jar_path.name}: size={jar_path.stat().st_size / (1024*1024):.2f} MiB, maxMajor={max_major}, rp_files={rp_count}")
     return max_major, rp_count
 
