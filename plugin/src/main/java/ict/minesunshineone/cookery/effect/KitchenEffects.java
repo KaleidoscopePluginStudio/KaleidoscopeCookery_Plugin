@@ -8,6 +8,7 @@ import net.kaleidoscope.lib.compat.InputCompat;
 import net.kaleidoscope.lib.effect.EffectCategory;
 import net.kaleidoscope.lib.effect.LivingEffects;
 import net.kaleidoscope.lib.plugin.LegacyMigrationRegistry;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.LivingEntity;
@@ -237,15 +238,10 @@ public final class KitchenEffects extends LivingEffects {
     @EventHandler
     public void worldChanged(PlayerChangedWorldEvent event) {
         Player actor = event.getPlayer();
-        Runnable refresh = () -> {
+        SafeScheduler.runEntityOrNow(this.plugin, actor, () -> {
             this.mustard.carrier(actor, this.has(actor, MUSTARD));
             this.compat.tundraSnowUpdate(this.coldClient, actor, this.has(actor, TUNDRA));
-        };
-        if (Bukkit.isOwnedByCurrentRegion(actor)) {
-            refresh.run();
-        } else {
-            actor.getScheduler().run(this.plugin, task -> refresh.run(), null);
-        }
+        });
     }
 
     @Override
@@ -319,26 +315,41 @@ public final class KitchenEffects extends LivingEffects {
         syncSatiatedActive();
         this.sulfurUsers.clear();
         syncSulfurActive();
-        closeQuietly(this.sneakListener);
-        closeQuietly(this.coldClient);
-        closeQuietly(this.coldTracked);
-        this.vitality.close();
-        closeQuietly(this.smelting);
-        closeQuietly(this.satiated);
-        this.sulfur.close();
-        this.dodge.close();
-        this.mustard.close();
-        super.close();
-    }
-
-    private static void closeQuietly(AutoCloseable resource) {
-        if (resource == null) {
-            return;
+        AutoCloseable[] resources = {
+                this.sneakListener,
+                this.coldClient,
+                this.coldTracked,
+                this.vitality::close,
+                this.smelting,
+                this.satiated,
+                this.sulfur::close,
+                this.dodge::close,
+                this.mustard::close,
+                super::close
+        };
+        Throwable failure = null;
+        for (AutoCloseable resource : resources) {
+            if (resource == null) {
+                continue;
+            }
+            try {
+                resource.close();
+            } catch (Throwable error) {
+                if (failure == null) {
+                    failure = error;
+                } else {
+                    failure.addSuppressed(error);
+                }
+            }
         }
-        try {
-            resource.close();
-        } catch (Exception error) {
-            throw new IllegalStateException("Cannot close kitchen effect resource", error);
+        if (failure instanceof Error err) {
+            throw err;
+        }
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (failure != null) {
+            throw new IllegalStateException("Cannot close kitchen effect resource", failure);
         }
     }
 }

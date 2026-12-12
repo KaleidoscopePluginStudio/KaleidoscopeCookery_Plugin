@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.util;
 
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -106,16 +107,17 @@ public final class ConsoleMessages {
             if (input == null) {
                 return Map.of();
             }
-            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(
-                    new InputStreamReader(input, StandardCharsets.UTF_8));
+            YamlConfiguration yaml = new YamlConfiguration();
+            yaml.options().pathSeparator('\0');
+            yaml.load(new InputStreamReader(input, StandardCharsets.UTF_8));
             Map<String, String> messages = new HashMap<>();
-            for (String key : yaml.getKeys(true)) {
+            for (String key : yaml.getKeys(false)) {
                 if (yaml.isString(key)) {
                     messages.put(key, yaml.getString(key, ""));
                 }
             }
             return Map.copyOf(messages);
-        } catch (IOException ignored) {
+        } catch (IOException | InvalidConfigurationException ignored) {
             return Map.of();
         }
     }

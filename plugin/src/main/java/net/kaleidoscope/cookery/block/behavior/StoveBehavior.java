@@ -1,6 +1,10 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Method;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
+import net.kaleidoscope.cookery.util.InventoryUtils;
 
 import net.kaleidoscope.cookery.block.entity.StoveController;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
@@ -56,25 +60,41 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
     public int particleInterval = 20;
     public int particleCount = 3;
 
+    private static final class NativeEnv {
+        static final MethodHandle RAIN_AT;
+        static final MethodHandle PROJECTILE_ALLOWED;
+        static final MethodHandle HIT_POSITION;
+        static final MethodHandle ON_FIRE;
+
+        static {
+            try {
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                Class<?> level = Class.forName("net.minecraft.world.level.Level");
+                Class<?> pos = Class.forName("net.minecraft.core.BlockPos");
+                RAIN_AT = lookup.unreflect(level.getMethod("isRainingAt", pos));
+                Class<?> projectile = Class.forName("net.minecraft.world.entity.projectile.Projectile");
+                Method allowed;
+                try {
+                    allowed = projectile.getMethod("mayInteract", Class.forName("net.minecraft.server.level.ServerLevel"), pos);
+                } catch (NoSuchMethodException older) {
+                    allowed = projectile.getMethod("mayInteract", level, pos);
+                }
+                PROJECTILE_ALLOWED = lookup.unreflect(allowed);
+                HIT_POSITION = lookup.unreflect(Class.forName("net.minecraft.world.phys.BlockHitResult").getMethod("getBlockPos"));
+                ON_FIRE = lookup.unreflect(Class.forName("net.minecraft.world.entity.Entity").getMethod("isOnFire"));
+            } catch (ReflectiveOperationException error) {
+                throw new ExceptionInInitializerError(new IllegalStateException("Native stove environment API unavailable", error));
+            }
+        }
+    }
+
     private Property<Boolean> litProperty;
     private Property<Direction> facingProperty;
     private int controllerId;
-    private final java.lang.reflect.Method rainAt, projectileAllowed, hitPosition, onFire;
 
     public StoveBehavior(BlockDefinition blockDefinition, Property<Boolean> litProperty) {
         super(blockDefinition);
         this.litProperty = litProperty;
-        try {
-            Class<?> level = Class.forName("net.minecraft.world.level.Level"), pos = Class.forName("net.minecraft.core.BlockPos");
-            this.rainAt = level.getMethod("isRainingAt", pos);
-            Class<?> projectile = Class.forName("net.minecraft.world.entity.projectile.Projectile");
-            java.lang.reflect.Method allowed;
-            try { allowed = projectile.getMethod("mayInteract", Class.forName("net.minecraft.server.level.ServerLevel"), pos); }
-            catch (NoSuchMethodException older) { allowed = projectile.getMethod("mayInteract", level, pos); }
-            this.projectileAllowed = allowed;
-            this.hitPosition = Class.forName("net.minecraft.world.phys.BlockHitResult").getMethod("getBlockPos");
-            this.onFire = Class.forName("net.minecraft.world.entity.Entity").getMethod("isOnFire");
-        } catch (ReflectiveOperationException error) { throw new IllegalStateException("Native stove environment API unavailable", error); }
     }
 
     @Override
@@ -149,8 +169,11 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
                 new Vec3d(context.getClickedPos().x() + 0.5, context.getClickedPos().y() + 0.5, context.getClickedPos().z() + 0.5),
                 fireCharge ? IGNITE_FIRE_CHARGE_SOUND : IGNITE_FLINT_SOUND,
                 SOUND_VOLUME, .8f + java.util.concurrent.ThreadLocalRandom.current().nextFloat() * .4f);
-        if (fireCharge) igniteItem.count(Math.max(0, igniteItem.count() - 1));
-        else igniteItem.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        if (fireCharge) {
+            InventoryUtils.shrinkHeld(player, igniteItem, 1);
+        } else {
+            igniteItem.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        }
 
         player.swingHand(hand);
         return InteractionResult.SUCCESS_AND_CANCEL;
@@ -251,8 +274,12 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
     @Override public void randomTick(Object block, Object[] args) {
         var state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);
         if (state == null || !state.get(litProperty)) return;
-        try { if ((boolean) rainAt.invoke(args[1], LocationUtils.above(args[2]))) extinguishStove(args[1], args[2], state); }
-        catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot check stove rain", error); }
+        try {
+            if ((boolean) NativeEnv.RAIN_AT.invoke(args[1], LocationUtils.above(args[2]))) extinguishStove(args[1], args[2], state);
+        } catch (Throwable error) {
+            if (error instanceof Error err) throw err;
+            throw new IllegalStateException("Cannot check stove rain", error);
+        }
     }
 
     @Override public void onProjectileHit(Object block, Object[] args) {
@@ -260,11 +287,11 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
         if (state == null || state.get(litProperty)) return;
         try {
             if (!(EntityProxy.INSTANCE.getBukkitEntity(args[3]) instanceof org.bukkit.entity.Projectile projectile)
-                    || !org.bukkit.Bukkit.isOwnedByCurrentRegion(projectile) || !(boolean) this.onFire.invoke(args[3])) return;
-            Object pos = hitPosition.invoke(args[2]); var at = LocationUtils.fromBlockPos(pos);
+                    || !org.bukkit.Bukkit.isOwnedByCurrentRegion(projectile) || !(boolean) NativeEnv.ON_FIRE.invoke(args[3])) return;
+            Object pos = NativeEnv.HIT_POSITION.invoke(args[2]); var at = LocationUtils.fromBlockPos(pos);
             var world = net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy.INSTANCE.getWorld(args[0]);
             var location = new org.bukkit.Location(world, at.x(), at.y(), at.z());
-            if (!org.bukkit.Bukkit.isOwnedByCurrentRegion(location) || !(boolean) projectileAllowed.invoke(args[3], args[0], pos)) return;
+            if (!org.bukkit.Bukkit.isOwnedByCurrentRegion(location) || !(boolean) NativeEnv.PROJECTILE_ALLOWED.invoke(args[3], args[0], pos)) return;
             var cause = projectile instanceof org.bukkit.entity.Fireball ? org.bukkit.event.block.BlockIgniteEvent.IgniteCause.FIREBALL : org.bukkit.event.block.BlockIgniteEvent.IgniteCause.ARROW;
             if (!new org.bukkit.event.block.BlockIgniteEvent(location.getBlock(), cause, projectile).callEvent()) return;
             if (BlockGetterProxy.INSTANCE.getBlockState(args[0], pos) != args[1]) return;
@@ -272,7 +299,10 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
                     && projectile.getShooter() instanceof org.bukkit.entity.Player shooter)
                 net.kaleidoscope.cookery.util.FoliaUtil.runEntity(shooter, () -> KaleidoscopeAdvancements.recordEvent(
                         net.momirealms.craftengine.bukkit.api.BukkitAdaptor.adapt(shooter), "lit_the_stove"));
-        } catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot ignite stove from projectile", error); }
+        } catch (Throwable error) {
+            if (error instanceof Error err) throw err;
+            throw new IllegalStateException("Cannot ignite stove from projectile", error);
+        }
     }
 
     private boolean isExtinguishItem(Item item) {

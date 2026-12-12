@@ -3,8 +3,9 @@ package net.kaleidoscope.lib.effect;
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.logging.Level;
+import net.kaleidoscope.lib.compat.RegistryCompat;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Bukkit;
@@ -56,15 +58,6 @@ public abstract class LivingEffects implements Listener {
     private final NamespacedKey dataKey;
     private final NamespacedKey elapsedKey;
     private final EffectHud hud;
-    private static final class MaxHealthHolder {
-        static final Attribute INSTANCE = resolve();
-
-        private static Attribute resolve() {
-            Attribute attr = org.bukkit.Registry.ATTRIBUTE.get(NamespacedKey.minecraft("max_health"));
-            return attr != null ? attr : org.bukkit.Registry.ATTRIBUTE.get(NamespacedKey.minecraft("generic.max_health"));
-        }
-    }
-
     private final Map<String, NamespacedKey> attributeKeys = new ConcurrentHashMap<>();
     private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
     private final Set<UUID> restoring = ConcurrentHashMap.newKeySet();
@@ -90,14 +83,15 @@ public abstract class LivingEffects implements Listener {
         }
     }
 
-    private record ParticleHandle(AutoCloseable instance, Method update, Method remove) {
+    private record ParticleHandle(AutoCloseable instance, MethodHandle update, MethodHandle remove) {
         static ParticleHandle create(Plugin plugin) {
             try {
                 Class<?> type = Class.forName("net.kaleidoscope.lib.effect.compat.NativeEffectParticles");
                 Constructor<?> ctor = type.getConstructor(Plugin.class);
                 AutoCloseable instance = (AutoCloseable) ctor.newInstance(plugin);
-                Method update = type.getMethod("update", LivingEntity.class, List.class);
-                Method remove = type.getMethod("remove", LivingEntity.class);
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                MethodHandle update = lookup.unreflect(type.getMethod("update", LivingEntity.class, List.class));
+                MethodHandle remove = lookup.unreflect(type.getMethod("remove", LivingEntity.class));
                 return new ParticleHandle(instance, update, remove);
             } catch (ReflectiveOperationException error) {
                 throw new IllegalStateException("Cannot initialize NativeEffectParticles", error);
@@ -107,7 +101,10 @@ public abstract class LivingEffects implements Listener {
         void update(LivingEntity entity, List<Integer> rgb) {
             try {
                 this.update.invoke(this.instance, entity, rgb);
-            } catch (ReflectiveOperationException error) {
+            } catch (Throwable error) {
+                if (error instanceof Error err) {
+                    throw err;
+                }
                 throw new IllegalStateException("Cannot update native effect particles", error);
             }
         }
@@ -115,7 +112,10 @@ public abstract class LivingEffects implements Listener {
         void remove(LivingEntity entity) {
             try {
                 this.remove.invoke(this.instance, entity);
-            } catch (ReflectiveOperationException error) {
+            } catch (Throwable error) {
+                if (error instanceof Error err) {
+                    throw err;
+                }
                 throw new IllegalStateException("Cannot remove native effect particles", error);
             }
         }
@@ -266,6 +266,12 @@ public abstract class LivingEffects implements Listener {
         }
     }
 
+    public void clearHud(Player player) {
+        if (player != null) {
+            this.hud.remove(player);
+        }
+    }
+
     private void project(LivingEntity entity) {
         if (entity instanceof Player player) {
             refreshHud(player);
@@ -274,16 +280,19 @@ public abstract class LivingEffects implements Listener {
             return;
         }
         Session session = this.sessions.get(entity.getUniqueId());
-        List<Integer> colors = new ArrayList<>();
+        List<Integer> colors = null;
         if (!inactive() && session != null && session.entity == entity) {
             for (String id : session.active.keySet()) {
                 int color = effectColor(id);
                 if (color >= 0) {
+                    if (colors == null) {
+                        colors = new ArrayList<>(4);
+                    }
                     colors.add(color);
                 }
             }
         }
-        this.particles.update(entity, colors);
+        this.particles.update(entity, colors == null ? List.of() : colors);
     }
 
     public void start() {
@@ -504,7 +513,7 @@ public abstract class LivingEffects implements Listener {
                 && !entity.isDead()
                 && Double.isFinite(event.getAmount())
                 && event.getAmount() > 0.0) {
-            Attribute maxHealthAttr = MaxHealthHolder.INSTANCE;
+            Attribute maxHealthAttr = RegistryCompat.maxHealth();
             AttributeInstance maxHealth = maxHealthAttr == null ? null : entity.getAttribute(maxHealthAttr);
             double max = maxHealth != null ? maxHealth.getValue() : 20.0;
             entity.setHealth(Math.min(max, entity.getHealth() + event.getAmount()));

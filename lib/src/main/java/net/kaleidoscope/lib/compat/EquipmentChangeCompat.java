@@ -1,6 +1,7 @@
 package net.kaleidoscope.lib.compat;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
@@ -30,8 +31,9 @@ public final class EquipmentChangeCompat {
         try {
             Class<? extends Event> eventClass = (Class<? extends Event>)
                     Class.forName("io.papermc.paper.event.entity.EntityEquipmentChangedEvent");
-            Method getEntity = eventClass.getMethod("getEntity");
-            Method getChanges = filterSlot == null ? null : eventClass.getMethod("getEquipmentChanges");
+            MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+            MethodHandle getEntity = lookup.unreflect(eventClass.getMethod("getEntity"));
+            MethodHandle getChanges = filterSlot == null ? null : lookup.unreflect(eventClass.getMethod("getEquipmentChanges"));
             Listener listener = new Listener() { };
             Bukkit.getPluginManager().registerEvent(
                     eventClass,
@@ -52,7 +54,10 @@ public final class EquipmentChangeCompat {
                             if (entity instanceof LivingEntity living) {
                                 onChange.accept(living);
                             }
-                        } catch (ReflectiveOperationException error) {
+                        } catch (Throwable error) {
+                            if (error instanceof Error err) {
+                                throw err;
+                            }
                             throw new IllegalStateException("Cannot dispatch EntityEquipmentChangedEvent", error);
                         }
                     },
@@ -60,7 +65,7 @@ public final class EquipmentChangeCompat {
                     false
             );
             return listener;
-        } catch (ClassNotFoundException | NoSuchMethodException legacy1211) {
+        } catch (ClassNotFoundException | NoSuchMethodException | IllegalAccessException legacy1211) {
             Listener fallback = new Listener() {
                 @org.bukkit.event.EventHandler(priority = EventPriority.MONITOR)
                 public void held(PlayerItemHeldEvent event) {

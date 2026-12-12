@@ -36,15 +36,21 @@ public final class EffectStatusInventoryContract {
         String marker = "ict_kaleidoscope:effect_hud/v1";
         String slot = "ict_kaleidoscope:status_effect/v1/";
         LerpingBossEvent good = row(marker, slot + "kaleidoscope_tavern:vision/2", " 3 11:50");
+        var namedTitle = Component.empty().withStyle(style -> style.withInsertion(marker))
+                .append(Component.literal("x").withStyle(style -> style.withInsertion(slot + "kaleidoscopecookery:warmth/0")))
+                .append(Component.literal(" ").append(Component.translatableWithFallback("effect.kaleidoscopecookery.warmth", "Warmth")))
+                .append(Component.literal(" 4:59"));
+        LerpingBossEvent namedGood = new LerpingBossEvent(UUID.randomUUID(), namedTitle, 0f, BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.PROGRESS, false, false, false);
         LerpingBossEvent legacy = row(marker, null, " 0:20");
         LerpingBossEvent ordinary = row(null, slot + "kaleidoscope_tavern:vision/2", " 3 11:50");
         LerpingBossEvent forgedVanilla = row(marker, slot + "minecraft:speed/0", " 0:20");
         LerpingBossEvent badLevel = row(marker, slot + "kaleidoscope_tavern:vision/256", " 257 0:20");
         LerpingBossEvent wrongLabel = row(marker, slot + "kaleidoscope_tavern:vision/2", " 2 11:50");
-        List<EffectStatusOverlay.InventoryEntry> decoded = decoder.inventory(List.of(legacy, ordinary, forgedVanilla, badLevel, wrongLabel, good, good));
-        check(decoded.size() == 1 && decoded.getFirst().id().toString().equals("kaleidoscope_tavern:vision"));
+        List<EffectStatusOverlay.InventoryEntry> decoded = decoder.inventory(List.of(legacy, ordinary, forgedVanilla, badLevel, wrongLabel, good, good, namedGood));
+        check(decoded.size() == 2 && decoded.getFirst().id().toString().equals("kaleidoscope_tavern:vision"));
         check(decoded.getFirst().amplifier() == 2 && decoded.getFirst().time().equals("11:50"));
-        check(decoder.ordinary(List.of(legacy, ordinary, good)).equals(List.of(ordinary)));
+        check(decoded.get(1).id().toString().equals("kaleidoscopecookery:warmth") && decoded.get(1).amplifier() == 0 && decoded.get(1).time().equals("4:59"));
+        check(decoder.ordinary(List.of(legacy, ordinary, good, namedGood)).equals(List.of(ordinary)));
         Language original = Language.getInstance();
         Language.inject(new Language() {
             private final Map<String, String> texts = Map.of(

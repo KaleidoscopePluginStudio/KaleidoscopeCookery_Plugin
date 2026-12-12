@@ -1,18 +1,34 @@
 package net.kaleidoscope.lib.compat;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntFunction;
 import net.kaleidoscope.lib.hook.BridgeBytecode;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
 import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
 import net.momirealms.craftengine.libraries.bytebuddy.agent.ByteBuddyAgent;
+import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
+import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
+import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
+import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
+import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
+import net.momirealms.craftengine.libraries.bytebuddy.dynamic.scaffold.TypeValidation;
+import net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatcher;
 import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
+import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 /**
  * Injects single-class bridge classes (including NativeHookRegistry) into the server ClassLoader
- * and provides shared ByteBuddy Instrumentation access.
+ * and provides shared ByteBuddy Instrumentation, retransformation, and slotted hook lifecycle helpers.
  */
 public final class NativeHookInstaller {
     private static volatile MethodHandle bindHandle;
@@ -24,6 +40,81 @@ public final class NativeHookInstaller {
     private static volatile MethodHandle unbindSlotHandle;
     private static volatile MethodHandle setSlotActiveHandle;
 
+    /**
+     * Transform-time parameter annotation for binding an allocated {@link NativeHookRegistry} slot
+     * index into ByteBuddy {@link Advice} methods via {@link #adviceForSlot(Class, int)}.
+     */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.PARAMETER)
+    public @interface HookSlot { }
+
+    /**
+     * Handle for a ByteBuddy retransformation hook with atomic rollback on incomplete transformation
+     * and idempotent {@link #close()}.
+     */
+    public static final class InstalledHook implements AutoCloseable {
+        private final Instrumentation instrumentation;
+        private final ResettableClassFileTransformer transformer;
+        private boolean closed;
+
+        private InstalledHook(Instrumentation instrumentation, ResettableClassFileTransformer transformer) {
+            this.instrumentation = instrumentation;
+            this.transformer = transformer;
+        }
+
+        @Override
+        public synchronized void close() {
+            if (this.closed) {
+                return;
+            }
+            this.closed = true;
+            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+        }
+    }
+
+    /**
+     * Handle for a {@link NativeHookRegistry}-backed slotted retransformation hook.
+     * Owns slot allocation, activation toggling, binding, retransformation, and atomic rollback/cleanup.
+     */
+    public static final class SlottedHook implements AutoCloseable {
+        private final ClassLoader serverLoader;
+        private final int slot;
+        private final Object callback;
+        private final InstalledHook hook;
+        private boolean closed;
+
+        private SlottedHook(ClassLoader serverLoader, int slot, Object callback, InstalledHook hook) {
+            this.serverLoader = serverLoader;
+            this.slot = slot;
+            this.callback = callback;
+            this.hook = hook;
+        }
+
+        public int slot() {
+            return this.slot;
+        }
+
+        public synchronized void setActive(boolean active) {
+            if (!this.closed) {
+                setSlotActive(this.serverLoader, this.slot, active);
+            }
+        }
+
+        @Override
+        public synchronized void close() {
+            if (this.closed) {
+                return;
+            }
+            this.closed = true;
+            setSlotActive(this.serverLoader, this.slot, false);
+            try {
+                this.hook.close();
+            } finally {
+                unbindSlot(this.serverLoader, this.slot, this.callback);
+            }
+        }
+    }
+
     private NativeHookInstaller() { }
 
     public static Instrumentation instrumentation() {
@@ -31,6 +122,92 @@ public final class NativeHookInstaller {
             return ByteBuddyAgent.getInstrumentation();
         } catch (IllegalStateException unavailable) {
             return ByteBuddyAgent.install();
+        }
+    }
+
+    public static Advice adviceForSlot(Class<?> adviceClass, int slot) {
+        return Advice.withCustomMapping().bind(HookSlot.class, slot).to(adviceClass);
+    }
+
+    public static InstalledHook retransform(String description,
+                                            ElementMatcher<? super TypeDescription> typeMatcher,
+                                            int expectedCount,
+                                            AgentBuilder.Transformer transformer) {
+        return retransform(description, typeMatcher, expectedCount, false, transformer);
+    }
+
+    public static InstalledHook retransform(String description,
+                                            ElementMatcher<? super TypeDescription> typeMatcher,
+                                            int expectedCount,
+                                            boolean disableTypeValidation,
+                                            AgentBuilder.Transformer transformer) {
+        Objects.requireNonNull(description, "description");
+        Objects.requireNonNull(typeMatcher, "typeMatcher");
+        Objects.requireNonNull(transformer, "transformer");
+        Instrumentation instrumentation = instrumentation();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        AtomicInteger changed = new AtomicInteger();
+        AgentBuilder builder = disableTypeValidation
+                ? new AgentBuilder.Default(new ByteBuddy().with(TypeValidation.DISABLED))
+                : new AgentBuilder.Default();
+        ResettableClassFileTransformer installed = builder
+                .disableClassFormatChanges()
+                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
+                .with(new AgentBuilder.Listener.Adapter() {
+                    @Override
+                    public void onError(String typeName, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
+                        failure.compareAndSet(null, error);
+                    }
+
+                    @Override
+                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
+                        changed.incrementAndGet();
+                    }
+                })
+                .type(typeMatcher)
+                .transform(transformer)
+                .installOn(instrumentation);
+        if (failure.get() != null || changed.get() != expectedCount) {
+            installed.reset(instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+            throw new IllegalStateException(
+                    description + " hook incomplete (transformed=" + changed.get() + ", expected=" + expectedCount + ")",
+                    failure.get());
+        }
+        return new InstalledHook(instrumentation, installed);
+    }
+
+    public static SlottedHook installSlotted(ClassLoader serverLoader,
+                                             String key,
+                                             Object callback,
+                                             ElementMatcher<? super TypeDescription> typeMatcher,
+                                             int expectedCount,
+                                             IntFunction<AgentBuilder.Transformer> transformerFactory) {
+        return installSlotted(serverLoader, key, callback, typeMatcher, expectedCount, false, true, transformerFactory);
+    }
+
+    public static SlottedHook installSlotted(ClassLoader serverLoader,
+                                             String key,
+                                             Object callback,
+                                             ElementMatcher<? super TypeDescription> typeMatcher,
+                                             int expectedCount,
+                                             boolean disableTypeValidation,
+                                             boolean initiallyActive,
+                                             IntFunction<AgentBuilder.Transformer> transformerFactory) {
+        Objects.requireNonNull(serverLoader, "serverLoader");
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(callback, "callback");
+        Objects.requireNonNull(transformerFactory, "transformerFactory");
+        int slot = allocateSlot(serverLoader, key);
+        bindSlot(serverLoader, slot, callback);
+        setSlotActive(serverLoader, slot, initiallyActive);
+        try {
+            InstalledHook installed = retransform(
+                    key, typeMatcher, expectedCount, disableTypeValidation, transformerFactory.apply(slot));
+            return new SlottedHook(serverLoader, slot, callback, installed);
+        } catch (Throwable error) {
+            setSlotActive(serverLoader, slot, false);
+            unbindSlot(serverLoader, slot, callback);
+            throw error;
         }
     }
 

@@ -13,7 +13,6 @@ import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.effect.FoodPreservation;
 import net.kaleidoscope.lib.plugin.ManagedConfigParser;
 import net.momirealms.craftengine.core.item.recipe.RecipeSerializers;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.context.CommonFunctions;
 import net.momirealms.craftengine.core.registry.BuiltInRegistries;
 import net.momirealms.craftengine.core.util.Key;
@@ -94,21 +93,7 @@ public final class KitchenEffectRuntime implements AutoCloseable {
     }
 
     private void registerFoodProfiles() {
-        net.momirealms.craftengine.core.plugin.config.ConfigParser previous =
-                BuiltInRegistries.CONFIG_PARSER.getValue(this.foods.type());
-        if (previous instanceof ManagedConfigParser managed) {
-            if (!this.plugin.getName().equals(managed.owner())) {
-                throw new IllegalStateException("Another plugin owns Kitchen source food effects");
-            }
-            managed.activate(this.foods);
-            this.resources.add(managed::deactivate);
-            return;
-        }
-        ManagedConfigParser managed = new ManagedConfigParser(this.plugin.getName(), this.foods);
-        if (!CraftEngine.instance().packManager().registerConfigSectionParser(managed)) {
-            throw new IllegalStateException("Cannot register Kitchen source food profiles");
-        }
-        this.resources.add(managed::deactivate);
+        this.resources.add(ManagedConfigParser.register(this.plugin, this.foods));
     }
 
     private void consume(LivingEntity actor, ItemStack food) {

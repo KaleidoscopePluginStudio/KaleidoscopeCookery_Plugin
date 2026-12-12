@@ -1,5 +1,7 @@
 package net.kaleidoscope.lib.compat;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import java.util.function.Consumer;
 import net.momirealms.craftengine.core.util.VersionHelper;
@@ -24,11 +26,13 @@ public final class InputCompat {
         if (VersionHelper.isOrAbove1_21_3) {
             try {
                 Class<? extends Event> eventClass = (Class<? extends Event>) Class.forName("org.bukkit.event.player.PlayerInputEvent");
-                Method getPlayer = eventClass.getMethod("getPlayer");
-                Method getInput = eventClass.getMethod("getInput");
-                Method getCurrentInput = Player.class.getMethod("getCurrentInput");
-                Class<?> inputClass = getInput.getReturnType();
-                Method isSneak = inputClass.getMethod("isSneak");
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                MethodHandle getPlayer = lookup.unreflect(eventClass.getMethod("getPlayer"));
+                Method getInputMethod = eventClass.getMethod("getInput");
+                MethodHandle getInput = lookup.unreflect(getInputMethod);
+                MethodHandle getCurrentInput = lookup.unreflect(Player.class.getMethod("getCurrentInput"));
+                Class<?> inputClass = getInputMethod.getReturnType();
+                MethodHandle isSneak = lookup.unreflect(inputClass.getMethod("isSneak"));
                 Listener holder = new Listener() { };
                 Bukkit.getPluginManager().registerEvent(eventClass, holder, EventPriority.MONITOR, (listener, event) -> {
                     if (!eventClass.isInstance(event)) {
@@ -41,7 +45,10 @@ public final class InputCompat {
                         if (nextSneak && !currentSneak) {
                             callback.accept(player);
                         }
-                    } catch (ReflectiveOperationException error) {
+                    } catch (Throwable error) {
+                        if (error instanceof Error err) {
+                            throw err;
+                        }
                         throw new IllegalStateException("Cannot inspect PlayerInputEvent", error);
                     }
                 }, plugin);

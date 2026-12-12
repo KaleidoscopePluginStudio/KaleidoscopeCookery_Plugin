@@ -1,10 +1,10 @@
 package net.kaleidoscope.lib.block;
 
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
 import net.kaleidoscope.lib.recipe.StationRecipe;
@@ -327,12 +327,14 @@ public class WorkstationController extends BlockEntityController {
             return;
         }
         World world = (World) this.blockEntity.world.world().platformWorld();
-        Location location = new Location(world, this.blockEntity.pos.x() + 0.5, this.blockEntity.pos.y() + 0.5, this.blockEntity.pos.z() + 0.5);
-        for (ItemStack item : this.inputs) {
-            world.dropItem(location, item);
-        }
-        for (ItemStack item : this.outputs) {
-            world.dropItem(location, item);
+        if (GameRuleCompat.blockDrops(world)) {
+            Location location = new Location(world, this.blockEntity.pos.x() + 0.5, this.blockEntity.pos.y() + 0.5, this.blockEntity.pos.z() + 0.5);
+            for (ItemStack item : this.inputs) {
+                world.dropItem(location, item);
+            }
+            for (ItemStack item : this.outputs) {
+                world.dropItem(location, item);
+            }
         }
         this.inputs.clear();
         this.outputs.clear();
@@ -395,10 +397,10 @@ public class WorkstationController extends BlockEntityController {
     }
 
     private static String encode(ItemStack item) {
-        return Base64.getEncoder().encodeToString(item.serializeAsBytes());
+        return Items.encodeBytes(item);
     }
 
     private static ItemStack decode(String value) {
-        return ItemStack.deserializeBytes(Base64.getDecoder().decode(value));
+        return Items.decodeBytes(value);
     }
 }

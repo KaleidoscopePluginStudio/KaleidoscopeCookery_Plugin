@@ -1,22 +1,12 @@
 package net.kaleidoscope.lib.effect.compat;
 
-import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.PowderSnowBlock;
-import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.scaffold.TypeValidation;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 import org.bukkit.NamespacedKey;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
@@ -31,8 +21,7 @@ public final class PowderSnowPhysicsPatch implements AutoCloseable {
 
     private static volatile MethodHandle setActiveHandle;
 
-    private final ResettableClassFileTransformer transformer;
-    private final Instrumentation instrumentation;
+    private final NativeHookInstaller.InstalledHook hook;
     private boolean closed;
 
     public PowderSnowPhysicsPatch() {
@@ -48,32 +37,14 @@ public final class PowderSnowPhysicsPatch implements AutoCloseable {
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Server snow implementation is unavailable", error);
         }
-        this.instrumentation = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        AtomicInteger changed = new AtomicInteger();
-        this.transformer = new AgentBuilder.Default(new ByteBuddy().with(TypeValidation.DISABLED))
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
-                        changed.incrementAndGet();
-                    }
-                })
-                .type(named(PowderSnowBlock.class.getName()).or(named(LivingEntity.class.getName())))
-                .transform((builder, type, loader, module, domain) -> type.getName().endsWith("PowderSnowBlock")
+        this.hook = NativeHookInstaller.retransform(
+                "Snow physics",
+                named(PowderSnowBlock.class.getName()).or(named(LivingEntity.class.getName())),
+                2,
+                true,
+                (builder, type, loader, module, domain) -> type.getName().endsWith("PowderSnowBlock")
                         ? builder.visit(Advice.to(WalkAdvice.class).on(named("canEntityWalkOnPowderSnow").and(takesArguments(1)).and(returns(boolean.class))))
-                        : builder.visit(Advice.to(SpeedAdvice.class).on(named("getBlockSpeedFactor").and(takesArguments(0)).and(returns(float.class)))))
-                .installOn(this.instrumentation);
-        if (failure.get() != null || changed.get() != 2) {
-            close();
-            throw new IllegalStateException("Snow physics advice could not be applied", failure.get());
-        }
+                        : builder.visit(Advice.to(SpeedAdvice.class).on(named("getBlockSpeedFactor").and(takesArguments(0)).and(returns(float.class)))));
     }
 
     public static void setActive(boolean active) {
@@ -96,11 +67,9 @@ public final class PowderSnowPhysicsPatch implements AutoCloseable {
         if (this.closed) {
             return;
         }
-        setActive(false);
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Cannot restore powder snow physics");
-        }
         this.closed = true;
+        setActive(false);
+        this.hook.close();
     }
 
     public static final class WalkAdvice {

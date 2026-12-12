@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToIntFunction;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.kaleidoscope.lib.plugin.InstantSmeltingPolicy;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.crafting.Recipe;
@@ -26,7 +27,6 @@ import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import org.bukkit.Bukkit;
-import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -258,7 +258,7 @@ public final class InstantSmelting implements Listener, AutoCloseable {
         }
         net.momirealms.craftengine.core.world.BlockPos pos = LocationUtils.fromBlockPos(context[2]);
         Location at = new Location(actor.getWorld(), pos.x(), pos.y(), pos.z());
-        if (!Bukkit.isOwnedByCurrentRegion(at) || !Boolean.TRUE.equals(actor.getWorld().getGameRuleValue(GameRule.DO_TILE_DROPS))) {
+        if (!Bukkit.isOwnedByCurrentRegion(at) || !GameRuleCompat.blockDrops(actor.getWorld())) {
             return original;
         }
         int level = this.amplifier.applyAsInt(actor);

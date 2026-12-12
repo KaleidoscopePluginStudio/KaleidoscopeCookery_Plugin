@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import net.kaleidoscope.lib.compat.IdentifierCompat;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
@@ -72,25 +73,12 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
     @SuppressWarnings("unchecked")
     static ResourceKey<Enchantment> key(String path) {
         try {
-            Class<?> idClass = findClass("net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceLocation");
-            Object id = idClass.getMethod("fromNamespaceAndPath", String.class, String.class)
-                    .invoke(null, "kaleidoscope_cookery", path);
-            Method create = ResourceKey.class.getMethod("create", ResourceKey.class, idClass);
+            Object id = IdentifierCompat.of("kaleidoscope_cookery", path);
+            Method create = ResourceKey.class.getMethod("create", ResourceKey.class, IdentifierCompat.nativeClass());
             return (ResourceKey<Enchantment>) create.invoke(null, Registries.ENCHANTMENT, id);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot create enchantment ResourceKey", error);
         }
-    }
-
-    private static Class<?> findClass(String... names) throws ClassNotFoundException {
-        for (String name : names) {
-            try {
-                return Class.forName(name);
-            } catch (ClassNotFoundException ignored) {
-                // try next
-            }
-        }
-        throw new ClassNotFoundException(names[0]);
     }
 
     private static MethodHandle resolveItemHolderHandle() {

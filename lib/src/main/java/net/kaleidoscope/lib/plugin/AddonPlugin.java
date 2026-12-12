@@ -16,17 +16,19 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import net.kaleidoscope.lib.block.ItemDisplaySlots;
+import net.kaleidoscope.lib.block.StateBlockShape;
 import net.kaleidoscope.lib.block.WorkstationBehavior;
 import net.kaleidoscope.lib.block.WorkstationController;
 import net.kaleidoscope.lib.combat.DamageArmorHooks;
 import net.kaleidoscope.lib.consumption.ConsumptionService;
 import net.kaleidoscope.lib.doll.DollContent;
-import net.kaleidoscope.lib.effect.EffectHud;
+import net.kaleidoscope.lib.effect.EffectHudAssets;
 import net.kaleidoscope.lib.effect.EffectProfiles;
 import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.effect.LivingEffects;
@@ -44,11 +46,10 @@ import net.kaleidoscope.lib.util.OwnedEntityCleanup;
 import net.kaleidoscope.lib.world.TreasureTargetRegistry;
 import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
+import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviors;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigParser;
-import net.momirealms.craftengine.core.registry.BuiltInRegistries;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -80,12 +81,12 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
     private volatile long contentGeneration;
     private RecipeBook recipes;
     private EffectProfiles effectProfiles;
-    private EffectHud effectHud;
     private LootEquipment lootEquipment;
     private KnifeSupport knives;
     private DollContent dolls;
     private RecipeGuide recipeGuide;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
+    private final List<AutoCloseable> managedResources = new ArrayList<>();
 
     public final long activation() {
         return this.activation;
@@ -120,15 +121,33 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
     }
 
     public final void refreshEffectHud(Player player) {
-        if (this.effectHud != null && effects() != null) {
-            this.effectHud.update(player, effects());
+        LivingEffects effects = effects();
+        if (effects != null) {
+            effects.refreshHud(player);
         }
     }
 
     public final void clearEffectHud(Player player) {
-        if (this.effectHud != null) {
-            this.effectHud.remove(player);
+        LivingEffects effects = effects();
+        if (effects != null) {
+            effects.clearHud(player);
         }
+    }
+
+    protected final <T extends AutoCloseable> T manage(T resource) {
+        if (resource != null) {
+            this.managedResources.add(resource);
+        }
+        return resource;
+    }
+
+    protected final StateBlockShape registerBlockShape(String id,
+                                                       Function<ImmutableBlockState, double[][]> boxes,
+                                                       boolean collision) {
+        StateBlockShape shape = new StateBlockShape(id, boxes, collision);
+        getServer().getPluginManager().registerEvents(shape, this);
+        shape.bind();
+        return manage(shape);
     }
 
     protected boolean useManagedContentInstaller() {
@@ -194,32 +213,11 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
     }
 
     protected final void registerManagedParser(ConfigParser parser) {
-        ConfigParser existing = BuiltInRegistries.CONFIG_PARSER.getValue(parser.type());
-        if (existing != null) {
-            if (!(existing instanceof ManagedConfigParser managed)) {
-                throw new IllegalStateException("Another non-managed parser owns " + parser.type());
-            }
-            if (!getName().equals(managed.owner())) {
-                throw new IllegalStateException("Another plugin owns parser " + parser.type());
-            }
-            managed.activate(parser);
-            this.managedParsers.add(managed);
-            return;
-        }
-        ManagedConfigParser managed = new ManagedConfigParser(getName(), parser);
-        this.managedParsers.add(managed);
-        if (!CraftEngine.instance().packManager().registerConfigSectionParser(managed)) {
-            this.managedParsers.remove(managed);
-            managed.deactivate();
-            throw new IllegalStateException("Config section is already registered: " + parser.type());
-        }
+        ManagedConfigParser.register(this, this.managedParsers, parser);
     }
 
     private void retireManagedParsers() {
-        for (ManagedConfigParser parser : this.managedParsers) {
-            parser.deactivate();
-        }
-        this.managedParsers.clear();
+        ManagedConfigParser.retireAll(this.managedParsers);
     }
 
     protected final void registerRecipeGuide(Supplier<List<RecipeGuide.Entry>> recipeSupplier) {
@@ -270,6 +268,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     @Override
     public void onLoad() {
+        EffectHudAssets.install(this);
         if (useManagedContentInstaller()) {
             Path root = getDataFolder().toPath().getParent().resolve("CraftEngine/resources/" + namespace());
             try {
@@ -287,7 +286,6 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
     public void onEnable() {
         this.activation++;
         OwnedEntityCleanup.install(this);
-        this.effectHud = new EffectHud(this, namespace());
         saveDefaultConfig();
         getServer().getPluginManager().registerEvents(new Listener() {
             @EventHandler(priority = EventPriority.MONITOR)
@@ -377,46 +375,55 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     @Override
     public void onDisable() {
-        try {
-            if (this.lootEquipment != null) {
-                this.lootEquipment.close();
-            }
-        } finally {
-            try {
-                if (this.recipeGuide != null) {
-                    this.recipeGuide.close();
-                }
-            } finally {
-                try {
-                    if (this.dolls != null) {
-                        this.dolls.close();
-                    }
-                } finally {
-                    try {
-                        if (this.knives != null) {
-                            this.knives.close();
-                        }
-                    } finally {
-                        try {
-                            retireManagedParsers();
-                        } finally {
-                            try {
-                                if (this.effectHud != null) {
-                                    this.effectHud.close();
-                                }
-                            } finally {
-                                EffectService.instance().unregisterAll(this);
-                                ConsumptionService.instance().unregisterAll(this);
-                                DamageArmorHooks.instance().unregisterAll(this);
-                                TreasureTargetRegistry.instance().unregisterAll(this);
-                                InstantSmeltingPolicy.instance().unregisterAll(this);
-                                ItemDisplaySlots.close(this);
-                            }
-                        }
-                    }
-                }
-            }
+        Throwable failure = null;
+        for (int i = this.managedResources.size() - 1; i >= 0; i--) {
+            failure = closeQuietly(this.managedResources.get(i), failure);
         }
+        this.managedResources.clear();
+        failure = closeQuietly(this.lootEquipment, failure);
+        failure = closeQuietly(this.recipeGuide, failure);
+        failure = closeQuietly(this.dolls, failure);
+        failure = closeQuietly(this.knives, failure);
+        try {
+            retireManagedParsers();
+        } catch (Throwable error) {
+            failure = recordFailure(failure, error);
+        }
+        EffectService.instance().unregisterAll(this);
+        ConsumptionService.instance().unregisterAll(this);
+        DamageArmorHooks.instance().unregisterAll(this);
+        TreasureTargetRegistry.instance().unregisterAll(this);
+        InstantSmeltingPolicy.instance().unregisterAll(this);
+        ItemDisplaySlots.close(this);
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (failure instanceof Error err) {
+            throw err;
+        }
+        if (failure != null) {
+            throw new IllegalStateException("Plugin disable failed", failure);
+        }
+    }
+
+    private static Throwable closeQuietly(AutoCloseable resource, Throwable failure) {
+        if (resource == null) {
+            return failure;
+        }
+        try {
+            resource.close();
+            return failure;
+        } catch (Throwable error) {
+            return recordFailure(failure, error);
+        }
+    }
+
+    private static Throwable recordFailure(Throwable existing, Throwable next) {
+        if (existing == null) {
+            return next;
+        }
+        existing.addSuppressed(next);
+        return existing;
     }
 
     private void installPack() {

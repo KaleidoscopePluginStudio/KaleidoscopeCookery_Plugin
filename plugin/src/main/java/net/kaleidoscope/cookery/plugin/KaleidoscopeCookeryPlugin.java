@@ -44,10 +44,10 @@ import net.momirealms.craftengine.core.util.UUIDUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.kaleidoscope.lib.effect.EffectHudAssets;
 import net.kaleidoscope.lib.plugin.ManagedConfigParser;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigParser;
-import net.momirealms.craftengine.core.registry.BuiltInRegistries;
 import net.kaleidoscope.cookery.util.PlacementGuard;
 import net.kaleidoscope.cookery.util.UniverseSpigotUtil;
 import net.momirealms.antigrieflib.AntiGriefLib;
@@ -77,6 +77,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
 
     @Override
     public void onLoad() {
+        EffectHudAssets.install(this);
         VillageKitchenLifecycle.load(this);
     }
 
@@ -95,6 +96,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        FoliaUtil.reset();
         VillageKitchenLifecycle.enable(this);
         instance = this;
         warmUpShutdownClasses();
@@ -145,6 +147,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         ItemBehaviors.register();
         teaTrayShapes = new ict.minesunshineone.cookery.teacup.TeaTrayShapes();
         getServer().getPluginManager().registerEvents(teaTrayShapes, this);
+        teaTrayShapes.bind();
         getServer().getPluginManager().registerEvents(new ict.minesunshineone.cookery.dish.WideDishBreaks(), this);
         FurnitureBehaviors.register();
         getServer().getPluginManager().registerEvents(new AdvancementPlacementListener(), this);
@@ -291,32 +294,11 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     }
 
     public synchronized void registerManagedParser(ConfigParser parser) {
-        ConfigParser existing = BuiltInRegistries.CONFIG_PARSER.getValue(parser.type());
-        if (existing != null) {
-            if (!(existing instanceof ManagedConfigParser managed)) {
-                throw new IllegalStateException("Another non-managed parser owns " + parser.type());
-            }
-            if (!getName().equals(managed.owner())) {
-                throw new IllegalStateException("Another plugin owns parser " + parser.type());
-            }
-            managed.activate(parser);
-            this.managedParsers.add(managed);
-            return;
-        }
-        ManagedConfigParser managed = new ManagedConfigParser(getName(), parser);
-        this.managedParsers.add(managed);
-        if (!CraftEngine.instance().packManager().registerConfigSectionParser(managed)) {
-            this.managedParsers.remove(managed);
-            managed.deactivate();
-            throw new IllegalStateException("Config section is already registered: " + parser.type());
-        }
+        ManagedConfigParser.register(this, this.managedParsers, parser);
     }
 
     private synchronized void retireManagedParsers() {
-        for (ManagedConfigParser parser : this.managedParsers) {
-            parser.deactivate();
-        }
-        this.managedParsers.clear();
+        ManagedConfigParser.retireAll(this.managedParsers);
     }
 
     public static void registerParser(ConfigParser parser) {

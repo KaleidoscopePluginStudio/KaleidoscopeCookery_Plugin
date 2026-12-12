@@ -55,7 +55,7 @@ public class EnamelBasinBehavior extends BukkitBlockBehavior implements EntityBl
     @Override
     public InteractionResult useOnBlock(UseOnContext context, ImmutableBlockState state) {
         BukkitServerPlayer player = (BukkitServerPlayer) context.getPlayer();
-        if (player == null) {
+        if (player == null || context.getHand() == InteractionHand.OFF_HAND) {
             return InteractionResult.PASS;
         }
 
@@ -73,6 +73,9 @@ public class EnamelBasinBehavior extends BukkitBlockBehavior implements EntityBl
         }
 
         EnamelBasinController controller = blockEntity.controller.get(EnamelBasinController.class, this.controllerId);
+        if (controller == null) {
+            return InteractionResult.PASS;
+        }
         // 工具操作副手优先 取油只认主手
         ItemStack mainItem = bukkitPlayer.getInventory().getItemInMainHand();
         EquipmentSlot toolSlot =

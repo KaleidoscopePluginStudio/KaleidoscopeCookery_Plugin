@@ -23,6 +23,7 @@ import org.bukkit.plugin.Plugin;
  * Renders custom status effects via owned Adventure BossBars backed by CraftEngine font bitmaps.
  */
 public final class EffectHud implements AutoCloseable {
+    private static final int MAX_PER_ROW = 3;
     private static final Component SPACER = Component.text("   ");
     private static final Component TITLE_ROOT = Component.empty().insertion("ict_kaleidoscope:effect_hud/v1");
 
@@ -37,7 +38,8 @@ public final class EffectHud implements AutoCloseable {
     private final Map<UUID, Row> rows = new ConcurrentHashMap<>();
     private final Map<String, Key> iconKeyCache = new ConcurrentHashMap<>();
     private final Map<String, CachedIcon> iconComponentCache = new ConcurrentHashMap<>();
-    private final Map<String, Component> fallbackIconCache = new ConcurrentHashMap<>();
+    private final Map<String, Component> nameComponentCache = new ConcurrentHashMap<>();
+    private final Map<String, Component> spacedNameCache = new ConcurrentHashMap<>();
     private final AtomicBoolean reported = new AtomicBoolean();
     private volatile boolean closed;
 
@@ -90,13 +92,13 @@ public final class EffectHud implements AutoCloseable {
         List<BossBar> bars = (before != null && before.player() == player)
                 ? new ArrayList<>(before.bars())
                 : new ArrayList<>();
-        int needed = (values.size() + 5) / 6;
+        int needed = (values.size() + MAX_PER_ROW - 1) / MAX_PER_ROW;
         while (bars.size() > needed) {
             bars.removeLast();
         }
         for (int i = 0; i < needed; i++) {
-            int start = i * 6;
-            int limit = Math.min(values.size(), start + 6);
+            int start = i * MAX_PER_ROW;
+            int limit = Math.min(values.size(), start + MAX_PER_ROW);
             if (i < bars.size() && before != null && before.player() == player
                     && sameSlice(before.entries(), values, start, limit)) {
                 continue;
@@ -107,8 +109,17 @@ public final class EffectHud implements AutoCloseable {
                     title = title.append(SPACER);
                 }
                 Entry entry = values.get(j);
-                title = title.append(icon(entry.id()).insertion("ict_kaleidoscope:status_effect/v1/" + entry.id() + "/" + entry.level()))
-                        .append(Component.text(" " + (entry.level() > 0 ? (entry.level() + 1) + " " : "") + formatSeconds(entry.seconds()), NamedTextColor.WHITE));
+                String marker = "ict_kaleidoscope:status_effect/v1/" + entry.id() + "/" + entry.level();
+                Component glyph = bitmapIcon(entry.id());
+                if (glyph != null) {
+                    title = title.append(glyph.insertion(marker))
+                            .append(spacedEffectName(entry.id()));
+                } else {
+                    title = title.append(cachedEffectName(entry.id()).insertion(marker));
+                }
+                title = title.append(Component.text(
+                        " " + (entry.level() > 0 ? (entry.level() + 1) + " " : "") + formatSeconds(entry.seconds()),
+                        NamedTextColor.WHITE));
             }
             if (i == bars.size()) {
                 bars.add(BossBar.bossBar(title, 0.0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS));
@@ -150,7 +161,7 @@ public final class EffectHud implements AutoCloseable {
     }
 
     private static boolean sameSlice(List<Entry> previous, List<Entry> current, int start, int limit) {
-        int prevLimit = Math.min(previous.size(), start + 6);
+        int prevLimit = Math.min(previous.size(), start + MAX_PER_ROW);
         if (prevLimit != limit) {
             return false;
         }
@@ -162,30 +173,63 @@ public final class EffectHud implements AutoCloseable {
         return true;
     }
 
-    private Component icon(String id) {
+    private Component bitmapIcon(String id) {
         Key bitmapKey = this.iconKeyCache.computeIfAbsent(id, raw -> {
             Key effect = Key.of(raw);
             return Key.of(this.namespace, "status/" + effect.namespace() + "/" + effect.value());
         });
         Optional<BitmapImage> image = CraftEngine.instance().fontManager().bitmapImageById(bitmapKey);
-        if (image.isPresent()) {
-            BitmapImage bitmap = image.get();
-            String fontName = bitmap.font().asString();
-            int codepoint = bitmap.codepointAt(0, 0);
-            CachedIcon cached = this.iconComponentCache.get(id);
-            if (cached != null && cached.codepoint() == codepoint && cached.font().equals(fontName)) {
-                return cached.component();
-            }
-            Component built = Component.text(new String(Character.toChars(codepoint)))
-                    .font(net.kyori.adventure.key.Key.key(fontName))
-                    .color(NamedTextColor.WHITE);
-            this.iconComponentCache.put(id, new CachedIcon(fontName, codepoint, built));
-            return built;
+        if (image.isEmpty()) {
+            return null;
         }
-        return this.fallbackIconCache.computeIfAbsent(id, raw -> {
-            Key effect = Key.of(raw);
-            return Component.translatable("effect." + effect.namespace() + "." + effect.value()).color(NamedTextColor.WHITE);
-        });
+        BitmapImage bitmap = image.get();
+        String fontName = bitmap.font().asString();
+        int codepoint = bitmap.codepointAt(0, 0);
+        CachedIcon cached = this.iconComponentCache.get(id);
+        if (cached != null && cached.codepoint() == codepoint && cached.font().equals(fontName)) {
+            return cached.component();
+        }
+        Component built = Component.text(new String(Character.toChars(codepoint)))
+                .font(net.kyori.adventure.key.Key.key(fontName))
+                .color(NamedTextColor.WHITE);
+        this.iconComponentCache.put(id, new CachedIcon(fontName, codepoint, built));
+        return built;
+    }
+
+    private Component cachedEffectName(String id) {
+        return this.nameComponentCache.computeIfAbsent(id, EffectHud::effectName);
+    }
+
+    private Component spacedEffectName(String id) {
+        return this.spacedNameCache.computeIfAbsent(id, raw ->
+                Component.text(" ", NamedTextColor.WHITE).append(cachedEffectName(raw)));
+    }
+
+    public static Component effectName(String id) {
+        Key effect = Key.of(id);
+        String key = "effect." + effect.namespace() + "." + effect.value().replace('/', '.');
+        return Component.translatable(key, humanize(effect.value())).color(NamedTextColor.WHITE);
+    }
+
+    public static String humanize(String path) {
+        if (path == null || path.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(path.length());
+        boolean capitalize = true;
+        for (int i = 0; i < path.length(); i++) {
+            char ch = path.charAt(i);
+            if (ch == '_' || ch == '-' || ch == '/' || ch == '.') {
+                if (!out.isEmpty() && out.charAt(out.length() - 1) != ' ') {
+                    out.append(' ');
+                }
+                capitalize = true;
+            } else {
+                out.append(capitalize ? Character.toUpperCase(ch) : ch);
+                capitalize = false;
+            }
+        }
+        return out.toString();
     }
 
     public static String time(int ticks) {
@@ -256,7 +300,8 @@ public final class EffectHud implements AutoCloseable {
         }
         this.iconKeyCache.clear();
         this.iconComponentCache.clear();
-        this.fallbackIconCache.clear();
+        this.nameComponentCache.clear();
+        this.spacedNameCache.clear();
         for (Row row : retiring) {
             hideRetired(row);
         }

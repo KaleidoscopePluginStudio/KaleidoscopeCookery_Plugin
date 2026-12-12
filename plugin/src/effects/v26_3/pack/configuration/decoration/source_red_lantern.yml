@@ -46,7 +46,9 @@ recipes:
       - DLD
       - PDP
     ingredients:
-      C: minecraft:iron_chain
+      C:
+        $$>=1.21.9: minecraft:iron_chain
+        $$<1.21.9: minecraft:chain
       D: minecraft:red_dye
       L: minecraft:candle
       P: minecraft:paper

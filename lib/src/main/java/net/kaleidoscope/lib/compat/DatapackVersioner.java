@@ -249,9 +249,6 @@ public final class DatapackVersioner {
             int first = Integer.parseInt(parts[0]);
             int second = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
             int third = parts.length > 2 ? Integer.parseInt(parts[2]) : 0;
-            if (first >= 26) {
-                return first * 10000 + second * 100 + third;
-            }
             return first * 10000 + second * 100 + third;
         } catch (NumberFormatException ignored) {
             return 260300;

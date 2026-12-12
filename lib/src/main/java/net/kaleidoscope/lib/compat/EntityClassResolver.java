@@ -127,4 +127,10 @@ public final class EntityClassResolver {
                 "net.minecraft.world.item.ItemInstance",
                 "net.minecraft.world.item.ItemStack");
     }
+
+    public static Class<?> dummyLevelAccessor() {
+        return resolveOptional(
+                "org.bukkit.craftbukkit.util.DummyLevelAccessor",
+                "org.bukkit.craftbukkit.util.DummyGeneratorAccess");
+    }
 }
