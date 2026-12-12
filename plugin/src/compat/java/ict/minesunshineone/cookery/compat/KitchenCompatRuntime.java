@@ -1,7 +1,6 @@
 package ict.minesunshineone.cookery.compat;
 
 import com.destroystokyo.paper.entity.ai.Goal;
-import com.destroystokyo.paper.entity.ai.PaperGoal;
 import ict.minesunshineone.cookery.effect.KitchenCompatBridge;
 import ict.minesunshineone.cookery.effect.KitchenEffects;
 import ict.minesunshineone.cookery.effect.compat.DodgeLanding;
@@ -65,6 +64,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class KitchenCompatRuntime implements KitchenCompatBridge {
     private static final Map<Block, Float> COLD_SPEEDS = buildColdSpeeds();
     private static final Method MOB_SET_TARGET = resolveMobSetTarget();
+    private static final Method AS_PAPER_GOAL = resolveAsPaperGoal();
 
     private final DodgeLanding dodgeLanding = new DodgeLanding();
     private final WarmthHeatSources warmthHeatSources = new WarmthHeatSources();
@@ -93,6 +93,18 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
                 throw new IllegalStateException("Cannot resolve Mob.setTarget", error);
             }
         }
+    }
+
+    private static Method resolveAsPaperGoal() {
+        Class<?> goalClass = net.minecraft.world.entity.ai.goal.Goal.class;
+        for (String name : new String[]{"asPaperGoal", "asPaperVanillaGoal"}) {
+            try {
+                return goalClass.getMethod(name);
+            } catch (NoSuchMethodException ignored) {
+                // Try next candidate
+            }
+        }
+        throw new IllegalStateException("Cannot resolve Goal.asPaperGoal/asPaperVanillaGoal");
     }
 
     @Override
@@ -131,11 +143,12 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
     public ItemStack finishUsingItem(Player player, ItemStack single) {
         net.minecraft.world.item.ItemStack raw = (net.minecraft.world.item.ItemStack) ItemStackUtils.unwrap(single);
         ServerPlayer nativePlayer = ((CraftPlayer) player).getHandle();
-        net.minecraft.world.item.ItemStack result = raw.finishUsingItem(nativePlayer.level(), nativePlayer);
+        net.minecraft.world.item.ItemStack result = raw.finishUsingItem(((Entity) nativePlayer).level(), nativePlayer);
         return ItemStackUtils.getBukkitStack(result);
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public Goal<Creeper> createMustardAvoidGoal(Creeper creeper, Predicate<UUID> carrierCheck) {
         PathfinderMob nativeMob = (PathfinderMob) BukkitAdaptor.adapt(creeper).minecraftEntity();
         AvoidEntityGoal<net.minecraft.world.entity.LivingEntity> nativeGoal = new AvoidEntityGoal<>(
@@ -145,7 +158,11 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
                 1d,
                 1.2d,
                 target -> carrierCheck.test(target.getUUID()));
-        return new PaperGoal<>(nativeGoal);
+        try {
+            return (Goal<Creeper>) AS_PAPER_GOAL.invoke(nativeGoal);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot wrap native AvoidEntityGoal as Paper Goal", error);
+        }
     }
 
     @Override
@@ -301,7 +318,9 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
             hooks.add(new OakTablePistonSync(plugin));
             hooks.add(new KitchenEnchantmentTable(plugin));
             hooks.add(new KitchenEnchantmentAnvil(plugin));
-            hooks.add(new LegacySickleMigration(plugin));
+            if (VersionHelper.isOrAbove1_21_2) {
+                hooks.add(new LegacySickleMigration(plugin));
+            }
             return () -> {
                 this.tundraHooks = null;
                 this.sulfurHooks = null;

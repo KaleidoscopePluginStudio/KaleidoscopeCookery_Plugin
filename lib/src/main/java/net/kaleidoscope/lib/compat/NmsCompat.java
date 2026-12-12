@@ -45,9 +45,8 @@ public final class NmsCompat {
                 controllingPassenger = MethodHandles.publicLookup().unreflect(ctrlMethod);
 
                 teleportPacketClass = Class.forName("net.minecraft.network.protocol.game.ServerboundTeleportToEntityPacket");
-                if (VersionHelper.isOrAbove26_2) {
-                    spectatePacketClass = findOptionalClass("net.minecraft.network.protocol.game.ServerboundSpectatorActionPacket");
-                } else if (VersionHelper.isOrAbove26_1) {
+                spectatePacketClass = findOptionalClass("net.minecraft.network.protocol.game.ServerboundSpectatorActionPacket");
+                if (spectatePacketClass == null) {
                     spectatePacketClass = findOptionalClass("net.minecraft.network.protocol.game.ServerboundSpectateEntityPacket");
                 }
 

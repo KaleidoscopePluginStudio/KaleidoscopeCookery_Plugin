@@ -129,7 +129,7 @@ public final class LegacySickleMigration implements Listener, AutoCloseable {
     private static boolean isLegacyShape(ItemStack stack) {
         net.minecraft.core.component.DataComponentMap vanilla = Items.IRON_HOE.components();
         int damage = stack.getOrDefault(DataComponents.DAMAGE, 0);
-        return stack.is(Items.IRON_HOE) && stack.getCount() == 1
+        return stack.getItem() == Items.IRON_HOE && stack.getCount() == 1
                 && stack.getOrDefault(DataComponents.MAX_DAMAGE, 0) == OLD_MAX
                 && damage >= 0 && damage < OLD_MAX
                 && stack.get(DataComponents.REPAIRABLE) != null
@@ -138,7 +138,7 @@ public final class LegacySickleMigration implements Listener, AutoCloseable {
     }
 
     static ItemStack upgrade(ItemStack old, Key id, ItemStack canonical) {
-        if (!ID.equals(id) || !isLegacyShape(old) || !canonical.is(Items.IRON_HOE)
+        if (!ID.equals(id) || !isLegacyShape(old) || canonical.getItem() != Items.IRON_HOE
                 || canonical.getOrDefault(DataComponents.MAX_DAMAGE, 0) != SOURCE_MAX) {
             return null;
         }

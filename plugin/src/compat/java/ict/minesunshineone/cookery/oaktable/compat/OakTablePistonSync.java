@@ -73,7 +73,7 @@ public final class OakTablePistonSync implements AutoCloseable {
     }
 
     public static void repair(Plugin owner, Object[] call) {
-        if (!owner.isEnabled() || !(call[0] instanceof BlockState state) || !state.is(Blocks.STICKY_PISTON)
+        if (!owner.isEnabled() || !(call[0] instanceof BlockState state) || state.getBlock() != Blocks.STICKY_PISTON
                 || !(call[1] instanceof ServerLevel level) || !(call[2] instanceof BlockPos piston)) {
             return;
         }

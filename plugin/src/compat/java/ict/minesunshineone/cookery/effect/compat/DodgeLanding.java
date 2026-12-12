@@ -32,8 +32,8 @@ public final class DodgeLanding {
             Method method = Entity.class.getDeclaredMethod("makeBoundingBox", Vec3.class);
             method.setAccessible(true);
             return method;
-        } catch (NoSuchMethodException error) {
-            throw new IllegalStateException("Dodge landing makeBoundingBox API changed", error);
+        } catch (NoSuchMethodException legacy1211) {
+            return null;
         }
     }
 
@@ -82,7 +82,9 @@ public final class DodgeLanding {
         try {
             Level level = (Level) BukkitAdaptor.adapt(candidate.getWorld()).minecraftWorld();
             Entity rawActor = (Entity) BukkitAdaptor.adapt(actor).minecraftEntity();
-            AABB rawBox = (AABB) MAKE_BOUNDING_BOX.invoke(rawActor, new Vec3(candidate.getX(), candidate.getY(), candidate.getZ()));
+            AABB rawBox = MAKE_BOUNDING_BOX != null
+                    ? (AABB) MAKE_BOUNDING_BOX.invoke(rawActor, new Vec3(candidate.getX(), candidate.getY(), candidate.getZ()))
+                    : rawActor.getDimensions(rawActor.getPose()).makeBoundingBox(candidate.getX(), candidate.getY(), candidate.getZ());
             return level.noCollision(rawActor, rawBox) && !level.containsAnyLiquid(rawBox);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot check dodge collision", error);

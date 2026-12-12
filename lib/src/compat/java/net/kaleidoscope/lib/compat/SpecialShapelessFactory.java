@@ -154,16 +154,24 @@ public final class SpecialShapelessFactory {
         if (single != null) {
             return single;
         }
+        Method fallback = null;
         for (Class<?> type = base; type != null; type = type.getSuperclass()) {
             for (Method method : type.getDeclaredMethods()) {
                 if ("assemble".equals(method.getName())
-                        && method.getParameterCount() == 2
-                        && method.getParameterTypes()[0].isAssignableFrom(inputClass)) {
-                    return method;
+                        && !method.isBridge()
+                        && !method.isSynthetic()
+                        && method.getParameterCount() == 2) {
+                    Class<?> first = method.getParameterTypes()[0];
+                    if (first.equals(inputClass)) {
+                        return method;
+                    }
+                    if (fallback == null && first.isAssignableFrom(inputClass)) {
+                        fallback = method;
+                    }
                 }
             }
         }
-        return null;
+        return fallback;
     }
 
     @SuppressWarnings("unchecked")

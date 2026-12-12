@@ -1,38 +1,81 @@
 package ict.minesunshineone.cookery.effect.compat;
 
 import ict.minesunshineone.cookery.effect.SatiatedShieldRules;
-import io.papermc.paper.registry.RegistryAccess;
-import io.papermc.paper.registry.RegistryKey;
-import io.papermc.paper.registry.TypedKey;
-import io.papermc.paper.registry.keys.tags.DamageTypeTagKeys;
-import io.papermc.paper.registry.tag.TagKey;
 import java.lang.reflect.Method;
+import java.util.Optional;
 import java.util.Set;
+import net.kaleidoscope.lib.compat.IdentifierCompat;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.damage.CraftDamageSourceProxy;
 import org.bukkit.Bukkit;
-import org.bukkit.Registry;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.potion.PotionEffectType;
 
 public final class SatiatedShield implements AutoCloseable {
-    private static final TagKey<DamageType> WEAKNESS = TagKey.create(RegistryKey.DAMAGE_TYPE, "kaleidoscope_cookery:satiated_shield_weakness");
+    private static final TagKey<net.minecraft.world.damagesource.DamageType> WEAKNESS =
+            createDamageTypeTag("kaleidoscope_cookery", "satiated_shield_weakness");
     private static final Set<String> WEAK_TYPES = Set.of("minecraft:wither_skull", "minecraft:wither", "minecraft:sonic_boom",
             "minecraft:indirect_magic", "minecraft:in_wall", "minecraft:freeze");
     private static final Method INVULNERABLE_2ARG = findMethod(Entity.class, "isInvulnerableTo", ServerLevel.class, DamageSource.class);
     private static final Method INVULNERABLE_1ARG = findMethod(Entity.class, "isInvulnerableTo", DamageSource.class);
+    private static final Method REGISTRY_LOOKUP = findRegistryLookup();
+    private static final Method REGISTRY_TAG_LOOKUP = findRegistryTagLookup();
 
     private volatile SatiatedShieldRules.Settings settings;
     private volatile boolean closed;
 
     public SatiatedShield(ConfigurationSection config) {
         this.reload(config);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static TagKey<net.minecraft.world.damagesource.DamageType> createDamageTypeTag(String namespace, String path) {
+        try {
+            Object id = IdentifierCompat.of(namespace, path);
+            Method create = TagKey.class.getMethod("create", ResourceKey.class, IdentifierCompat.nativeClass());
+            return (TagKey<net.minecraft.world.damagesource.DamageType>) create.invoke(null, Registries.DAMAGE_TYPE, id);
+        } catch (ReflectiveOperationException error) {
+            throw new ExceptionInInitializerError(error);
+        }
+    }
+
+    private static Method findRegistryLookup() {
+        for (String name : new String[]{"lookupOrThrow", "registryOrThrow"}) {
+            try {
+                Method method = RegistryAccess.class.getMethod(name, ResourceKey.class);
+                if (Registry.class.isAssignableFrom(method.getReturnType())) {
+                    return method;
+                }
+            } catch (NoSuchMethodException ignored) {
+                // Try next candidate
+            }
+        }
+        return null;
+    }
+
+    private static Method findRegistryTagLookup() {
+        for (String name : new String[]{"get", "getTag"}) {
+            try {
+                Method method = Registry.class.getMethod(name, TagKey.class);
+                if (Optional.class.isAssignableFrom(method.getReturnType())) {
+                    return method;
+                }
+            } catch (NoSuchMethodException ignored) {
+                // Try next candidate
+            }
+        }
+        return null;
     }
 
     private static Method findMethod(Class<?> owner, String name, Class<?>... params) {
@@ -51,29 +94,32 @@ public final class SatiatedShield implements AutoCloseable {
         return !this.closed && this.settings.enabled();
     }
 
-    public static boolean bypass(DamageType type) {
-        return tagged(type, DamageTypeTagKeys.BYPASSES_INVULNERABILITY);
-    }
-
-    public static boolean weakness(DamageType type) {
-        Registry<DamageType> registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.DAMAGE_TYPE);
-        if (registry.hasTag(WEAKNESS)) {
-            return tagged(type, WEAKNESS);
+    private static boolean hasWeaknessTag(ServerPlayer nativePlayer) {
+        if (REGISTRY_LOOKUP == null || REGISTRY_TAG_LOOKUP == null) {
+            return false;
         }
-        return WEAK_TYPES.contains(type.getKey().toString())
-                || tagged(type, DamageTypeTagKeys.IS_EXPLOSION)
-                || tagged(type, DamageTypeTagKeys.IS_LIGHTNING);
+        try {
+            RegistryAccess access = ((Entity) nativePlayer).level().registryAccess();
+            Object registry = REGISTRY_LOOKUP.invoke(access, Registries.DAMAGE_TYPE);
+            return registry != null && ((Optional<?>) REGISTRY_TAG_LOOKUP.invoke(registry, WEAKNESS)).isPresent();
+        } catch (ReflectiveOperationException ignored) {
+            return false;
+        }
     }
 
-    private static boolean tagged(DamageType type, TagKey<DamageType> tag) {
-        return RegistryAccess.registryAccess().getRegistry(RegistryKey.DAMAGE_TYPE)
-                .getTag(tag).contains(TypedKey.create(RegistryKey.DAMAGE_TYPE, type.getKey()));
+    private static boolean isWeakness(ServerPlayer nativePlayer, DamageSource source, EntityDamageEvent event) {
+        if (hasWeaknessTag(nativePlayer)) {
+            return source.is(WEAKNESS);
+        }
+        return WEAK_TYPES.contains(event.getDamageSource().getDamageType().getKey().toString())
+                || source.is(DamageTypeTags.IS_EXPLOSION)
+                || source.is(DamageTypeTags.IS_LIGHTNING);
     }
 
     private static boolean isInvulnerable(ServerPlayer nativePlayer, DamageSource source) {
         try {
             if (INVULNERABLE_2ARG != null) {
-                return (boolean) INVULNERABLE_2ARG.invoke(nativePlayer, nativePlayer.level(), source);
+                return (boolean) INVULNERABLE_2ARG.invoke(nativePlayer, ((Entity) nativePlayer).level(), source);
             }
             if (INVULNERABLE_1ARG != null) {
                 return (boolean) INVULNERABLE_1ARG.invoke(nativePlayer, source);
@@ -89,13 +135,13 @@ public final class SatiatedShield implements AutoCloseable {
         SatiatedShieldRules.Settings policy = this.settings;
         if (this.closed || event.isCancelled() || !(event.getEntity() instanceof Player player) || !Bukkit.isOwnedByCurrentRegion(player)
                 || !player.isValid() || player.isDead() || !policy.eligible(player.getFoodLevel(), player.hasPotionEffect(PotionEffectType.HUNGER))
-                || bypass(event.getDamageSource().getDamageType()) || !event.isApplicable(EntityDamageEvent.DamageModifier.MAGIC)
+                || !event.isApplicable(EntityDamageEvent.DamageModifier.MAGIC)
                 || !event.isApplicable(EntityDamageEvent.DamageModifier.ABSORPTION)) {
             return;
         }
         ServerPlayer nativePlayer = (ServerPlayer) rawPlayer;
         DamageSource source = (DamageSource) CraftDamageSourceProxy.INSTANCE.getHandle(event.getDamageSource());
-        if (isInvulnerable(nativePlayer, source)) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || isInvulnerable(nativePlayer, source)) {
             return;
         }
         double before = event.getFinalDamage() - event.getDamage(EntityDamageEvent.DamageModifier.ABSORPTION);
@@ -103,7 +149,7 @@ public final class SatiatedShield implements AutoCloseable {
             return;
         }
         SatiatedShieldRules.Result result = SatiatedShieldRules.calculate(policy, (float) before,
-                player.getFoodLevel(), weakness(event.getDamageSource().getDamageType()));
+                player.getFoodLevel(), isWeakness(nativePlayer, source, event));
         nativePlayer.causeFoodExhaustion(result.exhaustion());
         if (this.closed || event.isCancelled() || !Bukkit.isOwnedByCurrentRegion(player) || !player.isValid() || player.isDead()) {
             return;

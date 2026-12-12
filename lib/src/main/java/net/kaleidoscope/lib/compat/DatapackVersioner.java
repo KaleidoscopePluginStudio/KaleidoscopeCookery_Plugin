@@ -71,31 +71,40 @@ public final class DatapackVersioner {
             return new int[]{121, 0};
         }
         if (mcVersion >= 260200) {
-            return new int[]{107, 1};
+            return new int[]{107, 0};
         }
         if (mcVersion >= 260100) {
-            return new int[]{101, 1};
+            return new int[]{101, 0};
         }
         if (mcVersion >= 12111) {
-            return new int[]{94, 1};
+            return new int[]{94, 0};
+        }
+        if (mcVersion >= 12109) {
+            return new int[]{88, 0};
         }
         return null;
     }
 
     public static String transformPackMcmeta(String jsonText, int mcVersion) {
+        return transformPackMcmeta(jsonText, mcVersion, -1);
+    }
+
+    private static String transformPackMcmeta(String jsonText, int mcVersion, int runtimeMajor) {
         JsonObject root = JsonParser.parseString(jsonText).getAsJsonObject();
         JsonObject pack = root.has("pack") && root.get("pack").isJsonObject()
                 ? root.getAsJsonObject("pack")
                 : new JsonObject();
         root.add("pack", pack);
-        int format = packFormatForVersion(mcVersion);
-        int[] tuple = tupleFormatForVersion(mcVersion);
+        int format = runtimeMajor > 0 ? runtimeMajor : packFormatForVersion(mcVersion);
+        int[] tuple = runtimeMajor > 0
+                ? (runtimeMajor >= 82 ? new int[]{runtimeMajor, 0} : null)
+                : tupleFormatForVersion(mcVersion);
         if (tuple != null) {
             pack.remove("pack_format");
             pack.remove("supported_formats");
             JsonArray min = new JsonArray();
             min.add(tuple[0]);
-            min.add(tuple[1]);
+            min.add(0);
             JsonArray max = new JsonArray();
             max.add(tuple[0]);
             max.add(999);
@@ -121,9 +130,13 @@ public final class DatapackVersioner {
     }
 
     public static byte[] transformEntryContent(String originalPath, byte[] bytes, int mcVersion) {
+        return transformEntryContent(originalPath, bytes, mcVersion, -1);
+    }
+
+    private static byte[] transformEntryContent(String originalPath, byte[] bytes, int mcVersion, int runtimeMajor) {
         if (originalPath.equals("pack.mcmeta")) {
             String text = new String(bytes, StandardCharsets.UTF_8);
-            return transformPackMcmeta(text, mcVersion).getBytes(StandardCharsets.UTF_8);
+            return transformPackMcmeta(text, mcVersion, runtimeMajor).getBytes(StandardCharsets.UTF_8);
         }
         if (mcVersion < 260300 && originalPath.contains("/worldgen/feature/") && originalPath.endsWith(".json")) {
             JsonObject obj = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -132,16 +145,43 @@ public final class DatapackVersioner {
             }
             return GSON.toJson(obj).getBytes(StandardCharsets.UTF_8);
         }
-        if (mcVersion < 12102 && originalPath.contains("/advancement/") && originalPath.endsWith(".json")) {
+        if (mcVersion < 12105 && originalPath.contains("/advancement/") && originalPath.endsWith(".json")) {
             JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
             if (parsed.isJsonObject()) {
                 JsonObject root = parsed.getAsJsonObject();
-                if (stripItemModelFromAdvancement(root)) {
+                boolean modified = false;
+                if (mcVersion < 12102 && stripItemModelFromAdvancement(root)) {
+                    modified = true;
+                }
+                if (rewriteLegacyAdvancementBackground(root)) {
+                    modified = true;
+                }
+                if (modified) {
                     return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
                 }
             }
         }
         return bytes;
+    }
+
+    private static boolean rewriteLegacyAdvancementBackground(JsonObject root) {
+        if (!root.has("display") || !root.get("display").isJsonObject()) {
+            return false;
+        }
+        JsonObject display = root.getAsJsonObject("display");
+        if (!display.has("background") || !display.get("background").isJsonPrimitive()
+                || !display.getAsJsonPrimitive("background").isString()) {
+            return false;
+        }
+        String background = display.get("background").getAsString();
+        int colon = background.indexOf(':');
+        String namespace = colon >= 0 ? background.substring(0, colon) : "minecraft";
+        String path = colon >= 0 ? background.substring(colon + 1) : background;
+        if (path.isEmpty() || path.startsWith("textures/") || path.endsWith(".png")) {
+            return false;
+        }
+        display.addProperty("background", namespace + ":textures/" + path + ".png");
+        return true;
     }
 
     private static boolean stripItemModelFromAdvancement(JsonObject root) {
@@ -165,6 +205,10 @@ public final class DatapackVersioner {
     }
 
     public static byte[] transformZip(byte[] sourceZip, int mcVersion) throws IOException {
+        return transformZip(sourceZip, mcVersion, -1);
+    }
+
+    private static byte[] transformZip(byte[] sourceZip, int mcVersion, int runtimeMajor) throws IOException {
         ByteArrayOutputStream outBytes = new ByteArrayOutputStream(sourceZip.length);
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(sourceZip));
              ZipOutputStream out = new ZipOutputStream(outBytes)) {
@@ -176,7 +220,7 @@ public final class DatapackVersioner {
                 String name = entry.getName().replace('\\', '/');
                 byte[] content = in.readAllBytes();
                 String mappedPath = remapEntryPath(name, mcVersion);
-                byte[] transformed = transformEntryContent(name, content, mcVersion);
+                byte[] transformed = transformEntryContent(name, content, mcVersion, runtimeMajor);
                 ZipEntry next = new ZipEntry(mappedPath);
                 next.setTime(0L);
                 out.putNextEntry(next);
@@ -226,8 +270,24 @@ public final class DatapackVersioner {
         }
     }
 
+    public static int detectRuntimePackMajor() {
+        try {
+            Class<?> constants = Class.forName("net.minecraft.SharedConstants");
+            for (String fieldName : new String[]{"DATA_PACK_FORMAT_MAJOR", "DATA_PACK_FORMAT"}) {
+                try {
+                    return constants.getField(fieldName).getInt(null);
+                } catch (NoSuchFieldException ignored) {
+                    // Try next field
+                }
+            }
+        } catch (Throwable ignored) {
+            // Running offline or outside server classpath
+        }
+        return -1;
+    }
+
     public static void prepareZip(byte[] sourceZip, Path targetZip) throws IOException {
-        byte[] adapted = transformZip(sourceZip, detectCurrentMcVersion());
+        byte[] adapted = transformZip(sourceZip, detectCurrentMcVersion(), detectRuntimePackMajor());
         Files.createDirectories(targetZip.getParent());
         Files.write(targetZip, adapted);
     }

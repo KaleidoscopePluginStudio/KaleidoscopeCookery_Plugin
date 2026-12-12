@@ -7,6 +7,10 @@ import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -32,6 +36,9 @@ public final class TundraSnowProjection implements AutoCloseable {
     private static final Identifier SNOW_TAG = EntityTypeTags.POWDER_SNOW_WALKABLE_MOBS.location();
     public static final Identifier PREDICTION = Identifier.fromNamespaceAndPath(TundraPredictionWire.NAMESPACE, TundraPredictionWire.ACTIVE_TAG);
     public static final Identifier SYNTHETIC_SNOW = Identifier.fromNamespaceAndPath(TundraPredictionWire.NAMESPACE, TundraPredictionWire.SYNTHETIC_SNOW_TAG);
+    private static final MethodHandle PACKET_TAGS = resolvePacketTags();
+    private static final MethodHandle PAYLOAD_TAGS = resolvePayloadTags();
+    private static final MethodHandle PAYLOAD_CTOR = resolvePayloadCtor();
 
     private final JavaPlugin plugin;
     private final Map<UUID, Binding> active = new ConcurrentHashMap<>();
@@ -57,7 +64,7 @@ public final class TundraSnowProjection implements AutoCloseable {
             return;
         }
         Channel wire = nativePlayer.connection.connection.channel;
-        MinecraftServer server = nativePlayer.level().getServer();
+        MinecraftServer server = ((net.minecraft.world.entity.Entity) nativePlayer).level().getServer();
         if (wire == null || !wire.isActive() || server == null || (known != null && known.player == player && known.channel == wire)) {
             return;
         }
@@ -101,6 +108,82 @@ public final class TundraSnowProjection implements AutoCloseable {
         }
     }
 
+    private static MethodHandle resolvePacketTags() {
+        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        for (String name : new String[]{"tags", "getTags"}) {
+            try {
+                return lookup.unreflect(ClientboundUpdateTagsPacket.class.getMethod(name));
+            } catch (NoSuchMethodException ignored) {
+                // Try next candidate
+            } catch (IllegalAccessException error) {
+                throw new ExceptionInInitializerError(error);
+            }
+        }
+        throw new ExceptionInInitializerError("Cannot locate ClientboundUpdateTagsPacket.tags/getTags");
+    }
+
+    private static MethodHandle resolvePayloadTags() {
+        try {
+            return MethodHandles.publicLookup().unreflect(NetworkPayload.class.getMethod("tags"));
+        } catch (NoSuchMethodException legacyField) {
+            try {
+                Field field = NetworkPayload.class.getDeclaredField("tags");
+                field.setAccessible(true);
+                return MethodHandles.lookup().unreflectGetter(field);
+            } catch (ReflectiveOperationException error) {
+                throw new ExceptionInInitializerError(error);
+            }
+        } catch (IllegalAccessException error) {
+            throw new ExceptionInInitializerError(error);
+        }
+    }
+
+    private static MethodHandle resolvePayloadCtor() {
+        try {
+            Constructor<NetworkPayload> ctor = NetworkPayload.class.getDeclaredConstructor(Map.class);
+            ctor.setAccessible(true);
+            return MethodHandles.lookup().unreflectConstructor(ctor);
+        } catch (ReflectiveOperationException error) {
+            throw new ExceptionInInitializerError(error);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<net.minecraft.resources.ResourceKey<? extends Registry<?>>, NetworkPayload> packetTags(
+            ClientboundUpdateTagsPacket packet) {
+        try {
+            return (Map<net.minecraft.resources.ResourceKey<? extends Registry<?>>, NetworkPayload>) PACKET_TAGS.invoke(packet);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException("Cannot read ClientboundUpdateTagsPacket tags", error);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<Identifier, IntList> payloadTags(NetworkPayload payload) {
+        try {
+            return (Map<Identifier, IntList>) PAYLOAD_TAGS.invoke(payload);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException("Cannot read NetworkPayload tags", error);
+        }
+    }
+
+    private static NetworkPayload newPayload(Map<Identifier, IntList> tags) {
+        try {
+            return (NetworkPayload) PAYLOAD_CTOR.invoke(tags);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
+            throw new IllegalStateException("Cannot construct NetworkPayload", error);
+        }
+    }
+
     private static NetworkPayload snapshot(Registry<EntityType<?>> registry) {
         Map<Identifier, IntList> tags = new HashMap<>();
         registry.getTags().forEach(tag -> {
@@ -108,32 +191,34 @@ public final class TundraSnowProjection implements AutoCloseable {
             tag.forEach(holder -> ids.add(registry.getId(holder.value())));
             tags.put(tag.key().location(), IntList.of(ids.toIntArray()));
         });
-        return restorable(new NetworkPayload(Map.copyOf(tags)));
+        return restorable(newPayload(Map.copyOf(tags)));
     }
 
     public static NetworkPayload restorable(NetworkPayload base) {
         IntList empty = IntList.of();
-        if (base.tags().containsKey(SNOW_TAG) && empty.equals(base.tags().get(PREDICTION))
-                && empty.equals(base.tags().get(SYNTHETIC_SNOW))) {
+        Map<Identifier, IntList> current = payloadTags(base);
+        if (current.containsKey(SNOW_TAG) && empty.equals(current.get(PREDICTION))
+                && empty.equals(current.get(SYNTHETIC_SNOW))) {
             return base;
         }
-        Map<Identifier, IntList> tags = new HashMap<>(base.tags());
+        Map<Identifier, IntList> tags = new HashMap<>(current);
         tags.putIfAbsent(SNOW_TAG, empty);
         tags.put(PREDICTION, empty);
         tags.put(SYNTHETIC_SNOW, empty);
-        return new NetworkPayload(Map.copyOf(tags));
+        return newPayload(Map.copyOf(tags));
     }
 
     public static NetworkPayload addLocalPlayer(NetworkPayload base, int playerTypeId) {
         if (playerTypeId < 0) {
             return base;
         }
-        IntList old = base.tags().getOrDefault(SNOW_TAG, IntList.of());
+        Map<Identifier, IntList> current = payloadTags(base);
+        IntList old = current.getOrDefault(SNOW_TAG, IntList.of());
         IntList signal = IntList.of(playerTypeId);
-        if (old.contains(playerTypeId) && signal.equals(base.tags().get(PREDICTION))) {
+        if (old.contains(playerTypeId) && signal.equals(current.get(PREDICTION))) {
             return base;
         }
-        Map<Identifier, IntList> tags = new HashMap<>(base.tags());
+        Map<Identifier, IntList> tags = new HashMap<>(current);
         if (!old.contains(playerTypeId)) {
             IntArrayList memberIds = new IntArrayList(old);
             memberIds.add(playerTypeId);
@@ -141,15 +226,16 @@ public final class TundraSnowProjection implements AutoCloseable {
             tags.put(SYNTHETIC_SNOW, signal);
         }
         tags.put(PREDICTION, signal);
-        return new NetworkPayload(Map.copyOf(tags));
+        return newPayload(Map.copyOf(tags));
     }
 
     public static ClientboundUpdateTagsPacket replaceEntityTypes(ClientboundUpdateTagsPacket original, NetworkPayload replacement) {
-        NetworkPayload old = original.tags().get(Registries.ENTITY_TYPE);
+        Map<net.minecraft.resources.ResourceKey<? extends Registry<?>>, NetworkPayload> current = packetTags(original);
+        NetworkPayload old = current.get(Registries.ENTITY_TYPE);
         if (old == null || old == replacement) {
             return original;
         }
-        Map<net.minecraft.resources.ResourceKey<? extends Registry<?>>, NetworkPayload> registries = new HashMap<>(original.tags());
+        Map<net.minecraft.resources.ResourceKey<? extends Registry<?>>, NetworkPayload> registries = new HashMap<>(current);
         registries.put(Registries.ENTITY_TYPE, replacement);
         return new ClientboundUpdateTagsPacket(Map.copyOf(registries));
     }
@@ -213,7 +299,7 @@ public final class TundraSnowProjection implements AutoCloseable {
         @Override
         public void write(ChannelHandlerContext context, Object message, ChannelPromise promise) {
             if (message instanceof ClientboundUpdateTagsPacket tags) {
-                NetworkPayload supplied = tags.tags().get(Registries.ENTITY_TYPE);
+                NetworkPayload supplied = packetTags(tags).get(Registries.ENTITY_TYPE);
                 if (supplied != null) {
                     this.baseline = restorable(supplied);
                     if (desired()) {

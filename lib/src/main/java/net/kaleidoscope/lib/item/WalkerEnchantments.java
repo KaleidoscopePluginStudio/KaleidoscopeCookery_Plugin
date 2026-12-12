@@ -88,9 +88,15 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
 
     public WalkerEnchantments(JavaPlugin plugin, NamespacedKey enchantmentKey, Mode mode) {
         this.mode = Objects.requireNonNull(mode, "mode");
-        this.enchantment = Objects.requireNonNull(
-                Registry.ENCHANTMENT.get(Objects.requireNonNull(enchantmentKey, "enchantmentKey")),
-                "Missing walker enchantment: " + enchantmentKey);
+        Objects.requireNonNull(enchantmentKey, "enchantmentKey");
+        this.enchantment = Registry.ENCHANTMENT.get(enchantmentKey);
+        if (this.enchantment == null) {
+            plugin.getLogger().warning("Walker enchantment " + enchantmentKey
+                    + " is not registered; walker mechanics are inactive until its datapack is installed in world/datapacks/.");
+            this.hooks = null;
+            this.equipmentListener = null;
+            return;
+        }
         BiFunction<Object, Object, Object> callback = this::modify;
         this.hooks = createCompat("kaleidoscope:walker:" + enchantmentKey, mode == Mode.LAVA, callback);
         this.equipmentListener = EquipmentChangeCompat.register(plugin, EquipmentSlot.FEET, this::update);
@@ -109,6 +115,9 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
     }
 
     private void syncHookActive() {
+        if (this.hooks == null) {
+            return;
+        }
         synchronized (this.holders) {
             boolean needed = !this.closed && !this.holders.isEmpty();
             if (this.hookActive != needed) {
@@ -126,7 +135,7 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
     }
 
     private void update(LivingEntity actor) {
-        if (this.closed || !Bukkit.isOwnedByCurrentRegion(actor)) {
+        if (this.closed || this.enchantment == null || !Bukkit.isOwnedByCurrentRegion(actor)) {
             return;
         }
         EntityEquipment gear = actor.getEquipment();
@@ -255,14 +264,18 @@ public final class WalkerEnchantments implements Listener, AutoCloseable {
     @Override
     public void close() {
         this.closed = true;
-        EquipmentChangeCompat.unregister(this.equipmentListener);
+        if (this.equipmentListener != null) {
+            EquipmentChangeCompat.unregister(this.equipmentListener);
+        }
         HandlerList.unregisterAll(this);
         this.holders.clear();
         syncHookActive();
-        try {
-            this.hooks.close();
-        } catch (Exception error) {
-            throw new IllegalStateException("Cannot close WalkerCompat", error);
+        if (this.hooks != null) {
+            try {
+                this.hooks.close();
+            } catch (Exception error) {
+                throw new IllegalStateException("Cannot close WalkerCompat", error);
+            }
         }
     }
 }
