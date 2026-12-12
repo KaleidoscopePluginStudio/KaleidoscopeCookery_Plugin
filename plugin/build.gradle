@@ -100,7 +100,7 @@ tasks.named('compileCompatJava') {
     }
 }
 
-def includeResourcePack = providers.gradleProperty('includeResourcePack').map { it.toBoolean() }.orElse(false).get()
+def includeResourcePack = providers.gradleProperty('includeResourcePack').map { it.toBoolean() }.orElse(true).get()
 def effectPack = tasks.register('kitchenEffectsPack', Zip) {
     inputs.property('includeResourcePack', includeResourcePack)
     from('src/effects/v26_3/pack') {
