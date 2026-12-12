@@ -86,13 +86,28 @@ public final class ItemCompat {
             if (asBukkitCopyHandle != null) {
                 return asBukkitCopyHandle;
             }
+            Method method = null;
+            for (Class<?> candidate : new Class<?>[]{
+                    ItemStackProxy.CLASS,
+                    EntityClassResolver.resolveOptional("net.minecraft.world.item.ItemInstance")}) {
+                if (candidate == null) {
+                    continue;
+                }
+                try {
+                    method = CraftItemStackProxy.CLASS.getMethod("asBukkitCopy", candidate);
+                    break;
+                } catch (NoSuchMethodException ignored) {
+                    // Try next candidate
+                }
+            }
+            if (method == null) {
+                throw new IllegalStateException("Cannot resolve CraftItemStack.asBukkitCopy");
+            }
             try {
-                Class<?> paramType = EntityClassResolver.itemInstanceOrStack();
-                Method method = CraftItemStackProxy.CLASS.getMethod("asBukkitCopy", paramType);
                 asBukkitCopyHandle = MethodHandles.publicLookup().unreflect(method);
                 return asBukkitCopyHandle;
-            } catch (ReflectiveOperationException error) {
-                throw new IllegalStateException("Cannot resolve CraftItemStack.asBukkitCopy", error);
+            } catch (IllegalAccessException error) {
+                throw new IllegalStateException("Cannot unreflect CraftItemStack.asBukkitCopy", error);
             }
         }
     }

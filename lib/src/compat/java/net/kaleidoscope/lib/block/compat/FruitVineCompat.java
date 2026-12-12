@@ -105,8 +105,23 @@ public final class FruitVineCompat {
                 Class<?> criteriaClass = EntityClassResolver.criteriaTriggers();
                 Field field = criteriaClass.getField("ITEM_USED_ON_BLOCK");
                 Object trigger = field.get(null);
-                Method method = trigger.getClass().getMethod("trigger",
-                        ServerPlayer.class, BlockPos.class, net.minecraft.world.item.ItemStack.class);
+                Method method = null;
+                for (Class<?> itemType : new Class<?>[]{
+                        EntityClassResolver.resolveOptional("net.minecraft.world.item.ItemInstance"),
+                        net.minecraft.world.item.ItemStack.class}) {
+                    if (itemType == null) {
+                        continue;
+                    }
+                    try {
+                        method = trigger.getClass().getMethod("trigger", ServerPlayer.class, BlockPos.class, itemType);
+                        break;
+                    } catch (NoSuchMethodException ignored) {
+                        // Try next candidate
+                    }
+                }
+                if (method == null) {
+                    throw new NoSuchMethodException("trigger(ServerPlayer, BlockPos, ItemInstance|ItemStack)");
+                }
                 itemUsedOnBlockTrigger = trigger;
                 triggerMethod = method;
             }

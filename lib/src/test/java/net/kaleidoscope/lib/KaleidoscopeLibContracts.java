@@ -66,27 +66,41 @@ public final class KaleidoscopeLibContracts {
                 .getAsJsonObject().getAsJsonObject("pack");
         assertEquals(61, v1214.get("pack_format").getAsInt(), "1.21.4 pack_format");
 
+        JsonObject v1219 = JsonParser.parseString(DatapackVersioner.transformPackMcmeta(mcmeta263, 12109))
+                .getAsJsonObject().getAsJsonObject("pack");
+        assertEquals(88, v1219.get("pack_format").getAsInt(), "1.21.9 pack_format");
+        assertEquals(88, v1219.getAsJsonArray("min_format").get(0).getAsInt(), "1.21.9 min_format major");
+        assertEquals(0, v1219.getAsJsonArray("min_format").get(1).getAsInt(), "1.21.9 min_format minor");
+
         JsonObject v12111 = JsonParser.parseString(DatapackVersioner.transformPackMcmeta(mcmeta263, 12111))
                 .getAsJsonObject().getAsJsonObject("pack");
         assertEquals(94, v12111.get("pack_format").getAsInt(), "1.21.11 pack_format");
         assertEquals(94, v12111.getAsJsonArray("min_format").get(0).getAsInt(), "1.21.11 min_format");
+        assertEquals(0, v12111.getAsJsonArray("min_format").get(1).getAsInt(), "1.21.11 min_format minor");
 
         JsonObject v261 = JsonParser.parseString(DatapackVersioner.transformPackMcmeta(mcmeta263, 260100))
                 .getAsJsonObject().getAsJsonObject("pack");
         assertEquals(101, v261.getAsJsonArray("min_format").get(0).getAsInt(), "26.1 min_format");
+        assertEquals(0, v261.getAsJsonArray("min_format").get(1).getAsInt(), "26.1 min_format minor");
         assertTrue(!v261.has("pack_format"), "26.1 no legacy pack_format");
+
+        JsonObject v262 = JsonParser.parseString(DatapackVersioner.transformPackMcmeta(mcmeta263, 260200))
+                .getAsJsonObject().getAsJsonObject("pack");
+        assertEquals(107, v262.getAsJsonArray("min_format").get(0).getAsInt(), "26.2 min_format");
+        assertEquals(0, v262.getAsJsonArray("min_format").get(1).getAsInt(), "26.2 min_format minor");
+        assertTrue(!v262.has("pack_format"), "26.2 no legacy pack_format");
 
         JsonObject v263 = JsonParser.parseString(DatapackVersioner.transformPackMcmeta(mcmeta263, 260300))
                 .getAsJsonObject().getAsJsonObject("pack");
         assertEquals(121, v263.getAsJsonArray("min_format").get(0).getAsInt(), "26.3 min_format");
 
-        // Build synthetic 26.3 datapack zip with feature + advancement item_model
+        // Build synthetic 26.3 datapack zip with feature + advancement item_model + 1.21.5+ background
         ByteArrayOutputStream srcBytes = new ByteArrayOutputStream();
         try (ZipOutputStream zos = new ZipOutputStream(srcBytes)) {
             putEntry(zos, "pack.mcmeta", mcmeta263);
             putEntry(zos, "data/example/worldgen/feature/wild_crop.json", "{\"type\":\"minecraft:no_op\"}");
             putEntry(zos, "data/example/advancement/root.json",
-                    "{\"display\":{\"icon\":{\"id\":\"minecraft:apple\",\"components\":{\"minecraft:item_model\":\"example:apple\"}}}}");
+                    "{\"display\":{\"background\":\"minecraft:block/smoker_front\",\"icon\":{\"id\":\"minecraft:apple\",\"components\":{\"minecraft:item_model\":\"example:apple\"}}}}");
         }
 
         // Transform to 1.21.1
@@ -97,17 +111,24 @@ public final class KaleidoscopeLibContracts {
         assertTrue(feature1211.has("config"), "config object injected on <26.3");
         JsonObject adv1211 = JsonParser.parseString(out1211.get("data/example/advancement/root.json")).getAsJsonObject();
         assertTrue(!adv1211.getAsJsonObject("display").getAsJsonObject("icon").has("components"), "item_model stripped on 1.21.1");
+        assertEquals("minecraft:textures/block/smoker_front.png", adv1211.getAsJsonObject("display").get("background").getAsString(),
+                "advancement background rewritten on 1.21.1");
 
-        // Transform to 1.21.4 (item_model preserved, worldgen/feature still remapped)
+        // Transform to 1.21.4 (item_model preserved, background rewritten, worldgen/feature still remapped)
         Map<String, String> out1214 = readZip(DatapackVersioner.transformZip(srcBytes.toByteArray(), 12104));
         assertTrue(out1214.containsKey("data/example/worldgen/configured_feature/wild_crop.json"), "feature remapped on 1.21.4");
         JsonObject adv1214 = JsonParser.parseString(out1214.get("data/example/advancement/root.json")).getAsJsonObject();
         assertTrue(adv1214.getAsJsonObject("display").getAsJsonObject("icon").getAsJsonObject("components").has("minecraft:item_model"),
                 "item_model preserved on 1.21.4");
+        assertEquals("minecraft:textures/block/smoker_front.png", adv1214.getAsJsonObject("display").get("background").getAsString(),
+                "advancement background rewritten on 1.21.4");
 
-        // Transform to 26.3 (feature path stays worldgen/feature)
+        // Transform to 26.3 (feature path stays worldgen/feature, background stays short)
         Map<String, String> out263 = readZip(DatapackVersioner.transformZip(srcBytes.toByteArray(), 260300));
         assertTrue(out263.containsKey("data/example/worldgen/feature/wild_crop.json"), "feature path kept on 26.3");
+        JsonObject adv263 = JsonParser.parseString(out263.get("data/example/advancement/root.json")).getAsJsonObject();
+        assertEquals("minecraft:block/smoker_front", adv263.getAsJsonObject("display").get("background").getAsString(),
+                "advancement background preserved on 26.3");
     }
 
     private static void verifyEffectClock() {

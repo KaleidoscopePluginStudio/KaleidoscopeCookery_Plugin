@@ -215,12 +215,13 @@ public final class DollEntityHooks implements AutoCloseable {
                                 .visit(Advice.to(Attack.class).on(named("skipAttackInteraction").and(takesArguments(1))));
                         if (modernHurt) {
                             out = out.visit(Advice.to(HurtModern.class).on(named("hurtServer").and(takesArguments(3))));
-                        } else {
-                            out = out.visit(Advice.to(HurtLegacy.class).on(named("hurt").and(takesArguments(2))));
                         }
                         return out;
                     }
                     DynamicType.Builder<?> out = builder;
+                    if (!modernHurt) {
+                        out = out.visit(Advice.to(HurtLegacy.class).on(named("hurt").and(takesArguments(2))));
+                    }
                     if (hasMoonriseCollide) {
                         out = out.visit(Advice.to(Positive.class)
                                 .on(named("moonrise$isHardColliding").or(named("canBeCollidedWith"))));
@@ -395,7 +396,8 @@ public final class DollEntityHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static Boolean enter(@Advice.This Object actor, @Advice.Argument(0) Object source,
                                     @Advice.Argument(1) float amount) {
-            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L) {
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_DOLL)) == 0L
+                    || !(actor instanceof Interaction)) {
                 return null;
             }
             Object callback = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_DOLL_HURT);
