@@ -12,7 +12,9 @@ templates:
 
   #茶杯垫外观
   kaleidoscopecookery:appearance/tea_coaster:
-    auto_state: lower_tripwire
+    auto_state:
+      type: tripwire
+      id: kaleidoscopecookery/teacup_coaster
     transparent: true
     entity_renderer:
       item: show:tea_coaster

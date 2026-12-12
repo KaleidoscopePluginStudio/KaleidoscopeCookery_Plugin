@@ -9,7 +9,7 @@
 
 ## 天然村庄干燥作物的流体回调
 
-Shiroha 的自然村庄路径把 `TransformerLevelAccessor` 传入结构模板，模板再把它展开为实际 `WorldGenRegion` 并用后者写块。不能用入参包装器的对象身份判断后续流体回调。植被丢失的实际原生栈是 `StructureTemplate.placeInWorld → CE LiquidFlowableBlockBehavior.placeLiquid → setBlock(AIR)`，不是光照、耕地图块或客户端不可见。
+Paper 26.3 的自然村庄路径把 `TransformerLevelAccessor` 传入结构模板，模板再把它展开为实际 `WorldGenRegion` 并用后者写块。不能用入参包装器的对象身份判断后续流体回调。植被丢失的实际原生栈是 `StructureTemplate.placeInWorld → CE LiquidFlowableBlockBehavior.placeLiquid → setBlock(AIR)`，不是光照、耕地图块或客户端不可见。
 
 现用模板透传的原生最终处理器确认实际访问器与该次裁剪片的精确干燥标记坐标；仅在该线程、同一模板、同一实际访问器和这些坐标拦住 `StructureTemplate` 发起的两处 `placeLiquid` 调用。其余参数和调用原样透传；嵌套、异常和结束都撤销临时处理器。没有关闭整个模板的含水或 CE 作物普通流体行为。
 

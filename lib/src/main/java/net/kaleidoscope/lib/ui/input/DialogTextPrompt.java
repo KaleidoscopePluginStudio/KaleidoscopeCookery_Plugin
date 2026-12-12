@@ -1,10 +1,12 @@
-package net.kaleidoscope.cookery.ui.input;
+package net.kaleidoscope.lib.ui.input;
 
 import java.lang.reflect.Method;
 import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 
-// Paper 的 dialog API 是 1.21.6 才有的，隔离在 compat 源集中按需加载
+/**
+ * Reflective dispatch to compat Paper 1.21.6+ Dialog API with automatic Anvil fallback.
+ */
 final class DialogTextPrompt {
     private static volatile Method openTextMethod;
 
@@ -15,12 +17,12 @@ final class DialogTextPrompt {
         try {
             Method method = openTextMethod;
             if (method == null) {
-                Class<?> compat = Class.forName("net.kaleidoscope.cookery.ui.input.compat.DialogPromptCompat");
+                Class<?> compat = Class.forName("net.kaleidoscope.lib.ui.input.compat.DialogPromptCompat");
                 method = compat.getMethod("openText", Player.class, String.class, String.class, String.class,
                         Consumer.class, Runnable.class);
                 openTextMethod = method;
             }
-            method.invoke(null, player, title, label, initial, onConfirm, onCancel);
+            method.invoke(null, player, title, label, initial == null ? "" : initial, onConfirm, onCancel);
         } catch (ReflectiveOperationException | LinkageError fallback) {
             AnvilTextPrompt.open(player, title, initial, onConfirm, onCancel);
         }

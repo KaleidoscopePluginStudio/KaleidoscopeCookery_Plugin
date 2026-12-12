@@ -1,10 +1,6 @@
 package net.kaleidoscope.cookery.block.entity.render;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
-import net.momirealms.craftengine.core.entity.player.Player;
-import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacketProxy;
-import net.momirealms.craftengine.bukkit.util.EntityUtils;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -12,6 +8,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import net.momirealms.craftengine.bukkit.util.EntityUtils;
+import net.momirealms.craftengine.core.entity.player.Player;
+import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacketProxy;
 
 // 展示实体槽集合 管理一组假 ItemDisplay 的 entityId/uuid 与已构建的生成/元数据包
 public final class ItemDisplaySet {
@@ -21,7 +21,7 @@ public final class ItemDisplaySet {
     private final Object removeAllPacket;
 
     // 数组元素的原地写没有 happens-before 别的 region 线程可能永远读到陈旧值
-    // 所以改画面一律新建数组加一次 volatile 写 rebuild 不在热路径 这份拷贝可忽略
+    // 所以改画面一律新建数组加一次 volatile 写
     private volatile Slot[] frame;
 
     // 每个玩家已收到的各槽帧号 0 表示还没发过 共用一份会让后进视野的玩家收不到 spawn
@@ -31,10 +31,41 @@ public final class ItemDisplaySet {
     // 反向记一份 玩家出现在哪些集合里 退出时按它去清 整条以玩家为键 退出即整条摘掉 不会无界增长
     private static final Map<UUID, Set<ItemDisplaySet>> BY_PLAYER = new ConcurrentHashMap<>();
 
+    public static final class Batch {
+        private final Slot[] slots;
+        private boolean dirty;
+
+        private Batch(Slot[] slots) {
+            this.slots = slots;
+        }
+
+        public void setPackets(int index, Object spawnPacket, Object metaPacket) {
+            this.slots[index] = this.slots[index].next(spawnPacket, metaPacket);
+            this.dirty = true;
+        }
+
+        public void clear(int index) {
+            if (this.slots[index].spawn() != null || this.slots[index].meta() != null) {
+                this.slots[index] = this.slots[index].next(null, null);
+                this.dirty = true;
+            }
+        }
+
+        public Object spawn(int index) {
+            return this.slots[index].spawn();
+        }
+
+        public Object meta(int index) {
+            return this.slots[index].meta();
+        }
+    }
+
     public static void forgetPlayer(UUID playerId) {
         Set<ItemDisplaySet> sets = BY_PLAYER.remove(playerId);
         if (sets != null) {
-            sets.forEach(set -> set.sent.remove(playerId));
+            for (ItemDisplaySet set : sets) {
+                set.sent.remove(playerId);
+            }
         }
     }
 
@@ -48,12 +79,27 @@ public final class ItemDisplaySet {
         if (seen != null) {
             return seen;
         }
+        Object platform = player.platformPlayer();
+        if (platform instanceof org.bukkit.entity.Player bukkitPlayer && !bukkitPlayer.isOnline()) {
+            return null;
+        }
         int[] created = new int[size()];
         int[] existing = this.sent.putIfAbsent(playerId, created);
         if (existing != null) {
             return existing;
         }
-        BY_PLAYER.computeIfAbsent(playerId, k -> ConcurrentHashMap.newKeySet()).add(this);
+        Set<ItemDisplaySet> sets = BY_PLAYER.computeIfAbsent(playerId, k -> ConcurrentHashMap.newKeySet());
+        sets.add(this);
+        // 再次核对玩家在线状态及反向索引桶，闭合与 forgetPlayer 的竞态窗口
+        if (platform instanceof org.bukkit.entity.Player bukkitPlayer && !bukkitPlayer.isOnline()) {
+            this.sent.remove(playerId, created);
+            sets.remove(this);
+            return null;
+        }
+        if (BY_PLAYER.get(playerId) != sets) {
+            this.sent.remove(playerId, created);
+            return null;
+        }
         return created;
     }
 
@@ -85,21 +131,30 @@ public final class ItemDisplaySet {
     }
 
     public int size() {
-        return entityIds.length;
+        return this.entityIds.length;
     }
 
     public int id(int index) {
-        return entityIds[index];
+        return this.entityIds[index];
     }
 
     public UUID uuid(int index) {
-        return uuids[index];
+        return this.uuids[index];
     }
 
     public void setPackets(int index, Object spawnPacket, Object metaPacket) {
         Slot[] next = this.frame.clone();
         next[index] = next[index].next(spawnPacket, metaPacket);
         this.frame = next;
+    }
+
+    public void batch(Consumer<Batch> updater) {
+        Slot[] next = this.frame.clone();
+        Batch batch = new Batch(next);
+        updater.accept(batch);
+        if (batch.dirty) {
+            this.frame = next;
+        }
     }
 
     public Object spawn(int index) {
@@ -123,27 +178,31 @@ public final class ItemDisplaySet {
     }
 
     public void removeSlot(Player player, int index) {
-        player.sendPacket(removePackets[index], false);
+        player.sendPacket(this.removePackets[index], false);
     }
 
     public void removeAll(Player player) {
-        player.sendPacket(removeAllPacket, false);
+        player.sendPacket(this.removeAllPacket, false);
     }
-
 
     // 有内容的槽整帧发出 合成一个 Bundle 客户端才会在同一帧一起应用
     public void show(Player player) {
         Slot[] current = this.frame;
         int[] seen = seenOf(player);
+        if (seen == null) {
+            return;
+        }
         List<Object> packets = new ArrayList<>(current.length * 2);
-        for (int index = 0; index < current.length; index++) {
-            Slot slot = current[index];
-            if (slot.spawn() == null) {
-                continue;
+        synchronized (seen) {
+            for (int index = 0; index < current.length; index++) {
+                Slot slot = current[index];
+                if (slot.spawn() == null) {
+                    continue;
+                }
+                packets.add(slot.spawn());
+                packets.add(slot.meta());
+                seen[index] = slot.version();
             }
-            packets.add(slot.spawn());
-            packets.add(slot.meta());
-            seen[index] = slot.version();
         }
         PacketBundles.send(player, packets);
     }
@@ -153,24 +212,29 @@ public final class ItemDisplaySet {
     public void update(Player player) {
         Slot[] current = this.frame;
         int[] seen = seenOf(player);
+        if (seen == null) {
+            return;
+        }
         List<Object> packets = new ArrayList<>(current.length * 2);
-        for (int index = 0; index < current.length; index++) {
-            Slot slot = current[index];
-            if (slot.spawn() == null) {
-                if (seen[index] != 0) {
-                    packets.add(removePackets[index]);
-                    seen[index] = 0;
+        synchronized (seen) {
+            for (int index = 0; index < current.length; index++) {
+                Slot slot = current[index];
+                if (slot.spawn() == null) {
+                    if (seen[index] != 0) {
+                        packets.add(this.removePackets[index]);
+                        seen[index] = 0;
+                    }
+                    continue;
                 }
-                continue;
+                if (seen[index] == slot.version()) {
+                    continue;
+                }
+                if (seen[index] == 0) {
+                    packets.add(slot.spawn());
+                }
+                packets.add(slot.meta());
+                seen[index] = slot.version();
             }
-            if (seen[index] == slot.version()) {
-                continue;
-            }
-            if (seen[index] == 0) {
-                packets.add(slot.spawn());
-            }
-            packets.add(slot.meta());
-            seen[index] = slot.version();
         }
         PacketBundles.send(player, packets);
     }

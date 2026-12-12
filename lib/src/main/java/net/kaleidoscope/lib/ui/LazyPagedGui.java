@@ -1,5 +1,7 @@
-package net.kaleidoscope.cookery.ui;
+package net.kaleidoscope.lib.ui;
 
+import java.util.List;
+import java.util.function.Consumer;
 import net.momirealms.craftengine.core.plugin.gui.AbstractGui;
 import net.momirealms.craftengine.core.plugin.gui.Click;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;
@@ -7,13 +9,11 @@ import net.momirealms.craftengine.core.plugin.gui.GuiLayout;
 import net.momirealms.craftengine.core.plugin.gui.ItemWithAction;
 import net.momirealms.craftengine.core.plugin.gui.PagedGui;
 
-import java.util.List;
-import java.util.function.Consumer;
-
-// 按页加载的分页容器
+/**
+ * Page-by-page lazy-loading CraftEngine PagedGui that constructs icons only for the active page.
+ */
 public final class LazyPagedGui extends AbstractGui implements PagedGui {
 
-    // 取第 fromIndex 起 count 条 不足时返回实际条数 由调用方决定怎么建图标
     @FunctionalInterface
     public interface PageLoader {
         List<ItemWithAction> load(int fromIndex, int count);
@@ -30,7 +30,7 @@ public final class LazyPagedGui extends AbstractGui implements PagedGui {
                         int totalItems, PageLoader loader) {
         super(layout, inventoryClickConsumer);
         this.loader = loader;
-        this.totalItems = totalItems;
+        this.totalItems = Math.max(0, totalItems);
         int slots = 0;
         for (GuiElement element : this.guiElements) {
             if (element instanceof GuiElement.PageOrderedGuiElement) {
@@ -38,7 +38,7 @@ public final class LazyPagedGui extends AbstractGui implements PagedGui {
             }
         }
         this.elementsPerPage = slots;
-        this.maxPages = slots == 0 ? 1 : Math.max(1, (totalItems - 1) / slots + 1);
+        this.maxPages = slots == 0 || this.totalItems == 0 ? 1 : Math.max(1, (this.totalItems - 1) / slots + 1);
         loadPage();
     }
 

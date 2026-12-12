@@ -18,7 +18,7 @@ def detectServerJar = { File home ->
     if (home == null) return ''
     def dir = new File(home, 'versions/26.3')
     if (!dir.isDirectory()) return ''
-    for (def name : ['paper-26.3.jar', 'shiroha-26.3.jar']) {
+    for (def name : ['paper-26.3.jar']) {
         def candidate = new File(dir, name)
         if (candidate.isFile()) return candidate.absolutePath
     }
@@ -111,7 +111,7 @@ def nativeRuntimeFile = (nativeRuntime != null && !nativeRuntime.isEmpty()) ? ne
 tasks.named('compileCompatJava') {
     doFirst {
         if (nativeRuntimeFile == null || !nativeRuntimeFile.isFile()) {
-            throw new GradleException("Missing MC 26.3 server jar. Pass -PserverDir=<Shiroha-26.3 dir> or -PbinaryEffectsNativeJar=<path>.")
+            throw new GradleException("Missing MC 26.3 server jar. Pass -PserverDir=<Paper 26.3 dir> or -PbinaryEffectsNativeJar=<path>.")
         }
     }
 }

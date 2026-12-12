@@ -6,6 +6,7 @@ import net.kaleidoscope.cookery.api.ui.RecipeMenuStyle;
 import net.kaleidoscope.cookery.recipe.SoupBaseRegistry;
 import net.kaleidoscope.cookery.recipe.edit.RecipeEditService;
 import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.lib.ui.LazyPagedGui;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;

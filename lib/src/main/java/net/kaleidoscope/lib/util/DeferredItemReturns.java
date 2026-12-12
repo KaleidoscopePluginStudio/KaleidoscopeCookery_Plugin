@@ -3,7 +3,7 @@ package net.kaleidoscope.lib.util;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -26,7 +26,7 @@ public final class DeferredItemReturns implements Listener {
     private final AddonPlugin plugin;
     private final ItemReturnLedger ledger;
     private final long activation;
-    private final Set<UUID> scheduled = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Object> scheduled = new ConcurrentHashMap<>();
 
     public DeferredItemReturns(AddonPlugin plugin, Path file) {
         this.plugin = plugin;
@@ -68,22 +68,30 @@ public final class DeferredItemReturns implements Listener {
 
     public void retry(Player player) {
         UUID id = player.getUniqueId();
-        if (!active() || this.ledger.first(id) == null || !this.scheduled.add(id)) {
+        if (!active() || !this.ledger.hasPending(id)) {
             return;
         }
-        boolean submitted = SafeScheduler.runEntity(this.plugin, player, () -> {
-            boolean delivered = false;
-            try {
-                delivered = claim(player);
-            } finally {
-                this.scheduled.remove(id);
-                if (delivered && this.ledger.first(id) != null) {
-                    retry(player);
+        // A late retirement callback must not clear a newer submission for the same player.
+        Object task = new Object();
+        if (this.scheduled.putIfAbsent(id, task) != null) {
+            return;
+        }
+        boolean submitted = false;
+        try {
+            submitted = SafeScheduler.runEntity(this.plugin, player, () -> {
+                boolean delivered = false;
+                try {
+                    delivered = this.scheduled.get(id) == task && claim(player);
+                } finally {
+                    if (this.scheduled.remove(id, task) && delivered) {
+                        retry(player); // Only tickets added after the snapshot can still be pending.
+                    }
                 }
+            }, () -> this.scheduled.remove(id, task));
+        } finally {
+            if (!submitted) {
+                this.scheduled.remove(id, task);
             }
-        }, () -> this.scheduled.remove(id));
-        if (!submitted) {
-            this.scheduled.remove(id);
         }
     }
 
@@ -91,11 +99,11 @@ public final class DeferredItemReturns implements Listener {
         if (!active() || !Bukkit.isOwnedByCurrentRegion(player)) {
             return false;
         }
-        List<ItemReturnLedger.Entry> entries = this.ledger.entries(player.getUniqueId());
-        if (entries.isEmpty()) {
-            return false;
-        }
         try {
+            List<ItemReturnLedger.Entry> entries = this.ledger.prepareDelivery(player.getUniqueId());
+            if (entries.isEmpty()) {
+                return false;
+            }
             List<ItemStack> outputs = entries.stream().map(entry -> {
                 ItemStack stack = ItemStack.deserializeBytes(entry.item());
                 if (stack.isEmpty()) {
@@ -105,15 +113,15 @@ public final class DeferredItemReturns implements Listener {
             }).toList();
             return PreparedPlayerOutput.claim(
                     player, outputs, this.plugin,
-                    () -> active() && entries.stream().allMatch(this.ledger::contains),
+                    () -> active() && this.ledger.containsAll(entries),
                     () -> {
                         try {
                             return active() && this.ledger.acknowledgeAll(entries);
                         } catch (IOException failure) {
-                            throw new IllegalStateException("Cannot acknowledge food containers; delivery rolled back", failure);
+                            throw new IllegalStateException("Cannot commit food container delivery", failure);
                         }
                     });
-        } catch (RuntimeException failure) {
+        } catch (IOException | RuntimeException failure) {
             this.plugin.getLogger().log(Level.WARNING, "Food containers retained for " + player.getUniqueId(), failure);
             return false;
         }

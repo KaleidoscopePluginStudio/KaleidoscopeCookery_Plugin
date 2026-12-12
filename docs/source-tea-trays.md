@@ -7,7 +7,7 @@
 - `TeaTrayItemBehavior`：满茶杯潜行放置、空杯普通放置、取消回滚和单物品单杯限制。
 - `TeaTrayShapes`：CE 加载/重载时绑定原版薄形状，停用还原。
 
-资源由同级 `kaleidoscopecookery_plugin_ce_pack` 的 `source_teacups.yml`、`source_teacup_models.yml`、两个已有茶物品配置及配套模型贴图提供。附属茶盘配置随 ChineseFood/End 的 CE 内容包提供；通用空杯盘由厨房资源包提供，必须一起更新。原有混放茶托继续使用自己的物品存储逻辑。
+资源由内置基础包的 `source_teacups.yml`、`source_teacup_models.yml`、两个已有茶物品配置及配套模型贴图提供。附属茶盘配置随各附属的 CE 内容包提供；通用空杯盘由厨房资源包提供，必须一起更新。原有混放茶托继续使用自己的物品存储逻辑。
 
 四杯是普通容量，末影龙茶为六杯。取走六杯盘最后一份茶时，留下四只空杯并返还多出的空杯，避免原 Mod 超出空杯方块属性上限。原版茶盘在创造模式下添杯和倒茶也消耗物品/份数，现有混放茶托保持原有创造规则。
 

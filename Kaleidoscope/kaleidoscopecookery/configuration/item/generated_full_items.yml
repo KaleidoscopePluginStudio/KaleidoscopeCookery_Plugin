@@ -1,5 +1,9 @@
 equipments:
   $$>=1.21.2:
+    # Packet-only camera mask: a valid transparent layer, not a visible armor skin.
+    kaleidoscopecookery:trashcan_helmet:
+      type: component
+      humanoid: kaleidoscopecookery:entity/equipment/humanoid/trashcan_helmet
     #农夫套装外观
     kaleidoscopecookery:farmer:
       type: component

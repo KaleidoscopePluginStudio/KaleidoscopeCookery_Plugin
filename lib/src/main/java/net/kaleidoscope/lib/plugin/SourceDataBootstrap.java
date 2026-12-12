@@ -5,6 +5,8 @@ import io.papermc.paper.plugin.bootstrap.PluginBootstrap;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.lang.reflect.InvocationTargetException;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -20,6 +22,15 @@ public class SourceDataBootstrap implements PluginBootstrap {
     @Override
     public void bootstrap(BootstrapContext context) {
         register(context, "source-data.zip", "source_data");
+    }
+
+    public static boolean supportsDiscovery() {
+        try {
+            LifecycleEvents.class.getField("DATAPACK_DISCOVERY");
+            return true;
+        } catch (NoSuchFieldException legacy) {
+            return false;
+        }
     }
 
     public static void register(BootstrapContext context, String resource, String suffix) {
@@ -38,14 +49,19 @@ public class SourceDataBootstrap implements PluginBootstrap {
         } catch (IOException error) {
             throw new IllegalStateException("Cannot prepare native datapack " + resource, error);
         }
+        if (!supportsDiscovery()) {
+            context.getLogger().warn("No DATAPACK_DISCOVERY on this server. Install {} in the world's datapacks directory and restart to enable its contents.", target);
+            return;
+        }
         String name = context.getConfiguration().getName().toLowerCase(Locale.ROOT) + "_" + suffix;
         try {
             Class<?> compat = Class.forName("net.kaleidoscope.lib.compat.DatapackBootstrapCompat");
             Method registerDiscovery = compat.getMethod("registerDiscovery", BootstrapContext.class, Path.class, String.class);
             registerDiscovery.invoke(null, context, target, name);
-        } catch (ReflectiveOperationException | LinkageError legacyPaper1211) {
-            // Paper 1.21.1 lacks LifecycleEvents.DATAPACK_DISCOVERY; versioned zip remains prepared at target.
-            context.getLogger().info("DATAPACK_DISCOVERY unavailable on this Paper build; prepared versioned datapack at " + target);
+        } catch (InvocationTargetException failure) {
+            throw new IllegalStateException("Cannot register datapack discovery for " + name, failure.getCause());
+        } catch (ReflectiveOperationException | LinkageError failure) {
+            throw new IllegalStateException("Incompatible datapack discovery adapter for " + name, failure);
         }
     }
 

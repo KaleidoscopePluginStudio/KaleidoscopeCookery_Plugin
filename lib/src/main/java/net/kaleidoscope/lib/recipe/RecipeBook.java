@@ -4,6 +4,8 @@ import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +33,33 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
     private final LoadingStage stage;
     private final Map<Key, StationRecipe> pending = new LinkedHashMap<>();
     private boolean failed;
-    private volatile List<StationRecipe> recipes = List.of();
-    private volatile List<StationRecipe> sources = List.of();
+    private volatile Snapshot snapshot = new Snapshot(List.of(), List.of(), Map.of(), Map.of());
+
+    private record Snapshot(List<StationRecipe> sources, List<StationRecipe> all,
+                            Map<String, Map<Integer, List<StationRecipe>>> byStation,
+                            Map<String, Set<String>> accepted) {
+        static Snapshot build(List<StationRecipe> sources) {
+            List<StationRecipe> recipes = resolve(sources);
+            Map<String, Map<Integer, List<StationRecipe>>> buckets = new HashMap<>();
+            Map<String, Set<String>> accepted = new HashMap<>();
+            for (StationRecipe recipe : recipes) {
+                buckets.computeIfAbsent(recipe.station(), ignored -> new HashMap<>())
+                        .computeIfAbsent(recipe.ingredients().size(), ignored -> new ArrayList<>()).add(recipe);
+                Set<String> items = accepted.computeIfAbsent(recipe.station(), ignored -> new HashSet<>());
+                recipe.ingredients().forEach(items::addAll);
+            }
+            // List.sort is stable: equal-specificity recipes keep parser order.
+            buckets.replaceAll((station, sizes) -> {
+                sizes.replaceAll((size, candidates) -> {
+                    candidates.sort(Comparator.comparingInt(r -> r.ingredients().stream().mapToInt(Set::size).sum()));
+                    return List.copyOf(candidates);
+                });
+                return Map.copyOf(sizes);
+            });
+            accepted.replaceAll((station, items) -> Set.copyOf(items));
+            return new Snapshot(sources, recipes, Map.copyOf(buckets), Map.copyOf(accepted));
+        }
+    }
 
     public RecipeBook(AddonPlugin plugin) {
         this.plugin = plugin;
@@ -99,12 +126,9 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
     }
 
     @Override
-    public void postProcess() {
+    public synchronized void postProcess() {
         if (!this.failed) {
-            List<StationRecipe> source = List.copyOf(this.pending.values());
-            List<StationRecipe> resolved = resolve(source);
-            this.sources = source;
-            this.recipes = resolved;
+            this.snapshot = Snapshot.build(List.copyOf(this.pending.values()));
         } else {
             this.plugin.getLogger().warning("CE recipe reload failed; retaining previous workstation recipes.");
         }
@@ -126,30 +150,32 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void nativeReload(ServerResourcesReloadedEvent event) {
+    public synchronized void nativeReload(ServerResourcesReloadedEvent event) {
         if (CraftEngine.instance().isReloading()) {
             return;
         }
         try {
-            this.recipes = resolve(this.sources);
+            this.snapshot = Snapshot.build(this.snapshot.sources());
         } catch (RuntimeException error) {
             this.plugin.getLogger().log(Level.WARNING, "Workstation tags failed to reload; previous recipes retained", error);
         }
     }
 
     public List<StationRecipe> all() {
-        return this.recipes;
+        return this.snapshot.all();
     }
 
     public StationRecipe match(String station, List<String> items) {
-        return this.recipes.stream()
-                .filter(recipe -> recipe.station().equals(station) && recipe.matches(items))
-                .sorted(Comparator.comparingInt(recipe -> recipe.ingredients().stream().mapToInt(Set::size).sum()))
-                .findFirst()
-                .orElse(null);
+        if (station == null || items == null) return null;
+        var sizes = this.snapshot.byStation().get(station);
+        if (sizes == null) return null;
+        for (StationRecipe recipe : sizes.getOrDefault(items.size(), List.of())) {
+            if (recipe.matches(items)) return recipe;
+        }
+        return null;
     }
 
     public boolean accepts(String station, String item) {
-        return this.recipes.stream().anyMatch(recipe -> recipe.station().equals(station) && recipe.accepts(item));
+        return station != null && item != null && this.snapshot.accepted().getOrDefault(station, Set.of()).contains(item);
     }
 }

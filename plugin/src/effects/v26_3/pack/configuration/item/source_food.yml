@@ -53,3 +53,9 @@ items:
     behavior:
       type: kaleidoscopecookery:source_teacup_item
       block: kaleidoscopecookery:mystery_tea
+
+# 1.21.1 has no use_remainder. Hand-held food returns the empty container, not its recipe input.
+$$<1.21.2:
+  dish_carrier:
+    kaleidoscopecookery:butter_tea: kaleidoscopecookery:empty_cup
+    kaleidoscopecookery:mystery_tea: kaleidoscopecookery:empty_cup

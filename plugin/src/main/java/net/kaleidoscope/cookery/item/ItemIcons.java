@@ -1,6 +1,8 @@
 package net.kaleidoscope.cookery.item;
 
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.plugin.ContentInstaller;
+import java.util.HashMap;
 import ict.minesunshineone.cookery.util.CookeryPackRoot;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Bukkit;
@@ -49,16 +51,22 @@ public final class ItemIcons {
             "oak_pressure_plate", "short_grass", "lily_pad", "brick", "chest", "pumpkin");
 
     // 物品 id -> 生成出来的图标 id 查不到就回退成物品名
-    private static final Map<Key, String> ICONS = new TreeMap<>(
-            (a, b) -> a.asString().compareTo(b.asString()));
+    private static volatile Map<Key, String> icons = Map.of();
 
     public static String iconId(Key key) {
-        return ICONS.get(key);
+        return key == null ? null : icons.get(key);
     }
 
     // 启动时跑一次 写配置 + 建索引 失败只是没图标 不该拦住插件启动
     public static void generate() {
-        ICONS.clear();
+        refresh(true);
+    }
+
+    public static void reload() {
+        refresh(false);
+    }
+
+    private static void refresh(boolean generate) {
         Plugin ce = Bukkit.getPluginManager().getPlugin("CraftEngine");
         if (ce == null) {
             return;
@@ -67,33 +75,37 @@ public final class ItemIcons {
             Path resourcesRoot = ce.getDataFolder().toPath().resolve("resources");
             Path packRoot = resolvePackRoot(resourcesRoot);
             Path generatedFile = packRoot.resolve(GENERATED_FILE);
-            if (!Files.isDirectory(packRoot.resolve(ASSETS))) {
+            if (!generate || !Files.isDirectory(packRoot.resolve(ASSETS))) {
                 int loaded = loadExistingConfig(generatedFile);
                 KaleidoscopeCookeryPlugin.instance().getLogger().info(
-                        "[icon] 外置资源包模式：已从 " + packRoot.getFileName() + "/" + GENERATED_FILE
+                        "[icon] 已从 " + packRoot.getFileName() + "/" + GENERATED_FILE
                                 + " 加载 " + loaded + " 条物品图标索引");
                 return;
             }
             Map<String, String> entries = new TreeMap<>();
             collectPackTextures(packRoot, entries);
             collectVanillaIds(packRoot, entries);
-            writeConfig(generatedFile, entries);
+            writeConfig(packRoot, entries);
+            int loaded = loadExistingConfig(generatedFile);
             KaleidoscopeCookeryPlugin.instance().getLogger().info(
-                    "[icon] 已在资源包 " + packRoot.getFileName() + " 生成 " + entries.size() + " 条物品图标字体");
-        } catch (IOException e) {
-            ICONS.clear();
+                    "[icon] 已在资源包 " + packRoot.getFileName() + " 加载 " + loaded + " 条物品图标字体");
+        } catch (IOException | org.bukkit.configuration.InvalidConfigurationException | IllegalArgumentException e) {
             KaleidoscopeCookeryPlugin.instance().getLogger().warning(
                     "[icon] 生成物品图标失败 lore 将回退为文字: " + e.getMessage());
         }
     }
 
-    static int loadExistingConfig(Path generatedFile) {
+    static int loadExistingConfig(Path generatedFile) throws IOException, org.bukkit.configuration.InvalidConfigurationException {
+        Map<Key, String> index = new HashMap<>();
         if (!Files.isRegularFile(generatedFile)) {
+            icons = Map.of();
             return 0;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(generatedFile.toFile());
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.load(generatedFile.toFile());
         ConfigurationSection images = yaml.getConfigurationSection("images");
         if (images == null) {
+            icons = Map.of();
             return 0;
         }
         int count = 0;
@@ -104,11 +116,14 @@ public final class ItemIcons {
             String name = iconId.substring(ID_PREFIX.length());
             ConfigurationSection entry = images.getConfigurationSection(iconId);
             String file = entry == null ? "" : entry.getString("file", "");
-            String itemNamespace = file.startsWith("minecraft:") ? "minecraft" : ItemKeys.NAMESPACE;
-            if (ICONS.putIfAbsent(Key.of(itemNamespace + ":" + name), iconId) == null) {
+            if (file.isBlank()) continue;
+            // Custom textures may also live under minecraft:item/custom/... .
+            String itemNamespace = file.equals("minecraft:item/" + name + ".png") ? "minecraft" : ItemKeys.NAMESPACE;
+            if (index.putIfAbsent(Key.of(itemNamespace + ":" + name), iconId) == null) {
                 count++;
             }
         }
+        icons = Map.copyOf(index);
         return count;
     }
 
@@ -154,7 +169,6 @@ public final class ItemIcons {
                 String namespace = relative.getName(0).toString();
                 String texture = relative.subpath(2, relative.getNameCount()).toString().replace('\\', '/');
                 entries.putIfAbsent(name, namespace + ":" + texture);
-                ICONS.putIfAbsent(Key.of(ItemKeys.NAMESPACE + ":" + name), ID_PREFIX + name);
             }
         }
     }
@@ -213,7 +227,6 @@ public final class ItemIcons {
                 continue;
             }
             entries.putIfAbsent(id, "minecraft:" + ITEM_DIR + "/" + id + ".png");
-            ICONS.putIfAbsent(Key.of("minecraft:" + id), ID_PREFIX + id);
         }
     }
 
@@ -230,7 +243,6 @@ public final class ItemIcons {
             sb.append("    height: ").append(HEIGHT).append('\n');
             sb.append("    ascent: ").append(ASCENT).append('\n');
         }
-        Files.createDirectories(target.getParent());
-        Files.writeString(target, sb.toString(), StandardCharsets.UTF_8);
+        ContentInstaller.installGenerated(target, GENERATED_FILE, sb.toString().getBytes(StandardCharsets.UTF_8));
     }
 }

@@ -1,30 +1,49 @@
 package net.kaleidoscope.lib.util;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Durable ledger of serialized item bytes awaiting confirmed delivery to players.
+ * One live writer owns each manifest and its adjacent payload directory.
  */
 public final class ItemReturnLedger {
+    private static final int MAX_ITEM_BYTES = 2_097_152;
+    private static final int MAX_BASE64_CHARS = (MAX_ITEM_BYTES + 2) / 3 * 4;
+    private static final int VALUE_OFFSET = 74; // Two canonical UUIDs and their separators.
+    private static final int SHA256_CHARS = 64;
+    private static final System.Logger LOGGER = System.getLogger(ItemReturnLedger.class.getName());
+
     public record Entry(UUID ticket, UUID player, byte[] item) {
         public Entry {
-            item = item.clone();
-            if (item.length == 0 || item.length > 2_097_152) {
+            Objects.requireNonNull(ticket);
+            Objects.requireNonNull(player);
+            if (item.length == 0 || item.length > MAX_ITEM_BYTES) {
                 throw new IllegalArgumentException("Invalid saved item size");
             }
+            item = item.clone();
         }
 
         @Override
@@ -33,80 +52,172 @@ public final class ItemReturnLedger {
         }
     }
 
+    // v1 is read in place. On the next mutation, immutable item payloads are written first;
+    // replacing the small v2 manifest is the only commit point, even for a multi-ticket claim.
     private final Path file;
+    private final Path payloads;
     private final Map<UUID, Entry> entries = new LinkedHashMap<>();
-    private final Set<UUID> owners = new HashSet<>();
+    // Only the membership check is lock-free. Queue contents are guarded by the ledger monitor.
+    private final Map<UUID, LinkedHashMap<UUID, Entry>> byPlayer = new ConcurrentHashMap<>();
+    // Cache complete lines for committed payloads only, not for a partially written migration.
+    private final Map<UUID, String> manifestLines = new HashMap<>();
+    private boolean dirty;
 
     public ItemReturnLedger(Path file) throws IOException {
-        this.file = file;
-        if (!Files.exists(file)) {
-            return;
-        }
-        if (Files.size(file) > 67_108_864) {
-            throw new IOException("Item returns file is too large; retained unchanged");
-        }
-        List<String> lines = Files.readAllLines(file, StandardCharsets.US_ASCII);
-        try {
-            if (lines.isEmpty() || !"v1".equals(lines.getFirst())) {
-                throw new IllegalArgumentException("Unknown item return version");
-            }
-            for (String line : lines.subList(1, lines.size())) {
-                String[] fields = line.split("\\|", -1);
-                if (fields.length != 3 || fields[2].length() > 2_796_204) {
+        this.file = file.toAbsolutePath();
+        this.payloads = this.file.resolveSibling(this.file.getFileName() + ".items");
+        if (Files.isSymbolicLink(payloads)) throw new IOException("Invalid return payload directory");
+        if (Files.notExists(this.file)) return;
+        boolean legacy;
+        try (BufferedReader in = Files.newBufferedReader(this.file, StandardCharsets.US_ASCII)) {
+            String version = readLine(in, 2);
+            legacy = "v1".equals(version);
+            if (!legacy && !"v2".equals(version)) throw new IOException("Unknown item return version");
+            String line;
+            while ((line = readLine(in, VALUE_OFFSET + (legacy ? MAX_BASE64_CHARS : SHA256_CHARS))) != null) {
+                if (line.length() <= VALUE_OFFSET || line.charAt(36) != '|' || line.charAt(73) != '|') {
                     throw new IllegalArgumentException("Invalid item return record");
                 }
-                Entry entry = new Entry(
-                        UUID.fromString(fields[0]),
-                        UUID.fromString(fields[1]),
-                        Base64.getDecoder().decode(fields[2]));
-                if (!entry.ticket().toString().equals(fields[0])
-                        || !entry.player().toString().equals(fields[1])
-                        || this.entries.putIfAbsent(entry.ticket(), entry) != null) {
+                UUID ticket = UUID.fromString(line.substring(0, 36));
+                UUID player = UUID.fromString(line.substring(37, 73));
+                if (!line.startsWith(ticket + "|" + player + "|") || entries.containsKey(ticket)) {
                     throw new IllegalArgumentException("Duplicate or noncanonical item return");
                 }
-                this.owners.add(entry.player());
+                String value = line.substring(VALUE_OFFSET);
+                byte[] bytes;
+                if (legacy) {
+                    bytes = Base64.getDecoder().decode(value);
+                } else {
+                    Path path = payload(ticket);
+                    BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class,
+                            LinkOption.NOFOLLOW_LINKS);
+                    if (value.length() != SHA256_CHARS || !attrs.isRegularFile()
+                            || attrs.size() == 0 || attrs.size() > MAX_ITEM_BYTES) {
+                        throw new IOException("Invalid return payload: " + ticket);
+                    }
+                    bytes = Files.readAllBytes(path);
+                    if (!digest(bytes).equals(value)) throw new IOException("Damaged return payload: " + ticket);
+                    manifestLines.put(ticket, line);
+                }
+                add(new Entry(ticket, player, bytes));
             }
         } catch (IllegalArgumentException invalid) {
             throw new IOException("Invalid item return file; original retained", invalid);
         }
+        if (!legacy) cleanOrphans();
+    }
+
+    // Bound a single malformed record without limiting the total number of valid returns.
+    private static String readLine(BufferedReader in, int limit) throws IOException {
+        StringBuilder line = new StringBuilder(Math.min(limit, VALUE_OFFSET + SHA256_CHARS));
+        for (;;) {
+            int ch = in.read();
+            if (ch == -1) {
+                // A torn header alone must not authorize cleanup of every payload. A committed empty
+                // manifest ends in a newline; legacy files and complete final records may omit it.
+                if ("v2".contentEquals(line)) throw new IOException("Truncated item return header");
+                return line.isEmpty() ? null : line.toString();
+            }
+            if (ch == '\n') return line.toString();
+            if (ch == '\r') {
+                if (in.read() != '\n') throw new IOException("Invalid item return line ending");
+                return line.toString();
+            }
+            if (line.length() >= limit) throw new IOException("Oversized item return record");
+            line.append((char) ch);
+        }
+    }
+
+    private static String digest(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    private Path payload(UUID ticket) {
+        return payloads.resolve(ticket + ".bin");
+    }
+
+    // Only a fully validated v2 manifest is authoritative. Never infer pending tickets from files.
+    private void cleanOrphans() {
+        if (!Files.isDirectory(payloads, LinkOption.NOFOLLOW_LINKS)) return;
+        try (var files = Files.newDirectoryStream(payloads, "*.bin")) {
+            for (Path path : files) {
+                String name = path.getFileName().toString();
+                if (name.length() != 40) continue;
+                UUID ticket;
+                try {
+                    ticket = UUID.fromString(name.substring(0, 36));
+                } catch (IllegalArgumentException unrelated) {
+                    continue;
+                }
+                if (!entries.containsKey(ticket) && name.equals(ticket + ".bin")
+                        && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+                    deleteQuietly(path);
+                }
+            }
+        } catch (IOException | DirectoryIteratorException | SecurityException failure) {
+            LOGGER.log(System.Logger.Level.WARNING, "Cannot check for unused return payloads", failure);
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException | RuntimeException failure) {
+            // Cleanup must neither mask a failed save nor turn a committed claim into a rollback.
+            LOGGER.log(System.Logger.Level.WARNING, "Cannot remove unused return file " + path.getFileName(), failure);
+        }
+    }
+
+    private void add(Entry entry) {
+        entries.put(entry.ticket(), entry);
+        byPlayer.computeIfAbsent(entry.player(), ignored -> new LinkedHashMap<>()).put(entry.ticket(), entry);
+    }
+
+    /** Scheduling hint only; prepareDelivery takes the actual snapshot under the ledger lock. */
+    public boolean hasPending(UUID player) {
+        return player != null && byPlayer.containsKey(player);
     }
 
     public synchronized Entry first(UUID player) {
-        if (!this.owners.contains(player)) {
-            return null;
-        }
-        for (Entry entry : this.entries.values()) {
-            if (entry.player().equals(player)) {
-                return entry;
-            }
-        }
-        return null;
+        var queue = player == null ? null : byPlayer.get(player);
+        return queue == null ? null : queue.firstEntry().getValue();
     }
 
     public synchronized List<Entry> entries(UUID player) {
-        if (!this.owners.contains(player)) {
-            return List.of();
-        }
-        return this.entries.values().stream()
-                .filter(entry -> entry.player().equals(player))
-                .toList();
+        var queue = player == null ? null : byPlayer.get(player);
+        return queue == null ? List.of() : List.copyOf(queue.values());
+    }
+
+    /** Retry a failed remember before preparing any inventory changes, not after delivery. */
+    public synchronized List<Entry> prepareDelivery(UUID player) throws IOException {
+        if (dirty && hasPending(player)) save(Set.of());
+        return entries(player);
     }
 
     public synchronized boolean contains(Entry entry) {
-        return this.entries.get(entry.ticket()) == entry;
+        return entries.get(entry.ticket()) == entry;
+    }
+
+    synchronized boolean containsAll(List<Entry> batch) {
+        for (Entry entry : batch) {
+            if (entries.get(entry.ticket()) != entry) return false;
+        }
+        return true;
     }
 
     public synchronized void remember(UUID ticket, UUID player, byte[] item) throws IOException {
-        Entry entry = new Entry(ticket, player, item);
-        Entry old = this.entries.putIfAbsent(ticket, entry);
-        if (old != null) {
-            if (!old.player().equals(player) || !Arrays.equals(old.item, item)) {
-                throw new IllegalArgumentException("Return ticket changed contents");
-            }
-            return;
+        Entry old = entries.get(ticket);
+        if (old == null) {
+            add(new Entry(ticket, player, item));
+            dirty = true;
+        } else if (!old.player().equals(player) || !Arrays.equals(old.item, item)) {
+            throw new IllegalArgumentException("Return ticket changed contents");
         }
-        this.owners.add(player);
-        save();
+        if (dirty) save(Set.of()); // A repeated ticket retries a failed write.
     }
 
     public synchronized boolean acknowledge(Entry entry) throws IOException {
@@ -114,47 +225,50 @@ public final class ItemReturnLedger {
     }
 
     public synchronized boolean acknowledgeAll(List<Entry> delivered) throws IOException {
+        if (delivered.isEmpty()) return true;
+        Set<UUID> claimed = new HashSet<>();
         for (Entry entry : delivered) {
-            if (!contains(entry)) {
-                return false;
-            }
+            if (entries.get(entry.ticket()) != entry || !claimed.add(entry.ticket())) return false;
         }
-        for (Entry entry : delivered) {
-            this.entries.remove(entry.ticket());
+        save(claimed); // If this fails, the original in-memory order and file are still intact.
+        // Never consult the caller's potentially mutable list after the commit point.
+        for (UUID ticket : claimed) {
+            Entry entry = entries.remove(ticket);
+            var queue = byPlayer.get(entry.player());
+            queue.remove(ticket);
+            if (queue.isEmpty()) byPlayer.remove(entry.player());
+            if (manifestLines.remove(ticket) != null) deleteQuietly(payload(ticket));
         }
-        try {
-            save();
-            Set<UUID> retained = new HashSet<>();
-            for (Entry entry : this.entries.values()) {
-                retained.add(entry.player());
-            }
-            this.owners.retainAll(retained);
-            return true;
-        } catch (IOException error) {
-            for (Entry entry : delivered) {
-                this.entries.put(entry.ticket(), entry);
-            }
-            throw error;
-        }
+        return true;
     }
 
-    private void save() throws IOException {
-        Files.createDirectories(this.file.toAbsolutePath().getParent());
-        StringBuilder text = new StringBuilder("v1\n");
-        for (Entry entry : this.entries.values()) {
-            text.append(entry.ticket())
-                    .append('|')
-                    .append(entry.player())
-                    .append('|')
-                    .append(Base64.getEncoder().encodeToString(entry.item))
-                    .append('\n');
-        }
-        Path temporary = this.file.resolveSibling(this.file.getFileName() + ".tmp");
-        Files.writeString(temporary, text, StandardCharsets.US_ASCII);
+    private void save(Set<UUID> claimed) throws IOException {
+        Files.createDirectories(file.getParent());
+        Map<UUID, String> staged = new HashMap<>();
+        Path temporary = Files.createTempFile(file.getParent(), ".returns-", ".tmp");
         try {
-            Files.move(temporary, this.file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException unsupported) {
-            Files.move(temporary, this.file, StandardCopyOption.REPLACE_EXISTING);
+            try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.US_ASCII)) {
+                writer.write("v2\n");
+                for (Entry entry : entries.values()) {
+                    if (claimed.contains(entry.ticket())) continue;
+                    String line = manifestLines.get(entry.ticket());
+                    if (line == null) {
+                        line = entry.ticket() + "|" + entry.player() + "|" + digest(entry.item);
+                        AtomicFiles.writeAtomic(payload(entry.ticket()), entry.item);
+                        staged.put(entry.ticket(), line);
+                    }
+                    writer.write(line);
+                    writer.write('\n');
+                }
+            }
+            // Unlike an unreferenced payload, the live manifest must never use a non-atomic fallback.
+            Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException failure) {
+            deleteQuietly(temporary);
+            for (UUID ticket : staged.keySet()) deleteQuietly(payload(ticket));
+            throw failure;
         }
+        manifestLines.putAll(staged);
+        dirty = false;
     }
 }

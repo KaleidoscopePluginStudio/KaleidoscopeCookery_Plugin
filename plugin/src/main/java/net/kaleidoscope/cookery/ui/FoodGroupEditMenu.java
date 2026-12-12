@@ -174,7 +174,8 @@ public final class FoodGroupEditMenu {
             RecipeEditService.saveFoodGroup(draft.tag(), draft.memberList(), draft.kind())
                     .thenCompose(saveError -> saveError != null || stale == null
                             ? CompletableFuture.completedFuture(saveError)
-                            : RecipeEditService.deleteFoodGroup(stale).thenApply(ok -> null))
+                             : RecipeEditService.deleteFoodGroup(stale).thenApply(ok -> ok ? null
+                                    : "新分组已保存，但旧分组未删除：" + stale.asString()))
                     .thenAccept(saveError -> MenuTasks.runFor(bukkitPlayer, () -> {
                         if (saveError != null) {
                             RecipeMenus.message(bukkitPlayer, saveError);

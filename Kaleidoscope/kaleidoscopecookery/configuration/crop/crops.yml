@@ -133,7 +133,7 @@ blocks:
           item: kaleidoscopecookery:caterpillar  
           conditions:  
             - type: random 
-              chance: 0.1
+              value: 0.1
 
   #辣椒作物
   kaleidoscopecookery:chili_crop:

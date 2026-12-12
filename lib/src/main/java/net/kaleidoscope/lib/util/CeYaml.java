@@ -42,7 +42,12 @@ public final class CeYaml {
                 quoteKeys(root, new IdentityHashMap<>());
                 yaml.serialize(root, output);
             }
+            // Bukkit interprets dots as path separators even while parsing a mapping key.
+            // Load literal CE keys (notably $$>=1.21.2) before restoring dotted-path access.
+            char separator = result.options().pathSeparator();
+            result.options().pathSeparator('\0');
             result.loadFromString(output.toString());
+            result.options().pathSeparator(separator);
             return result;
         } catch (YAMLException | InvalidConfigurationException | IllegalArgumentException error) {
             throw new IOException("Invalid CE configuration; original retained", error);

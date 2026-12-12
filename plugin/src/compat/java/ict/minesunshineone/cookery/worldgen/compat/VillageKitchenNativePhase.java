@@ -37,7 +37,7 @@ public final class VillageKitchenNativePhase {
     public static boolean placeLiquid(Object block,Object level,Object pos,Object state,Object fluid,Object template) throws Throwable {
         var scope = SCOPE.get();
         if (scope != null && scope[0] == template) {
-            // Shiroha's native template unwraps TransformerLevelAccessor before any writes.
+            // Paper 26.3's native template unwraps TransformerLevelAccessor before any writes.
             // The transient finalizer reports that actual delegate, not the incoming wrapper.
             var dry = (Object[])scope[1];
             if (dry[0] == level && ((Set<?>)dry[1]).contains(pos)) return false;

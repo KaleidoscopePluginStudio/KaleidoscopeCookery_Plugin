@@ -5,17 +5,27 @@ import net.kaleidoscope.cookery.api.ui.MenuButton;
 import net.kaleidoscope.cookery.api.ui.MenuScreen;
 import net.kaleidoscope.cookery.api.ui.RecipeMenuStyle;
 
+import net.kaleidoscope.cookery.command.RecipeCommand;
 import net.kaleidoscope.cookery.item.ItemKeys;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.cookery.recipe.AccurateFoodRecipe;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
+import net.kaleidoscope.cookery.recipe.ChoppingBoardRecipe;
+import net.kaleidoscope.cookery.recipe.ExactFoodRecipe;
+import net.kaleidoscope.cookery.recipe.FlexFoodRecipe;
 import net.kaleidoscope.cookery.recipe.FoodGroups;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.SoupBaseRegistry;
+import net.kaleidoscope.cookery.recipe.TeapotRecipe;
+import net.kaleidoscope.cookery.recipe.WeightedResult;
 import net.kaleidoscope.cookery.recipe.edit.AccurateRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.ChoppingRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.TeapotRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.FlexRecipeDraft;
 import net.kaleidoscope.cookery.ui.input.MenuInput;
-import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.kaleidoscope.lib.recipe.RecipeEntry;
+import net.kaleidoscope.lib.recipe.RecipeHub;
+import net.kaleidoscope.lib.ui.GuiIcons;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.plugin.gui.BasicGuiImpl;
 import net.momirealms.craftengine.core.plugin.gui.Click;
@@ -26,8 +36,11 @@ import net.momirealms.craftengine.core.plugin.gui.Ingredient;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.libraries.adventure.text.Component;
 import net.momirealms.craftengine.libraries.adventure.text.format.NamedTextColor;
+import org.bukkit.plugin.Plugin;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -47,8 +60,7 @@ public final class RecipeMenus {
     private static final Set<ApplianceType> FLEX_CAPABLE =
             Set.of(ApplianceType.POT, ApplianceType.STOCKPOT);
 
-    // shift 点击与双击能把玩家背包的物品塞进菜单 必须拦 其余菜单槽点击由各元素自己 cancel
-    private static final Set<String> MOVE_INTO_GUI = Set.of("SHIFT_LEFT", "SHIFT_RIGHT", "DOUBLE_CLICK");
+    private static final Key ADDON_HUB_ICON = Key.of("minecraft:knowledge_book");
 
     private RecipeMenus() {
     }
@@ -58,21 +70,122 @@ public final class RecipeMenus {
     }
 
     public static Consumer<Click> inventoryGuard() {
-        return click -> {
-            if (MOVE_INTO_GUI.contains(click.type())) {
-                click.cancel();
-            }
-        };
+        return GuiIcons.inventoryGuard();
     }
 
     public static Player adapt(org.bukkit.entity.Player player) {
-        return BukkitAdaptor.adapt(player);
+        return GuiIcons.adapt(player);
+    }
+
+    public static void registerInRecipeHub(Plugin owner) {
+        List<RecipeHub.Station> stations = new ArrayList<>(SUPPORTED.size());
+        for (ApplianceType cook : SUPPORTED) {
+            stations.add(RecipeHub.Station.custom(
+                    cook.name().toLowerCase(Locale.ROOT),
+                    MenuIcons.displayName(cook),
+                    MenuIcons.iconOf(cook).asString(),
+                    List.of("森罗厨房基础厨具"),
+                    () -> snapshotApplianceEntries(cook),
+                    (player, back) -> RecipeListMenu.open(player, cook, false, back)
+            ));
+        }
+        RecipeHub.registerAddon(RecipeHub.AddonEntry.of(
+                owner,
+                ItemKeys.NAMESPACE,
+                "森罗厨房",
+                ItemKeys.MENU_POT.asString(),
+                List.of("森罗厨房 7 大基础厨具配方"),
+                stations
+        ));
+    }
+
+    private static List<RecipeEntry> snapshotApplianceEntries(ApplianceType cook) {
+        FoodRecipeRegistry registry = FoodRecipeRegistry.instance();
+        List<RecipeEntry> out = new ArrayList<>();
+        for (AccurateFoodRecipe recipe : registry.accurateRecipes(cook)) {
+            RecipeEntry.Builder builder = RecipeEntry.builder(recipe.id().asString(), recipe.primaryResult().asString())
+                    .input(recipe.input().asString());
+            List<WeightedResult> results = recipe.results();
+            for (int i = 1; i < results.size(); i++) {
+                builder.byproduct(results.get(i).key().asString(), 1);
+            }
+            out.add(builder.build());
+        }
+        for (ExactFoodRecipe recipe : registry.exactRecipes(cook)) {
+            RecipeEntry.Builder builder = RecipeEntry.builder(
+                    recipe.id().asString(), recipe.result().asString(), recipe.resultCount());
+            int limit = Math.min(recipe.ingredients().size(), RecipeEntry.MAX_INPUTS);
+            for (int i = 0; i < limit; i++) {
+                List<String> choices = recipe.ingredients().get(i).stream().map(Key::asString).sorted().toList();
+                builder.input(choices, 1);
+            }
+            if (recipe.carrier() != null) {
+                builder.carrier(recipe.carrier().asString());
+            }
+            for (Key liquid : recipe.liquids()) {
+                builder.liquid(MenuIcons.liquidIconKey(liquid).asString());
+            }
+            out.add(builder.build());
+        }
+        for (FlexFoodRecipe recipe : registry.flexRecipes(cook)) {
+            RecipeEntry.Builder builder = RecipeEntry.builder(recipe.id().asString(), recipe.result().asString());
+            int count = 0;
+            for (Key input : recipe.perfect().keySet()) {
+                if (count++ >= RecipeEntry.MAX_INPUTS) {
+                    break;
+                }
+                builder.input(input.asString());
+            }
+            if (recipe.carrier() != null) {
+                builder.carrier(recipe.carrier().asString());
+            }
+            for (Key liquid : recipe.liquids()) {
+                builder.liquid(MenuIcons.liquidIconKey(liquid).asString());
+            }
+            out.add(builder.build());
+        }
+        if (cook == ApplianceType.CHOPPING_BOARD) {
+            for (ChoppingBoardRecipe recipe : registry.choppingRecipes()) {
+                Key primary = recipe.results().isEmpty() ? recipe.input() : recipe.results().get(0).key();
+                RecipeEntry.Builder builder = RecipeEntry.builder(recipe.id().asString(), primary.asString())
+                        .input(recipe.input().asString());
+                for (int i = 1; i < recipe.results().size(); i++) {
+                    builder.byproduct(recipe.results().get(i).key().asString(), 1);
+                }
+                out.add(builder.build());
+            }
+        }
+        if (cook == ApplianceType.TEAPOT) {
+            for (TeapotRecipe recipe : registry.teapotRecipes()) {
+                RecipeEntry.Builder builder = RecipeEntry.builder(
+                                recipe.id().asString(), recipe.result().asString(), Math.max(1, Math.min(64, recipe.resultCount())))
+                        .input(recipe.input().asString(), Math.max(1, Math.min(64, recipe.ingredientCount())))
+                        .liquid(MenuIcons.liquidIconKey(recipe.fluid()).asString());
+                out.add(builder.build());
+            }
+        }
+        return out;
+    }
+
+    private static boolean canOpenHome(org.bukkit.entity.Player player, boolean editable) {
+        Plugin owner = KaleidoscopeCookeryPlugin.instance();
+        return owner != null && owner.isEnabled()
+                && player.hasPermission(editable ? RecipeCommand.PERMISSION_EDIT : RecipeCommand.PERMISSION_BROWSE);
+    }
+
+    private static Runnable homeAction(org.bukkit.entity.Player player, boolean editable, Runnable action) {
+        return () -> {
+            if (canOpenHome(player, editable)) {
+                action.run();
+            }
+        };
     }
 
     // 首页 editable 决定进的是编辑列表还是只读浏览列表
     // 外部插件注册了 RecipeMenuProvider 且接管了本屏 就不再开内置菜单
     public static void openHome(org.bukkit.entity.Player bukkitPlayer, boolean editable) {
-        if (RecipeMenuHooks.instance().dispatchHome(bukkitPlayer, editable)) {
+        if (!canOpenHome(bukkitPlayer, editable)
+                || RecipeMenuHooks.instance().dispatchHome(bukkitPlayer, editable)) {
             return;
         }
         Player viewer = adapt(bukkitPlayer);
@@ -83,7 +196,7 @@ public final class RecipeMenus {
         GuiLayout layout = new GuiLayout(
                 "#########",
                 "#ABCDEFG#",
-                "###L#Z###");
+                "###LHZ###");
         layout.addIngredient('#', Ingredient.simple(MenuIcons.filler(viewer)));
         char slot = 'A';
         for (ApplianceType cook : SUPPORTED) {
@@ -97,6 +210,7 @@ public final class RecipeMenus {
         layout.addIngredient('L', Ingredient.simple(editable
                 ? soupBaseButton(bukkitPlayer, viewer)
                 : MenuIcons.filler(viewer)));
+        layout.addIngredient('H', Ingredient.simple(addonHubButton(bukkitPlayer, viewer, editable)));
         layout.addIngredient('Z', Ingredient.simple(editable
                 ? foodGroupButton(bukkitPlayer, viewer)
                 : MenuIcons.filler(viewer)));
@@ -118,7 +232,21 @@ public final class RecipeMenus {
                         MenuIcons.lore("已登记 " + count + " 种",
                                 "决定高汤锅能烧什么 以及灶口画成什么液面",
                                 "左键进入编辑")),
-                () -> SoupBaseMenu.open(bukkitPlayer));
+                homeAction(bukkitPlayer, true, () -> SoupBaseMenu.open(bukkitPlayer)));
+    }
+
+    private static GuiElement addonHubButton(org.bukkit.entity.Player bukkitPlayer, Player viewer, boolean editable) {
+        int externalCount = RecipeHub.externalAddonCount(bukkitPlayer, ItemKeys.NAMESPACE);
+        if (externalCount == 0) {
+            return MenuIcons.filler(viewer);
+        }
+        return MenuIcons.button(
+                MenuIcons.icon(ADDON_HUB_ICON, viewer,
+                        MenuIcons.text("附属配方", NamedTextColor.GOLD),
+                        MenuIcons.lore("已接入 " + externalCount + " 个森罗附属模块",
+                                "左键浏览全部附属工作站与合成配方")),
+                homeAction(bukkitPlayer, editable, () -> RecipeHub.openHome(bukkitPlayer, ItemKeys.NAMESPACE,
+                        () -> openHome(bukkitPlayer, editable))));
     }
 
     // 食材分组入口 等效食材与调味品 只影响炒锅与高汤锅的模糊匹配
@@ -131,7 +259,7 @@ public final class RecipeMenus {
                                         + " 调味品 " + groups.seasoningTagCount() + " 组",
                                 "等效食材同组互相顶替 调味品只占位不影响品质",
                                 "左键进入编辑")),
-                () -> FoodGroupMenu.open(bukkitPlayer));
+                homeAction(bukkitPlayer, true, () -> FoodGroupMenu.open(bukkitPlayer)));
     }
 
     private static GuiElement applianceButton(
@@ -141,7 +269,7 @@ public final class RecipeMenus {
                 MenuIcons.icon(MenuIcons.iconOf(cook), viewer,
                         MenuIcons.text(MenuIcons.displayName(cook), NamedTextColor.GOLD),
                         MenuIcons.lore("已有配方 " + count + " 条", editable ? "左键进入编辑" : "左键查看")),
-                () -> RecipeListMenu.open(bukkitPlayer, cook, editable));
+                homeAction(bukkitPlayer, editable, () -> RecipeListMenu.open(bukkitPlayer, cook, editable)));
     }
 
     // 创建入口 两类配方都存在时先让管理员选类型 只有精准可选时直接问 id
@@ -210,18 +338,7 @@ public final class RecipeMenus {
 
     // 玩家手输的 id 一律走这里 Key.of 对非法输入会抛 不能让它冒到点击处理里
     public static Key parseKey(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        String trimmed = raw.trim();
-        if (trimmed.isEmpty()) {
-            return null;
-        }
-        try {
-            return Key.of(trimmed);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        return GuiIcons.parseKey(raw);
     }
 
     public static void message(org.bukkit.entity.Player bukkitPlayer, String text) {

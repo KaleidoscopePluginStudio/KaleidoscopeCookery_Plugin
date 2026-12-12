@@ -77,32 +77,44 @@ blocks:
           default: 0
       appearances:
         '0':
-          state: minecraft:wheat[age=0]
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscopecookery/tea_tree_hidden
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/0
         '1':
-          state: minecraft:wheat[age=1]
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscopecookery/tea_tree_hidden
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/1
         '2':
-          state: minecraft:wheat[age=2]
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscopecookery/tea_tree_hidden
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/2
         '3':
-          state: minecraft:wheat[age=3]
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscopecookery/tea_tree_hidden
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/3
         '4':
-          state: minecraft:wheat[age=4]
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscopecookery/tea_tree_hidden
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/4
         '5':
-          state: minecraft:wheat[age=5]
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscopecookery/tea_tree_hidden
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/5

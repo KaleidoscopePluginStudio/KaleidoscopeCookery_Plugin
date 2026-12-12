@@ -94,8 +94,7 @@ public final class FoliaUtil {
             });
             return;
         }
-        entity.teleport(location);
-        if (after != null) {
+        if (entity.teleport(location) && after != null) {
             after.run();
         }
     }

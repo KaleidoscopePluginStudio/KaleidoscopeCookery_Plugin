@@ -222,8 +222,8 @@ config_factory#shaped_recipes:
         - "ICI"
       ingredients:
         I:
-          "$$<=1.21.10": minecraft:chain
-          "$$>=1.21.11": minecraft:iron_chain
+          "$$<1.21.9": minecraft:chain
+          "$$>=1.21.9": minecraft:iron_chain
         C: minecraft:campfire
       result: kaleidoscopecookery:shawarma_spit
     - id: craft_millstone

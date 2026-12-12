@@ -1,0 +1,914 @@
+package net.kaleidoscope.lib.recipe;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import net.kaleidoscope.lib.ui.GuiIcons;
+import net.kaleidoscope.lib.ui.LazyPagedGui;
+import net.kaleidoscope.lib.ui.MenuTasks;
+import net.kaleidoscope.lib.ui.input.MenuInput;
+import net.momirealms.craftengine.core.entity.player.Player;
+import net.momirealms.craftengine.core.item.Item;
+import net.momirealms.craftengine.core.plugin.gui.BasicGuiImpl;
+import net.momirealms.craftengine.core.plugin.gui.Gui;
+import net.momirealms.craftengine.core.plugin.gui.GuiElement;
+import net.momirealms.craftengine.core.plugin.gui.GuiLayout;
+import net.momirealms.craftengine.core.plugin.gui.Ingredient;
+import net.momirealms.craftengine.core.plugin.gui.ItemWithAction;
+import net.momirealms.craftengine.core.util.ItemUtils;
+import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.libraries.adventure.text.Component;
+import net.momirealms.craftengine.libraries.adventure.text.format.NamedTextColor;
+import org.bukkit.plugin.Plugin;
+
+/**
+ * Unified three-tier recipe GUI hub shared across Kaleidoscope Cookery and all companion addons:
+ * L1 Addon/Station Overview -> L2 Lazy-Paged Searchable Recipe List -> L3 Read-Only Recipe Detail.
+ */
+public final class RecipeHub {
+    private static final Key ICON_NO_SOLID_INPUT = Key.of("minecraft:paper");
+    private static final Key ICON_FILTER_ACTIVE = Key.of("minecraft:spyglass");
+    private static final Key ICON_HUB_OVERVIEW = Key.of("minecraft:knowledge_book");
+
+    public record Station(
+            String id,
+            String title,
+            String iconKey,
+            List<String> description,
+            Supplier<List<RecipeEntry>> recipes,
+            BiConsumer<org.bukkit.entity.Player, Runnable> onOpenCustom
+    ) {
+        public Station {
+            if (id == null || id.isBlank()) {
+                throw new IllegalArgumentException("Station id must not be blank");
+            }
+            if (title == null || title.isBlank()) {
+                throw new IllegalArgumentException("Station title must not be blank");
+            }
+            if (iconKey == null || iconKey.isBlank()) {
+                throw new IllegalArgumentException("Station iconKey must not be blank");
+            }
+            description = description == null ? List.of() : List.copyOf(description);
+            recipes = recipes == null ? List::of : recipes;
+        }
+
+        public static Station of(String id, String title, String iconKey, Supplier<List<RecipeEntry>> recipes) {
+            return new Station(id, title, iconKey, List.of(), recipes, null);
+        }
+
+        public static Station of(String id, String title, String iconKey, List<String> description,
+                                 Supplier<List<RecipeEntry>> recipes) {
+            return new Station(id, title, iconKey, description, recipes, null);
+        }
+
+        public static Station custom(String id, String title, String iconKey, List<String> description,
+                                     Supplier<List<RecipeEntry>> recipes,
+                                     BiConsumer<org.bukkit.entity.Player, Runnable> onOpenCustom) {
+            return new Station(id, title, iconKey, description, recipes, onOpenCustom);
+        }
+
+        public static Station fromRecipeBook(String id, String title, String iconKey,
+                                             RecipeBook book, String stationKey) {
+            return fromRecipeBook(id, title, iconKey, List.of(), book, stationKey);
+        }
+
+        public static Station fromRecipeBook(String id, String title, String iconKey, List<String> description,
+                                             RecipeBook book, String stationKey) {
+            Objects.requireNonNull(book, "book");
+            Objects.requireNonNull(stationKey, "stationKey");
+            return new Station(id, title, iconKey, description, () -> {
+                List<StationRecipe> all = book.all();
+                List<RecipeEntry> entries = new ArrayList<>();
+                for (StationRecipe recipe : all) {
+                    if (stationKey.equals(recipe.station())) {
+                        entries.add(RecipeEntry.fromStationRecipe(recipe));
+                    }
+                }
+                return entries;
+            }, null);
+        }
+
+        public List<RecipeEntry> snapshot() {
+            List<RecipeEntry> list = this.recipes.get();
+            return list == null ? List.of() : list;
+        }
+    }
+
+    public record AddonEntry(
+            Plugin owner,
+            String id,
+            String title,
+            String iconKey,
+            List<String> description,
+            List<Station> stations
+    ) {
+        public AddonEntry {
+            if (id == null || id.isBlank()) {
+                throw new IllegalArgumentException("AddonEntry id must not be blank");
+            }
+            if (title == null || title.isBlank()) {
+                throw new IllegalArgumentException("AddonEntry title must not be blank");
+            }
+            if (iconKey == null || iconKey.isBlank()) {
+                throw new IllegalArgumentException("AddonEntry iconKey must not be blank");
+            }
+            description = description == null ? List.of() : List.copyOf(description);
+            stations = stations == null ? List.of() : List.copyOf(stations);
+        }
+
+        public static AddonEntry of(Plugin owner, String id, String title, String iconKey, List<Station> stations) {
+            return new AddonEntry(owner, id, title, iconKey, List.of(), stations);
+        }
+
+        public static AddonEntry of(Plugin owner, String id, String title, String iconKey,
+                                    List<String> description, List<Station> stations) {
+            return new AddonEntry(owner, id, title, iconKey, description, stations);
+        }
+
+        public Station findStation(String stationId) {
+            if (stationId == null) {
+                return null;
+            }
+            for (Station station : this.stations) {
+                if (station.id().equalsIgnoreCase(stationId)) {
+                    return station;
+                }
+            }
+            return null;
+        }
+    }
+
+    // Only the standalone compatibility entrypoints have no registration.
+    private record IndexedRecipe(AddonEntry addon, String stationTitle, RecipeEntry entry) {
+        String addonTitle() {
+            return addon == null ? "" : addon.title();
+        }
+
+        boolean visibleTo(org.bukkit.entity.Player player) {
+            return addon == null || canBrowse(player, addon);
+        }
+    }
+
+    private static final RecipeHub INSTANCE = new RecipeHub();
+
+    private final CopyOnWriteArrayList<AddonEntry> addons = new CopyOnWriteArrayList<>();
+
+    private RecipeHub() { }
+
+    public static RecipeHub instance() {
+        return INSTANCE;
+    }
+
+    public static void registerAddon(AddonEntry entry) {
+        Objects.requireNonNull(entry, "entry");
+        synchronized (INSTANCE.addons) {
+            INSTANCE.addons.removeIf(existing -> existing.id().equals(entry.id()));
+            INSTANCE.addons.add(entry);
+        }
+    }
+
+    public static void unregisterOwner(Plugin owner) {
+        if (owner == null) {
+            return;
+        }
+        synchronized (INSTANCE.addons) {
+            INSTANCE.addons.removeIf(entry -> entry.owner() == owner);
+        }
+    }
+
+    public static void unregisterAddon(String addonId) {
+        if (addonId == null) {
+            return;
+        }
+        synchronized (INSTANCE.addons) {
+            INSTANCE.addons.removeIf(entry -> entry.id().equals(addonId));
+        }
+    }
+
+    public static void clearForTest() {
+        INSTANCE.addons.clear();
+    }
+
+    private static boolean isActive(AddonEntry entry) {
+        return entry.owner() == null || entry.owner().isEnabled();
+    }
+
+    public static List<AddonEntry> activeAddons() {
+        return activeAddonsExcluding(null);
+    }
+
+    public static List<AddonEntry> activeAddonsExcluding(String excludeAddonId) {
+        return listedAddons(excludeAddonId).toList();
+    }
+
+    private static Stream<AddonEntry> listedAddons(String excludeAddonId) {
+        return INSTANCE.addons.stream().filter(entry -> !entry.id().equals(excludeAddonId)
+                && !entry.stations().isEmpty() && isActive(entry));
+    }
+
+    public static boolean hasAddon(String addonId) {
+        AddonEntry addon = findAddon(addonId);
+        return addon != null && !addon.stations().isEmpty();
+    }
+
+    public static boolean hasStation(String addonId, String stationId) {
+        AddonEntry addon = findAddon(addonId);
+        return addon != null && addon.findStation(stationId) != null;
+    }
+
+    public static boolean hasExternalAddons(String excludeAddonId) {
+        return listedAddons(excludeAddonId).findAny().isPresent();
+    }
+
+    public static int externalAddonCount(String excludeAddonId) {
+        return (int) listedAddons(excludeAddonId).count();
+    }
+
+    public static int externalAddonCount(org.bukkit.entity.Player player, String excludeAddonId) {
+        return (int) visibleAddons(player, excludeAddonId).count();
+    }
+
+    private static Stream<AddonEntry> visibleAddons(org.bukkit.entity.Player player, String excludeAddonId) {
+        return listedAddons(excludeAddonId).filter(addon -> hasBrowsePermission(player, addon));
+    }
+
+    private static boolean hasBrowsePermission(org.bukkit.entity.Player player, AddonEntry addon) {
+        return player.hasPermission(addon.id() + ".recipe.browse");
+    }
+
+    private static boolean canBrowse(org.bukkit.entity.Player player, AddonEntry addon) {
+        // A replacement with the same namespace must not revive an old menu's suppliers or entries.
+        return findAddon(addon.id()) == addon && hasBrowsePermission(player, addon);
+    }
+
+    private static AddonEntry findAddon(String addonId) {
+        if (addonId == null) {
+            return null;
+        }
+        for (AddonEntry entry : INSTANCE.addons) {
+            if (addonId.equals(entry.id()) && isActive(entry)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    // ==================== Public GUI Entrypoints ====================
+
+    public static void openHome(org.bukkit.entity.Player bukkitPlayer) {
+        openHome(bukkitPlayer, null, null);
+    }
+
+    public static void openHome(org.bukkit.entity.Player bukkitPlayer, String excludeAddonId, Runnable back) {
+        MenuTasks.runFor(bukkitPlayer, () -> openHomeSync(bukkitPlayer, excludeAddonId, back));
+    }
+
+    public static void openAddon(org.bukkit.entity.Player bukkitPlayer, String addonId) {
+        runForAddon(bukkitPlayer, addonId, addon -> openAddonSync(bukkitPlayer, addon, homeBack(bukkitPlayer)));
+    }
+
+    public static void openAddon(org.bukkit.entity.Player bukkitPlayer, String addonId, Runnable back) {
+        runForAddon(bukkitPlayer, addonId, addon -> openAddonSync(bukkitPlayer, addon, back));
+    }
+
+    public static void openStation(org.bukkit.entity.Player bukkitPlayer, String addonId, String stationId) {
+        runForAddon(bukkitPlayer, addonId, addon -> {
+            Runnable back = addon.stations().size() > 1
+                    ? () -> openAddon(bukkitPlayer, addonId)
+                    : homeBack(bukkitPlayer);
+            openStationEntrySync(bukkitPlayer, addon, addon.findStation(stationId), back);
+        });
+    }
+
+    public static void openStation(org.bukkit.entity.Player bukkitPlayer, String addonId, String stationId,
+                                   Runnable back) {
+        runForAddon(bukkitPlayer, addonId, addon ->
+                openStationEntrySync(bukkitPlayer, addon, addon.findStation(stationId), back));
+    }
+
+    private static void runForAddon(org.bukkit.entity.Player player, String addonId, Consumer<AddonEntry> open) {
+        AddonEntry addon = findAddon(addonId);
+        if (addon != null) {
+            Plugin host = addon.owner() != null ? addon.owner() : MenuTasks.resolveHostPlugin();
+            MenuTasks.runFor(host, player, () -> open.accept(addon));
+        }
+    }
+
+    private static Runnable homeBack(org.bukkit.entity.Player player) {
+        return externalAddonCount(player, null) > 1 ? () -> openHome(player) : null;
+    }
+
+    public static void openStandaloneList(org.bukkit.entity.Player bukkitPlayer, String title,
+                                          List<RecipeEntry> entries) {
+        openStandaloneList(bukkitPlayer, title, entries, null);
+    }
+
+    public static void openStandaloneList(org.bukkit.entity.Player bukkitPlayer, String title,
+                                          List<RecipeEntry> entries, Runnable back) {
+        MenuTasks.runFor(bukkitPlayer, () -> {
+            List<IndexedRecipe> indexed = new ArrayList<>(entries.size());
+            for (RecipeEntry entry : entries) {
+                indexed.add(new IndexedRecipe(null, title, entry));
+            }
+            indexed.sort(Comparator.comparing(item -> item.entry().id()));
+            openRecipeListSync(bukkitPlayer, null, title, indexed, "", false, back);
+        });
+    }
+
+    public static void openRecipeDetail(org.bukkit.entity.Player bukkitPlayer, String stationTitle,
+                                        RecipeEntry entry, Runnable back) {
+        MenuTasks.runFor(bukkitPlayer, () ->
+                openDetailSync(bukkitPlayer, new IndexedRecipe(null, stationTitle, entry), back));
+    }
+
+    // ==================== L1: Addon & Station Overview ====================
+
+    private static void openHomeSync(org.bukkit.entity.Player bukkitPlayer, String excludeAddonId, Runnable back) {
+        Player viewer = GuiIcons.adapt(bukkitPlayer);
+        if (viewer == null) {
+            return;
+        }
+        List<AddonEntry> visible = visibleAddons(bukkitPlayer, excludeAddonId).toList();
+        Runnable returnToHome = () -> openHomeSync(bukkitPlayer, excludeAddonId, back);
+        GuiLayout layout = new GuiLayout(
+                "#########",
+                "#XXXXXXX#",
+                "#XXXXXXX#",
+                "#XXXXXXX#",
+                "B#<###>#S");
+        layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(viewer)));
+        layout.addIngredient('X', Ingredient.paged());
+        layout.addIngredient('<', Ingredient.simple(GuiIcons.previousPage(viewer)));
+        layout.addIngredient('>', Ingredient.simple(GuiIcons.nextPage(viewer)));
+        layout.addIngredient('B', Ingredient.simple(back != null
+                ? GuiIcons.back(viewer, back)
+                : GuiIcons.filler(viewer)));
+        layout.addIngredient('S', Ingredient.simple(GuiIcons.button(
+                GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
+                        GuiIcons.text("全局搜索配方", NamedTextColor.AQUA),
+                        GuiIcons.lore("按产物名、原料名或关键词搜索", "涵盖当前所有已接入附属")),
+                () -> promptSearch(bukkitPlayer, null, "", query -> openRecipeListSync(
+                        bukkitPlayer, null, "全局搜索", collectAllRecipes(bukkitPlayer, excludeAddonId),
+                        query, true, returnToHome), returnToHome))));
+
+        LazyPagedGui gui = new LazyPagedGui(layout, GuiIcons.inventoryGuard(), visible.size(), (from, count) -> {
+            List<ItemWithAction> page = new ArrayList<>(count);
+            for (int i = from; i < from + count; i++) {
+                AddonEntry addon = visible.get(i);
+                if (!canBrowse(bukkitPlayer, addon)) {
+                    page.add(ItemWithAction.EMPTY);
+                    continue;
+                }
+                List<Component> lore = new ArrayList<>();
+                for (String desc : addon.description()) {
+                    lore.add(GuiIcons.gray(desc));
+                }
+                // Live station suppliers build full recipe tables; count only on the recipe list.
+                lore.add(GuiIcons.text("工作站：" + addon.stations().size() + " 个", NamedTextColor.AQUA));
+                lore.add(GuiIcons.gray("左键查看配方"));
+                Item icon = GuiIcons.icon(parseOrFallback(addon.iconKey(), ICON_HUB_OVERVIEW), viewer,
+                        GuiIcons.text(addon.title(), NamedTextColor.GOLD), lore);
+                page.add(new ItemWithAction(icon, (element, click) -> {
+                    click.cancel();
+                    openAddonSync(bukkitPlayer, addon, returnToHome);
+                }));
+            }
+            return page;
+        });
+
+        String titleText = visible.isEmpty() ? "配方中心 · 暂无已接入附属" : "森罗配方中心";
+        gui.title(GuiIcons.text(titleText, NamedTextColor.GOLD))
+                .refresh()
+                .open(viewer);
+    }
+
+    private static void openAddonSync(org.bukkit.entity.Player bukkitPlayer, AddonEntry addon, Runnable back) {
+        if (!canBrowse(bukkitPlayer, addon) || addon.stations().isEmpty()) {
+            return;
+        }
+        if (addon.stations().size() == 1) {
+            Station only = addon.stations().get(0);
+            openStationEntrySync(bukkitPlayer, addon, only, back);
+            return;
+        }
+        Player viewer = GuiIcons.adapt(bukkitPlayer);
+        if (viewer == null) {
+            return;
+        }
+        List<Station> stations = addon.stations();
+        Runnable returnToAddon = () -> openAddonSync(bukkitPlayer, addon, back);
+        GuiLayout layout = new GuiLayout(
+                "#########",
+                "#XXXXXXX#",
+                "#XXXXXXX#",
+                "#XXXXXXX#",
+                "B#<###>#S");
+        layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(viewer)));
+        layout.addIngredient('X', Ingredient.paged());
+        layout.addIngredient('<', Ingredient.simple(GuiIcons.previousPage(viewer)));
+        layout.addIngredient('>', Ingredient.simple(GuiIcons.nextPage(viewer)));
+        layout.addIngredient('B', Ingredient.simple(back != null
+                ? GuiIcons.back(GuiIcons.DEFAULT_BACK, viewer, "返回配方总览", back)
+                : GuiIcons.filler(viewer)));
+        layout.addIngredient('S', Ingredient.simple(GuiIcons.button(
+                GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
+                        GuiIcons.text("搜索本附属配方", NamedTextColor.AQUA),
+                        GuiIcons.lore("按产物或原料筛选 " + addon.title() + " 配方")),
+                () -> promptSearch(bukkitPlayer, addon, "", query -> openRecipeListSync(
+                        bukkitPlayer, addon, addon.title(), collectRecipes(bukkitPlayer, addon, stations),
+                        query, true, returnToAddon), returnToAddon))));
+
+        LazyPagedGui gui = new LazyPagedGui(layout, GuiIcons.inventoryGuard(), stations.size(), (from, count) -> {
+            if (!canBrowse(bukkitPlayer, addon)) {
+                return List.of();
+            }
+            List<ItemWithAction> page = new ArrayList<>(count);
+            for (int i = from; i < from + count; i++) {
+                Station station = stations.get(i);
+                List<Component> lore = new ArrayList<>();
+                for (String desc : station.description()) {
+                    lore.add(GuiIcons.gray(desc));
+                }
+                lore.add(GuiIcons.gray("左键查看配方列表"));
+                Item icon = GuiIcons.icon(parseOrFallback(station.iconKey(), GuiIcons.DEFAULT_INFO), viewer,
+                        GuiIcons.text(station.title(), NamedTextColor.GOLD), lore);
+                page.add(new ItemWithAction(icon, (element, click) -> {
+                    click.cancel();
+                    openStationEntrySync(bukkitPlayer, addon, station, returnToAddon);
+                }));
+            }
+            return page;
+        });
+
+        gui.title(GuiIcons.text(addon.title() + " · 工作站", NamedTextColor.GOLD))
+                .refresh()
+                .open(viewer);
+    }
+
+    private static void openStationEntrySync(org.bukkit.entity.Player bukkitPlayer, AddonEntry addon,
+                                             Station station, Runnable back) {
+        if (!canBrowse(bukkitPlayer, addon)) {
+            return;
+        }
+        if (station == null) {
+            openAddonSync(bukkitPlayer, addon, back);
+            return;
+        }
+        if (station.onOpenCustom() != null) {
+            station.onOpenCustom().accept(bukkitPlayer, back);
+            return;
+        }
+        List<IndexedRecipe> indexed = collectRecipes(bukkitPlayer, addon, List.of(station));
+        indexed.sort(Comparator.comparing(item -> item.entry().id()));
+        openRecipeListSync(bukkitPlayer, addon, station.title(), indexed, "", false, back);
+    }
+
+    // ==================== L2: Lazy-Paged Searchable Recipe List ====================
+
+    private static void openRecipeListSync(org.bukkit.entity.Player bukkitPlayer, AddonEntry scope, String title,
+                                           List<IndexedRecipe> source, String query,
+                                           boolean showStationTag, Runnable back) {
+        if (scope != null && !canBrowse(bukkitPlayer, scope)) {
+            return;
+        }
+        Player viewer = GuiIcons.adapt(bukkitPlayer);
+        if (viewer == null) {
+            return;
+        }
+        List<IndexedRecipe> visible = source;
+        if (scope == null) {
+            // Global results can span registrations. Check each once per open, never across callbacks.
+            var allowed = new IdentityHashMap<AddonEntry, Boolean>();
+            visible = source.stream()
+                    .filter(item -> item.addon() == null
+                            || allowed.computeIfAbsent(item.addon(), addon -> canBrowse(bukkitPlayer, addon)))
+                    .toList();
+        }
+        String normalizedQuery = query == null ? "" : query.trim();
+        List<IndexedRecipe> filtered = normalizedQuery.isEmpty() ? visible : filterRecipes(visible, normalizedQuery);
+        Consumer<String> reopen = next ->
+                openRecipeListSync(bukkitPlayer, scope, title, source, next, showStationTag, back);
+        Runnable returnToList = () -> reopen.accept(normalizedQuery);
+        Runnable search = () -> promptSearch(bukkitPlayer, scope, normalizedQuery, reopen, returnToList);
+
+        GuiLayout layout = new GuiLayout(
+                "#########",
+                "#XXXXXXX#",
+                "#XXXXXXX#",
+                "#XXXXXXX#",
+                "#XXXXXXX#",
+                "B#<###>#S");
+        layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(viewer)));
+        layout.addIngredient('X', Ingredient.paged());
+        layout.addIngredient('<', Ingredient.simple(GuiIcons.previousPage(viewer)));
+        layout.addIngredient('>', Ingredient.simple(GuiIcons.nextPage(viewer)));
+        layout.addIngredient('B', Ingredient.simple(back != null
+                ? GuiIcons.back(viewer, back)
+                : GuiIcons.filler(viewer)));
+
+        GuiElement searchButton = normalizedQuery.isEmpty()
+                ? GuiIcons.button(
+                        GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
+                                GuiIcons.text("搜索配方", NamedTextColor.AQUA),
+                                GuiIcons.lore("按产物名、原料名或关键词筛选", "左键输入关键词")),
+                        search)
+                : GuiElement.constant(
+                        GuiIcons.icon(ICON_FILTER_ACTIVE, viewer,
+                                GuiIcons.text("筛选：" + normalizedQuery, NamedTextColor.GREEN),
+                                GuiIcons.lore("匹配结果：" + filtered.size() + " 条", "左键修改关键词", "右键清除筛选")),
+                        (element, click) -> {
+                            click.cancel();
+                            if (click.type() != null && click.type().contains("RIGHT")) {
+                                reopen.accept("");
+                            } else {
+                                search.run();
+                            }
+                        });
+        layout.addIngredient('S', Ingredient.simple(searchButton));
+
+        LazyPagedGui gui = new LazyPagedGui(layout, GuiIcons.inventoryGuard(), filtered.size(), (from, count) -> {
+            List<ItemWithAction> page = new ArrayList<>(count);
+            for (int i = from; i < from + count; i++) {
+                IndexedRecipe indexed = filtered.get(i);
+                if (!indexed.visibleTo(bukkitPlayer)) {
+                    page.add(ItemWithAction.EMPTY);
+                    continue;
+                }
+                RecipeEntry entry = indexed.entry();
+                Item icon = buildResultItem(entry.result(), viewer);
+                List<Component> extra = new ArrayList<>();
+                if (showStationTag && indexed.stationTitle() != null && !indexed.stationTitle().isEmpty()) {
+                    String prefix = indexed.addon() != null
+                            ? indexed.addonTitle() + " · " + indexed.stationTitle()
+                            : indexed.stationTitle();
+                    extra.add(GuiIcons.text(prefix, NamedTextColor.AQUA));
+                }
+                extra.add(GuiIcons.gray("左键查看配方详情"));
+                GuiIcons.appendLore(icon, extra);
+                page.add(new ItemWithAction(icon, (element, click) -> {
+                    click.cancel();
+                    openDetailSync(bukkitPlayer, indexed, returnToList);
+                }));
+            }
+            return page;
+        });
+
+        String header = normalizedQuery.isEmpty()
+                ? title + " (" + filtered.size() + ")"
+                : title + " · 搜索：" + normalizedQuery + " (" + filtered.size() + ")";
+        gui.title(GuiIcons.text(header, NamedTextColor.GOLD))
+                .refresh()
+                .open(viewer);
+    }
+
+    // ==================== L3: Unified Read-Only Detail View ====================
+
+    private static void openDetailSync(org.bukkit.entity.Player bukkitPlayer, IndexedRecipe indexed, Runnable back) {
+        if (!indexed.visibleTo(bukkitPlayer)) {
+            return;
+        }
+        String stationTitle = indexed.stationTitle();
+        RecipeEntry entry = indexed.entry();
+        Player viewer = GuiIcons.adapt(bukkitPlayer);
+        if (viewer == null) {
+            return;
+        }
+        GuiLayout layout = new GuiLayout(
+                "#########",
+                "#IIIIIII#",
+                "#II#L#C##",
+                "#H##R#PP#",
+                "#B#######");
+        layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(viewer)));
+
+        // Inputs (0..9 slots)
+        List<GuiElement> inputElements = new ArrayList<>(RecipeEntry.MAX_INPUTS);
+        if (entry.inputs().isEmpty()) {
+            inputElements.add(GuiIcons.button(
+                    GuiIcons.icon(ICON_NO_SOLID_INPUT, viewer,
+                            GuiIcons.text("无需固体原料", NamedTextColor.GRAY),
+                            GuiIcons.lore("请查看液体槽或加工说明")),
+                    null));
+        } else {
+            for (int idx = 0; idx < entry.inputs().size(); idx++) {
+                inputElements.add(buildInputElement(entry.inputs().get(idx), idx, entry.ordered(), viewer));
+            }
+        }
+        layout.addIngredient('I', new Ingredient() {
+            private int index;
+
+            @Override
+            public GuiElement element(Gui gui) {
+                return this.index < inputElements.size()
+                        ? inputElements.get(this.index++)
+                        : GuiIcons.filler(viewer);
+            }
+        });
+
+        // Liquids (0..N)
+        layout.addIngredient('L', Ingredient.simple(buildLiquidElement(entry.liquids(), viewer)));
+
+        // Carriers (0..N)
+        layout.addIngredient('C', Ingredient.simple(buildCarrierElement(entry.carriers(), viewer)));
+
+        // Processing info card
+        List<Component> infoLore = new ArrayList<>();
+        if (entry.ordered()) {
+            infoLore.add(GuiIcons.text("需按槽位顺序（1 → " + entry.inputs().size() + "）投入原料", NamedTextColor.AQUA));
+        }
+        for (String note : entry.notes()) {
+            infoLore.add(GuiIcons.gray(note));
+        }
+        if (infoLore.isEmpty()) {
+            infoLore.add(GuiIcons.gray("按图示原料放入对应工作站加工"));
+        }
+        layout.addIngredient('H', Ingredient.simple(GuiIcons.button(
+                GuiIcons.icon(GuiIcons.DEFAULT_INFO, viewer,
+                        GuiIcons.text(stationTitle, NamedTextColor.GOLD), infoLore),
+                null)));
+
+        // Primary result
+        layout.addIngredient('R', Ingredient.simple(GuiIcons.button(buildResultItem(entry.result(), viewer), null)));
+
+        // Byproducts (0..N across 2 slots; 3+ cycle in second slot)
+        List<GuiElement> byproductElements = buildByproductElements(entry.byproducts(), viewer);
+        layout.addIngredient('P', new Ingredient() {
+            private int index;
+
+            @Override
+            public GuiElement element(Gui gui) {
+                return this.index < byproductElements.size()
+                        ? byproductElements.get(this.index++)
+                        : GuiIcons.filler(viewer);
+            }
+        });
+
+        // Back button
+        layout.addIngredient('B', Ingredient.simple(back != null
+                ? GuiIcons.back(GuiIcons.DEFAULT_BACK, viewer, "返回配方列表", back)
+                : GuiIcons.filler(viewer)));
+
+        String resultLabel = entry.result().displayName() != null && !entry.result().displayName().isBlank()
+                ? entry.result().displayName()
+                : GuiIcons.plainDisplayName(GuiIcons.parseKey(entry.result().itemId()));
+        Gui gui = BasicGuiImpl.builder()
+                .layout(layout)
+                .inventoryClickConsumer(GuiIcons.inventoryGuard())
+                .build();
+        gui.title(GuiIcons.text(stationTitle + " · " + resultLabel, NamedTextColor.GOLD))
+                .refresh()
+                .open(viewer);
+    }
+
+    // ==================== Item & Slot Builders ====================
+
+    private static Item buildResultItem(RecipeEntry.ResultSlot result, Player viewer) {
+        Key key = GuiIcons.parseKey(result.itemId());
+        Item item = GuiIcons.nativePreview(key, result.count(), viewer);
+        if (!ItemUtils.isEmpty(item)) {
+            if (result.displayName() != null && !result.displayName().isBlank()) {
+                item.customNameComponent(GuiIcons.text(result.displayName(), NamedTextColor.WHITE));
+            }
+            if (!result.extraLore().isEmpty()) {
+                GuiIcons.appendLore(item, GuiIcons.lore(result.extraLore()));
+            }
+        }
+        return item;
+    }
+
+    private static GuiElement buildInputElement(RecipeEntry.InputSlot slot, int index, boolean ordered, Player viewer) {
+        List<Item> previews = new ArrayList<>(slot.choices().size());
+        List<Component> extra = new ArrayList<>();
+        if (ordered) {
+            extra.add(GuiIcons.text("顺序：第 " + (index + 1) + " 步", NamedTextColor.AQUA));
+        }
+        if (slot.notConsumed()) {
+            extra.add(GuiIcons.text("不消耗（工具/模具）", NamedTextColor.GOLD));
+        }
+        for (String line : slot.extraLore()) {
+            extra.add(GuiIcons.gray(line));
+        }
+        for (String choiceId : slot.choices()) {
+            Item item = GuiIcons.nativePreview(GuiIcons.parseKey(choiceId), slot.count(), viewer);
+            if (!ItemUtils.isEmpty(item)) {
+                if (slot.displayName() != null && !slot.displayName().isBlank()) {
+                    item.customNameComponent(GuiIcons.text(slot.displayName(), NamedTextColor.WHITE));
+                }
+                GuiIcons.appendLore(item, extra);
+            }
+            previews.add(item);
+        }
+        if (previews.size() == 1) {
+            return GuiIcons.button(previews.get(0), null);
+        }
+        return GuiElement.recipeIngredient(previews, (element, click) -> click.cancel());
+    }
+
+    private static GuiElement buildLiquidElement(List<RecipeEntry.LiquidSlot> liquids, Player viewer) {
+        if (liquids.isEmpty()) {
+            return GuiIcons.filler(viewer);
+        }
+        List<Item> items = new ArrayList<>(liquids.size());
+        for (RecipeEntry.LiquidSlot liquid : liquids) {
+            Item item = GuiIcons.nativePreview(GuiIcons.parseKey(liquid.iconId()), 1, viewer);
+            if (!ItemUtils.isEmpty(item)) {
+                if (liquid.label() != null && !liquid.label().isBlank()) {
+                    item.customNameComponent(GuiIcons.text(liquid.label(), NamedTextColor.AQUA));
+                }
+                List<Component> extra = new ArrayList<>();
+                if (liquid.amountMb() > 0) {
+                    extra.add(GuiIcons.text("用量：" + liquid.amountMb() + " mB", NamedTextColor.AQUA));
+                } else {
+                    extra.add(GuiIcons.gray("所需液体"));
+                }
+                for (String line : liquid.extraLore()) {
+                    extra.add(GuiIcons.gray(line));
+                }
+                GuiIcons.appendLore(item, extra);
+            }
+            items.add(item);
+        }
+        if (items.size() == 1) {
+            return GuiIcons.button(items.get(0), null);
+        }
+        return GuiElement.recipeIngredient(items, (element, click) -> click.cancel());
+    }
+
+    private static GuiElement buildCarrierElement(List<String> carriers, Player viewer) {
+        if (carriers.isEmpty()) {
+            return GuiIcons.filler(viewer);
+        }
+        List<Item> items = new ArrayList<>(carriers.size());
+        for (String carrierId : carriers) {
+            Item item = GuiIcons.nativePreview(GuiIcons.parseKey(carrierId), 1, viewer);
+            if (!ItemUtils.isEmpty(item)) {
+                GuiIcons.appendLore(item, List.of(GuiIcons.text("盛装容器", NamedTextColor.GREEN)));
+            }
+            items.add(item);
+        }
+        if (items.size() == 1) {
+            return GuiIcons.button(items.get(0), null);
+        }
+        return GuiElement.recipeIngredient(items, (element, click) -> click.cancel());
+    }
+
+    private static List<GuiElement> buildByproductElements(List<RecipeEntry.ByproductSlot> byproducts, Player viewer) {
+        if (byproducts.isEmpty()) {
+            return List.of();
+        }
+        List<Item> items = new ArrayList<>(byproducts.size());
+        for (RecipeEntry.ByproductSlot byproduct : byproducts) {
+            Item item = GuiIcons.nativePreview(GuiIcons.parseKey(byproduct.itemId()), byproduct.count(), viewer);
+            if (!ItemUtils.isEmpty(item)) {
+                List<Component> extra = new ArrayList<>();
+                if (byproduct.chance() > 0.0 && byproduct.chance() < 1.0) {
+                    long pct = Math.round(byproduct.chance() * 100.0);
+                    extra.add(GuiIcons.text("副产物 · 概率 " + pct + "%", NamedTextColor.YELLOW));
+                } else {
+                    extra.add(GuiIcons.text("副产物", NamedTextColor.YELLOW));
+                }
+                for (String line : byproduct.extraLore()) {
+                    extra.add(GuiIcons.gray(line));
+                }
+                GuiIcons.appendLore(item, extra);
+            }
+            items.add(item);
+        }
+        if (items.size() == 1) {
+            return List.of(GuiIcons.button(items.get(0), null));
+        }
+        if (items.size() == 2) {
+            return List.of(GuiIcons.button(items.get(0), null), GuiIcons.button(items.get(1), null));
+        }
+        return List.of(
+                GuiIcons.button(items.get(0), null),
+                GuiElement.recipeIngredient(items.subList(1, items.size()), (element, click) -> click.cancel())
+        );
+    }
+
+    // ==================== Search Helpers ====================
+
+    private static void promptSearch(org.bukkit.entity.Player player, AddonEntry scope, String initial,
+                                     Consumer<String> onQuery, Runnable onCancel) {
+        if (scope == null || canBrowse(player, scope)) {
+            MenuInput.requestText(player, "搜索配方", "产物/原料关键词", initial, onQuery, onCancel);
+        }
+    }
+
+    private static List<IndexedRecipe> collectAllRecipes(org.bukkit.entity.Player player, String excludeAddonId) {
+        List<IndexedRecipe> out = new ArrayList<>();
+        visibleAddons(player, excludeAddonId).forEach(addon -> out.addAll(collectRecipes(player, addon, addon.stations())));
+        out.sort(Comparator.comparing(item -> item.entry().id()));
+        return out;
+    }
+
+    private static List<IndexedRecipe> collectRecipes(org.bukkit.entity.Player player, AddonEntry addon,
+                                                       List<Station> stations) {
+        List<IndexedRecipe> out = new ArrayList<>();
+        for (Station station : stations) {
+            if (!canBrowse(player, addon)) {
+                break;
+            }
+            for (RecipeEntry entry : station.snapshot()) {
+                out.add(new IndexedRecipe(addon, station.title(), entry));
+            }
+        }
+        return out;
+    }
+
+    static List<IndexedRecipe> filterRecipes(List<IndexedRecipe> source, String query) {
+        String needle = query.toLowerCase(Locale.ROOT);
+        List<IndexedRecipe> matches = new ArrayList<>();
+        for (IndexedRecipe item : source) {
+            if (matchesQuery(item, needle)) {
+                matches.add(item);
+            }
+        }
+        return matches;
+    }
+
+    private static boolean matchesQuery(IndexedRecipe indexed, String needle) {
+        RecipeEntry entry = indexed.entry();
+        if (contains(entry.id(), needle)
+                || contains(indexed.addonTitle(), needle)
+                || contains(indexed.stationTitle(), needle)) {
+            return true;
+        }
+        RecipeEntry.ResultSlot result = entry.result();
+        if (contains(result.itemId(), needle)
+                || contains(result.displayName(), needle)
+                || containsItemName(result.itemId(), needle)) {
+            return true;
+        }
+        for (String term : entry.searchTerms()) {
+            if (contains(term, needle)) {
+                return true;
+            }
+        }
+        for (RecipeEntry.InputSlot input : entry.inputs()) {
+            if (contains(input.displayName(), needle)) {
+                return true;
+            }
+            for (String choice : input.choices()) {
+                if (contains(choice, needle) || containsItemName(choice, needle)) {
+                    return true;
+                }
+            }
+            for (String lore : input.extraLore()) {
+                if (contains(lore, needle)) {
+                    return true;
+                }
+            }
+        }
+        for (RecipeEntry.LiquidSlot liquid : entry.liquids()) {
+            if (contains(liquid.iconId(), needle) || contains(liquid.label(), needle)) {
+                return true;
+            }
+        }
+        for (String carrier : entry.carriers()) {
+            if (contains(carrier, needle) || containsItemName(carrier, needle)) {
+                return true;
+            }
+        }
+        for (RecipeEntry.ByproductSlot byproduct : entry.byproducts()) {
+            if (contains(byproduct.itemId(), needle) || containsItemName(byproduct.itemId(), needle)) {
+                return true;
+            }
+        }
+        for (String note : entry.notes()) {
+            if (contains(note, needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean contains(String haystack, String needle) {
+        return haystack != null && !haystack.isEmpty() && haystack.toLowerCase(Locale.ROOT).contains(needle);
+    }
+
+    private static boolean containsItemName(String itemId, String needle) {
+        Key key = GuiIcons.parseKey(itemId);
+        if (key == null) {
+            return false;
+        }
+        try {
+            return contains(GuiIcons.plainDisplayName(key), needle);
+        } catch (RuntimeException | LinkageError offline) {
+            return false;
+        }
+    }
+
+    private static Key parseOrFallback(String raw, Key fallback) {
+        Key key = GuiIcons.parseKey(raw);
+        return key != null ? key : fallback;
+    }
+}

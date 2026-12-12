@@ -67,8 +67,10 @@ public final class NativeHookInstaller {
             if (this.closed) {
                 return;
             }
+            if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
+                throw new IllegalStateException("Native hook transformer reset was rejected: " + this.transformer);
+            }
             this.closed = true;
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
         }
     }
 

@@ -25,3 +25,13 @@ dish_carrier:
   kaleidoscopecookery:stir_fried_pork_with_peppers_rice_bowl: minecraft:bowl
   kaleidoscopecookery:sweet_and_sour_pork_rice_bowl: minecraft:bowl
   kaleidoscopecookery:fish_flavored_shredded_pork_rice_bowl: minecraft:bowl
+
+# 1.21.1 has no use_remainder. Hand-held food returns the empty container, not its recipe input.
+$$<1.21.2:
+  dish_carrier:
+    kaleidoscopecookery:cold_roasted_meat: minecraft:bowl
+    kaleidoscopecookery:cold_style_sashimi: minecraft:bowl
+    kaleidoscopecookery:desert_style_sashimi: minecraft:bowl
+    kaleidoscopecookery:end_style_sashimi: minecraft:bowl
+    kaleidoscopecookery:golden_salad: minecraft:bowl
+    kaleidoscopecookery:tundra_style_sashimi: minecraft:bowl

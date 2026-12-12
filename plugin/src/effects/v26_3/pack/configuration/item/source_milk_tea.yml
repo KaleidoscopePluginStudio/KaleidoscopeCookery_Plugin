@@ -37,14 +37,22 @@ items:
       item_name: <!i><lang:item.kaleidoscopecookery.clay_pot_milk_tea>
       components:
         minecraft:max_stack_size: 16
-        minecraft:consumable:
-          consume_seconds: 1.6
-          animation: drink
-          sound: minecraft:item.honey_bottle.drink
-      use_remainder:
-        id: minecraft:flower_pot
-    lore:
-      - <!i><gray><lang:tooltip.kaleidoscopecookery.clay_pot_milk_tea.effect>
+        $$>=1.21.2:
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: drink
+            sound: minecraft:item.honey_bottle.drink
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 0
+            saturation: 0.0
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:flower_pot
+      lore:
+        - <!i><gray><lang:tooltip.kaleidoscopecookery.clay_pot_milk_tea.effect>
     behavior:
       type: kaleidoscopecookery:source_dish_item
       block: kaleidoscopecookery:clay_pot_milk_tea

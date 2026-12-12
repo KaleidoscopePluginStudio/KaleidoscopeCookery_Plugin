@@ -1,4 +1,4 @@
-package net.kaleidoscope.cookery.ui.input.compat;
+package net.kaleidoscope.lib.ui.input.compat;
 
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -12,8 +12,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import net.kaleidoscope.cookery.ui.MenuTasks;
-import net.kaleidoscope.cookery.ui.input.DialogChoicePrompt;
+import net.kaleidoscope.lib.ui.MenuTasks;
+import net.kaleidoscope.lib.ui.input.DialogChoicePrompt;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
 import org.bukkit.entity.Player;

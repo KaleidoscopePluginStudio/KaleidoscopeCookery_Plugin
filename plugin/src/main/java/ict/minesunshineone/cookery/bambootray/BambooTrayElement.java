@@ -16,22 +16,30 @@ final class BambooTrayElement implements BlockEntityElement {
 
     BambooTrayElement(BambooTrayController controller) { this.controller=controller; }
     void refresh() {
-        var p=controller.blockEntity().pos;
-        long seed=((p.x()&0x3ffffffL)<<38)|((p.z()&0x3ffffffL)<<12)|(p.y()&0xfffL);
-        for (int slot=0;slot<4;slot++) {
-            var item=controller.item(slot);int copies=BambooTrayRules.visibleCopies(item.count());
-            var rng=new Random(seed+slot*31L);
-            for (int copy=0;copy<5;copy++) {
-                int index=slot*5+copy;
-                if (copy>=copies) { if(display.spawn(index)!=null)display.clear(index); continue; }
-                double x=p.x()+((slot&1)==0?.25:.75)+(rng.nextDouble()-.5)*.1;
-                double z=p.z()+((slot&2)==0?.25:.75)+(rng.nextDouble()-.5)*.1;
-                var at=new WorldPosition(null,x,p.y()+.14+copy*.01+slot*.005,z);
-                var rotation=new Quaternionf().rotateX((float)(Math.PI/2)).rotateZ(rng.nextFloat()*(float)(2*Math.PI));
-                var packet=ItemDisplayPackets.at(at).item(item).scale(.5f).itemTransform((byte)8).leftRotation(rotation);
-                display.setPackets(index,packet.spawn(display.id(index),display.uuid(index)),packet.meta(display.id(index)));
+        net.momirealms.craftengine.core.world.BlockPos p = this.controller.blockEntity().pos;
+        long seed = ((p.x() & 0x3ffffffL) << 38) | ((p.z() & 0x3ffffffL) << 12) | (p.y() & 0xfffL);
+        this.display.batch(batch -> {
+            for (int slot = 0; slot < 4; slot++) {
+                net.momirealms.craftengine.core.item.Item item = this.controller.item(slot);
+                int copies = BambooTrayRules.visibleCopies(item.count());
+                Random rng = new Random(seed + slot * 31L);
+                for (int copy = 0; copy < 5; copy++) {
+                    int index = slot * 5 + copy;
+                    if (copy >= copies) {
+                        if (batch.spawn(index) != null) {
+                            batch.clear(index);
+                        }
+                        continue;
+                    }
+                    double x = p.x() + ((slot & 1) == 0 ? .25 : .75) + (rng.nextDouble() - .5) * .1;
+                    double z = p.z() + ((slot & 2) == 0 ? .25 : .75) + (rng.nextDouble() - .5) * .1;
+                    WorldPosition at = new WorldPosition(null, x, p.y() + .14 + copy * .01 + slot * .005, z);
+                    Quaternionf rotation = new Quaternionf().rotateX((float) (Math.PI / 2)).rotateZ(rng.nextFloat() * (float) (2 * Math.PI));
+                    ItemDisplayPackets packet = ItemDisplayPackets.at(at).item(item).scale(.5f).itemTransform((byte) 8).leftRotation(rotation);
+                    batch.setPackets(index, packet.spawn(this.display.id(index), this.display.uuid(index)), packet.meta(this.display.id(index)));
+                }
             }
-        }
+        });
     }
     @Override public void activate() {refresh();}
     @Override public void show(Player player) {display.show(player);}

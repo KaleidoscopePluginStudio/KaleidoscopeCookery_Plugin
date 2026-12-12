@@ -34,10 +34,13 @@ public record StationRecipe(
         if (input.size() != ingredients.size()) {
             return false;
         }
+        if (input.size() == 1) return ingredients.getFirst().contains(input.getFirst());
+        boolean[] visited = new boolean[input.size()];
         int[] owners = new int[input.size()];
         Arrays.fill(owners, -1);
         for (int group = 0; group < ingredients.size(); group++) {
-            if (!assign(ingredients, input, owners, new boolean[input.size()], group)) {
+            Arrays.fill(visited, false);
+            if (!assign(ingredients, input, owners, visited, group)) {
                 return false;
             }
         }
