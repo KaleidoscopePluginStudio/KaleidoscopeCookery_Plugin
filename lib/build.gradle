@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
 }
 
-version = providers.gradleProperty('libVersion').orElse('1.0.0').get()
+version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('26.12.1').get()
 
 def craftEngineVersion = providers.gradleProperty('craftEngineVersion').get()
 def serverDir = providers.gradleProperty('serverDir')
@@ -11,8 +11,24 @@ def serverDir = providers.gradleProperty('serverDir')
         .orElse(providers.environmentVariable('KALEIDOSCOPE_SERVER_DIR'))
         .orNull
 def serverHome = serverDir != null ? file(serverDir) : null
+def detectServerJar = { File home ->
+    if (home == null) return ''
+    def dir = new File(home, 'versions/26.3')
+    if (!dir.isDirectory()) return ''
+    for (def name : ['paper-26.3.jar', 'shiroha-26.3.jar']) {
+        def candidate = new File(dir, name)
+        if (candidate.isFile()) return candidate.absolutePath
+    }
+    def jars = dir.listFiles({ File f -> f.isFile() && f.name.endsWith('.jar') } as FileFilter)
+    if (jars != null && jars.length > 0) {
+        Arrays.sort(jars, Comparator.comparing { File f -> f.name })
+        return jars[0].absolutePath
+    }
+    return ''
+}
 def nativeRuntime = providers.gradleProperty('binaryEffectsNativeJar')
-        .orElse(serverHome != null ? new File(serverHome, 'versions/26.3/shiroha-26.3.jar').absolutePath : '')
+        .orElse(providers.gradleProperty('nativeServerJar'))
+        .orElse(detectServerJar(serverHome))
         .get()
 
 java {

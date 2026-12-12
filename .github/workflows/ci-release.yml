@@ -1,0 +1,137 @@
+name: CI & Release
+
+on:
+  push:
+    branches:
+      - main
+      - external-pack
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - external-pack
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version override (e.g. 26.12.1; defaults to repo version)'
+        required: false
+        default: ''
+      create_release:
+        description: 'Create/update GitHub Release for this version'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve build version & release mode
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ inputs.version }}" ]]; then
+            VER="${{ inputs.version }}"
+          elif [[ "${{ github.ref_type }}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER=$(grep -E '^version=' gradle.properties | head -n1 | cut -d= -f2 | tr -d '\r')
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          if [[ "${{ github.ref_type }}" == "tag" || ( "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.create_release }}" == "true" ) ]]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Resolved version=${VER}"
+
+      - name: Cache Paper 26.3 + relocated CraftEngine libs
+        id: cache-ci-server
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ci-server
+          key: ci-server-paper-26.3-273-ce-26.11-v1
+
+      - name: Prepare Paper 26.3 + CraftEngine libs
+        if: steps.cache-ci-server.outputs.cache-hit != 'true'
+        run: python3 .github/scripts/prepare_ci_server.py "${{ runner.temp }}/ci-server"
+
+      - name: Build bundled & slim JARs
+        run: |
+          chmod +x gradlew
+          VER="${{ steps.meta.outputs.version }}"
+          mkdir -p dist-release
+          ./gradlew build \
+            -PserverDir="${{ runner.temp }}/ci-server" \
+            -Pversion="${VER}" \
+            -PlibVersion="${VER}" \
+            -PincludeResourcePack=true \
+            --no-daemon --no-configuration-cache
+          cp "plugin/build/libs/KaleidoscopeCookeryPlugin-${VER}.jar" "dist-release/KaleidoscopeCookeryPlugin-${VER}.jar"
+
+          ./gradlew :plugin:shadowJar \
+            -PserverDir="${{ runner.temp }}/ci-server" \
+            -Pversion="${VER}" \
+            -PlibVersion="${VER}" \
+            -PincludeResourcePack=false \
+            --no-daemon --no-configuration-cache
+          cp "plugin/build/libs/KaleidoscopeCookeryPlugin-${VER}.jar" "dist-release/KaleidoscopeCookeryPlugin-${VER}-slim.jar"
+
+      - name: Verify Java 21 bytecode, resourcepacks & generate changelog
+        run: |
+          python3 .github/scripts/verify_and_notes.py \
+            dist-release \
+            'Kaleidoscope Cookery' \
+            "${{ steps.meta.outputs.version }}" \
+            'kitchen-effects-pack.zip' \
+            '森罗物语核心插件（已内置同版本共享库 `kaleidoscope-lib`），供所有附属插件前置依赖。'
+
+      - name: Upload CI build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaleidoscopeCookeryPlugin-${{ steps.meta.outputs.version }}
+          path: |
+            dist-release/*.jar
+            dist-release/SHA256SUMS.txt
+            dist-release/release-notes.md
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          TAG="v${VER}"
+          TITLE="Kaleidoscope Cookery ${TAG}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" --title "${TITLE}" --notes-file dist-release/release-notes.md
+            gh release upload "${TAG}" dist-release/*.jar dist-release/SHA256SUMS.txt --clobber
+          else
+            gh release create "${TAG}" dist-release/*.jar dist-release/SHA256SUMS.txt \
+              --title "${TITLE}" \
+              --notes-file dist-release/release-notes.md \
+              --target "${{ github.sha }}"
+          fi

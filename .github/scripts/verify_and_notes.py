@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Verify built plugin JARs (Java 21 bytecode + resourcepack presence), emit SHA256SUMS.txt and release-notes.md."""
+import hashlib
+import io
+import os
+import re
+import struct
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_jar(jar_path: Path, inner_pack: str, expect_rp: bool) -> tuple[int, int]:
+    max_major = 0
+    gt65 = 0
+    rp_count = 0
+    with zipfile.ZipFile(jar_path) as zf:
+        for name in zf.namelist():
+            if name.endswith(".class") and not name.startswith("META-INF/versions/"):
+                hdr = zf.read(name)[:8]
+                if len(hdr) == 8 and hdr[:4] == b"\xca\xfe\xba\xbe":
+                    maj = struct.unpack(">H", hdr[6:8])[0]
+                    if maj > max_major:
+                        max_major = maj
+                    if maj > 65:
+                        gt65 += 1
+        pack_bytes = zf.read(inner_pack)
+    with zipfile.ZipFile(io.BytesIO(pack_bytes)) as iz:
+        rp_count = sum(1 for n in iz.namelist() if n.startswith("resourcepack/") and not n.endswith("/"))
+    if gt65 > 0:
+        raise SystemExit(f"ERROR: {jar_path.name} has {gt65} class files > Java 21 (maxMajor={max_major})")
+    if expect_rp and rp_count == 0:
+        raise SystemExit(f"ERROR: Bundled {jar_path.name} has 0 resourcepack files inside {inner_pack}")
+    if not expect_rp and rp_count != 0:
+        raise SystemExit(f"ERROR: Slim {jar_path.name} unexpectedly has {rp_count} resourcepack files inside {inner_pack}")
+    print(f"OK {jar_path.name}: size={jar_path.stat().st_size / (1024*1024):.2f} MiB, maxMajor={max_major}, rp_files={rp_count}")
+    return max_major, rp_count
+
+
+def git_out(*args: str) -> str:
+    res = subprocess.run(["git", *args], capture_output=True, text=True)
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def collect_changelog(current_tag: str, repo_slug: str) -> tuple[str, str]:
+    tags = [t for t in git_out("tag", "--sort=-v:refname", "--merged", "HEAD").splitlines() if t]
+    prev_tag = ""
+    for t in tags:
+        if t != current_tag:
+            prev_tag = t
+            break
+
+    if prev_tag:
+        rev_range = f"{prev_tag}..HEAD"
+        raw = git_out("log", "--no-merges", "--pretty=format:%h\t%s", rev_range)
+    else:
+        raw = git_out("log", "--no-merges", "-n", "25", "--pretty=format:%h\t%s")
+
+    groups = {
+        "feat": [],
+        "fix": [],
+        "perf": [],
+        "build": [],
+        "other": [],
+    }
+    for line in raw.splitlines():
+        if "\t" not in line:
+            continue
+        sha, subj = line.split("\t", 1)
+        s_low = subj.lower()
+        link = f"[`{sha}`](https://github.com/{repo_slug}/commit/{sha})" if repo_slug else f"`{sha}`"
+        entry = f"- {subj} ({link})"
+        if re.match(r"^(feat|feature)(\(|:|\s)", s_low):
+            groups["feat"].append(entry)
+        elif re.match(r"^fix(\(|:|\s)", s_low) or "fix " in s_low or "修复" in subj:
+            groups["fix"].append(entry)
+        elif re.match(r"^perf(\(|:|\s)", s_low) or "optimiz" in s_low or "性能" in subj:
+            groups["perf"].append(entry)
+        elif re.match(r"^(build|ci|chore|docs|refactor)(\(|:|\s)", s_low) or "exclude resourcepack" in s_low or "slim " in s_low:
+            groups["build"].append(entry)
+        else:
+            groups["other"].append(entry)
+
+    sections = []
+    titles = [
+        ("feat", "### Features / 新特性"),
+        ("fix", "### Bug Fixes / 问题修复"),
+        ("perf", "### Performance / 性能优化"),
+        ("build", "### Build, CI & Maintenance / 构建与维护"),
+        ("other", "### Other Changes / 其他变更"),
+    ]
+    for key, title in titles:
+        if groups[key]:
+            sections.append(title + "\n" + "\n".join(groups[key]))
+    if not sections:
+        sections.append("- Maintenance release.")
+
+    compare_line = ""
+    if prev_tag and repo_slug:
+        compare_line = f"**Full Changelog**: https://github.com/{repo_slug}/compare/{prev_tag}...{current_tag}"
+    elif repo_slug:
+        compare_line = f"**Commits**: https://github.com/{repo_slug}/commits/{current_tag}"
+    return "\n\n".join(sections), compare_line
+
+
+def main() -> None:
+    dist_dir = Path(sys.argv[1]).resolve()
+    display_name = sys.argv[2]
+    version = sys.argv[3]
+    inner_pack = sys.argv[4]
+    dep_note = sys.argv[5]
+    repo_slug = os.environ.get("GITHUB_REPOSITORY", "")
+    tag_name = f"v{version}"
+
+    bundled_jars = sorted(p for p in dist_dir.glob("*.jar") if not p.name.endswith("-slim.jar"))
+    slim_jars = sorted(dist_dir.glob("*-slim.jar"))
+    if len(bundled_jars) != 1 or len(slim_jars) != 1:
+        raise SystemExit(f"Expected 1 bundled jar and 1 slim jar in {dist_dir}, got {bundled_jars} / {slim_jars}")
+
+    bundled = bundled_jars[0]
+    slim = slim_jars[0]
+
+    _, bundled_rp = check_jar(bundled, inner_pack, expect_rp=True)
+    _, _ = check_jar(slim, inner_pack, expect_rp=False)
+
+    sha_lines = []
+    artifact_rows = []
+    for jar, desc in [
+        (bundled, f"开箱即用版（内嵌 `{bundled_rp}` 个 `resourcepack/` 资源文件）"),
+        (slim, "精简拆包版（不含 `resourcepack/**`，适用于外部自托管/合并资源包）"),
+    ]:
+        digest = sha256_file(jar)
+        size_mib = jar.stat().st_size / (1024 * 1024)
+        sha_lines.append(f"{digest}  {jar.name}")
+        artifact_rows.append(f"| `{jar.name}` | {size_mib:.2f} MiB | {desc} | `{digest[:16]}...` |")
+
+    (dist_dir / "SHA256SUMS.txt").write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
+
+    changelog_md, compare_line = collect_changelog(tag_name, repo_slug)
+    notes = f"""# {display_name} `{tag_name}`
+
+## 运行环境 / Compatibility
+- **Minecraft**: `1.21.1 – 26.3`（Paper / Folia，Java 21 字节码 `major 65`）
+- **CraftEngine**: `26.11`
+- **依赖说明**: {dep_note}
+
+## 发布产物 / Artifacts
+| 文件 | 大小 | 说明 | SHA-256 (前 16 位) |
+| --- | ---: | --- | --- |
+{chr(10).join(artifact_rows)}
+
+完整校验值见附件 `SHA256SUMS.txt`。
+
+## 变更日志 / Changelog
+{changelog_md}
+
+{compare_line}
+"""
+    (dist_dir / "release-notes.md").write_text(notes.strip() + "\n", encoding="utf-8")
+    print(f"Generated {dist_dir / 'SHA256SUMS.txt'} and {dist_dir / 'release-notes.md'}")
+
+
+if __name__ == "__main__":
+    main()
