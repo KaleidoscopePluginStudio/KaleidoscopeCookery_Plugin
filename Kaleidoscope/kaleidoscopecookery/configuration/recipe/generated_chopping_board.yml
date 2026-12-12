@@ -11,7 +11,7 @@ templates:
     require: "${require}"
     stage: 5
     values: "cb:block/custom/cook/block/chopping_board/${mat}"
-    mode: single
+    mode: ${mode:-single}
     result: ${result}
 
   #菜板无过程模型配方
@@ -74,109 +74,125 @@ chopping_board_raws:
       require: minecraft:mutton
       mat: raw_lamb_chops
       result:
-        - kaleidoscopecookery:raw_lamb_chops 2 100
+        - kaleidoscopecookery:raw_lamb_chops 3 100
   kaleidoscopecookery:chop_cooked_lamb_chops_from_cooked_mutton:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:cooked_mutton
       mat: cooked_lamb_chops
       result:
-        - kaleidoscopecookery:cooked_lamb_chops 2 100
+        - kaleidoscopecookery:cooked_lamb_chops 3 100
   kaleidoscopecookery:chop_sashimi_from_tropical_fish:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:tropical_fish
       mat: sashimi
       result:
-        - kaleidoscopecookery:sashimi 2 100
+        - kaleidoscopecookery:sashimi 3 100
   kaleidoscopecookery:chop_sashimi_from_cod:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:cod
       mat: cod
       result:
-        - kaleidoscopecookery:sashimi 2 100
+        - kaleidoscopecookery:sashimi 3 100
   kaleidoscopecookery:chop_bone_from_cooked_cod:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:cooked_cod
       mat: cooked_cod
       result:
-        - minecraft:bone 2 100
+        - minecraft:bone 3 100
   kaleidoscopecookery:chop_sashimi_from_salmon:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:salmon
       mat: salmon
       result:
-        - kaleidoscopecookery:sashimi 2 100
+        - kaleidoscopecookery:sashimi 3 100
   kaleidoscopecookery:chop_bone_from_cooked_salmon:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:cooked_salmon
       mat: cooked_salmon
       result:
-        - minecraft:bone 2 100
+        - minecraft:bone 3 100
   kaleidoscopecookery:chop_raw_cow_offal_from_beef:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:beef
       mat: raw_cow_offal
       result:
-        - kaleidoscopecookery:raw_cow_offal 2 100
+        - kaleidoscopecookery:raw_cow_offal 3 100
   kaleidoscopecookery:chop_cooked_cow_offal_from_cooked_beef:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:cooked_beef
       mat: cooked_cow_offal
       result:
-        - kaleidoscopecookery:cooked_cow_offal 2 100
+        - kaleidoscopecookery:cooked_cow_offal 3 100
   kaleidoscopecookery:chop_raw_pork_belly_from_porkchop:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:porkchop
       mat: raw_pork_belly
       result:
-        - kaleidoscopecookery:raw_pork_belly 2 100
+        - kaleidoscopecookery:raw_pork_belly 3 100
   kaleidoscopecookery:chop_cooked_pork_belly_from_cooked_porkchop:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:cooked_porkchop
       mat: cooked_pork_belly
       result:
-        - kaleidoscopecookery:cooked_pork_belly 2 100
+        - kaleidoscopecookery:cooked_pork_belly 3 100
   kaleidoscopecookery:chop_raw_cut_small_meats_from_chicken:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:chicken
       mat: raw_chicken
+      mode: single_extra
       result:
-        - kaleidoscopecookery:raw_cut_small_meats 2 100
+        - kaleidoscopecookery:raw_cut_small_meats 3 100
+    merges:
+      extra:
+        - minecraft:bone 1 100
   kaleidoscopecookery:chop_cooked_cut_small_meats_from_cooked_chicken:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:cooked_chicken
       mat: cooked_chicken
+      mode: single_extra
       result:
-        - kaleidoscopecookery:cooked_cut_small_meats 2 100
+        - kaleidoscopecookery:cooked_cut_small_meats 3 100
+    merges:
+      extra:
+        - minecraft:bone 1 100
   kaleidoscopecookery:chop_raw_cut_small_meats_from_rabbit:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:rabbit
       mat: raw_rabbit
+      mode: single_extra
       result:
-        - kaleidoscopecookery:raw_cut_small_meats 2 100
+        - kaleidoscopecookery:raw_cut_small_meats 3 100
+    merges:
+      extra:
+        - minecraft:bone 1 100
   kaleidoscopecookery:chop_cooked_cut_small_meats_from_cooked_rabbit:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: minecraft:cooked_rabbit
       mat: cooked_rabbit
+      mode: single_extra
       result:
-        - kaleidoscopecookery:cooked_cut_small_meats 2 100
+        - kaleidoscopecookery:cooked_cut_small_meats 3 100
+    merges:
+      extra:
+        - minecraft:bone 1 100
   kaleidoscopecookery:chop_raw_noodles_from_dough_tag:
     template: kaleidoscopecookery:recipe/chopping_board
     arguments:
       require: kaleidoscopecookery:raw_dough
       mat: raw_dough
       result:
-        - kaleidoscopecookery:raw_noodles 2 100
+        - kaleidoscopecookery:raw_noodles 3 100

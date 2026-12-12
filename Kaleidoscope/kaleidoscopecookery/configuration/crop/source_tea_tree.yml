@@ -3,19 +3,34 @@ items:
     material: minecraft:paper
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.fresh_tea_leaves>
+      $$>=26.3:
+        components:
+          minecraft:compostable:
+            layers: minecraft:compostable/low
     model: kaleidoscopecookery:source_tea/item/fresh_tea_leaves
+    settings:
+      compost_probability: 0.3
   kaleidoscopecookery:dried_tea_leaves:
     material: minecraft:paper
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.dried_tea_leaves>
+      $$>=26.3:
+        components:
+          minecraft:compostable:
+            layers: minecraft:compostable/low
     model: kaleidoscopecookery:source_tea/item/dried_tea_leaves
+    settings:
+      compost_probability: 0.3
   kaleidoscopecookery:tea_seed:
     material: minecraft:paper
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.tea_seed>
-      components:
-        minecraft:compostable:
-          layers: minecraft:compostable/low
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
+      $$>=26.3:
+        components:
+          minecraft:compostable:
+            layers: minecraft:compostable/low
     model: kaleidoscopecookery:source_tea/item/tea_seed
     behavior:
       type: kaleidoscopecookery:soil_seed

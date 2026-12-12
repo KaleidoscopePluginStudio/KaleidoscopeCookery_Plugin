@@ -53,6 +53,12 @@ items:
           id: minecraft:flower_pot
       lore:
         - <!i><gray><lang:tooltip.kaleidoscopecookery.clay_pot_milk_tea.effect>
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     behavior:
       type: kaleidoscopecookery:source_dish_item
       block: kaleidoscopecookery:clay_pot_milk_tea
+
+# 1.21.1 has no use_remainder. Hand-held food returns the empty container, not its recipe input.
+$$<1.21.2:
+  dish_carrier:
+    kaleidoscopecookery:clay_pot_milk_tea: minecraft:flower_pot

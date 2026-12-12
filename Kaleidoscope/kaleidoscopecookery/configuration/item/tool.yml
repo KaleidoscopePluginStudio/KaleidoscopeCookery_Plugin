@@ -17,6 +17,9 @@ items:
     material: shield
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.stockpot_lid>
+      max_damage: 120
+      lore:
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.stockpot_lid>"
     models:
       - minecraft:item/custom/cook/stockpot_lid_normal
       - minecraft:item/custom/cook/stockpot_lid_using
@@ -25,7 +28,15 @@ items:
   kaleidoscopecookery:oil:
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.oil>
+      components:
+        $$>=26.3:
+          minecraft:cooking_fuel:
+            burn_time: 1600
+            speed_multiplier: 1.0
     texture: minecraft:item/custom/cook/oil
+    settings:
+      $$<26.3:
+        fuel_time: 1600
 
   #油壶
   kaleidoscopecookery:oil_pot:
@@ -33,6 +44,8 @@ items:
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.oil_pot>
       max_damage: 256
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       components:
         minecraft:max_stack_size: 1
     template: kaleidoscopecookery:item/flat_gui_block_held
@@ -131,6 +144,8 @@ items:
     material: minecraft:brick
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.oil_pot_empty>
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       components:
         minecraft:max_stack_size: 1
     template: kaleidoscopecookery:item/flat_gui_block_held
@@ -162,11 +177,13 @@ items:
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.kitchen_shovel_no_oil>"
       max_damage: 250
+      lore:
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.kitchen_shovel>"
       attribute_modifiers:
         - type: minecraft:attack_damage
           slot: mainhand
           id: kaleidoscopecookery:kitchen_shovel_attack_damage
-          amount: 2
+          amount: 1
           operation: add_value
         - type: minecraft:attack_speed
           slot: mainhand
@@ -182,11 +199,13 @@ items:
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.kitchen_shovel_has_oil>"
       max_damage: 250
+      lore:
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.kitchen_shovel>"
       attribute_modifiers:
         - type: minecraft:attack_damage
           slot: mainhand
           id: kaleidoscopecookery:legacy_kitchen_shovel_attack_damage
-          amount: 2
+          amount: 1
           operation: add_value
         - type: minecraft:attack_speed
           slot: mainhand
@@ -215,22 +234,22 @@ config_factory#kitchen_knives:
     - id: iron_kitchen_knife
       material: iron_sword
       max_damage: 250
-      attack_damage: 3
+      attack_damage: 5
     #金菜刀
     - id: gold_kitchen_knife
       material: golden_sword
       max_damage: 32
-      attack_damage: 0
+      attack_damage: 3
     #钻石菜刀
     - id: diamond_kitchen_knife
       material: diamond_sword
       max_damage: 1561
-      attack_damage: 3
-    #下界合金菜刀
+      attack_damage: 6
+    #下界合金菜刀 (material: netherite_sword 原生防火，覆盖 1.21.1-26.3)
     - id: netherite_kitchen_knife
       material: netherite_sword
       max_damage: 2031
-      attack_damage: 4
+      attack_damage: 7
   blueprint:
     items:
       #菜刀
@@ -239,6 +258,8 @@ config_factory#kitchen_knives:
         data:
           item_name: "<!i><lang:item.kaleidoscopecookery.${id}>"
           max_damage: ${max_damage}
+          lore:
+            - "<!i><gray><lang:tooltip.kaleidoscopecookery.kitchen_knife>"
           attribute_modifiers:
             - type: minecraft:attack_damage
               slot: mainhand
@@ -248,6 +269,6 @@ config_factory#kitchen_knives:
             - type: minecraft:attack_speed
               slot: mainhand
               id: "kaleidoscopecookery:${id}_attack_speed"
-              amount: -2
+              amount: -2.4
               operation: add_value
         texture: "minecraft:item/custom/cook/${id}"

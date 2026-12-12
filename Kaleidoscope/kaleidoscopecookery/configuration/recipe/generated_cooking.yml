@@ -38,7 +38,9 @@ config_factory#cooking_recipes:
         template: kaleidoscopecookery:recipe/food_cooking
         arguments:
           type: smoking
-          time: 100
+          time:
+            $$>=26.3: 200
+            $$<26.3: 100
       #营火烧制配方
       kaleidoscopecookery:campfire_cook_${cooked}_from_${raw}:
         template: kaleidoscopecookery:recipe/food_cooking

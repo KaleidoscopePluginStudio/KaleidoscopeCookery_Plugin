@@ -15,7 +15,6 @@ import net.kaleidoscope.lib.ui.GuiIcons;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;
-import net.momirealms.craftengine.core.plugin.gui.PagedGui;
 import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.util.AdventureHelper;
 import net.momirealms.craftengine.core.util.Key;
@@ -229,11 +228,11 @@ public final class MenuIcons {
     }
 
     public static GuiElement previousPage(Player viewer) {
-        return GuiIcons.previousPage(iconKey(MenuButton.PREVIOUS_PAGE), viewer);
+        return GuiIcons.pageButton(iconKey(MenuButton.PREVIOUS_PAGE), iconKey(MenuButton.FILLER), viewer, false);
     }
 
     public static GuiElement nextPage(Player viewer) {
-        return GuiIcons.nextPage(iconKey(MenuButton.NEXT_PAGE), viewer);
+        return GuiIcons.pageButton(iconKey(MenuButton.NEXT_PAGE), iconKey(MenuButton.FILLER), viewer, true);
     }
 
     // 厨具名与厨具图标的默认值在 RecipeMenuStyle 里 外部可逐个覆盖

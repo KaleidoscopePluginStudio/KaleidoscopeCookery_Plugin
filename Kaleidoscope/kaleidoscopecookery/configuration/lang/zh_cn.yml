@@ -269,10 +269,17 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "茶壶声"
     subtitles.kaleidoscopecookery.block.trash_can: "垃圾桶声"
     subtitles.kaleidoscopecookery.item.dough_transform: "拉面声"
+    tooltip.kaleidoscopecookery.cold_cut_ham_slices: "咸香醇厚有嚼劲的厚切火腿片"
+    tooltip.kaleidoscopecookery.kitchen_knife: "击杀猪/猪灵/疣猪兽获得油脂"
+    tooltip.kaleidoscopecookery.kitchen_shovel: "炒菜的工具，也可作为锹"
+    tooltip.kaleidoscopecookery.placeable: "可放置"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[潜行 + 右键] 放置"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "原料："
     tooltip.kaleidoscopecookery.recipe_item.output: "输出："
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "所需汤底："
     tooltip.kaleidoscopecookery.recipe_item.use: "右键炒锅/煮锅记录食材，下次可右键一键投入"
+    tooltip.kaleidoscopecookery.sickle: "右键收割作物、清除杂草"
+    tooltip.kaleidoscopecookery.stockpot_lid: "汤锅的盖子，也是可靠盾牌"
 
 translations#categories:
   zh_cn:

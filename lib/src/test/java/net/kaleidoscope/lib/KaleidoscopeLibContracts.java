@@ -25,6 +25,7 @@ import net.kaleidoscope.lib.block.DisplayTickSampling;
 import net.kaleidoscope.lib.combat.DamageArmorHooks;
 import net.kaleidoscope.lib.compat.DatapackVersioner;
 import net.kaleidoscope.lib.consumption.ConsumptionService;
+import net.kaleidoscope.lib.doll.DollPackFilter;
 import net.kaleidoscope.lib.effect.EffectCategory;
 import net.kaleidoscope.lib.effect.EffectClock;
 import net.kaleidoscope.lib.effect.EffectDefinition;
@@ -35,12 +36,14 @@ import net.kyori.adventure.text.TranslatableComponent;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.item.KnifeRepairRules;
+import net.kaleidoscope.lib.item.PlacementTooltips;
 import net.kaleidoscope.lib.plugin.ContentInstaller;
 import net.kaleidoscope.lib.recipe.RecipeEntry;
 import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.lib.recipe.SourceRules;
 import net.kaleidoscope.lib.recipe.StationRecipe;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.kaleidoscope.lib.ui.LazyPagedGui;
 import net.kaleidoscope.lib.util.AtomicFiles;
 import net.kaleidoscope.lib.util.ItemReturnLedger;
 import net.kaleidoscope.lib.world.TreasureTargetRegistry;
@@ -64,6 +67,7 @@ public final class KaleidoscopeLibContracts {
         verifyContentInstallerAndAtomicFiles();
         verifyItemReturnLedger();
         verifyRecipeHubContracts();
+        verifyPaginationAndPlacementTooltips();
         verifyPureRules();
         System.out.println("KaleidoscopeLibContracts: ALL PASSED");
     }
@@ -211,6 +215,7 @@ public final class KaleidoscopeLibContracts {
     private static void verifyContentInstallerAndAtomicFiles() throws IOException {
         Path tempRoot = Files.createTempDirectory("kaleidoscope-installer-test-");
         try {
+            verifyDollPack(tempRoot.resolve("dolls"));
             Path target = tempRoot.resolve("nested/sample.txt");
             AtomicFiles.writeAtomic(target, "hello".getBytes(StandardCharsets.UTF_8));
             assertEquals("hello", Files.readString(target), "AtomicFiles.writeAtomic creates file");
@@ -242,7 +247,22 @@ public final class KaleidoscopeLibContracts {
             try (ZipOutputStream zos = new ZipOutputStream(zipV2)) {
                 putEntry(zos, "configuration/a.yml", "version: 2\n");
             }
-            ContentInstaller.install(new ByteArrayInputStream(zipV2.toByteArray()), packRoot, false);
+            // A historical pack may predate the managed index. Adopt only an exact known file.
+            var known = new java.util.Properties();
+            try (var input = Files.newInputStream(packRoot.resolve(".kaleidoscope-managed.properties"))) {
+                known.load(input);
+            }
+            Path oldRoot = tempRoot.resolve("legacy-category");
+            Path oldFile = oldRoot.resolve("configuration/a.yml");
+            AtomicFiles.writeAtomic(oldFile, "version: 1\n".getBytes(StandardCharsets.UTF_8));
+            ContentInstaller.install(new ByteArrayInputStream(zipV2.toByteArray()), oldRoot, false,
+                    ContentInstaller.EntryFilter.ALL, known);
+            assertEquals("version: 2\n", Files.readString(oldFile), "replace unindexed exact stock file");
+            assertTrue(!Files.exists(oldFile.resolveSibling("a.yml.new")), "no spurious conflict for stock files");
+            var conflicts = ContentInstaller.install(new ByteArrayInputStream(zipV2.toByteArray()), packRoot,
+                    false, ContentInstaller.EntryFilter.ALL, known);
+            assertTrue(conflicts.contains("configuration/a.yml"), "do not adopt operator edits");
+            assertEquals("version: user\n", Files.readString(installed), "known defaults never match customized data");
             Path newFile = packRoot.resolve("configuration/a.yml.new");
             assertTrue(Files.exists(newFile), ".new created when upstream changed");
             assertEquals("version: 2\n", Files.readString(newFile), ".new has upstream content");
@@ -259,6 +279,64 @@ public final class KaleidoscopeLibContracts {
                 });
             }
         }
+    }
+
+    private static void verifyDollPack(Path root) throws IOException {
+        String items = "configuration/item/items.yml";
+        String blocks = "configuration/decoration/dolls.yml";
+        String categories = "configuration/gui/categories.yml";
+        String crafting = "configuration/recipe/crafting.yml";
+        String assets = "resourcepack/assets/sample/";
+        String model = assets + "models/block/doll_0.json";
+        String defaults = "items:\n  sample:doll_0: {}\n  sample:food: {}\n  sample:entity_doll_0: {}\n";
+        String kitchenItems = defaults.replace("sample:food", "sample:kitchen_food");
+        var bytes = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(bytes)) {
+            putEntry(zip, items, defaults);
+            putEntry(zip, "compat/kitchen-items.yml", kitchenItems);
+            putEntry(zip, blocks, "blocks:\n  sample:doll_0: {}\nitems:\n  show:sample/doll/doll_0: {}\n");
+            putEntry(zip, categories, "categories:\n  sample:catalog:\n    list: ['#sample:dolls', '#other:dolls', sample:food]\n  sample:dolls: {}\n");
+            putEntry(zip, crafting, """
+                    recipes:
+                      sample:conversion:
+                        result: {id: sample:entity_doll_0}
+                      sample:food: {}
+                    loot-sources:
+                      sample:gift: {items: [sample:doll_0]}
+                      other:gift: {items: [other:doll_0]}
+                    """);
+            putEntry(zip, model, "{}");
+            putEntry(zip, assets + "skin.png", "custom doll texture");
+            putEntry(zip, assets + "sounds.json", "{\"block.doll_squeak\": {}, \"cook\": {}}");
+        }
+        byte[] pack = bytes.toByteArray();
+        var off = new DollPackFilter("sample", List.of("skin.png"));
+        ContentInstaller.install(new ByteArrayInputStream(pack), root, true); // prior release
+        assertTrue(ContentInstaller.install(new ByteArrayInputStream(pack), root, true, off).isEmpty(), "disable managed dolls");
+        assertTrue(Files.notExists(root.resolve(blocks)) && Files.notExists(root.resolve(model))
+                && Files.notExists(root.resolve(assets + "skin.png")), "doll-only files retired");
+        for (String path : List.of(items, "compat/kitchen-items.yml")) {
+            String filtered = Files.readString(root.resolve(path));
+            assertTrue(!filtered.contains("doll") && filtered.contains("sample:kitchen_food"), "filter both kitchen copies");
+        }
+        String catalog = Files.readString(root.resolve(categories));
+        assertTrue(!catalog.contains("sample:dolls") && catalog.contains("#other:dolls") && catalog.contains("sample:food"),
+                "strip category and parent link only for the owning addon");
+        String sources = Files.readString(root.resolve(crafting));
+        assertTrue(!sources.contains("sample:gift") && !sources.contains("sample:conversion")
+                && sources.contains("other:doll_0") && sources.contains("sample:food"), "preserve unrelated sources");
+        String sounds = Files.readString(root.resolve(assets + "sounds.json"));
+        assertTrue(sounds.contains("cook") && !sounds.contains("doll"), "preserve other sounds");
+        ContentInstaller.install(new ByteArrayInputStream(pack), root, true);
+        assertEquals(kitchenItems, Files.readString(root.resolve(items)), "restore the selected defaults exactly");
+        assertTrue(Files.exists(root.resolve(model)) && Files.exists(root.resolve(blocks)), "restore retired files");
+        Files.writeString(root.resolve(items), "# custom\n" + kitchenItems);
+        Files.writeString(root.resolve(blocks), "# custom block\n");
+        assertEquals(Set.of(items, blocks), ContentInstaller.install(new ByteArrayInputStream(pack), root, true, off),
+                "report both mixed and doll-only local edits");
+        assertEquals("# custom\n" + kitchenItems, Files.readString(root.resolve(items)), "preserve edited defaults");
+        assertEquals("# custom block\n", Files.readString(root.resolve(blocks)), "never retire edited doll file");
+        assertTrue(!Files.readString(root.resolve(items + ".new")).contains("doll"), "filtered merge candidate");
     }
 
     private static void verifyRecipeHubContracts() {
@@ -503,6 +581,25 @@ public final class KaleidoscopeLibContracts {
         assertTrue(NativeHookRegistry.isSlotActive(slotA) && NativeHookRegistry.getSlot(slotA) == cb1, "unbindSlot wrong pair keeps binding");
         NativeHookRegistry.unbindSlot(slotA, cb1);
         assertTrue(!NativeHookRegistry.isSlotActive(slotA) && NativeHookRegistry.getSlot(slotA) == null, "unbindSlot exact pair clears");
+    }
+
+    private static void verifyPaginationAndPlacementTooltips() {
+        assertEquals(1, LazyPagedGui.pageCount(0, 7), "empty list has 1 page");
+        assertEquals(1, LazyPagedGui.pageCount(7, 7), "7 items fit on 1 page");
+        assertEquals(2, LazyPagedGui.pageCount(8, 7), "8 items span 2 pages");
+        assertEquals(3, LazyPagedGui.pageCount(15, 7), "15 items span 3 pages");
+        assertEquals(1, LazyPagedGui.pageCount(10, 0), "0 slots falls back to 1 page");
+
+        assertEquals("<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>",
+                PlacementTooltips.MINI_PLACEABLE, "placeable MiniMessage format");
+        assertEquals("<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>",
+                PlacementTooltips.MINI_PLACEABLE_SNEAK, "sneak placeable MiniMessage format");
+        assertEquals(PlacementTooltips.KEY_PLACEABLE,
+                ((net.momirealms.craftengine.libraries.adventure.text.TranslatableComponent) PlacementTooltips.placeable()).key(),
+                "placeable component key");
+        assertEquals(PlacementTooltips.KEY_PLACEABLE_SNEAK,
+                ((net.momirealms.craftengine.libraries.adventure.text.TranslatableComponent) PlacementTooltips.sneakPlaceable()).key(),
+                "sneak placeable component key");
     }
 
     private static void verifyPureRules() {

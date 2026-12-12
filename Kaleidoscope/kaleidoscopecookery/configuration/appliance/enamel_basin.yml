@@ -14,6 +14,8 @@ items:
     material: nether_brick
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.enamel_basin>
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     texture: minecraft:item/custom/cook/enamel_basin
     behavior:
       type: block_item

@@ -34,6 +34,7 @@ import net.momirealms.craftengine.core.plugin.gui.GuiElement;
 import net.momirealms.craftengine.core.plugin.gui.GuiLayout;
 import net.momirealms.craftengine.core.plugin.gui.Ingredient;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.AdventureHelper;
 import net.momirealms.craftengine.libraries.adventure.text.Component;
 import net.momirealms.craftengine.libraries.adventure.text.format.NamedTextColor;
 import org.bukkit.plugin.Plugin;
@@ -78,6 +79,22 @@ public final class RecipeMenus {
     }
 
     public static void registerInRecipeHub(Plugin owner) {
+        // Use the same live overrides as the native kitchen menus, even after config reloads.
+        RecipeHub.bindStyle(owner, new RecipeHub.MenuStyle() {
+            @Override public GuiElement filler(Player viewer) { return MenuIcons.filler(viewer); }
+            @Override public GuiElement back(Player viewer, Runnable back) { return MenuIcons.back(viewer, back); }
+            @Override public GuiElement previous(Player viewer) { return MenuIcons.previousPage(viewer); }
+            @Override public GuiElement next(Player viewer) { return MenuIcons.nextPage(viewer); }
+            @Override public Key info() { return MenuIcons.iconKey(MenuButton.MODE); }
+            @Override public Component listTitle(String station, int count) {
+                return RecipeMenuStyle.instance().title(MenuScreen.LIST_BROWSE,
+                        "appliance", station, "count", String.valueOf(count));
+            }
+            @Override public Component detailTitle(Component result) {
+                return RecipeMenuStyle.instance().title(MenuScreen.DETAIL_ACCURATE,
+                        "recipe", AdventureHelper.componentToMiniMessage(result));
+            }
+        });
         List<RecipeHub.Station> stations = new ArrayList<>(SUPPORTED.size());
         for (ApplianceType cook : SUPPORTED) {
             stations.add(RecipeHub.Station.custom(

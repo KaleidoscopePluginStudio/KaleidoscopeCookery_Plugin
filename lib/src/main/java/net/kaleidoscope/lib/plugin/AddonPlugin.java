@@ -5,6 +5,9 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.Properties;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,6 +31,7 @@ import net.kaleidoscope.lib.block.WorkstationController;
 import net.kaleidoscope.lib.combat.DamageArmorHooks;
 import net.kaleidoscope.lib.consumption.ConsumptionService;
 import net.kaleidoscope.lib.doll.DollContent;
+import net.kaleidoscope.lib.doll.DollPackFilter;
 import net.kaleidoscope.lib.effect.EffectHudAssets;
 import net.kaleidoscope.lib.effect.EffectProfiles;
 import net.kaleidoscope.lib.effect.EffectService;
@@ -87,6 +91,8 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
     private EffectProfiles effectProfiles;
     private LootEquipment lootEquipment;
     private KnifeSupport knives;
+    private boolean hasDollProfile;
+    private boolean dollsEnabled;
     private DollContent dolls;
     private RecipeGuide recipeGuide;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
@@ -98,6 +104,11 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     public long contentGeneration() {
         return this.contentGeneration;
+    }
+
+    /** Startup snapshot shared by the installed pack, runtime listeners and recipe integrations. */
+    public final boolean dollsEnabled() {
+        return this.dollsEnabled;
     }
 
     public abstract String namespace();
@@ -286,16 +297,39 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
     @Override
     public void onLoad() {
         EffectHudAssets.install(this);
-        if (useManagedContentInstaller()) {
-            Path root = getDataFolder().toPath().getParent().resolve("CraftEngine/resources/" + namespace());
-            try {
-                boolean hasKitchen = getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null;
-                ContentInstaller.install(getResource("pack.zip"), root, hasKitchen);
-            } catch (IOException error) {
-                throw new IllegalStateException("Cannot install " + namespace() + " CE content", error);
+        try (InputStream profile = getResource("dolls.yml")) {
+            this.hasDollProfile = profile != null;
+            if (this.hasDollProfile) {
+                saveDefaultConfig();
+                this.dollsEnabled = getConfig().getBoolean("dolls.enabled", false);
+                if (!getConfig().contains("dolls.enabled", true)) {
+                    getLogger().warning("旧 config.yml 未配置 dolls.enabled，玩偶默认关闭。旧存档仍需玩偶时请备份并设为 true 后重启。");
+                }
             }
-        } else {
-            installPack();
+            if (!useManagedContentInstaller()) {
+                installPack();
+                return;
+            }
+            Path root = getDataFolder().toPath().getParent().resolve("CraftEngine/resources/" + namespace());
+            boolean hasKitchen = getServer().getPluginManager().getPlugin("KaleidoscopeCookeryPlugin") != null;
+            ContentInstaller.EntryFilter filter = ContentInstaller.EntryFilter.ALL;
+            if (profile != null && !this.dollsEnabled) {
+                var defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(profile, StandardCharsets.UTF_8));
+                filter = new DollPackFilter(namespace(), defaults.getStringList("extra-assets"));
+            }
+            Properties stockHashes = new Properties();
+            try (InputStream known = getResource("managed-defaults.properties")) {
+                if (known != null) stockHashes.load(known);
+            }
+            Set<String> conflicts = ContentInstaller.install(getResource("pack.zip"), root, hasKitchen, filter, stockHashes);
+            for (String path : stockHashes.stringPropertyNames()) {
+                if (conflicts.contains(path)) getLogger().warning("保留自定义目录文件，请检查旧条目并合并更新：" + path + ".new");
+            }
+            if (this.hasDollProfile && !conflicts.isEmpty()) {
+                getLogger().warning("以下 CE 文件保留了本地修改，请核对玩偶开关及朝向，按需手动合并 .new（如有）：" + conflicts);
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("Cannot install " + namespace() + " CE content", error);
         }
     }
 
@@ -304,7 +338,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         this.activation++;
         OwnedEntityCleanup.install(this);
         AnvilTextPrompt.ensureRegistered(this);
-        saveDefaultConfig();
+        if (!this.hasDollProfile) saveDefaultConfig();
         getServer().getPluginManager().registerEvents(new Listener() {
             @EventHandler(priority = EventPriority.MONITOR)
             public void quit(PlayerQuitEvent event) {
@@ -355,12 +389,8 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             throw new IllegalStateException("Cannot read knife profile", error);
         }
 
-        try (InputStream resource = getResource("dolls.yml")) {
-            if (resource != null) {
-                this.dolls = new DollContent(this, namespace());
-            }
-        } catch (IOException error) {
-            throw new IllegalStateException("Cannot read source doll profile", error);
+        if (this.dollsEnabled) {
+            this.dolls = new DollContent(this, namespace());
         }
 
         registerCommands();
@@ -616,6 +646,9 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
                     }
                     reloadConfig();
                     sender.sendMessage("插件设置已重载；设备配方和效果请执行 /ce reload all 重载");
+                    if (this.hasDollProfile && getConfig().getBoolean("dolls.enabled", false) != this.dollsEnabled) {
+                        sender.sendMessage("玩偶开关需要完整重启服务器后才会生效。");
+                    }
                 }
                 case "give" -> {
                     if (!admin(sender)) {

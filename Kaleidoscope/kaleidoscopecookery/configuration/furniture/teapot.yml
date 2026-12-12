@@ -29,6 +29,7 @@ items:
       item_name: <!i><lang:item.kaleidoscopecookery.teapot>
       lore:
         - "<!i><white><image:kaleidoscopecookery:tea_left><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_right>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
       components:
         max_stack_size: 1
     model:
@@ -178,6 +179,8 @@ items:
     material: nether_brick
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.teacup_coaster>
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     template: kaleidoscopecookery:item/flat_gui_only
     arguments:
       gui_model: minecraft:item/custom/cook/tea_coaster

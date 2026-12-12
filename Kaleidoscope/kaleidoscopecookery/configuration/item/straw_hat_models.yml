@@ -13,9 +13,13 @@ config_factory#straw_hats:
         material: minecraft:leather_helmet
         data:
           item_name: "<!i><lang:item.kaleidoscopecookery.${id}>"
-          unbreakable: true
-          remove_components:
-            - attribute_modifiers
+          max_damage: 165
+          attribute_modifiers:
+            - type: minecraft:armor
+              slot: head
+              id: "kaleidoscopecookery:${id}_armor"
+              amount: 3
+              operation: add_value
           $$>=1.21.2:
             equippable:
               slot: head

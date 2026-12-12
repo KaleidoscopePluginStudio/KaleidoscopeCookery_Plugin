@@ -12,6 +12,8 @@ items:
   kaleidoscopecookery:shawarma_spit:
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.shawarma_spit>
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     texture: minecraft:item/custom/cook/shawarma_spit
     behavior:
       type: double_high_block_item

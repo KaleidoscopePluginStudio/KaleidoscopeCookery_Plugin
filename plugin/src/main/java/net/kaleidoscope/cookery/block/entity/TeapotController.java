@@ -589,8 +589,7 @@ public final class TeapotController extends BlockEntityController {
             barStr = TeapotBar.build(null);
         }
         teapot.setSparrowTag(data, TeapotBar.ITEM_DATA_KEY);
-        teapot.loreComponent(List.of(
-                AdventureHelper.miniMessage().deserialize("<!i>" + barStr)));
+        TeapotBar.applyLore(teapot, barStr);
         return teapot;
     }
 

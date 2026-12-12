@@ -187,6 +187,8 @@ items:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:block.kaleidoscopecookery.eight_immortals_table>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     model: kaleidoscope_cookery:item/eight_immortals_table
     behavior:
       type: kaleidoscopecookery:eight_immortals_table

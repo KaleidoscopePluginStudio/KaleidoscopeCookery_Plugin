@@ -271,17 +271,18 @@ public final class DollEntities implements Listener, AutoCloseable {
             List<ItemDisplaySlots.Draw> draws = new ArrayList<>(2);
             if (frame.body() != null) {
                 Vector3f offset = rootRotation.transform(new Vector3f(0.0f, scale.y * 0.5f, 0.0f)).add(position);
+                // NONE already renders the model's north face towards +Z at yaw 0. The actor faces the placer.
                 draws.add(new ItemDisplaySlots.Draw(
-                        new ItemDisplaySlots.Appearance(
-                                frame.body(), scale, new Quaternionf(rootRotation).rotateY((float) Math.PI), (byte) 0, -1),
-                        offset));
+                        new ItemDisplaySlots.Appearance(frame.body(), scale, rootRotation, (byte) 0, -1), offset));
             } else {
                 draws.add(null);
             }
             if (frame.held() != null) {
-                Vector3f offset = rootRotation.transform(new Vector3f(-0.5f * scale.x, 0.0f, -0.5f * scale.z)).add(position);
+                // The hand anchor and its item pose are authored in the model's -Z-forward coordinates.
+                Quaternionf hand = new Quaternionf(rootRotation).rotateY((float) Math.PI);
+                Vector3f offset = hand.transform(new Vector3f(-0.5f * scale.x, 0.0f, -0.5f * scale.z)).add(position);
                 draws.add(new ItemDisplaySlots.Draw(
-                        new ItemDisplaySlots.Appearance(frame.held(), scale, rootRotation, (byte) 7, -1),
+                        new ItemDisplaySlots.Appearance(frame.held(), scale, hand, (byte) 7, -1),
                         offset));
             }
             this.display.publish(draws);
