@@ -38,6 +38,30 @@ public final class RecipeHub {
     private static final Key ICON_FILTER_ACTIVE = Key.of("minecraft:spyglass");
     private static final Key ICON_HUB_OVERVIEW = Key.of("minecraft:knowledge_book");
 
+    /** Installed by the host so addon screens use its live button and title overrides. */
+    public interface MenuStyle {
+        default GuiElement filler(Player viewer) { return GuiIcons.filler(viewer); }
+        default GuiElement back(Player viewer, Runnable back) { return GuiIcons.back(viewer, back); }
+        default GuiElement previous(Player viewer) { return GuiIcons.previousPage(viewer); }
+        default GuiElement next(Player viewer) { return GuiIcons.nextPage(viewer); }
+        default Key info() { return GuiIcons.DEFAULT_INFO; }
+        default Component listTitle(String station, int count) {
+            return GuiIcons.text("一览 - " + station + " (" + count + ")", NamedTextColor.DARK_GRAY);
+        }
+        default Component detailTitle(Component result) {
+            return GuiIcons.text("食谱 - ", NamedTextColor.DARK_GRAY).append(result);
+        }
+    }
+
+    private static final MenuStyle DEFAULT_STYLE = new MenuStyle() { };
+    private static volatile MenuStyle style = DEFAULT_STYLE;
+    private static Plugin styleOwner;
+
+    public static synchronized void bindStyle(Plugin owner, MenuStyle theme) {
+        styleOwner = Objects.requireNonNull(owner);
+        style = Objects.requireNonNull(theme);
+    }
+
     public record Station(
             String id,
             String title,
@@ -178,6 +202,12 @@ public final class RecipeHub {
     public static void unregisterOwner(Plugin owner) {
         if (owner == null) {
             return;
+        }
+        synchronized (RecipeHub.class) {
+            if (styleOwner == owner) {
+                style = DEFAULT_STYLE;
+                styleOwner = null;
+            }
         }
         synchronized (INSTANCE.addons) {
             INSTANCE.addons.removeIf(entry -> entry.owner() == owner);
@@ -331,6 +361,25 @@ public final class RecipeHub {
 
     // ==================== L1: Addon & Station Overview ====================
 
+    private static GuiLayout listLayout(Player viewer, Runnable back, int size, boolean overview) {
+        // One row of seven choices on the Kitchen home screen. Grow only when necessary.
+        int rows = overview ? Math.clamp((size + 6) / 7, 1, 3) : 4;
+        String[] pattern = new String[rows + 2];
+        pattern[0] = "#########";
+        for (int row = 0; row < rows; row++) {
+            int slots = overview ? Math.clamp(size - row * 7, 0, 7) : 7;
+            pattern[row + 1] = "#" + "X".repeat(slots) + "#".repeat(8 - slots);
+        }
+        pattern[rows + 1] = "B#<###>#S";
+        GuiLayout layout = new GuiLayout(pattern);
+        layout.addIngredient('#', Ingredient.simple(style.filler(viewer)));
+        layout.addIngredient('X', Ingredient.paged());
+        layout.addIngredient('<', Ingredient.simple(style.previous(viewer)));
+        layout.addIngredient('>', Ingredient.simple(style.next(viewer)));
+        layout.addIngredient('B', Ingredient.simple(back == null ? style.filler(viewer) : style.back(viewer, back)));
+        return layout;
+    }
+
     private static void openHomeSync(org.bukkit.entity.Player bukkitPlayer, String excludeAddonId, Runnable back) {
         Player viewer = GuiIcons.adapt(bukkitPlayer);
         if (viewer == null) {
@@ -338,19 +387,7 @@ public final class RecipeHub {
         }
         List<AddonEntry> visible = visibleAddons(bukkitPlayer, excludeAddonId).toList();
         Runnable returnToHome = () -> openHomeSync(bukkitPlayer, excludeAddonId, back);
-        GuiLayout layout = new GuiLayout(
-                "#########",
-                "#XXXXXXX#",
-                "#XXXXXXX#",
-                "#XXXXXXX#",
-                "B#<###>#S");
-        layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(viewer)));
-        layout.addIngredient('X', Ingredient.paged());
-        layout.addIngredient('<', Ingredient.simple(GuiIcons.previousPage(viewer)));
-        layout.addIngredient('>', Ingredient.simple(GuiIcons.nextPage(viewer)));
-        layout.addIngredient('B', Ingredient.simple(back != null
-                ? GuiIcons.back(viewer, back)
-                : GuiIcons.filler(viewer)));
+        GuiLayout layout = listLayout(viewer, back, visible.size(), true);
         layout.addIngredient('S', Ingredient.simple(GuiIcons.button(
                 GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
                         GuiIcons.text("全局搜索配方", NamedTextColor.AQUA),
@@ -384,8 +421,8 @@ public final class RecipeHub {
             return page;
         });
 
-        String titleText = visible.isEmpty() ? "配方中心 · 暂无已接入附属" : "森罗配方中心";
-        gui.title(GuiIcons.text(titleText, NamedTextColor.GOLD))
+        String titleText = visible.isEmpty() ? "暂无可浏览的食谱" : "食谱一览 - 选择附属";
+        gui.title(GuiIcons.text(titleText, NamedTextColor.DARK_GRAY))
                 .refresh()
                 .open(viewer);
     }
@@ -405,19 +442,7 @@ public final class RecipeHub {
         }
         List<Station> stations = addon.stations();
         Runnable returnToAddon = () -> openAddonSync(bukkitPlayer, addon, back);
-        GuiLayout layout = new GuiLayout(
-                "#########",
-                "#XXXXXXX#",
-                "#XXXXXXX#",
-                "#XXXXXXX#",
-                "B#<###>#S");
-        layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(viewer)));
-        layout.addIngredient('X', Ingredient.paged());
-        layout.addIngredient('<', Ingredient.simple(GuiIcons.previousPage(viewer)));
-        layout.addIngredient('>', Ingredient.simple(GuiIcons.nextPage(viewer)));
-        layout.addIngredient('B', Ingredient.simple(back != null
-                ? GuiIcons.back(GuiIcons.DEFAULT_BACK, viewer, "返回配方总览", back)
-                : GuiIcons.filler(viewer)));
+        GuiLayout layout = listLayout(viewer, back, stations.size(), true);
         layout.addIngredient('S', Ingredient.simple(GuiIcons.button(
                 GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
                         GuiIcons.text("搜索本附属配方", NamedTextColor.AQUA),
@@ -448,7 +473,7 @@ public final class RecipeHub {
             return page;
         });
 
-        gui.title(GuiIcons.text(addon.title() + " · 工作站", NamedTextColor.GOLD))
+        gui.title(GuiIcons.text("食谱一览 - 选择工作站", NamedTextColor.DARK_GRAY))
                 .refresh()
                 .open(viewer);
     }
@@ -476,6 +501,12 @@ public final class RecipeHub {
     private static void openRecipeListSync(org.bukkit.entity.Player bukkitPlayer, AddonEntry scope, String title,
                                            List<IndexedRecipe> source, String query,
                                            boolean showStationTag, Runnable back) {
+        openRecipeListSync(bukkitPlayer, scope, title, source, query, showStationTag, back, 1);
+    }
+
+    private static void openRecipeListSync(org.bukkit.entity.Player bukkitPlayer, AddonEntry scope, String title,
+                                           List<IndexedRecipe> source, String query, boolean showStationTag,
+                                           Runnable back, int pageNumber) {
         if (scope != null && !canBrowse(bukkitPlayer, scope)) {
             return;
         }
@@ -499,21 +530,7 @@ public final class RecipeHub {
         Runnable returnToList = () -> reopen.accept(normalizedQuery);
         Runnable search = () -> promptSearch(bukkitPlayer, scope, normalizedQuery, reopen, returnToList);
 
-        GuiLayout layout = new GuiLayout(
-                "#########",
-                "#XXXXXXX#",
-                "#XXXXXXX#",
-                "#XXXXXXX#",
-                "#XXXXXXX#",
-                "B#<###>#S");
-        layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(viewer)));
-        layout.addIngredient('X', Ingredient.paged());
-        layout.addIngredient('<', Ingredient.simple(GuiIcons.previousPage(viewer)));
-        layout.addIngredient('>', Ingredient.simple(GuiIcons.nextPage(viewer)));
-        layout.addIngredient('B', Ingredient.simple(back != null
-                ? GuiIcons.back(viewer, back)
-                : GuiIcons.filler(viewer)));
-
+        GuiLayout layout = listLayout(viewer, back, filtered.size(), false);
         GuiElement searchButton = normalizedQuery.isEmpty()
                 ? GuiIcons.button(
                         GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
@@ -555,16 +572,18 @@ public final class RecipeHub {
                 GuiIcons.appendLore(icon, extra);
                 page.add(new ItemWithAction(icon, (element, click) -> {
                     click.cancel();
-                    openDetailSync(bukkitPlayer, indexed, returnToList);
+                    int pageNumberAtClick = element.gui().currentPage();
+                    openDetailSync(bukkitPlayer, indexed, () -> openRecipeListSync(bukkitPlayer, scope, title,
+                            source, normalizedQuery, showStationTag, back, pageNumberAtClick));
                 }));
             }
             return page;
         });
 
-        String header = normalizedQuery.isEmpty()
-                ? title + " (" + filtered.size() + ")"
-                : title + " · 搜索：" + normalizedQuery + " (" + filtered.size() + ")";
-        gui.title(GuiIcons.text(header, NamedTextColor.GOLD))
+        if (pageNumber > 1) gui.setPage(pageNumber);
+        // The search control already shows the full query. Keep it out of the limited title area.
+        String heading = normalizedQuery.isEmpty() ? title : "搜索结果";
+        gui.title(style.listTitle(heading, filtered.size()))
                 .refresh()
                 .open(viewer);
     }
@@ -581,13 +600,14 @@ public final class RecipeHub {
         if (viewer == null) {
             return;
         }
-        GuiLayout layout = new GuiLayout(
-                "#########",
-                "#IIIIIII#",
-                "#II#L#C##",
-                "#H##R#PP#",
-                "#B#######");
-        layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(viewer)));
+        // Kitchen read-only detail: ingredients above, info/result/carrier/liquid below.
+        // Keep every slot for 8–9 input recipes and expose up to seven side outputs at once.
+        List<String> rows = new ArrayList<>(List.of("#########", "#IIIIIII#",
+                entry.inputs().size() > 7 ? "#II######" : "#########", "#HR#C#L##"));
+        if (!entry.byproducts().isEmpty()) rows.add("#PPPPPPP#");
+        rows.add("#B#######");
+        GuiLayout layout = new GuiLayout(rows.toArray(String[]::new));
+        layout.addIngredient('#', Ingredient.simple(style.filler(viewer)));
 
         // Inputs (0..9 slots)
         List<GuiElement> inputElements = new ArrayList<>(RecipeEntry.MAX_INPUTS);
@@ -609,7 +629,7 @@ public final class RecipeHub {
             public GuiElement element(Gui gui) {
                 return this.index < inputElements.size()
                         ? inputElements.get(this.index++)
-                        : GuiIcons.filler(viewer);
+                        : GuiIcons.empty();
             }
         });
 
@@ -625,20 +645,21 @@ public final class RecipeHub {
             infoLore.add(GuiIcons.text("需按槽位顺序（1 → " + entry.inputs().size() + "）投入原料", NamedTextColor.AQUA));
         }
         for (String note : entry.notes()) {
-            infoLore.add(GuiIcons.gray(note));
+            infoLore.add(GuiIcons.recipeText(note, NamedTextColor.GRAY, viewer));
         }
         if (infoLore.isEmpty()) {
             infoLore.add(GuiIcons.gray("按图示原料放入对应工作站加工"));
         }
         layout.addIngredient('H', Ingredient.simple(GuiIcons.button(
-                GuiIcons.icon(GuiIcons.DEFAULT_INFO, viewer,
-                        GuiIcons.text(stationTitle, NamedTextColor.GOLD), infoLore),
+                GuiIcons.icon(style.info(), viewer,
+                        GuiIcons.text("加工信息 · " + stationTitle, NamedTextColor.GOLD), infoLore),
                 null)));
 
         // Primary result
-        layout.addIngredient('R', Ingredient.simple(GuiIcons.button(buildResultItem(entry.result(), viewer), null)));
+        Item result = buildResultItem(entry.result(), viewer);
+        layout.addIngredient('R', Ingredient.simple(GuiIcons.button(result, null)));
 
-        // Byproducts (0..N across 2 slots; 3+ cycle in second slot)
+        // Only the final slot cycles if there are more than seven possible outputs.
         List<GuiElement> byproductElements = buildByproductElements(entry.byproducts(), viewer);
         layout.addIngredient('P', new Ingredient() {
             private int index;
@@ -647,23 +668,19 @@ public final class RecipeHub {
             public GuiElement element(Gui gui) {
                 return this.index < byproductElements.size()
                         ? byproductElements.get(this.index++)
-                        : GuiIcons.filler(viewer);
+                        : style.filler(viewer);
             }
         });
 
-        // Back button
-        layout.addIngredient('B', Ingredient.simple(back != null
-                ? GuiIcons.back(GuiIcons.DEFAULT_BACK, viewer, "返回配方列表", back)
-                : GuiIcons.filler(viewer)));
-
-        String resultLabel = entry.result().displayName() != null && !entry.result().displayName().isBlank()
-                ? entry.result().displayName()
-                : GuiIcons.plainDisplayName(GuiIcons.parseKey(entry.result().itemId()));
+        layout.addIngredient('B', Ingredient.simple(back != null ? style.back(viewer, back) : style.filler(viewer)));
+        Component resultLabel = entry.result().displayName() != null && !entry.result().displayName().isBlank()
+                ? GuiIcons.recipeText(entry.result().displayName(), NamedTextColor.DARK_GRAY, viewer)
+                : result.hoverNameComponent().orElseGet(() -> GuiIcons.text("加工详情", NamedTextColor.DARK_GRAY));
         Gui gui = BasicGuiImpl.builder()
                 .layout(layout)
                 .inventoryClickConsumer(GuiIcons.inventoryGuard())
                 .build();
-        gui.title(GuiIcons.text(stationTitle + " · " + resultLabel, NamedTextColor.GOLD))
+        gui.title(style.detailTitle(resultLabel))
                 .refresh()
                 .open(viewer);
     }
@@ -675,10 +692,11 @@ public final class RecipeHub {
         Item item = GuiIcons.nativePreview(key, result.count(), viewer);
         if (!ItemUtils.isEmpty(item)) {
             if (result.displayName() != null && !result.displayName().isBlank()) {
-                item.customNameComponent(GuiIcons.text(result.displayName(), NamedTextColor.WHITE));
+                item.customNameComponent(GuiIcons.recipeText(result.displayName(), NamedTextColor.WHITE, viewer));
             }
             if (!result.extraLore().isEmpty()) {
-                GuiIcons.appendLore(item, GuiIcons.lore(result.extraLore()));
+                GuiIcons.appendLore(item, result.extraLore().stream()
+                        .map(line -> GuiIcons.recipeText(line, NamedTextColor.GRAY, viewer)).toList());
             }
         }
         return item;
@@ -694,7 +712,7 @@ public final class RecipeHub {
             extra.add(GuiIcons.text("不消耗（工具/模具）", NamedTextColor.GOLD));
         }
         for (String line : slot.extraLore()) {
-            extra.add(GuiIcons.gray(line));
+            extra.add(GuiIcons.recipeText(line, NamedTextColor.GRAY, viewer));
         }
         for (String choiceId : slot.choices()) {
             Item item = GuiIcons.nativePreview(GuiIcons.parseKey(choiceId), slot.count(), viewer);
@@ -714,7 +732,7 @@ public final class RecipeHub {
 
     private static GuiElement buildLiquidElement(List<RecipeEntry.LiquidSlot> liquids, Player viewer) {
         if (liquids.isEmpty()) {
-            return GuiIcons.filler(viewer);
+            return style.filler(viewer);
         }
         List<Item> items = new ArrayList<>(liquids.size());
         for (RecipeEntry.LiquidSlot liquid : liquids) {
@@ -730,7 +748,7 @@ public final class RecipeHub {
                     extra.add(GuiIcons.gray("所需液体"));
                 }
                 for (String line : liquid.extraLore()) {
-                    extra.add(GuiIcons.gray(line));
+                    extra.add(GuiIcons.recipeText(line, NamedTextColor.GRAY, viewer));
                 }
                 GuiIcons.appendLore(item, extra);
             }
@@ -744,7 +762,7 @@ public final class RecipeHub {
 
     private static GuiElement buildCarrierElement(List<String> carriers, Player viewer) {
         if (carriers.isEmpty()) {
-            return GuiIcons.filler(viewer);
+            return style.filler(viewer);
         }
         List<Item> items = new ArrayList<>(carriers.size());
         for (String carrierId : carriers) {
@@ -776,22 +794,19 @@ public final class RecipeHub {
                     extra.add(GuiIcons.text("副产物", NamedTextColor.YELLOW));
                 }
                 for (String line : byproduct.extraLore()) {
-                    extra.add(GuiIcons.gray(line));
+                    extra.add(GuiIcons.recipeText(line, NamedTextColor.GRAY, viewer));
                 }
                 GuiIcons.appendLore(item, extra);
             }
             items.add(item);
         }
-        if (items.size() == 1) {
-            return List.of(GuiIcons.button(items.get(0), null));
+        List<GuiElement> slots = new ArrayList<>(7);
+        int fixed = items.size() > 7 ? 6 : items.size();
+        for (int i = 0; i < fixed; i++) slots.add(GuiIcons.button(items.get(i), null));
+        if (fixed < items.size()) {
+            slots.add(GuiElement.recipeIngredient(items.subList(fixed, items.size()), (element, click) -> click.cancel()));
         }
-        if (items.size() == 2) {
-            return List.of(GuiIcons.button(items.get(0), null), GuiIcons.button(items.get(1), null));
-        }
-        return List.of(
-                GuiIcons.button(items.get(0), null),
-                GuiElement.recipeIngredient(items.subList(1, items.size()), (element, click) -> click.cancel())
-        );
+        return slots;
     }
 
     // ==================== Search Helpers ====================

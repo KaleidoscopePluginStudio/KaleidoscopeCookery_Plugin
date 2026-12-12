@@ -3,6 +3,8 @@ templates:
   kaleidoscopecookery:item/cook_stool:
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.cook_stool_${wood}>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     model: "minecraft:block/custom/cook/block/cook_stool/${wood}"
     behavior:
       type: furniture_item

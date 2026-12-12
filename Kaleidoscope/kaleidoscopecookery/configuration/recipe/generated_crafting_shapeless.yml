@@ -1,10 +1,5 @@
 config_factory#shapeless_recipes:
   instances:
-    - id: netherite_kitchen_knife_from_diamond
-      ingredients:
-        - kaleidoscopecookery:diamond_kitchen_knife
-        - minecraft:netherite_ingot
-      result: kaleidoscopecookery:netherite_kitchen_knife
     - id: raw_zongzi_from_rice_seed_lily_pad
       ingredients:
         - kaleidoscopecookery:rice
@@ -13,8 +8,21 @@ config_factory#shapeless_recipes:
     - id: raw_bamboo_tube_rice_from_bamboo_grain_rice_raw_meats
       ingredients:
         - minecraft:bamboo
-        - kaleidoscopecookery:rice_panicle
-        - minecraft:beef
+        - - kaleidoscopecookery:rice
+          - kaleidoscopecookery:rice_panicle
+        - - minecraft:beef
+          - minecraft:porkchop
+          - minecraft:chicken
+          - minecraft:mutton
+          - minecraft:rabbit
+          - minecraft:cod
+          - minecraft:salmon
+          - minecraft:tropical_fish
+          - kaleidoscopecookery:raw_donkey_meat
+          - kaleidoscopecookery:raw_cut_small_meats
+          - kaleidoscopecookery:raw_cow_offal
+          - kaleidoscopecookery:raw_pork_belly
+          - kaleidoscopecookery:raw_lamb_chops
       result: kaleidoscopecookery:raw_bamboo_tube_rice
     - id: rice_panicle_from_straw_block
       ingredients:
@@ -40,8 +48,26 @@ config_factory#shapeless_recipes:
       result: kaleidoscopecookery:tomato_seed
     - id: stuffed_dough_food_from_raw_meats_vegetables_dough
       ingredients:
-        - minecraft:beef
-        - kaleidoscopecookery:lettuce
+        - - minecraft:beef
+          - minecraft:porkchop
+          - minecraft:chicken
+          - minecraft:mutton
+          - minecraft:rabbit
+          - minecraft:cod
+          - minecraft:salmon
+          - minecraft:tropical_fish
+          - kaleidoscopecookery:raw_donkey_meat
+          - kaleidoscopecookery:raw_cut_small_meats
+          - kaleidoscopecookery:raw_cow_offal
+          - kaleidoscopecookery:raw_pork_belly
+          - kaleidoscopecookery:raw_lamb_chops
+        - - kaleidoscopecookery:lettuce
+          - kaleidoscopecookery:tomato
+          - kaleidoscopecookery:red_chili
+          - kaleidoscopecookery:green_chili
+          - minecraft:carrot
+          - minecraft:potato
+          - minecraft:beetroot
         - kaleidoscopecookery:raw_dough
       result: kaleidoscopecookery:stuffed_dough_food
     - id: reset_recipe_item
@@ -50,9 +76,39 @@ config_factory#shapeless_recipes:
       result: kaleidoscopecookery:recipe_item_no_recipe
     - id: raw_meatball_from_2_raw_meats_vegetables
       ingredients:
-        - minecraft:beef
-        - minecraft:beef
-        - kaleidoscopecookery:lettuce
+        - - minecraft:beef
+          - minecraft:porkchop
+          - minecraft:chicken
+          - minecraft:mutton
+          - minecraft:rabbit
+          - minecraft:cod
+          - minecraft:salmon
+          - minecraft:tropical_fish
+          - kaleidoscopecookery:raw_donkey_meat
+          - kaleidoscopecookery:raw_cut_small_meats
+          - kaleidoscopecookery:raw_cow_offal
+          - kaleidoscopecookery:raw_pork_belly
+          - kaleidoscopecookery:raw_lamb_chops
+        - - minecraft:beef
+          - minecraft:porkchop
+          - minecraft:chicken
+          - minecraft:mutton
+          - minecraft:rabbit
+          - minecraft:cod
+          - minecraft:salmon
+          - minecraft:tropical_fish
+          - kaleidoscopecookery:raw_donkey_meat
+          - kaleidoscopecookery:raw_cut_small_meats
+          - kaleidoscopecookery:raw_cow_offal
+          - kaleidoscopecookery:raw_pork_belly
+          - kaleidoscopecookery:raw_lamb_chops
+        - - kaleidoscopecookery:lettuce
+          - kaleidoscopecookery:tomato
+          - kaleidoscopecookery:red_chili
+          - kaleidoscopecookery:green_chili
+          - minecraft:carrot
+          - minecraft:potato
+          - minecraft:beetroot
       result: kaleidoscopecookery:raw_meatball
     - id: empty_cup_from_flower_pot
       ingredients:
@@ -124,8 +180,8 @@ config_factory#shapeless_recipes:
       result: kaleidoscopecookery:end_style_sashimi
     - id: tundra_style_sashimi_from_flowers_sashimi_bowl
       ingredients:
-        - minecraft:dandelion
-        - minecraft:dandelion
+        - "#minecraft:flowers"
+        - "#minecraft:flowers"
         - kaleidoscopecookery:sashimi
         - kaleidoscopecookery:sashimi
         - kaleidoscopecookery:sashimi

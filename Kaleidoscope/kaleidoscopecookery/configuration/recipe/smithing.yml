@@ -1,0 +1,11 @@
+recipes:
+  #下界合金菜刀锻造台升级
+  kaleidoscopecookery:netherite_kitchen_knife_smithing:
+    type: smithing_transform
+    template_type: minecraft:netherite_upgrade_smithing_template
+    base: kaleidoscopecookery:diamond_kitchen_knife
+    addition: minecraft:netherite_ingot
+    merge_components: true
+    result:
+      id: kaleidoscopecookery:netherite_kitchen_knife
+      count: 1

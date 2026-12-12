@@ -269,10 +269,17 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "Teapot simmers"
     subtitles.kaleidoscopecookery.block.trash_can: "Trash can clatters"
     subtitles.kaleidoscopecookery.item.dough_transform: "Dough stretching"
+    tooltip.kaleidoscopecookery.cold_cut_ham_slices: "Savory, rich, and chewy thick-cut ham slices."
+    tooltip.kaleidoscopecookery.kitchen_knife: "Used to kill pigs/piglins/hoglins to get oil."
+    tooltip.kaleidoscopecookery.kitchen_shovel: "Cooking tool; also usable as a shovel."
+    tooltip.kaleidoscopecookery.placeable: "Placeable"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[Sneak + Right-click] Place"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "Ingredients:"
     tooltip.kaleidoscopecookery.recipe_item.output: "Output:"
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "Required soup base:"
     tooltip.kaleidoscopecookery.recipe_item.use: "Right-click a wok/stockpot to record ingredients, then right-click to add them next time"
+    tooltip.kaleidoscopecookery.sickle: "Right click to harvest crops and remove weeds."
+    tooltip.kaleidoscopecookery.stockpot_lid: "Used on stockpots; also usable as a shield."
 
 translations#categories:
   en_us:

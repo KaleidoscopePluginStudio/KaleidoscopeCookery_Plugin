@@ -25,7 +25,7 @@ config_factory#shaped_recipes:
         - "AAA"
       ingredients:
         S: minecraft:stick
-        A: minecraft:oak_planks
+        A: "#minecraft:planks"
         C: minecraft:chest
       result: kaleidoscopecookery:fruit_basket
     - id: craft_scarecrow
@@ -34,10 +34,14 @@ config_factory#shaped_recipes:
         - "SPS"
         - " A "
       ingredients:
-        H: kaleidoscopecookery:straw_hat
+        H:
+          - kaleidoscopecookery:straw_hat
+          - kaleidoscopecookery:straw_hat_flower
         S: minecraft:stick
         P: minecraft:pumpkin
-        A: kaleidoscopecookery:straw_block
+        A:
+          - kaleidoscopecookery:straw_block
+          - minecraft:hay_block
       result: kaleidoscopecookery:scarecrow
     - id: craft_pot
       pattern:
@@ -91,11 +95,12 @@ config_factory#shaped_recipes:
       result: kaleidoscopecookery:teacup_coaster
     - id: craft_oil_pot_empty
       pattern:
-        - "B B"
-        - "B B"
-        - " B "
+        - "P "
+        - "BS"
       ingredients:
-        B: minecraft:brick
+        P: minecraft:heavy_weighted_pressure_plate
+        B: minecraft:bucket
+        S: minecraft:stick
       result: kaleidoscopecookery:oil_pot_empty
     - id: craft_straw_hat
       pattern:
@@ -112,7 +117,7 @@ config_factory#shaped_recipes:
         - "FHF"
         - "FFF"
       ingredients:
-        F: minecraft:dandelion
+        F: "#minecraft:flowers"
         H: kaleidoscopecookery:straw_hat
       result: kaleidoscopecookery:straw_hat_flower
     - id: craft_oil_block
@@ -128,7 +133,7 @@ config_factory#shaped_recipes:
         - "PPP"
         - "PPP"
       ingredients:
-        P: minecraft:oak_pressure_plate
+        P: "#minecraft:wooden_pressure_plates"
       result: kaleidoscopecookery:chopping_board
     - id: craft_stockpot
       pattern:
@@ -232,7 +237,7 @@ config_factory#shaped_recipes:
         - "SG "
         - "TTT"
       ingredients:
-        F: minecraft:oak_fence
+        F: "#minecraft:wooden_fences"
         S: minecraft:stick
         G: minecraft:grindstone
         T: minecraft:smooth_stone
@@ -259,7 +264,7 @@ config_factory#shaped_recipes:
         - "LLL"
       ingredients:
         L: minecraft:leather
-        S: minecraft:nether_star
+        S: minecraft:amethyst_shard
       result: kaleidoscopecookery:transmutation_lunch_bag
     - id: craft_sickle
       pattern:

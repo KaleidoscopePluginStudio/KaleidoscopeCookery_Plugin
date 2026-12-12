@@ -13,6 +13,8 @@ items:
   kaleidoscopecookery:stockpot:
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.stockpot>
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     model: minecraft:block/custom/cook/block/stockpot
     behavior:
       type: block_item

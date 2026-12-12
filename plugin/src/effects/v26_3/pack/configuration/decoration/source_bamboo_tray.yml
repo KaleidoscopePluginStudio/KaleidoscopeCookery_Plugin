@@ -82,6 +82,8 @@ items:
     model: kaleidoscope_cookery:item/bamboo_tray
     data:
       item_name: "<!i><lang:block.kaleidoscopecookery.bamboo_tray>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     behavior:
       type: kaleidoscopecookery:bamboo_tray
   show:kaleidoscopecookery/bamboo_tray/base:

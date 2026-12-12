@@ -17,8 +17,8 @@ config_factory#teas:
         template: kaleidoscopecookery:item/food
         arguments:
           texture: "tea/${id}"
-          nutrition: 1
-          saturation: 0.6
+          nutrition: 0
+          saturation: 0
           animation: drink
         behavior:
           type: kaleidoscopecookery:source_teacup_item
@@ -26,6 +26,8 @@ config_factory#teas:
         data:
           use_remainder:
             id: kaleidoscopecookery:empty_cup
+          lore:
+            - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
           components:
             minecraft:max_stack_size: 16
             minecraft:consumable:
@@ -36,6 +38,8 @@ items:
   kaleidoscopecookery:empty_cup:
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.empty_cup>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       components:
         minecraft:max_stack_size: 16
     behavior:

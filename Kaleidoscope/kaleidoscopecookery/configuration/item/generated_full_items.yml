@@ -29,6 +29,8 @@ items:
   kaleidoscopecookery:oil_block:
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.oil_block>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     model: minecraft:block/custom/cook/block/oil_block
     behavior:
       type: block_item
@@ -57,6 +59,8 @@ items:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.chili_ristra>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     texture: minecraft:item/custom/cook/chili_ristra
     behavior:
       type: block_item
@@ -109,6 +113,8 @@ items:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.strung_mushrooms>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     texture: minecraft:item/custom/cook/strung_mushrooms
     behavior:
       type: block_item
@@ -162,7 +168,15 @@ items:
   kaleidoscopecookery:straw_block:
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.straw_block>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
+      $$>=26.3:
+        components:
+          minecraft:compostable:
+            layers: minecraft:compostable/medium_high
     model: minecraft:block/custom/cook/block/straw_block
+    settings:
+      compost_probability: 0.85
     behavior:
       type: block_item
       block:
@@ -213,6 +227,9 @@ items:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.scarecrow>"
+      lore:
+        - "<!i><gray><lang:lore.kaleidoscopecookery.scarecrow>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     texture: minecraft:item/custom/cook/scarecrow
     behavior:
       type: furniture_item
@@ -221,19 +238,17 @@ items:
         ground:
           rotation: eight
           alignment: CENTER
-    lore:
-      - "<!i><gray><lang:lore.kaleidoscopecookery.scarecrow>"
 
   #嬗变饭袋
   kaleidoscopecookery:transmutation_lunch_bag:
     material: minecraft:bundle
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.transmutation_lunch_bag>"
+      lore:
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line1>"
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line2>"
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line3>"
     texture: minecraft:item/custom/cook/transmutation_lunch_bag
-    lore:
-      - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line1>"
-      - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line2>"
-      - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line3>"
     behavior:
       type: kaleidoscopecookery:transmutation_lunch_bag
 
@@ -241,6 +256,10 @@ items:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.transmutation_lunch_bag>"
+      lore:
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line1>"
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line2>"
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line3>"
       components:
         minecraft:max_stack_size: 1
         minecraft:food:
@@ -253,21 +272,29 @@ items:
           has_consume_particles: true
           sound: minecraft:entity.generic.eat
     texture: minecraft:item/custom/cook/transmutation_lunch_bag
-    lore:
-      - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line1>"
-      - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line2>"
-      - "<!i><gray><lang:tooltip.kaleidoscopecookery.transmutation_lunch_bag.line3>"
 
   #镰刀
   kaleidoscopecookery:sickle:
     material: minecraft:iron_hoe
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.sickle>"
+      max_damage: 2000
+      lore:
+        - "<!i><gray><lang:tooltip.kaleidoscopecookery.sickle>"
+      attribute_modifiers:
+        - type: minecraft:attack_damage
+          slot: mainhand
+          id: kaleidoscopecookery:sickle_attack_damage
+          amount: 1
+          operation: add_value
+        - type: minecraft:attack_speed
+          slot: mainhand
+          id: kaleidoscopecookery:sickle_attack_speed
+          amount: -2.4
+          operation: add_value
     behavior:
       type: kaleidoscopecookery:sickle_range_harvest
     texture: minecraft:item/custom/cook/sickle
-    lore:
-      - "<!i><gray><lang:lore.kaleidoscopecookery.config_only.crop_harvest>"
 
   #农夫围裙
   kaleidoscopecookery:farmer_chest_plate:
@@ -301,24 +328,36 @@ items:
     material: minecraft:nether_brick
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.rice>"
+      lore:
+        - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed_paddy>"
+      $$>=26.3:
+        components:
+          minecraft:compostable:
+            layers: minecraft:compostable/low
     texture: minecraft:item/custom/cook/rice
     behavior:
       type: block_item
       block: kaleidoscopecookery:rice_crop
-    lore:
-      - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed_paddy>"
+    settings:
+      compost_probability: 0.3
 
   #野生稻米
   kaleidoscopecookery:wild_rice:
     material: minecraft:nether_brick
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.wild_rice>"
+      lore:
+        - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed_paddy>"
+      $$>=26.3:
+        components:
+          minecraft:compostable:
+            layers: minecraft:compostable/low
     texture: minecraft:item/custom/cook/wild_rice
     behavior:
       type: block_item
       block: kaleidoscopecookery:rice_crop
-    lore:
-      - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed_paddy>"
+    settings:
+      compost_probability: 0.3
 
   #红辣椒
   kaleidoscopecookery:red_chili:
@@ -333,7 +372,12 @@ items:
         minecraft:consumable:
           consume_seconds: 1.6
           animation: eat
+        $$>=26.3:
+          minecraft:compostable:
+            layers: minecraft:compostable/medium
     texture: minecraft:item/custom/cook/red_chili
+    settings:
+      compost_probability: 0.65
 
   #青辣椒
   kaleidoscopecookery:green_chili:
@@ -348,14 +392,25 @@ items:
         minecraft:consumable:
           consume_seconds: 1.6
           animation: eat
+        $$>=26.3:
+          minecraft:compostable:
+            layers: minecraft:compostable/medium
     texture: minecraft:item/custom/cook/green_chili
+    settings:
+      compost_probability: 0.65
 
   #稻穗
   kaleidoscopecookery:rice_panicle:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.rice_panicle>"
+      $$>=26.3:
+        components:
+          minecraft:compostable:
+            layers: minecraft:compostable/medium
     texture: minecraft:item/custom/cook/rice_panicle
+    settings:
+      compost_probability: 0.65
 
   #面粉
   kaleidoscopecookery:flour:
@@ -378,6 +433,61 @@ items:
       item_name: "<!i><lang:item.kaleidoscopecookery.raw_zongzi>"
     texture: minecraft:item/custom/cook/raw_zongzi
 
+  #生竹筒饭
+  kaleidoscopecookery:raw_bamboo_tube_rice:
+    material: minecraft:paper
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.raw_bamboo_tube_rice>"
+    texture: minecraft:item/custom/cook/food/raw_bamboo_tube_rice
+
+  #番茄
+  kaleidoscopecookery:tomato:
+    template: kaleidoscopecookery:item/food
+    arguments:
+      texture: "food/tomato"
+      nutrition: 2
+      saturation: 2
+    merges:
+      $$>=26.3:
+        data:
+          components:
+            minecraft:compostable:
+              layers: minecraft:compostable/medium
+      settings:
+        compost_probability: 0.65
+
+  #生菜
+  kaleidoscopecookery:lettuce:
+    template: kaleidoscopecookery:item/food
+    arguments:
+      texture: "food/lettuce"
+      nutrition: 2
+      saturation: 0
+    merges:
+      $$>=26.3:
+        data:
+          components:
+            minecraft:compostable:
+              layers: minecraft:compostable/medium
+      settings:
+        compost_probability: 0.65
+
+  #猪儿虫
+  kaleidoscopecookery:caterpillar:
+    template: kaleidoscopecookery:item/food
+    arguments:
+      texture: "food/caterpillar"
+      nutrition: 18
+      saturation: 7.2
+    merges:
+      $$>=26.3:
+        data:
+          components:
+            minecraft:compostable:
+              layers: minecraft:compostable/always_add_one
+      settings:
+        compost_probability: 1.0
+
   #樱吹雪
   kaleidoscopecookery:sakura_fubuki:
     material: minecraft:paper
@@ -385,11 +495,13 @@ items:
       use_remainder:
         id: kaleidoscopecookery:empty_cup
       item_name: "<!i><lang:item.kaleidoscopecookery.sakura_fubuki>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
       components:
         minecraft:max_stack_size: 16
         minecraft:food:
-          nutrition: 1
-          saturation: 0.6
+          nutrition: 0
+          saturation: 0
           can_always_eat: true
         minecraft:consumable:
           consume_seconds: 1.6
@@ -494,22 +606,6 @@ config_factory#foods:
     - id: udon_noodle
       nutrition: 14
       saturation: 18.004
-    #番茄
-    - id: tomato
-      nutrition: 2
-      saturation: 2
-    #生菜
-    - id: lettuce
-      nutrition: 2
-      saturation: 0
-    #猪儿虫
-    - id: caterpillar
-      nutrition: 18
-      saturation: 7.2
-    #生竹筒饭
-    - id: raw_bamboo_tube_rice
-      nutrition: 10
-      saturation: 10
     #煎蛋
     - id: fried_egg
       nutrition: 4
@@ -658,11 +754,18 @@ config_factory#crop_seeds:
         arguments:
           material: minecraft:nether_brick
           texture: "${id}"
+        data:
+          lore:
+            - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed>"
+          $$>=26.3:
+            components:
+              minecraft:compostable:
+                layers: minecraft:compostable/low
         behavior:
           type: "${placement_behavior:-'block_item'}"
           block: "${crop}"
-        lore:
-          - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed>"
+        settings:
+          compost_probability: 0.3
 
 config_factory#hanging_string_displays:
   instances:

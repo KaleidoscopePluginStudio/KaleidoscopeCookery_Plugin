@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.core.entity.player.Player;
@@ -38,7 +39,31 @@ public final class GuiIcons {
     private static final Set<String> MOVE_INTO_GUI = Set.of("SHIFT_LEFT", "SHIFT_RIGHT", "DOUBLE_CLICK");
     private static final Map<Key, String> PLAIN_NAME_CACHE = new ConcurrentHashMap<>();
 
+    private static final Pattern ITEM_REF = Pattern.compile("\\{item:([a-z0-9_.-]+:[a-z0-9_./-]+)}");
+
     private GuiIcons() { }
+
+    /** A typed item reference in the guide's string-only metadata. Never interpret user MiniMessage. */
+    public static String itemReference(String id) {
+        return "{item:" + id + "}";
+    }
+
+    public static Component recipeText(String value, NamedTextColor color, Player viewer) {
+        if (!value.contains("{item:")) return text(value, color);
+        var matches = ITEM_REF.matcher(value);
+        var result = Component.text().color(color).decoration(TextDecoration.ITALIC, false);
+        int start = 0;
+        while (matches.find()) {
+            result.append(Component.text(value.substring(start, matches.start())));
+            Key key = Key.of(matches.group(1));
+            Item item = createOrEmpty(key, viewer);
+            Component label = ItemUtils.isEmpty(item) ? text("未知物品", NamedTextColor.GRAY)
+                    : item.hoverNameComponent().orElseGet(() -> Component.text(key.value()));
+            result.append(label.decoration(TextDecoration.ITALIC, false));
+            start = matches.end();
+        }
+        return result.append(Component.text(value.substring(start))).build();
+    }
 
     public static Player adapt(org.bukkit.entity.Player player) {
         return player == null ? null : BukkitAdaptor.adapt(player);
@@ -187,12 +212,16 @@ public final class GuiIcons {
     }
 
     public static GuiElement filler(Key fillerKey, Player viewer) {
-        Item item = createOrEmpty(fillerKey != null ? fillerKey : DEFAULT_FILLER, viewer);
+        return button(fillerItem(fillerKey, viewer), null);
+    }
+
+    private static Item fillerItem(Key fillerKey, Player viewer) {
+        Item item = nativePreview(fillerKey != null ? fillerKey : DEFAULT_FILLER, 1, DEFAULT_FILLER, viewer);
         if (!ItemUtils.isEmpty(item)) {
             item.customNameComponent(Component.empty());
             hideTooltip(item);
         }
-        return GuiElement.constant(item, (element, click) -> click.cancel());
+        return item;
     }
 
     public static GuiElement empty() {
@@ -221,14 +250,7 @@ public final class GuiIcons {
     }
 
     public static GuiElement previousPage(Key iconKey, Player viewer) {
-        Key resolved = iconKey != null ? iconKey : DEFAULT_PREV;
-        return GuiElement.paged(element -> {
-            int page = ((PagedGui) element.gui()).currentPage();
-            if (page <= 1) {
-                return null;
-            }
-            return icon(resolved, viewer, text("上一页 " + (page - 1), NamedTextColor.AQUA));
-        }, false);
+        return pageButton(iconKey, DEFAULT_FILLER, viewer, false);
     }
 
     public static GuiElement nextPage(Player viewer) {
@@ -236,14 +258,20 @@ public final class GuiIcons {
     }
 
     public static GuiElement nextPage(Key iconKey, Player viewer) {
-        Key resolved = iconKey != null ? iconKey : DEFAULT_NEXT;
+        return pageButton(iconKey, DEFAULT_FILLER, viewer, true);
+    }
+
+    public static GuiElement pageButton(Key iconKey, Key fillerKey, Player viewer, boolean next) {
+        Key arrow = iconKey != null ? iconKey : (next ? DEFAULT_NEXT : DEFAULT_PREV);
+        Item disabled = fillerItem(fillerKey, viewer);
         return GuiElement.paged(element -> {
-            PagedGui gui = (PagedGui) element.gui();
-            if (!gui.hasNextPage()) {
-                return null;
+            PagedGui gui = element.gui();
+            if (gui == null || gui.maxPages() <= 1 || (next ? !gui.hasNextPage() : !gui.hasPreviousPage())) {
+                return disabled;
             }
-            return icon(resolved, viewer, text("下一页 " + (gui.currentPage() + 1), NamedTextColor.AQUA));
-        }, true);
+            String label = next ? "下一页 " + (gui.currentPage() + 1) : "上一页 " + (gui.currentPage() - 1);
+            return icon(arrow, viewer, text(label, NamedTextColor.AQUA));
+        }, next);
     }
 
     public static String plainDisplayName(Key id) {

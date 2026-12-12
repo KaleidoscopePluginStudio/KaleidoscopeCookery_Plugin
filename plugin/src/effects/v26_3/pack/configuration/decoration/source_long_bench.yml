@@ -138,6 +138,8 @@ items:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:block.kaleidoscopecookery.long_bench>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     model: kaleidoscope_cookery:block/long_bench/single
     behavior:
       type: block_item

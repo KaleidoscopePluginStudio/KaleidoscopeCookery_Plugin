@@ -4,6 +4,8 @@ templates:
     material: minecraft:nether_brick
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.table_${wood}>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     model: "minecraft:block/custom/cook/block/table/${wood}/single"
     behavior:
       type: block_item

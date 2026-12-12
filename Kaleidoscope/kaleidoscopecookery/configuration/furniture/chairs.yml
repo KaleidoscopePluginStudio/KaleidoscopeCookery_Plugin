@@ -10,6 +10,8 @@ templates:
     material: minecraft:nether_brick
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.chair_${wood}>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     model: "minecraft:block/custom/cook/block/chair/${wood}"
     behavior:
       type: furniture_item

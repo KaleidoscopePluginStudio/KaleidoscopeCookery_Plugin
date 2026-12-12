@@ -32,6 +32,8 @@ items:
     model: kaleidoscope_cookery:block/red_lantern
     data:
       item_name: "<!i><lang:block.kaleidoscopecookery.red_lantern>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     behavior:
       type: block_item
       block: kaleidoscopecookery:red_lantern

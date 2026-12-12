@@ -35,10 +35,9 @@ import org.bukkit.util.RayTraceResult;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 
-// 茶壶物品 视线指向水/岩浆源时右键装满 否则照常放置
+// 茶壶物品 潜行右键方块放置 普通右键盛水/岩浆或向杯垫/茶盘倒茶
 public class TeapotItemBehavior extends BlockItemBehavior {
     public static final ItemBehaviorFactory<TeapotItemBehavior> FACTORY = new Factory();
     private static final double REACH = 5.0;
@@ -58,17 +57,21 @@ public class TeapotItemBehavior extends BlockItemBehavior {
     @Override
     public InteractionResult useOnBlock(UseOnContext context) {
         Player player = context.getPlayer();
-        if (player != null) {
-            InteractionHand hand = context.getHand();
-            if (tryFill(player, hand) || tryPour(context, player, hand)) {
-                return InteractionResult.SUCCESS_AND_CANCEL;
-            }
+        if (player == null) {
+            return super.useOnBlock(context);
+        }
+        if (player.isSecondaryUseActive()) {
             BlockPlaceContext placeContext = new BlockPlaceContext(context);
             if (!InteractGuard.canPlace(player, context.getLevel(), placeContext.getClickedPos())) {
                 return InteractionResult.PASS;
             }
+            return super.useOnBlock(context);
         }
-        return super.useOnBlock(context);
+        InteractionHand hand = context.getHand();
+        if (tryFill(player, hand) || tryPour(context, player, hand)) {
+            return InteractionResult.SUCCESS_AND_CANCEL;
+        }
+        return InteractionResult.PASS;
     }
 
     // 手持完成态茶壶右键杯垫 倒入首个空杯 倒一份扣一份 倒空恢复空壶
@@ -130,8 +133,7 @@ public class TeapotItemBehavior extends BlockItemBehavior {
                 held.setSparrowTag(data, TeapotBar.ITEM_DATA_KEY);
                 barStr = TeapotBar.build(fluidKey, remaining, capacity > 0 ? capacity : TeapotBar.CELLS);
             }
-            held.loreComponent(List.of(
-                    AdventureHelper.miniMessage().deserialize("<!i>" + barStr)));
+            TeapotBar.applyLore(held, barStr);
             player.setItemInHand(hand, held);
             player.sendActionBar(AdventureHelper.miniMessage().deserialize(barStr));
         }
@@ -174,10 +176,10 @@ public class TeapotItemBehavior extends BlockItemBehavior {
         CompoundTag data = new CompoundTag();
         data.putString("fluid", fluid.asString());
         held.setSparrowTag(data, TeapotBar.ITEM_DATA_KEY);
-        held.loreComponent(List.of(
-                AdventureHelper.miniMessage().deserialize("<!i>" + TeapotBar.build(fluid))));
+        String barStr = TeapotBar.build(fluid);
+        TeapotBar.applyLore(held, barStr);
         player.setItemInHand(hand, held);
-        player.sendActionBar(AdventureHelper.miniMessage().deserialize(TeapotBar.build(fluid)));
+        player.sendActionBar(AdventureHelper.miniMessage().deserialize(barStr));
         // 取液复用桶音效 岩浆用岩浆桶 其余用水桶
         Sound sound = type == Material.LAVA
                 ? Sound.ITEM_BUCKET_FILL_LAVA : Sound.ITEM_BUCKET_FILL;

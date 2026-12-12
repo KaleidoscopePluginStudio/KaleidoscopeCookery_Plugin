@@ -19,6 +19,8 @@ items:
   kaleidoscopecookery:steamer:
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.steamer>
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     texture: minecraft:item/custom/cook/steamer_no_items
     behavior:
       type: block_item

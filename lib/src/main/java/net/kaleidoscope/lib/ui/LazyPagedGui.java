@@ -38,8 +38,15 @@ public final class LazyPagedGui extends AbstractGui implements PagedGui {
             }
         }
         this.elementsPerPage = slots;
-        this.maxPages = slots == 0 || this.totalItems == 0 ? 1 : Math.max(1, (this.totalItems - 1) / slots + 1);
+        this.maxPages = pageCount(this.totalItems, slots);
         loadPage();
+    }
+
+    public static int pageCount(int totalItems, int elementsPerPage) {
+        if (elementsPerPage <= 0 || totalItems <= 0) {
+            return 1;
+        }
+        return Math.max(1, (totalItems - 1) / elementsPerPage + 1);
     }
 
     @Override

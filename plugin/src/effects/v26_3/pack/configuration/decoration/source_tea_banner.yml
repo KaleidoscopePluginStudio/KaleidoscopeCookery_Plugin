@@ -52,6 +52,8 @@ items:
     model: kaleidoscope_cookery:item/tea_banner
     data:
       item_name: "<!i><lang:block.kaleidoscopecookery.tea_banner>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     behavior:
       type: kaleidoscopecookery:tea_banner
   show:kaleidoscopecookery/tea_banner/floor/base/white:

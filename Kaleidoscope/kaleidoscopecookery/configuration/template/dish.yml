@@ -94,8 +94,10 @@ templates:
     material: minecraft:nether_brick
     data:
       item_name: "<!i><${color}><lang:item.kaleidoscopecookery.${__ID__}>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       components:
-        minecraft:max_stack_size: 1
+        minecraft:max_stack_size: 16
     texture: "${texture}"
     behavior:
       type: furniture_item
@@ -479,8 +481,9 @@ templates:
       data:
         components:
           minecraft:max_stack_size: 64
-      lore:
-        - "<!i><dark_gray><lang:tooltip.kaleidoscopecookery.cold_cut_ham_slices>"
+        lore:
+          - "<!i><dark_gray><lang:tooltip.kaleidoscopecookery.cold_cut_ham_slices>"
+          - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       behavior:
         furniture:
           variants:

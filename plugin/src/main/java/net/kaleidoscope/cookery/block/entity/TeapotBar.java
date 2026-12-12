@@ -1,7 +1,12 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import java.util.List;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.TeapotLiquid;
+import net.kaleidoscope.lib.item.PlacementTooltips;
+import net.momirealms.craftengine.core.item.Item;
+import net.momirealms.craftengine.core.util.AdventureHelper;
+import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.util.Key;
 
 public final class TeapotBar {
@@ -9,6 +14,15 @@ public final class TeapotBar {
 
     public static final String ITEM_DATA_KEY = "kaleidoscopecookery:teapot_data";
     public static final int CELLS = 8;
+
+    public static void applyLore(Item teapot, String barStr) {
+        if (ItemUtils.isEmpty(teapot)) {
+            return;
+        }
+        teapot.loreComponent(List.of(
+                AdventureHelper.miniMessage().deserialize("<!i>" + barStr),
+                PlacementTooltips.sneakPlaceable()));
+    }
 
     public static String build(Key fluid) {
         return build(fluid, CELLS);
