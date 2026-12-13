@@ -31,6 +31,7 @@ final class DisplayCapacity {
             uuids[i] = UUID.randomUUID();
             remove[i] = removal.apply(new int[] {ids[i]});
         }
-        return new State(ids, uuids, remove, removal.apply(ids), generations, appearances);
+        Object removeAll = required == 1 ? remove[0] : removal.apply(ids);
+        return new State(ids, uuids, remove, removeAll, generations, appearances);
     }
 }

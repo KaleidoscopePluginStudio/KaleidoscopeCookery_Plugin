@@ -9,10 +9,17 @@ public final class DisplayTickSampling {
     private DisplayTickSampling() { }
 
     public static double chance(int dx, int dy, int dz, int range) {
-        if (Math.abs((long) dx) >= range || Math.abs((long) dy) >= range || Math.abs((long) dz) >= range) {
+        long x = Math.abs((long) dx), y = Math.abs((long) dy), z = Math.abs((long) dz);
+        if (x >= range || y >= range || z >= range) {
             return 0.0;
         }
-        return (range - Math.abs(dx)) * (double) (range - Math.abs(dy)) * (range - Math.abs(dz)) / Math.pow(range, 6);
+        // The two vanilla radii have exact power-of-two denominators.
+        double denominator = switch (range) {
+            case 16 -> 0x1.0p24;
+            case 32 -> 0x1.0p30;
+            default -> Math.pow(range, 6);
+        };
+        return (range - x) * (double) (range - y) * (range - z) / denominator;
     }
 
     public static int sample(int dx, int dy, int dz, RandomGenerator random) {
@@ -23,6 +30,7 @@ public final class DisplayTickSampling {
         if (!Double.isFinite(acceptance) || acceptance < 0.0 || acceptance > 1.0) {
             throw new IllegalArgumentException("Invalid display-tick chance");
         }
+        if (acceptance == 0.0) return 0;
         return binomial(chance(dx, dy, dz, 16) * acceptance, random)
                 + binomial(chance(dx, dy, dz, 32) * acceptance, random);
     }

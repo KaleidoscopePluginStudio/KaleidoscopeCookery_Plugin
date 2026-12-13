@@ -1,10 +1,10 @@
 package ict.minesunshineone.cookery.bench;
 
-import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
-import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
+import net.kaleidoscope.lib.block.BlockControllers;
+import net.kaleidoscope.lib.block.StructureBench;
+import net.kaleidoscope.lib.block.StructureNeighbors;
+import net.kaleidoscope.lib.block.StructurePlacement;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
-import net.momirealms.craftengine.bukkit.block.entity.SeatBlockEntityController;
-import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.momirealms.craftengine.bukkit.util.DirectionUtils;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
@@ -20,14 +20,10 @@ import net.momirealms.craftengine.core.util.Direction;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
-import net.momirealms.craftengine.libraries.antigrieflib.Flag;
 import net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.phys.AABBProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.phys.shapes.ShapesProxy;
-import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.World;
 
 /** The two original axes and connection rules, with CE owning the single transient seat. */
 public final class LongBenchBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape {
@@ -46,29 +42,18 @@ public final class LongBenchBehavior extends BukkitBlockBehavior implements Enti
     }
 
     static int position(boolean negative, boolean positive) {
-        return negative ? positive ? 2 : 1 : positive ? 3 : 0;
-    }
-
-    private int neighbor(Location location, boolean x) {
-        if (!location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) return -1;
-        if (!Bukkit.isOwnedByCurrentRegion(location)) return -1;
-        var match = CraftEngineBlocks.getCustomBlockState(location.getBlock());
-        return match != null && match.owner().value() == blockDefinition && axisX(match) == x ? 1 : 0;
+        return StructureNeighbors.position(negative, positive);
     }
 
     ImmutableBlockState connected(Location here, ImmutableBlockState state) {
         boolean x = axisX(state);
-        int dx = x ? 1 : 0, dz = x ? 0 : 1;
-        int negative = neighbor(here.clone().add(-dx, 0, -dz), x), positive = neighbor(here.clone().add(dx, 0, dz), x);
-        if (negative < 0 || positive < 0) return null;
-        return state.with(state.<Integer>getProperty("position"), position(negative == 1, positive == 1));
+        return StructureBench.connected(here, state, x, (at, other) -> axisX(other) == x);
     }
 
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
         String benchAxis = context.getHorizontalDirection().axis() == Direction.Axis.Z ? "x" : "z";
         state = state.with(state.<String>getProperty("bench_axis"), benchAxis).with(state.<Integer>getProperty("position"),0);
-        var p = context.getClickedPos();
-        var next = connected(new Location((World) context.getLevel().platformWorld(),p.x(),p.y(),p.z()), state);
+        var next = connected(StructurePlacement.clicked(context), state);
         return next == null ? state : next;
     }
 
@@ -79,35 +64,18 @@ public final class LongBenchBehavior extends BukkitBlockBehavior implements Enti
         if (changed != (axisX(state) ? Direction.Axis.X : Direction.Axis.Z)) return args[0];
         var p = LocationUtils.fromBlockPos(args[updateShape$blockPos]);
         var here = new Location(LevelProxy.INSTANCE.getWorld(args[updateShape$level]),p.x(),p.y(),p.z());
-        if (!Bukkit.isOwnedByCurrentRegion(here)) return args[0];
+        if (!BlockControllers.owned(here)) return args[0];
         var next = connected(here,state);
         if (next != null) return next.customBlockState().minecraftState();
-        var entity = BukkitAdaptor.adapt(here.getWorld()).storageWorld().getBlockEntityAtIfLoaded(p);
-        if (entity != null) {
-            var controller = entity.controller.get(LongBenchController.class,controllerId);
-            if (controller != null) controller.retry();
-        }
+        var controller = BlockControllers.existing(here.getWorld(), p, LongBenchController.class, controllerId);
+        if (controller != null) controller.retry();
         return args[0];
     }
 
     @Override public InteractionResult useWithoutItem(UseOnContext context, ImmutableBlockState state) {
         var player = context.getPlayer();
         if (player == null || player.isSecondaryUseActive() || context.getHand() != InteractionHand.MAIN_HAND) return InteractionResult.FAIL;
-        var actor = (org.bukkit.entity.Player) player.platformPlayer();
-        var p = context.getClickedPos();
-        var here = new Location((World) context.getLevel().platformWorld(),p.x(),p.y(),p.z());
-        if (!Bukkit.isOwnedByCurrentRegion(actor) || !Bukkit.isOwnedByCurrentRegion(here) || actor.getGameMode() == GameMode.SPECTATOR) return InteractionResult.FAIL;
-        var before = actor.getLocation();
-        if (!BukkitCraftEngine.instance().antiGriefProvider().test(actor,Flag.INTERACT,here)) return InteractionResult.FAIL;
-        if (!Bukkit.isOwnedByCurrentRegion(actor) || actor.getWorld()!=here.getWorld() || actor.getLocation().distanceSquared(before)!=0
-                || actor.getGameMode()==GameMode.SPECTATOR) return InteractionResult.FAIL;
-        var live = CraftEngineBlocks.getCustomBlockState(here.getBlock());
-        if (live == null || live.owner().value()!=blockDefinition) return InteractionResult.FAIL;
-        var entity = context.getLevel().storageWorld().getBlockEntityAtIfLoaded(p);
-        var seat = entity == null ? null : entity.controller.get(SeatBlockEntityController.class,0);
-        if (seat == null || !seat.spawnSeat(player)) return InteractionResult.FAIL;
-        player.swingHand(context.getHand());
-        return InteractionResult.SUCCESS_AND_CANCEL;
+        return StructureBench.sit(context, blockDefinition, InteractionResult.FAIL);
     }
 
     private Object sourceShape(Object raw) {

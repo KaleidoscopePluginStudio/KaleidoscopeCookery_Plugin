@@ -106,7 +106,7 @@ final class MillstoneAnimalDriver {
     }
 
     boolean hasPullingAnimal() {
-        return this.pullingAnimal != null && this.pullingAnimal.isValid();
+        return this.pullingAnimal != null && Bukkit.isOwnedByCurrentRegion(this.pullingAnimal) && this.pullingAnimal.isValid();
     }
 
     boolean tick() {
@@ -143,6 +143,7 @@ final class MillstoneAnimalDriver {
 
     void onUnload() {
         this.animalMovement = null;
+        this.pullingAnimalRaw = null;
         if (this.pullingAnimal != null) {
             MillstoneController.ACTIVE_ANIMAL_PULLERS.remove(this.pullingAnimalId, this.controller);
             this.pendingAnimalUUID = this.pullingAnimalId;
@@ -316,10 +317,12 @@ final class MillstoneAnimalDriver {
 
     private boolean ownsLoadedBounds(BoundingBox b) {
         World world = this.controller.getBukkitWorld();
-        int x0 = ((int) Math.floor(b.getMinX())) >> 4;
-        int x1 = ((int) Math.floor(b.getMaxX())) >> 4;
-        int z0 = ((int) Math.floor(b.getMinZ())) >> 4;
-        int z1 = ((int) Math.floor(b.getMaxZ())) >> 4;
+        // Native queries visit neighbouring sections for entities overlapping the box.
+        double margin = FoliaUtil.isFolia() ? 2.0 : 0.0;
+        int x0 = ((int) Math.floor(b.getMinX() - margin)) >> 4;
+        int x1 = ((int) Math.floor(b.getMaxX() + margin)) >> 4;
+        int z0 = ((int) Math.floor(b.getMinZ() - margin)) >> 4;
+        int z1 = ((int) Math.floor(b.getMaxZ() + margin)) >> 4;
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
                 if (!Bukkit.isOwnedByCurrentRegion(world, x, z) || !world.isChunkLoaded(x, z)) {
@@ -360,7 +363,7 @@ final class MillstoneAnimalDriver {
                 continue;
             }
             if (animal.isLeashed() && animal.getLeashHolder() instanceof org.bukkit.entity.Player owner
-                    && !InteractGuard.canInteract(owner, new Location(world, p.x, p.y, p.z))) {
+                    && (!Bukkit.isOwnedByCurrentRegion(owner) || !InteractGuard.canInteract(owner, new Location(world, p.x, p.y, p.z)))) {
                 continue;
             }
             if (bindAnimal(animal, false, true, true, profile)) {
@@ -406,7 +409,7 @@ final class MillstoneAnimalDriver {
             return;
         }
         Object raw = this.pullingAnimalRaw;
-        if (raw == null) {
+        if (raw == null || FoliaUtil.isFolia()) {
             raw = CraftEntityProxy.INSTANCE.getEntity(animal);
             this.pullingAnimalRaw = raw;
         }
@@ -559,6 +562,8 @@ final class MillstoneAnimalDriver {
         this.animalHadGravity = animal.hasGravity();
         animal.setAI(false);
         animal.setGravity(false);
+        // An async teleport may hand off the entity before this method returns.
+        UUID ownerId = animal instanceof org.bukkit.entity.Tameable tameable ? tameable.getOwnerUniqueId() : null;
 
         if (doInitialTeleport) {
             AnimalMovement initial = new AnimalMovement(this.controller.orbitAngle, 0);
@@ -575,8 +580,8 @@ final class MillstoneAnimalDriver {
 
         this.controller.playMillstoneSound(1.0f, 0.8f);
         this.controller.markUnsaved();
-        if (animal instanceof org.bukkit.entity.Tameable tameable && tameable.getOwner() != null) {
-            org.bukkit.entity.Player animalOwner = Bukkit.getPlayer(tameable.getOwner().getUniqueId());
+        if (ownerId != null) {
+            org.bukkit.entity.Player animalOwner = Bukkit.getPlayer(ownerId);
             KaleidoscopeAdvancements.recordEvent(animalOwner, "drive_the_millstone");
         }
         return true;
@@ -708,7 +713,8 @@ final class MillstoneAnimalDriver {
         }
         for (Entity e : dropLoc.getWorld().getNearbyEntities(
                 dropLoc, LEAD_DROP_SEARCH_RADIUS, LEAD_DROP_SEARCH_RADIUS, LEAD_DROP_SEARCH_RADIUS)) {
-            if (!(e instanceof org.bukkit.entity.Item dropped) || dropped.getTicksLived() > FRESH_DROP_MAX_TICKS) {
+            if (!(e instanceof org.bukkit.entity.Item dropped) || !Bukkit.isOwnedByCurrentRegion(dropped)
+                    || dropped.getTicksLived() > FRESH_DROP_MAX_TICKS) {
                 continue;
             }
             ItemStack stack = dropped.getItemStack();

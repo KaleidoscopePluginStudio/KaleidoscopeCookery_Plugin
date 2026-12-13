@@ -73,6 +73,17 @@ public class SourceDataBootstrap implements PluginBootstrap {
     }
 
     public static void register(BootstrapContext context, String resource, String suffix) {
+        register(context, resource, suffix, ignored -> { });
+    }
+
+    @FunctionalInterface
+    public interface LegacyAdapter {
+        void adapt(Path prepared) throws IOException;
+    }
+
+    public static void register(BootstrapContext context, String resource, String suffix, LegacyAdapter adapter) {
+        String pluginKey = context.getConfiguration().getName().toLowerCase(Locale.ROOT);
+        String name = pluginKey + "_" + suffix;
         Path target = context.getDataDirectory().resolve(".generated/" + resource);
         try {
             byte[] zipBytes = readPluginResource(context.getPluginSource(), resource);
@@ -85,18 +96,29 @@ public class SourceDataBootstrap implements PluginBootstrap {
                 }
             }
             DatapackVersioner.prepareZip(zipBytes, target);
+            if (!supportsDiscovery()) {
+                adapter.adapt(target);
+                // Explicit opt-in only: Paper may override the world directory on the command line.
+                String world = System.getProperty("kaleidoscope.legacyWorld", "");
+                if (!world.isBlank()) {
+                    Path installed = LegacyDatapacks.install(Path.of(world), name, target);
+                    if (installed != null) {
+                        context.getLogger().info("Prepared legacy datapack {}", installed);
+                        return;
+                    }
+                    context.getLogger().warn("Legacy datapack differs or already exists under its original name; preserving it.");
+                }
+            }
         } catch (IOException error) {
             throw new IllegalStateException("Cannot prepare native datapack " + resource, error);
         }
-        String pluginKey = context.getConfiguration().getName().toLowerCase(Locale.ROOT);
         if (!supportsDiscovery()) {
             PENDING_MANUAL_DATAPACKS.computeIfAbsent(pluginKey, ignored -> new CopyOnWriteArrayList<>()).add(target);
             context.getLogger().warn(
-                    "Paper 1.21.1-1.21.3 lacks DATAPACK_DISCOVERY. Copy {} into <world>/datapacks/ and restart the server so native enchantments/tags/advancements/worldgen take effect.",
-                    target.toAbsolutePath().normalize());
+                    "Paper 1.21.1-1.21.3 lacks DATAPACK_DISCOVERY. Copy {} into <world>/datapacks/ as {}.zip and restart the server so native enchantments/tags/advancements/worldgen take effect.",
+                    target.toAbsolutePath().normalize(), name);
             return;
         }
-        String name = pluginKey + "_" + suffix;
         try {
             Class<?> compat = Class.forName("net.kaleidoscope.lib.compat.DatapackBootstrapCompat");
             Method registerDiscovery = compat.getMethod("registerDiscovery", BootstrapContext.class, Path.class, String.class);

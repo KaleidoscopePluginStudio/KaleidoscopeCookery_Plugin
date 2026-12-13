@@ -1,6 +1,7 @@
 package net.kaleidoscope.lib.block;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -10,6 +11,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
+import java.util.logging.Level;
 import net.momirealms.craftengine.bukkit.entity.data.DisplayData;
 import net.momirealms.craftengine.bukkit.util.EntityUtils;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
@@ -114,11 +117,11 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
 
     record Slot(Draw draw, Object spawn, Object full, Object motion, long version, long appearanceVersion, long fullVersion) { }
 
-    record Viewer(Player player, long[] frames, long[] appearances) {
+    record Viewer(Player player, long[] frames, long[] appearances, boolean culled) {
         Viewer expanded(int size) {
             return size <= this.frames.length
                     ? this
-                    : new Viewer(this.player, Arrays.copyOf(this.frames, size), Arrays.copyOf(this.appearances, size));
+                    : new Viewer(this.player, Arrays.copyOf(this.frames, size), Arrays.copyOf(this.appearances, size), this.culled);
         }
     }
 
@@ -130,10 +133,12 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     private final Plugin owner;
     private BlockPos pos;
     private DisplayCapacity.State capacity;
-    private volatile boolean active;
+    private boolean active;
     private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
-    private final Set<UUID> culledViewers = ConcurrentHashMap.newKeySet();
-    private volatile Slot[] frame;
+    private Slot[] frame;
+    private ArrayDeque<PendingSend> outbox;
+    private boolean draining;
+    private boolean sendFailureReported;
     private final int interpolationTicks;
     private final float viewRange;
     private final float width;
@@ -157,6 +162,15 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
 
     public ItemDisplaySlots(Plugin owner, BlockPos pos, int size, int interpolationTicks,
                             float viewRange, float width, float height) {
+        this(owner, pos, size, interpolationTicks, viewRange, width, height, ItemDisplaySlots::initialCapacity);
+    }
+
+    private static DisplayCapacity.State initialCapacity(int size) {
+        return DisplayCapacity.grow(null, size, EntityUtils.ENTITY_COUNTER::incrementAndGet, ItemDisplaySlots::removal);
+    }
+
+    ItemDisplaySlots(Plugin owner, BlockPos pos, int size, int interpolationTicks, float viewRange,
+                     float width, float height, IntFunction<DisplayCapacity.State> allocate) {
         if (interpolationTicks < 0 || interpolationTicks > 60) {
             throw new IllegalArgumentException("Invalid display interpolation duration");
         }
@@ -173,7 +187,7 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
         this.interpolationTicks = interpolationTicks;
         this.owner = owner;
         this.pos = pos;
-        this.capacity = DisplayCapacity.grow(null, size, EntityUtils.ENTITY_COUNTER::incrementAndGet, ItemDisplaySlots::removal);
+        this.capacity = allocate.apply(size);
         this.frame = new Slot[size];
         activate();
     }
@@ -195,30 +209,22 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
         if (player == null) {
             return;
         }
-        UUID id = player.uuid();
-        if (culled) {
-            this.culledViewers.add(id);
-        } else {
-            this.culledViewers.remove(id);
-        }
-        List<Object> packets;
         synchronized (this) {
+            UUID id = player.uuid();
             Viewer viewer = this.viewers.get(id);
-            if (viewer == null || viewer.player() != player) {
-                return;
-            }
-            Slot[] current = this.frame;
+            if (viewer == null || viewer.player() != player || viewer.culled() == culled) return;
+            this.viewers.put(id, new Viewer(player, viewer.frames(), viewer.appearances(), culled));
             float range = culled ? 0.0f : effectiveViewRange(player);
-            packets = new ArrayList<>();
-            for (int i = 0; i < current.length; i++) {
-                if (current[i] != null && viewer.frames()[i] != 0L) {
+            List<Object> packets = null;
+            for (int i = 0; i < this.frame.length; i++) {
+                if (viewer.frames()[i] != 0L) {
+                    if (packets == null) packets = new ArrayList<>();
                     packets.add(viewRangePacket(this.capacity.ids()[i], range));
                 }
             }
+            enqueue(player, null, packets);
         }
-        if (!packets.isEmpty()) {
-            player.sendPackets(packets, false);
-        }
+        flush();
     }
 
     private float effectiveViewRange(Player player) {
@@ -248,9 +254,6 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
         }
         DisplayCapacity.State expanded = DisplayCapacity.grow(
                 this.capacity, size, EntityUtils.ENTITY_COUNTER::incrementAndGet, ItemDisplaySlots::removal);
-        if (expanded == this.capacity) {
-            return;
-        }
         Slot[] next = Arrays.copyOf(this.frame, expanded.ids().length);
         this.capacity = expanded;
         this.frame = next;
@@ -263,7 +266,6 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
 
     /** Rebases display anchor for moving owners so translations stay precise far from spawn. */
     public void relocate(BlockPos target) {
-        List<PendingSend> pending = null;
         synchronized (this) {
             BlockPos before = this.pos;
             if (before.equals(target)) {
@@ -280,21 +282,16 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                     Draw draw = new Draw(old.draw().appearance(), translation);
                     long version = ++this.capacity.generations()[i];
                     long appearance = ++this.capacity.appearances()[i];
-                    next[i] = new Slot(draw, spawn(i), metadata(i, draw, true), metadata(i, draw, false), version, appearance, version);
+                    next[i] = new Slot(draw, spawn(i), metadata(i, draw, true), null, version, appearance, version);
                 }
             }
             this.frame = next;
             Object removeAll = this.capacity.removeAll();
-            List<PendingSend> collected = new ArrayList<>();
-            for (UUID id : this.viewers.keySet()) {
-                this.viewers.computeIfPresent(id, (key, viewer) -> {
-                    collected.add(new PendingSend(viewer.player(), removeAll, collectPackets(viewer, true)));
-                    return viewer;
-                });
+            for (Viewer viewer : this.viewers.values()) {
+                enqueue(viewer.player(), removeAll, collectPackets(viewer, true));
             }
-            pending = collected;
         }
-        flush(pending);
+        flush();
     }
 
     private Object spawn(int index) {
@@ -311,7 +308,7 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     }
 
     private Object metadata(int index, Draw draw, boolean full) {
-        List<Object> data = new ArrayList<>();
+        List<Object> data = new ArrayList<>(full ? 11 : 4);
         if (full) {
             Appearance appearance = draw.appearance();
             if (this.viewRange != 1.0f) {
@@ -338,22 +335,19 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     }
 
     public void publish(List<Draw> draws) {
-        List<PendingSend> pending;
         synchronized (this) {
-            ensureCapacity(draws.size());
+            int size = draws.size();
+            ensureCapacity(size);
             Slot[] previous = this.frame;
-            Slot[] next = new Slot[this.capacity.ids().length];
-            for (int i = 0; i < next.length; i++) {
-                Draw draw = i < draws.size() ? draws.get(i) : null;
+            Slot[] next = null;
+            for (int i = 0; i < previous.length; i++) {
+                Draw draw = i < size ? draws.get(i) : null;
                 Slot old = previous[i];
+                if (Objects.equals(old == null ? null : old.draw(), draw)) continue;
+                if (next == null) next = previous.clone();
                 if (draw == null) {
-                    if (old != null) {
-                        this.capacity.generations()[i]++;
-                    }
-                    continue;
-                }
-                if (old != null && old.draw().equals(draw)) {
-                    next[i] = old;
+                    this.capacity.generations()[i]++;
+                    next[i] = null;
                     continue;
                 }
                 long version = ++this.capacity.generations()[i];
@@ -363,33 +357,26 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                         draw,
                         old == null ? spawn(i) : old.spawn(),
                         modelChanged ? metadata(i, draw, true) : old.full(),
-                        metadata(i, draw, false),
+                        modelChanged ? null : metadata(i, draw, false),
                         version,
                         appearance,
                         modelChanged ? version : old.fullVersion()
                 );
             }
+            if (next == null) return;
             this.frame = next;
-            if (this.viewers.isEmpty()) {
-                return;
-            }
-            pending = new ArrayList<>();
-            for (UUID id : this.viewers.keySet()) {
-                this.viewers.computeIfPresent(id, (key, viewer) -> {
-                    List<Object> packets = collectPackets(viewer, false);
-                    if (packets != null) {
-                        pending.add(new PendingSend(viewer.player(), null, packets));
-                    }
-                    return viewer;
-                });
+            if (this.viewers.isEmpty()) return;
+            for (Viewer viewer : this.viewers.values()) {
+                enqueue(viewer.player(), null, collectPackets(viewer, false));
             }
         }
-        flush(pending);
+        flush();
     }
 
     private List<Object> collectPackets(Viewer viewer, boolean force) {
         Slot[] current = this.frame;
         List<Object> packets = null;
+        float range = Float.NaN;
         for (int i = 0; i < current.length; i++) {
             Slot slot = current[i];
             if (slot == null) {
@@ -398,9 +385,9 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                         packets = new ArrayList<>();
                     }
                     packets.add(this.capacity.remove()[i]);
+                    viewer.frames()[i] = 0L;
+                    viewer.appearances()[i] = 0L;
                 }
-                viewer.frames()[i] = 0L;
-                viewer.appearances()[i] = 0L;
             } else if (force || viewer.frames()[i] != slot.version()) {
                 if (packets == null) {
                     packets = new ArrayList<>();
@@ -411,8 +398,9 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                 }
                 boolean sentFull = spawned || viewer.appearances()[i] != slot.appearanceVersion();
                 appendFrame(packets, slot, sentFull);
-                if (sentFull && this.culledViewers.contains(viewer.player().uuid())) {
-                    packets.add(viewRangePacket(this.capacity.ids()[i], 0.0f));
+                if (sentFull) {
+                    if (Float.isNaN(range)) range = viewer.culled() ? 0.0f : effectiveViewRange(viewer.player());
+                    if (range != this.viewRange) packets.add(viewRangePacket(this.capacity.ids()[i], range));
                 }
                 viewer.frames()[i] = slot.version();
                 viewer.appearances()[i] = slot.appearanceVersion();
@@ -421,159 +409,148 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
         return packets;
     }
 
-    private static void flush(List<PendingSend> pending) {
-        if (pending == null || pending.isEmpty()) {
-            return;
+    // All mutations enqueue under the slot lock. One drainer preserves that order even if CE
+    // re-enters show/hide during a send. Never call the transport while holding the lock.
+    private void enqueue(Player player, Object removal, List<Object> packets) {
+        if (removal == null && packets == null) return;
+        if (this.outbox == null) this.outbox = new ArrayDeque<>(2);
+        this.outbox.addLast(new PendingSend(player, removal, packets));
+    }
+
+    private void flush() {
+        synchronized (this) {
+            if (this.draining || this.outbox == null) return;
+            this.draining = true;
         }
-        for (PendingSend entry : pending) {
-            if (entry.removePacket() != null) {
-                entry.player().sendPacket(entry.removePacket(), false);
+        while (true) {
+            PendingSend entry;
+            synchronized (this) {
+                entry = this.outbox.pollFirst();
+                if (entry == null) {
+                    this.draining = false;
+                    return;
+                }
             }
-            if (entry.packets() != null && !entry.packets().isEmpty()) {
-                entry.player().sendPackets(entry.packets(), false);
+            try {
+                if (entry.removePacket() != null) entry.player().sendPacket(entry.removePacket(), false);
+                if (entry.packets() != null) entry.player().sendPackets(entry.packets(), false);
+            } catch (RuntimeException | LinkageError error) {
+                if (!this.sendFailureReported) {
+                    this.sendFailureReported = true;
+                    this.owner.getLogger().log(Level.WARNING, "Display packet delivery failed (reported once)", error);
+                }
             }
         }
     }
 
     static void appendFrame(List<Object> packets, Slot slot, boolean full) {
-        if (full) {
-            packets.add(slot.full());
-        }
-        if (!full || slot.fullVersion() != slot.version()) {
-            packets.add(slot.motion());
-        }
+        // A fresh full packet already includes the transform. Only movement-only frames need
+        // an additional metadata packet (also for late viewers replaying the cached base).
+        if (full || slot.motion() == null) packets.add(slot.full());
+        if (slot.motion() != null && (!full || slot.fullVersion() != slot.version())) packets.add(slot.motion());
     }
 
-    private List<Object> addViewerLocked(Player player) {
-        if (!this.active || !this.owner.isEnabled()) {
-            return null;
+    private void addViewer(Player player, boolean onlyIfAbsent) {
+        synchronized (this) {
+            if (!this.active || !this.owner.isEnabled()) return;
+            UUID id = player.uuid();
+            Viewer viewer = this.viewers.get(id);
+            if (viewer == null || viewer.player() != player) {
+                int size = this.frame.length;
+                viewer = new Viewer(player, new long[size], new long[size], false);
+                this.viewers.put(id, viewer);
+                index(BY_PLAYER, id);
+            } else if (onlyIfAbsent) {
+                return;
+            }
+            enqueue(player, null, collectPackets(viewer, true));
         }
-        List<Object>[] collected = new List[1];
-        this.viewers.compute(player.uuid(), (id, ignored) -> {
-            Viewer viewer = new Viewer(player, new long[this.capacity.ids().length], new long[this.capacity.ids().length]);
-            collected[0] = collectPackets(viewer, true);
-            BY_PLAYER.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet()).add(this);
-            return viewer;
-        });
-        return collected[0];
+        flush();
     }
 
     @Override
     public void show(Player player) {
-        List<Object> packets;
-        synchronized (this) {
-            packets = addViewerLocked(player);
-        }
-        if (packets != null && !packets.isEmpty()) {
-            player.sendPackets(packets, false);
-        }
+        addViewer(player, false);
     }
 
     public void showIfAbsent(Player player) {
-        List<Object> packets;
-        synchronized (this) {
-            Viewer viewer = this.viewers.get(player.uuid());
-            if (viewer != null && viewer.player() == player) {
-                return;
-            }
-            packets = addViewerLocked(player);
-        }
-        if (packets != null && !packets.isEmpty()) {
-            player.sendPackets(packets, false);
-        }
+        addViewer(player, true);
     }
 
     @Override
     public void update(Player player) {
-        List<Object> packets;
         synchronized (this) {
-            List<Object>[] collected = new List[1];
-            this.viewers.computeIfPresent(player.uuid(), (id, viewer) -> {
-                if (viewer.player() == player) {
-                    collected[0] = collectPackets(viewer, false);
-                }
-                return viewer;
-            });
-            packets = collected[0];
+            Viewer viewer = this.viewers.get(player.uuid());
+            if (viewer == null || viewer.player() != player) return;
+            List<Object> packets = collectPackets(viewer, false);
+            if (packets == null) return;
+            enqueue(player, null, packets);
         }
-        if (packets != null && !packets.isEmpty()) {
-            player.sendPackets(packets, false);
-        }
+        flush();
     }
 
-    private void forgetReverse(UUID id) {
-        this.culledViewers.remove(id);
-        BY_PLAYER.computeIfPresent(id, (key, sets) -> {
-            sets.remove(this);
-            return sets.isEmpty() ? null : sets;
+    // Adding to a set after computeIfAbsent returns can race removal of its last member.
+    private <K> void index(Map<K, Set<ItemDisplaySlots>> index, K key) {
+        index.compute(key, (ignored, slots) -> {
+            if (slots == null) slots = ConcurrentHashMap.newKeySet();
+            slots.add(this);
+            return slots;
+        });
+    }
+
+    private <K> void unindex(Map<K, Set<ItemDisplaySlots>> index, K key) {
+        index.computeIfPresent(key, (ignored, slots) -> {
+            slots.remove(this);
+            return slots.isEmpty() ? null : slots;
         });
     }
 
     @Override
     public void hide(Player player) {
-        Object removeAll = null;
         synchronized (this) {
-            Object[] removed = new Object[1];
-            this.viewers.computeIfPresent(player.uuid(), (id, viewer) -> {
-                if (viewer.player() != player) {
-                    return viewer;
-                }
-                removed[0] = this.capacity.removeAll();
-                forgetReverse(id);
-                return null;
-            });
-            removeAll = removed[0];
+            UUID id = player.uuid();
+            Viewer viewer = this.viewers.get(id);
+            if (viewer == null || viewer.player() != player) return;
+            this.viewers.remove(id);
+            unindex(BY_PLAYER, id);
+            enqueue(player, this.capacity.removeAll(), null);
         }
-        if (removeAll != null) {
-            player.sendPacket(removeAll, false);
-        }
+        flush();
     }
 
     @Override
     public synchronized void activate() {
-        if (!this.owner.isEnabled()) {
-            return;
-        }
-        this.active = true;
-        BY_OWNER.computeIfAbsent(this.owner, key -> ConcurrentHashMap.newKeySet()).add(this);
+        if (this.active || !this.owner.isEnabled()) return;
+        index(BY_OWNER, this.owner);
+        // Disable can finish its owner sweep between the initial check and registration.
+        this.active = this.owner.isEnabled();
+        if (!this.active) unindex(BY_OWNER, this.owner);
     }
 
     @Override
     public void deactivate() {
-        List<PendingSend> pending = null;
         synchronized (this) {
             this.active = false;
-            if (!this.viewers.isEmpty()) {
-                Object removeAll = this.capacity.removeAll();
-                List<PendingSend> collected = new ArrayList<>();
-                for (UUID id : this.viewers.keySet()) {
-                    this.viewers.computeIfPresent(id, (key, viewer) -> {
-                        collected.add(new PendingSend(viewer.player(), removeAll, null));
-                        forgetReverse(id);
-                        return null;
-                    });
-                }
-                pending = collected;
+            for (var entry : this.viewers.entrySet()) {
+                enqueue(entry.getValue().player(), this.capacity.removeAll(), null);
+                unindex(BY_PLAYER, entry.getKey());
             }
-            BY_OWNER.computeIfPresent(this.owner, (key, sets) -> {
-                sets.remove(this);
-                return sets.isEmpty() ? null : sets;
-            });
+            this.viewers.clear();
+            unindex(BY_OWNER, this.owner);
         }
-        flush(pending);
+        flush();
     }
 
     public static void forget(UUID id, org.bukkit.entity.Player session) {
         Set<ItemDisplaySlots> slots = BY_PLAYER.get(id);
-        if (slots != null) {
-            for (ItemDisplaySlots value : new ArrayList<>(slots)) {
-                value.viewers.computeIfPresent(id, (key, viewer) -> {
-                    if (viewer.player().platformPlayer() != session) {
-                        return viewer;
-                    }
-                    value.forgetReverse(id);
-                    return null;
-                });
+        if (slots == null) return;
+        for (ItemDisplaySlots value : slots) {
+            synchronized (value) {
+                Viewer viewer = value.viewers.get(id);
+                if (viewer != null && viewer.player().platformPlayer() == session) {
+                    value.viewers.remove(id);
+                    value.unindex(BY_PLAYER, id);
+                }
             }
         }
     }
@@ -581,7 +558,7 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     public static void close(Plugin owner) {
         Set<ItemDisplaySlots> slots = BY_OWNER.remove(owner);
         if (slots != null) {
-            for (ItemDisplaySlots value : new ArrayList<>(slots)) {
+            for (ItemDisplaySlots value : slots) {
                 value.deactivate();
             }
         }

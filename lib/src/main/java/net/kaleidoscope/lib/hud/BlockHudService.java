@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import net.kaleidoscope.lib.compat.RegistryCompat;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
@@ -45,6 +46,7 @@ public final class BlockHudService {
 
     private static final class PlayerSession {
         final Player player;
+        final Consumer<byte[]> sender = this::send;
         volatile ScheduledTask task;
         final BlockHudDelivery delivery = new BlockHudDelivery();
         long tick;
@@ -65,7 +67,7 @@ public final class BlockHudService {
             idlePolls = 0;
             lastEye = null;
             lastHit = null;
-            delivery.update(null, tick, this::send);
+            delivery.update(null, tick, sender);
         }
 
         PlayerSession(Player player) {
@@ -133,16 +135,15 @@ public final class BlockHudService {
                 task.cancel();
             }
             // A global Folia shutdown thread cannot touch a foreign player. The client lease expires instead.
-            if (Bukkit.isOwnedByCurrentRegion(session.player) && session.player.isOnline()) {
-                clearSafely(session);
-            }
+            clearSafely(session);
         }
         this.sessions.clear();
     }
 
     synchronized void onPlayerEnhanced(Player player) {
         Plugin activeOwner = this.owner;
-        if (activeOwner == null || !activeOwner.isEnabled() || player == null || !player.isOnline()) {
+        if (activeOwner == null || !activeOwner.isEnabled() || player == null
+                || !Bukkit.isOwnedByCurrentRegion(player) || !player.isOnline()) {
             return;
         }
         UUID id = player.getUniqueId();
@@ -155,47 +156,43 @@ public final class BlockHudService {
         }
         PlayerSession session = new PlayerSession(player);
         this.sessions.put(id, session);
-        session.task = SafeScheduler.runEntityAtFixedRate(
-                activeOwner,
-                player,
-                task -> tickSession(activeOwner, session, task),
-                () -> this.sessions.remove(id, session),
-                TICK_INTERVAL,
-                TICK_INTERVAL
-        );
-        if (session.task == null) {
-            this.sessions.remove(id, session);
+        try {
+            session.task = SafeScheduler.runEntityAtFixedRate(
+                    activeOwner, player, task -> tickSession(activeOwner, session, task),
+                    () -> this.sessions.remove(id, session), TICK_INTERVAL, TICK_INTERVAL);
+        } finally {
+            // Quit or retirement can win before the scheduler returns its handle.
+            if (session.task == null) this.sessions.remove(id, session);
+            else if (this.sessions.get(id) != session) session.task.cancel();
         }
     }
 
     void onPlayerQuit(Player player) {
-        if (player == null) {
-            return;
-        }
-        PlayerSession session = this.sessions.get(player.getUniqueId());
-        if (session != null && session.player == player && this.sessions.remove(player.getUniqueId(), session)) {
-            ScheduledTask task = session.task;
-            if (task != null) {
-                task.cancel();
-            }
-        }
+        if (player != null) detach(player);
+    }
+
+    private PlayerSession detach(Player player) {
+        UUID id = player.getUniqueId();
+        PlayerSession session = this.sessions.get(id);
+        if (session == null || session.player != player || !this.sessions.remove(id, session)) return null;
+        ScheduledTask task = session.task;
+        if (task != null) task.cancel();
+        return session;
     }
 
     void disable(Player player) {
-        PlayerSession session = this.sessions.get(player.getUniqueId());
-        if (session == null || session.player != player) return;
-        onPlayerQuit(player);
-        clearSafely(session);
+        PlayerSession session = detach(player);
+        if (session != null) clearSafely(session);
     }
 
     void invalidate(Player player) {
         PlayerSession session = this.sessions.get(player.getUniqueId());
-        if (session != null && session.player == player && Bukkit.isOwnedByCurrentRegion(player)) clearSafely(session);
+        if (session != null && session.player == player) clearSafely(session);
     }
 
     private static void clearSafely(PlayerSession session) {
         try {
-            session.clear();
+            if (Bukkit.isOwnedByCurrentRegion(session.player) && session.player.isOnline()) session.clear();
         } catch (RuntimeException | LinkageError ignored) {
             // A disconnect can race the transport. Do not kill a repeating task or abort shutdown.
         }
@@ -204,7 +201,8 @@ public final class BlockHudService {
     private void tickSession(Plugin activeOwner, PlayerSession session, ScheduledTask task) {
         Player player = session.player;
         if (this.owner != activeOwner || !activeOwner.isEnabled() || this.sessions.get(player.getUniqueId()) != session
-                || !player.isOnline() || !ClientEnhancedHandshake.instance().isEnhanced(player)) {
+                || !Bukkit.isOwnedByCurrentRegion(player) || !player.isOnline()
+                || !ClientEnhancedHandshake.instance().isEnhanced(player)) {
             task.cancel();
             this.sessions.remove(player.getUniqueId(), session);
             return;
@@ -250,8 +248,8 @@ public final class BlockHudService {
         BlockFace face;
         Location hitLocation;
         if (furnitureHit != null && furnitureHit.getHitEntity() != null
-                && (blockHit == null || furnitureHit.getHitPosition().distanceSquared(eye.toVector())
-                        <= blockHit.getHitPosition().distanceSquared(eye.toVector()))) {
+                && (blockHit == null || distanceSquared(eye, furnitureHit.getHitPosition())
+                        <= distanceSquared(eye, blockHit.getHitPosition()))) {
             var entity = furnitureHit.getHitEntity();
             if (!Bukkit.isOwnedByCurrentRegion(entity) || !entity.isValid() || entity.getWorld() != world) {
                 session.clear();
@@ -276,8 +274,10 @@ public final class BlockHudService {
             return;
         }
         BlockHudAccess target = BlockHudAccess.target(player, block);
+        if (this.sessions.get(player.getUniqueId()) != session) return;
         if (target == null) {
-            session.clear();
+            // A protection hook may have moved the player before denying access.
+            clearSafely(session);
             return;
         }
         // Re-trace and re-authorize visible cards every poll. Only defer expensive provider work for
@@ -286,13 +286,13 @@ public final class BlockHudService {
             session.idlePolls--;
             return;
         }
-        BlockHudSnapshot snapshot = target.dispatch(() -> queryProviders(player, block, face, hitLocation));
-        if (revision != providerRevision || !BlockHudAccess.eligible(player, block.getLocation())
-                || this.sessions.get(player.getUniqueId()) != session) {
-            session.clear();
+        BlockHudSnapshot snapshot = target.dispatch(() -> queryProviders(session, target, block, face, hitLocation));
+        if (this.sessions.get(player.getUniqueId()) != session) return;
+        if (revision != providerRevision || !target.eligible()) {
+            clearSafely(session);
             return;
         }
-        boolean changed = session.delivery.update(snapshot, session.tick, session::send);
+        boolean changed = session.delivery.update(snapshot, session.tick, session.sender);
         remember(session, eye, reach, revision);
         session.lastHit = hitLocation;
         session.lastFace = face;
@@ -306,6 +306,11 @@ public final class BlockHudService {
         session.locale = session.player.locale();
     }
 
+    private static double distanceSquared(Location eye, Vector hit) {
+        double dx = eye.getX() - hit.getX(), dy = eye.getY() - hit.getY(), dz = eye.getZ() - hit.getZ();
+        return dx * dx + dy * dy + dz * dz;
+    }
+
     private static boolean isRayRegionOwned(World world, Location eye, Vector direction, double reach) {
         double endX = eye.getX() + direction.getX() * reach;
         double endZ = eye.getZ() + direction.getZ() * reach;
@@ -313,7 +318,9 @@ public final class BlockHudService {
                 Math.max(eye.getX(), endX) + 1, Math.max(eye.getZ(), endZ) + 1);
     }
 
-    private BlockHudSnapshot queryProviders(Player player, Block block, BlockFace face, Location hitLocation) {
+    private BlockHudSnapshot queryProviders(PlayerSession session, BlockHudAccess target, Block block,
+                                            BlockFace face, Location hitLocation) {
+        Player player = session.player;
         for (ProviderEntry entry : this.providers) {
             if (!entry.owner().isEnabled()) {
                 continue;
@@ -323,6 +330,8 @@ public final class BlockHudService {
                 if (snapshot != null) {
                     return entry.owner().isEnabled() ? snapshot : null;
                 }
+                // A provider can teleport the player or invalidate this session before declining.
+                if (!target.eligible() || this.sessions.get(player.getUniqueId()) != session) return null;
             } catch (RuntimeException | LinkageError error) {
                 if (entry.errorReported().compareAndSet(false, true)) {
                     entry.owner().getLogger().log(Level.WARNING, "BlockHudProvider failed", error);

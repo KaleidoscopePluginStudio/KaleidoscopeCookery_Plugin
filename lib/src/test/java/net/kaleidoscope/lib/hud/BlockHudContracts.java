@@ -13,6 +13,7 @@ public final class BlockHudContracts {
         permissionsAndRegions();
         preferences();
         delivery();
+        bounds();
         System.out.println("BlockHudContracts: ALL PASSED");
     }
 
@@ -34,6 +35,18 @@ public final class BlockHudContracts {
 
     private static boolean unexpected() {
         throw new AssertionError("called protection hook after denial");
+    }
+
+    /** Called by SafeSchedulerContracts with a scheduler that retires before returning its handle. */
+    public static void retireDuringStart(org.bukkit.plugin.Plugin owner, org.bukkit.entity.Player player) {
+        var service = BlockHudService.instance();
+        service.ensureStarted(owner);
+        try {
+            service.onPlayerEnhanced(player);
+            service.onPlayerEnhanced(player);
+        } finally {
+            service.stop(owner);
+        }
     }
 
     private static void preferences() {
@@ -80,6 +93,26 @@ public final class BlockHudContracts {
         BlockHudSnapshot oversized = BlockHudSnapshot.builder(large).subtitle(large).bottomCounter(large).build();
         reject(() -> state.update(oversized, 104, sent::add));
         check(sent.size() == 5, "no oversized send");
+    }
+
+    private static void bounds() {
+        BlockHudSnapshot.Builder builder = BlockHudSnapshot.builder("bounded");
+        BlockHudSnapshot empty = builder.build();
+        for (int i = 0; i <= BlockHudSnapshot.MAX_ITEMS; i++) {
+            builder.spriteItem("sprite", i, 1).bar("bar", 1, i, "").line("line");
+        }
+        BlockHudSnapshot full = builder.build();
+        check(empty.items().isEmpty() && empty.lines().isEmpty() && empty.bars().isEmpty(), "immutable empty lists");
+        check(full.items().size() == BlockHudSnapshot.MAX_ITEMS && full.bars().size() == BlockHudSnapshot.MAX_BARS
+                && full.lines().size() == BlockHudSnapshot.MAX_LINES, "builder limits");
+        check(full.equals(BlockHudSnapshot.decode(full.encode())), "full card round-trip");
+        int overhead = BlockHudSnapshot.builder("").build().encode().length;
+        String title = "a".repeat(65535);
+        String subtitle = "b".repeat(BlockHudSnapshot.MAX_PAYLOAD_BYTES - overhead - title.length());
+        BlockHudSnapshot exact = BlockHudSnapshot.builder(title).subtitle(subtitle).build();
+        check(exact.encode().length == BlockHudSnapshot.MAX_PAYLOAD_BYTES, "exact byte limit");
+        reject(() -> BlockHudSnapshot.builder(title).subtitle(subtitle + "b").build().encode());
+        reject(() -> BlockHudSnapshot.builder(title).subtitle(subtitle).line("extra").build().encode());
     }
 
     private static void reject(Runnable action) {

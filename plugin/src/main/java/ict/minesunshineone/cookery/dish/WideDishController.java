@@ -9,7 +9,8 @@ import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.*;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.entity.*;
-import net.momirealms.craftengine.core.util.Direction;
+import net.kaleidoscope.lib.block.BlockControllers;
+import net.kaleidoscope.lib.block.StructureNeighbors;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.chunk.ChunkSubscription;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
@@ -93,7 +94,7 @@ public final class WideDishController extends SourceDishController {
     }
 
     private Location location() {
-        return new Location((World) blockEntity.world.world().platformWorld(), blockEntity.pos.x(), blockEntity.pos.y(), blockEntity.pos.z());
+        return BlockControllers.location((World) blockEntity.world.world().platformWorld(), blockEntity.pos);
     }
 
     static void request(Location at) {
@@ -101,11 +102,8 @@ public final class WideDishController extends SourceDishController {
         if (!plugin.isEnabled() || !at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) return;
         if (!Bukkit.isOwnedByCurrentRegion(at)) { SafeScheduler.runRegion(plugin, at, () -> request(at)); return; }
         if (!WideDishStructure.known(at)) return;
-        BlockEntity entity = BukkitAdaptor.adapt(at.getWorld()).storageWorld().getBlockEntityAtIfLoaded(new BlockPos(at.getBlockX(), at.getBlockY(), at.getBlockZ()));
-        if (entity != null) {
-            WideDishController controller = entity.controller.get(WideDishController.class, 0);
-            if (controller != null) controller.queue(1);
-        }
+        var controller = BlockControllers.existing(at.getWorld(), BlockControllers.pos(at), WideDishController.class);
+        if (controller != null) controller.queue(1);
     }
 
     private void queue(long delay) {
@@ -114,7 +112,7 @@ public final class WideDishController extends SourceDishController {
     }
 
     private void watch(Location other) {
-        BlockPos target = new BlockPos(other.getBlockX(), other.getBlockY(), other.getBlockZ());
+        BlockPos target = BlockControllers.pos(other);
         if (target.equals(this.subscribed)) {
             return;
         }
@@ -167,7 +165,7 @@ public final class WideDishController extends SourceDishController {
     public void preBlockStateChange(ImmutableBlockState next) {
         ImmutableBlockState previous = blockEntity.blockState;
         if (WideDishStructure.wide(next) && (WideDishStructure.part(previous) != WideDishStructure.part(next)
-                || previous.get(previous.<Direction>getProperty("facing")) != next.get(next.<Direction>getProperty("facing")))) queue(1);
+                || StructureNeighbors.facing(previous) != StructureNeighbors.facing(next))) queue(1);
     }
 
     @Override

@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.bukkit.item.recipe.BukkitRecipeManager;
 import net.momirealms.craftengine.core.item.ItemManager;
@@ -32,7 +33,6 @@ import net.momirealms.craftengine.core.plugin.config.Config;
 import net.momirealms.craftengine.core.plugin.config.ConfigConstants;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.plugin.config.ConfigValue;
-import net.momirealms.craftengine.core.plugin.config.IdSectionConfigParser;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStages;
 import net.momirealms.craftengine.core.util.Key;
@@ -40,6 +40,7 @@ import net.momirealms.craftengine.core.util.UniqueKey;
 import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.CraftServerProxy;
 import net.momirealms.craftengine.proxy.minecraft.server.players.PlayerListProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.item.crafting.RecipeManagerProxy;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -48,7 +49,7 @@ import org.bukkit.event.Listener;
 /**
  * Reload-time conditional crafting recipe parser & registrar safe across MC 1.21.1-26.3.
  */
-public class ConditionalCraftingRecipes extends IdSectionConfigParser implements Listener, AutoCloseable {
+public class ConditionalCraftingRecipes extends RetainingSectionParser implements Listener, AutoCloseable {
     private record Owned(CustomCraftingTableRecipe recipe, Object holder) { }
 
     private final Key type;
@@ -60,8 +61,7 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
     private final MethodHandle byIngredient;
     private final MethodHandle unlocks;
     private final MethodHandle nativeRecipes;
-    private final MethodHandle finalizeRecipes;
-    private final RecipeRegistry registry = BukkitRecipeManager.createRecipeRegistry();
+    private volatile Set<Key> activeIds = Set.of();
     private IngredientSelectors tags;
     private final List<CustomCraftingTableRecipe> pending = new ArrayList<>();
     private volatile List<CustomCraftingTableRecipe> candidates = List.of();
@@ -87,18 +87,6 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
                     .asType(MethodType.methodType(Map.class, RecipeManager.class));
             this.nativeRecipes = lookup.findGetter(AbstractRecipeManager.class, "nativeRecipes", List.class)
                     .asType(MethodType.methodType(List.class, RecipeManager.class));
-            MethodHandle finalizeHandle = null;
-            if (VersionHelper.isOrAbove1_21_2) {
-                try {
-                    finalizeHandle = MethodHandles.publicLookup()
-                            .findVirtual(Class.forName("net.minecraft.world.item.crafting.RecipeManager"),
-                                    "finalizeRecipeLoading", MethodType.methodType(void.class))
-                            .asType(MethodType.methodType(void.class, Object.class));
-                } catch (NoSuchMethodException ignored) {
-                    finalizeHandle = null;
-                }
-            }
-            this.finalizeRecipes = finalizeHandle;
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("CE conditional recipe registration API changed", error);
         }
@@ -207,13 +195,25 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
     }
 
     @Override
+    protected void validateSnapshot() {
+        Set<Key> ids = new HashSet<>();
+        for (var recipe : this.pending) {
+            if (!ids.add(recipe.id())) throw new IllegalArgumentException("Duplicate conditional recipe: " + recipe.id());
+        }
+    }
+
+    public Set<Key> activeIds() {
+        return this.activeIds;
+    }
+
+    @Override
     public void postProcess() {
-        this.candidates = List.copyOf(this.pending);
+        if (!loadFailed()) this.candidates = List.copyOf(this.pending);
         this.tags = null;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void reload(CraftEngineReloadEvent event) {
+    public synchronized void reload(CraftEngineReloadEvent event) {
         apply(this.candidates);
     }
 
@@ -269,61 +269,63 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
     }
 
     private void apply(List<CustomCraftingTableRecipe> recipes) {
-        if (recipes.isEmpty() && this.owned.isEmpty()) {
-            return;
-        }
-        Map<CustomCraftingTableRecipe, Object> built = new LinkedHashMap<>();
-        for (CustomCraftingTableRecipe recipe : recipes) {
-            Function<Recipe, Object> generator = BukkitRecipeManager.RECIPE_GENERATOR.get(recipe.serializerType());
-            if (generator == null) {
-                throw new IllegalStateException("Missing CE native recipe generator");
-            }
-            built.put(recipe, generator.apply(recipe));
-        }
+        if (recipes.isEmpty() && this.owned.isEmpty()) return;
         RecipeManager manager = CraftEngine.instance().recipeManager();
-        this.registry.prepareRegistration();
-        try {
-            for (Owned entry : this.owned.values()) {
-                isolate(manager, entry.recipe());
-                removeCore(manager, entry.recipe());
-                if (this.registry.get(entry.recipe().id()) == entry.holder()) {
-                    this.registry.unregister(entry.recipe().id());
-                }
-            }
-            this.owned.clear();
-            for (Map.Entry<CustomCraftingTableRecipe, Object> entry : built.entrySet()) {
-                CustomCraftingTableRecipe recipe = entry.getKey();
-                if (manager.recipeById(recipe.id()).isPresent() || this.registry.get(recipe.id()) != null) {
-                    throw new IllegalArgumentException("Conditional recipe already registered by another owner: " + recipe.id());
-                }
-                isolate(manager, recipe);
-                this.register.invokeExact(manager, (Recipe) recipe, Config.unlockOnIngredientObtained(), false);
-                try {
-                    this.registry.register(recipe.id(), entry.getValue());
-                    this.owned.put(recipe.id(), new Owned(recipe, this.registry.get(recipe.id())));
-                } catch (Throwable error) {
-                    removeCore(manager, recipe);
-                    throw error;
-                }
-            }
-        } catch (Throwable error) {
-            throw new IllegalStateException("Cannot update conditional CE crafting recipes", error);
-        } finally {
-            RecipeHub.invalidateRecipes();
-            this.registry.finalizeRegistration();
-            if (this.finalizeRecipes != null) {
-                try {
-                    this.finalizeRecipes.invokeExact(BukkitRecipeManager.minecraftRecipeManager());
-                } catch (Throwable error) {
-                    throw new IllegalStateException("Cannot refresh conditional native recipes", error);
-                }
-            }
-            PlayerListProxy.INSTANCE.reloadRecipeData(CraftServerProxy.INSTANCE.getPlayerList(Bukkit.getServer()));
+        // CE registers into a private mirror. Never publish a failed batch from a finally block.
+        RecipeRegistry registry = BukkitRecipeManager.createRecipeRegistry();
+        registry.prepareRegistration();
+        Map<Key, Owned> next = new LinkedHashMap<>();
+        List<CustomCraftingTableRecipe> previous = new ArrayList<>();
+        for (Owned old : this.owned.values()) {
+            Key id = old.recipe().id();
+            if (manager.recipeById(id).orElse(null) == old.recipe()) previous.add(old.recipe());
+            if (registry.get(id) == old.holder()) registry.unregister(id);
         }
+        for (var recipe : recipes) {
+            Key id = recipe.id();
+            Owned old = this.owned.get(id);
+            Recipe current = manager.recipeById(id).orElse(null);
+            if ((current != null && (old == null || current != old.recipe())) || registry.get(id) != null) {
+                throw new IllegalArgumentException("Conditional recipe already registered by another owner: " + id);
+            }
+            Function<Recipe, Object> generator = BukkitRecipeManager.RECIPE_GENERATOR.get(recipe.serializerType());
+            if (generator == null) throw new IllegalStateException("Missing CE native recipe generator: " + id);
+            registry.register(id, generator.apply(recipe));
+            Object holder = registry.get(id);
+            if (holder == null) throw new IllegalStateException("Missing registered recipe holder: " + id);
+            next.put(id, new Owned(recipe, holder));
+        }
+        boolean unlock = Config.unlockOnIngredientObtained();
+        try {
+            for (var recipe : previous) isolate(manager, recipe);
+            for (var recipe : recipes) isolate(manager, recipe);
+            for (var recipe : previous) removeCore(manager, recipe);
+            for (var recipe : recipes) this.register.invokeExact(manager, (Recipe) recipe, unlock, false);
+            registry.finalizeRegistration();
+        } catch (Throwable failure) {
+            try {
+                for (var recipe : recipes) removeCore(manager, recipe);
+                for (var recipe : previous) this.register.invokeExact(manager, (Recipe) recipe, unlock, false);
+            } catch (Throwable rollback) {
+                failure.addSuppressed(rollback);
+            }
+            throw new IllegalStateException("Cannot update conditional CE crafting recipes", failure);
+        }
+        this.owned.clear();
+        this.owned.putAll(next);
+        this.activeIds = Set.copyOf(next.keySet());
+        RecipeHub.invalidateRecipes();
+        if (VersionHelper.isOrAbove1_21_2) {
+            Object nativeManager = BukkitRecipeManager.minecraftRecipeManager();
+            RecipeManagerProxy proxy = RecipeManagerProxy.INSTANCE;
+            proxy.finalizeRecipeLoading(nativeManager, proxy.getEnabledFlags(nativeManager));
+        }
+        PlayerListProxy.INSTANCE.reloadRecipeData(CraftServerProxy.INSTANCE.getPlayerList(Bukkit.getServer()));
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
+        this.activeIds = Set.of();
         this.candidates = List.of();
         if (Bukkit.isStopping()) {
             this.owned.clear();

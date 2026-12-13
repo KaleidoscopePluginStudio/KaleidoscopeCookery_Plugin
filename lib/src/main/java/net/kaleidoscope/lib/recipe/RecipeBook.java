@@ -22,7 +22,7 @@ public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBoo
     public record Status(int active, Map<String, Set<String>> inactive, Set<String> missing) { }
 
     record Snapshot(List<StationRecipe> all, Map<String, Set<String>> inactive,
-                    Map<String, Map<Integer, List<StationRecipe>>> byStation,
+                    Map<String, Map<Integer, StationCandidates>> byStation,
                     Map<String, Map<String, StationRecipe>> single,
                     Map<String, Set<String>> accepted,
                     Map<String, List<StationRecipe>> inSourceOrder) {
@@ -39,18 +39,20 @@ public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBoo
             }
             // Single-input recipes use direct lookup. Only the remaining buckets need a stable sort.
             Map<String, Map<String, StationRecipe>> single = new HashMap<>();
-            buckets.replaceAll((station, sizes) -> {
+            Map<String, Map<Integer, StationCandidates>> indexed = new HashMap<>();
+            buckets.forEach((station, sizes) -> {
                 var one = sizes.remove(1);
                 if (one != null) single.put(station, StationRecipe.singleInputIndex(one));
-                sizes.replaceAll((size, candidates) -> {
+                Map<Integer, StationCandidates> counts = new HashMap<>();
+                sizes.forEach((size, candidates) -> {
                     candidates.sort(Comparator.comparingInt(r -> r.ingredients().stream().mapToInt(Set::size).sum()));
-                    return List.copyOf(candidates);
+                    counts.put(size, new StationCandidates(candidates));
                 });
-                return Map.copyOf(sizes);
+                indexed.put(station, Map.copyOf(counts));
             });
             accepted.replaceAll((station, items) -> Set.copyOf(items));
             ordered.replaceAll((station, entries) -> List.copyOf(entries));
-            return new Snapshot(recipes, Map.copyOf(inactive), Map.copyOf(buckets), Map.copyOf(single), Map.copyOf(accepted), Map.copyOf(ordered));
+            return new Snapshot(recipes, Map.copyOf(inactive), Map.copyOf(indexed), Map.copyOf(single), Map.copyOf(accepted), Map.copyOf(ordered));
         }
     }
 
@@ -135,10 +137,8 @@ public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBoo
         if (items.size() == 1) return matchSingle(station, items.getFirst());
         var sizes = index().byStation().get(station);
         if (sizes == null) return null;
-        for (StationRecipe recipe : sizes.getOrDefault(items.size(), List.of())) {
-            if (recipe.matches(items)) return recipe;
-        }
-        return null;
+        StationCandidates candidates = sizes.get(items.size());
+        return candidates == null ? null : candidates.match(items);
     }
 
     public boolean accepts(String station, String item) {

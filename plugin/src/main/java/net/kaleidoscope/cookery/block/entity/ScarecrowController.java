@@ -1,6 +1,8 @@
 package net.kaleidoscope.cookery.block.entity;
 
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 
 import net.kaleidoscope.cookery.block.behavior.ScarecrowBehavior;
 import net.kaleidoscope.cookery.item.ItemKeys;
@@ -32,7 +34,6 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Parrot;
 import org.bukkit.inventory.ItemStack;
 
@@ -293,7 +294,7 @@ public final class ScarecrowController extends FurnitureController {
                     return;
                 }
             }
-            releasePerch();
+            releasePerch(false);
         }
         Parrot parrot = findParrot(world, position);
         if (parrot == null) {
@@ -308,12 +309,14 @@ public final class ScarecrowController extends FurnitureController {
     private Parrot findParrot(World world, WorldPosition position) {
         int chunkX = (int) Math.floor(position.x) >> 4;
         int chunkZ = (int) Math.floor(position.z) >> 4;
-        if (!Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ)) {
+        if (!Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ) || !world.isChunkLoaded(chunkX, chunkZ)) {
             return null;
         }
         double range = this.behavior.parrotPickupRange;
-        for (Entity entity : world.getChunkAt(chunkX, chunkZ).getEntities()) {
-            if (entity.getType() != EntityType.PARROT || !(entity instanceof Parrot parrot)) {
+        var chunk = world.getChunkAt(chunkX, chunkZ, false);
+        if (!chunk.isEntitiesLoaded()) return null;
+        for (Entity entity : chunk.getEntities()) {
+            if (!(entity instanceof Parrot parrot) || !Bukkit.isOwnedByCurrentRegion(parrot)) {
                 continue;
             }
             if (parrot.isDead() || parrot.isSitting() || parrot.isInsideVehicle()) {
@@ -338,7 +341,7 @@ public final class ScarecrowController extends FurnitureController {
                 position.y + this.behavior.shoulderOffset.y,
                 position.z - Math.sin(yaw) * this.behavior.shoulderOffset.x);
         // 肩膀位可能落进邻区块 不归本 region 时生成会抛 下次扫描再试
-        if (!Bukkit.isOwnedByCurrentRegion(seat)) {
+        if (!Bukkit.isOwnedByCurrentRegion(seat) || !world.isChunkLoaded(seat.getBlockX() >> 4, seat.getBlockZ() >> 4)) {
             return;
         }
         ArmorStand anchor = world.spawn(seat, ArmorStand.class, stand -> {
@@ -349,14 +352,16 @@ public final class ScarecrowController extends FurnitureController {
             stand.setGravity(false);
             stand.setPersistent(false);
         });
-        if (!anchor.addPassenger(parrot)) {
-            anchor.remove();
+        if (!Bukkit.isOwnedByCurrentRegion(anchor) || !anchor.isValid()
+                || !Bukkit.isOwnedByCurrentRegion(parrot) || !parrot.isValid() || parrot.getWorld() != world
+                || parrot.isInsideVehicle() || !anchor.addPassenger(parrot)) {
+            FoliaUtil.runEntity(anchor, anchor::remove);
             return;
         }
         this.perchUuid = anchor.getUniqueId();
     }
 
-    private void releasePerch() {
+    private void releasePerch(boolean unloading) {
         if (this.perchUuid == null) {
             return;
         }
@@ -366,10 +371,13 @@ public final class ScarecrowController extends FurnitureController {
         if (anchor == null) {
             return;
         }
-        FoliaUtil.runEntity(anchor, () -> {
+        Runnable release = () -> {
+            if (!anchor.isValid()) return;
             anchor.eject();
             anchor.remove();
-        });
+        };
+        if (unloading) SafeScheduler.runEntity(KaleidoscopeCookeryPlugin.instance(), anchor, release);
+        else FoliaUtil.runEntity(anchor, release);
     }
 
 
@@ -394,23 +402,23 @@ public final class ScarecrowController extends FurnitureController {
     @Override
     public void onUnload() {
         removeFromIndex();
-        // 这里跑在区块系统的实体状态变更回调里 移除实体会被 Paper 拒绝并刷一整页栈
-        // 锚点是 setPersistent(false) 的 跟着区块一起消失 忘掉 uuid 就行
-        this.perchUuid = null;
+        // The shoulder can be in a neighbouring chunk that stays loaded. Never remove entities
+        // inside the unload callback; if the non-persistent anchor unloads too the task retires.
+        releasePerch(true);
         // 区块卸载不动世界方块 光源跟着区块一起存盘 下次 onLoad 再认回来
         this.litPos = null;
     }
 
     @Override
     public InteractionResult onPlayerHit(Player player, FurnitureHitBox hitBox) {
-        releasePerch();
+        releasePerch(false);
         return InteractionResult.PASS;
     }
 
     @Override
     public void preRemove(Player player) {
         removeFromIndex();
-        releasePerch();
+        releasePerch(false);
         clearLight();
         WorldPosition position = furniture().position();
         // 从身上而不是脚下掉 免得物品卡进底座模型里
