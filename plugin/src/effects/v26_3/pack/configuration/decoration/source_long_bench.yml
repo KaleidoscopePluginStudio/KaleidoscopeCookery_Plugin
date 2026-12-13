@@ -41,49 +41,49 @@ blocks:
           default: 0
       appearances:
         x_0:
-          state: "minecraft:exposed_cut_copper_slab[type=bottom,waterlogged=false]"
+          state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/single
             yaw: 0
         x_1:
-          state: "minecraft:weathered_cut_copper_slab[type=bottom,waterlogged=false]"
+          state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/left
             yaw: 0
         x_2:
-          state: "minecraft:oxidized_cut_copper_slab[type=bottom,waterlogged=false]"
+          state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/middle
             yaw: 0
         x_3:
-          state: "minecraft:cut_copper_slab[type=bottom,waterlogged=false]"
+          state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/right
             yaw: 0
         z_0:
-          state: "minecraft:exposed_cut_copper_slab[type=bottom,waterlogged=false]"
+          state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/single
             yaw: 90
         z_1:
-          state: "minecraft:weathered_cut_copper_slab[type=bottom,waterlogged=false]"
+          state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/left
             yaw: 90
         z_2:
-          state: "minecraft:oxidized_cut_copper_slab[type=bottom,waterlogged=false]"
+          state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/middle
             yaw: 90
         z_3:
-          state: "minecraft:cut_copper_slab[type=bottom,waterlogged=false]"
+          state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/right

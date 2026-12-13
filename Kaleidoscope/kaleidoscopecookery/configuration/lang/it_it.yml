@@ -269,6 +269,8 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "La teiera sobbolle"
     subtitles.kaleidoscopecookery.block.trash_can: "Il bidone sferraglia"
     subtitles.kaleidoscopecookery.item.dough_transform: "L'impasto si allunga"
+    tooltip.kaleidoscopecookery.placeable: "Posizionabile"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[Accovacciarsi + Clic destro] Posiziona"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "Ingredienti:"
     tooltip.kaleidoscopecookery.recipe_item.output: "Risultato:"
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "Base richiesta:"

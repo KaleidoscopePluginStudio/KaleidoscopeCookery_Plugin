@@ -216,6 +216,8 @@ public final class KaleidoscopeLibContracts {
         Path tempRoot = Files.createTempDirectory("kaleidoscope-installer-test-");
         try {
             verifyDollPack(tempRoot.resolve("dolls"));
+            verifyRetiredAssets(tempRoot.resolve("retired-assets"));
+            verifyRecordMigration(tempRoot.resolve("record-migration"));
             Path target = tempRoot.resolve("nested/sample.txt");
             AtomicFiles.writeAtomic(target, "hello".getBytes(StandardCharsets.UTF_8));
             assertEquals("hello", Files.readString(target), "AtomicFiles.writeAtomic creates file");
@@ -281,6 +283,29 @@ public final class KaleidoscopeLibContracts {
         }
     }
 
+    private static void verifyRetiredAssets(Path root) throws IOException {
+        String retired = "resourcepack/assets/sample/models/obsolete.json";
+        String edited = "resourcepack/assets/sample/models/edited.json";
+        String kept = "resourcepack/assets/sample/models/kept.json";
+        var old = new ByteArrayOutputStream();
+        try (var out = new ZipOutputStream(old)) {
+            putEntry(out, "configuration/items.yml", "items: {}\n");
+            for (String name : List.of(retired, edited, kept)) putEntry(out, name, "{}");
+        }
+        ContentInstaller.install(new ByteArrayInputStream(old.toByteArray()), root);
+        Files.writeString(root.resolve(edited), "custom");
+        var slim = new ByteArrayOutputStream();
+        try (var out = new ZipOutputStream(slim)) { putEntry(out, "configuration/items.yml", "items: {}\n"); }
+        for (int i = 0; i < 2; ++i) {
+            var conflicts = ContentInstaller.install(new ByteArrayInputStream(slim.toByteArray()), root, false,
+                    ContentInstaller.EntryFilter.ALL, new java.util.Properties(), Set.of(retired, edited));
+            assertEquals(Set.of(edited), conflicts, "only edited obsolete assets conflict");
+            assertTrue(Files.notExists(root.resolve(retired)), "obsolete stock asset retired");
+            assertEquals("custom", Files.readString(root.resolve(edited)), "retain user asset");
+            assertEquals("{}", Files.readString(root.resolve(kept)), "slim does not retire other assets");
+        }
+    }
+
     private static void verifyDollPack(Path root) throws IOException {
         String items = "configuration/item/items.yml";
         String blocks = "configuration/decoration/dolls.yml";
@@ -339,6 +364,73 @@ public final class KaleidoscopeLibContracts {
         assertTrue(!Files.readString(root.resolve(items + ".new")).contains("doll"), "filtered merge candidate");
     }
 
+    private static void verifyRecordMigration(Path root) throws IOException {
+        String rel = "configuration/item/items.yml";
+        byte[] v1 = "version: 1\n".getBytes(StandardCharsets.UTF_8);
+        byte[] migrated = "version: 1-migrated\n".getBytes(StandardCharsets.UTF_8);
+        byte[] v2 = "version: 2\n".getBytes(StandardCharsets.UTF_8);
+        byte[] userEdit = "version: user\n".getBytes(StandardCharsets.UTF_8);
+
+        ByteArrayOutputStream zipV1 = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(zipV1)) {
+            putEntry(zos, rel, new String(v1, StandardCharsets.UTF_8));
+        }
+        ByteArrayOutputStream zipV2 = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(zipV2)) {
+            putEntry(zos, rel, new String(v2, StandardCharsets.UTF_8));
+        }
+
+        // Case 1: Managed file migrated in place -> recordMigration updates index -> v2 upgrades cleanly.
+        Path managedRoot = root.resolve("managed");
+        ContentInstaller.install(new ByteArrayInputStream(zipV1.toByteArray()), managedRoot, false);
+        Path target = managedRoot.resolve(rel);
+        AtomicFiles.writeAtomic(target, migrated);
+        assertTrue(ContentInstaller.recordMigration(managedRoot, rel, v1, migrated),
+                "recordMigration succeeds when beforeBytes matches managed index");
+        Set<String> managedConflicts = ContentInstaller.install(
+                new ByteArrayInputStream(zipV2.toByteArray()), managedRoot, false, ContentInstaller.EntryFilter.ALL);
+        assertTrue(managedConflicts.isEmpty(), "migrated managed file upgrades without conflict");
+        assertEquals("version: 2\n", Files.readString(target), "migrated managed file upgraded to v2");
+        assertTrue(Files.notExists(managedRoot.resolve(rel + ".new")), "no .new after clean upgrade");
+
+        // Case 2: User-edited file -> recordMigration returns false and preserves protection.
+        Path userRoot = root.resolve("user-edited");
+        ContentInstaller.install(new ByteArrayInputStream(zipV1.toByteArray()), userRoot, false);
+        Path userTarget = userRoot.resolve(rel);
+        AtomicFiles.writeAtomic(userTarget, userEdit);
+        assertTrue(!ContentInstaller.recordMigration(userRoot, userTarget, userEdit, migrated),
+                "recordMigration rejects user-edited file");
+        Set<String> userConflicts = ContentInstaller.install(
+                new ByteArrayInputStream(zipV2.toByteArray()), userRoot, false, ContentInstaller.EntryFilter.ALL);
+        assertTrue(userConflicts.contains(rel), "user-edited file still conflicts on v2");
+        assertEquals("version: user\n", Files.readString(userTarget), "user edit preserved");
+        assertTrue(Files.exists(userRoot.resolve(rel + ".new")), ".new written for user-edited file");
+
+        // Case 3: Unindexed legacy stock file migrated with stockHashes + Path overload.
+        Path legacyRoot = root.resolve("legacy-stock");
+        Path legacyTarget = legacyRoot.resolve(rel);
+        AtomicFiles.writeAtomic(legacyTarget, migrated);
+        var stockHashes = new java.util.Properties();
+        try (var stream = Files.newInputStream(userRoot.resolve(".kaleidoscope-managed.properties"))) {
+            stockHashes.load(stream);
+        }
+        assertTrue(ContentInstaller.recordMigration(legacyRoot, legacyTarget, v1, migrated, stockHashes),
+                "recordMigration adopts legacy stock file via stockHashes");
+        Set<String> legacyConflicts = ContentInstaller.install(
+                new ByteArrayInputStream(zipV2.toByteArray()), legacyRoot, false, ContentInstaller.EntryFilter.ALL);
+        assertTrue(legacyConflicts.isEmpty(), "adopted legacy file upgrades cleanly to v2");
+        assertEquals("version: 2\n", Files.readString(legacyTarget), "legacy file upgraded to v2");
+
+        // Case 4: Path outside root rejected.
+        boolean rejectedOutside = false;
+        try {
+            ContentInstaller.recordMigration(managedRoot, root.resolve("outside.yml"), v1, migrated);
+        } catch (IOException expected) {
+            rejectedOutside = true;
+        }
+        assertTrue(rejectedOutside, "recordMigration rejects target outside root");
+    }
+
     private static void verifyRecipeHubContracts() {
         RecipeHub.clearForTest();
         try {
@@ -364,6 +456,35 @@ public final class KaleidoscopeLibContracts {
                     .build();
             assertTrue(ordered.ordered(), "ordered flag preserved");
             assertTrue(ordered.inputs().get(2).notConsumed(), "tool notConsumed preserved");
+
+            // Cycling result choices + enchantment glint + backwards-compatible itemId() & search
+            List<String> boots = List.of(
+                    "minecraft:leather_boots",
+                    "minecraft:iron_boots",
+                    "minecraft:diamond_boots",
+                    "minecraft:netherite_boots"
+            );
+            RecipeEntry cyclingResult = RecipeEntry.builder("demo:boot_upgrade", "minecraft:leather_boots")
+                    .resultChoices(boots, 1)
+                    .resultGlint(true)
+                    .resultName("强化靴子")
+                    .resultLore("附魔效果")
+                    .input(boots, 1)
+                    .build();
+            assertEquals("minecraft:leather_boots", cyclingResult.result().itemId(), "result itemId returns first choice");
+            assertEquals(boots, cyclingResult.result().choices(), "result choices preserved");
+            assertTrue(cyclingResult.result().glint(), "result glint preserved across resultName/resultLore");
+            assertEquals(1, cyclingResult.result().count(), "result count preserved");
+            assertTrue(RecipeHub.matchesQuery(cyclingResult, "diamond_boots"), "search matches non-first result choice");
+            assertTrue(RecipeHub.matchesQuery(cyclingResult, "netherite_boots"), "search matches last result choice");
+            assertTrue(RecipeHub.matchesQuery(cyclingResult, "附魔效果"), "search matches result extraLore");
+
+            // Legacy 4-arg ResultSlot constructor remains compatible
+            RecipeEntry.ResultSlot legacyResult = new RecipeEntry.ResultSlot(
+                    "minecraft:apple", 3, "苹果", List.of("新鲜"));
+            assertEquals("minecraft:apple", legacyResult.itemId(), "legacy ctor itemId");
+            assertEquals(List.of("minecraft:apple"), legacyResult.choices(), "legacy ctor singleton choices");
+            assertTrue(!legacyResult.glint(), "legacy ctor glint defaults false");
 
             RecipeHub.Station station = RecipeHub.Station.of(
                     "barrel", "橡木桶", "minecraft:barrel", () -> List.of(zeroInput, ordered));

@@ -46,28 +46,29 @@ public final class PotElement implements BlockEntityElement {
 
     @Override
     public void update(@NotNull Player player) {
+        display.update(player);
     }
 
     @Override
     public void show(@NotNull Player player) {
-        for (int i = 0; i < SLOTS; i++) display.showSlot(player, i);
+        display.show(player);
     }
 
     @Override
     public void hide(@NotNull Player player) {
-        display.removeAll(player);
+        display.hide(player);
     }
 
     public void showIndex(Player player, int index) {
-        display.showSlot(player, index);
+        display.update(player);
     }
 
     public void hideIndex(Player player, int index) {
-        if (index >= 0 && index < SLOTS) display.removeSlot(player, index);
+        display.update(player);
     }
 
     public void hideAll(Player player) {
-        display.removeAll(player);
+        display.hide(player);
     }
 
     // 烧焦时降低亮度
@@ -82,26 +83,46 @@ public final class PotElement implements BlockEntityElement {
         if (!packets.isEmpty()) player.sendPacket(ClientboundBundlePacketProxy.INSTANCE.newInstance(packets), false);
     }
 
+    private boolean shouldShowResult() {
+        return (controller.stage() == PotStage.DONE || controller.stage() == PotStage.BURNT)
+                && controller.resultCarrier() == null
+                && !controller.result().isEmpty();
+    }
+
     public void refreshSlotPacket(int index) {
+        if (shouldShowResult()) {
+            if (index != 0) {
+                display.clear(index);
+                return;
+            }
+            buildSlotPacket(0, controller.result());
+            return;
+        }
         List<Item> items = controller.ingredients();
         if (index >= items.size()) {
             display.clear(index);
             return;
         }
+        buildSlotPacket(index, items.get(index));
+    }
 
+    private void buildSlotPacket(int index, Item item) {
         Random random = new Random(controller.seed() + index);
         float stackHeight = index * 0.025f;
         float angle = (float) Math.toRadians(index * 45 + random.nextFloat() * 90);
         this.randomAngles[index] = angle;
 
         ItemDisplayPackets packets = ItemDisplayPackets.at(basePos)
-                .item(ict.minesunshineone.cookery.recipe.IngredientModels.POT.display(items.get(index)))
+                .item(ict.minesunshineone.cookery.recipe.IngredientModels.POT.display(item))
                 .scale(0.5f)
                 .translation(0, stackHeight, 0)
                 .rotation(angle)
+                .interpolation(0, 0)
                 .itemTransform((byte) 8);
 
-        if (controller.stage() == PotStage.BURNT) packets.brightness(burntBrightness(controller.currentTick(), controller.burntToCharcoalTime()));
+        if (controller.stage() == PotStage.BURNT) {
+            packets.brightness(burntBrightness(controller.currentTick(), controller.burntToCharcoalTime()));
+        }
         display.setPackets(index, packets.spawn(display.id(index), display.uuid(index)), packets.meta(display.id(index)));
     }
 

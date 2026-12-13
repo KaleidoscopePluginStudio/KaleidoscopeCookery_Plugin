@@ -269,6 +269,8 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "La théière frémit"
     subtitles.kaleidoscopecookery.block.trash_can: "La poubelle cliquette"
     subtitles.kaleidoscopecookery.item.dough_transform: "La pâte s'étire"
+    tooltip.kaleidoscopecookery.placeable: "Plaçable"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[S'accroupir + Clic droit] Placer"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "Ingrédients :"
     tooltip.kaleidoscopecookery.recipe_item.output: "Résultat :"
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "Base requise :"

@@ -656,8 +656,12 @@ public final class RecipeHub {
                 null)));
 
         // Primary result
-        Item result = buildResultItem(entry.result(), viewer);
-        layout.addIngredient('R', Ingredient.simple(GuiIcons.button(result, null)));
+        List<Item> resultPreviews = buildResultItems(entry.result(), viewer);
+        Item result = resultPreviews.get(0);
+        GuiElement resultElement = resultPreviews.size() == 1
+                ? GuiIcons.button(result, null)
+                : GuiElement.recipeIngredient(resultPreviews, (element, click) -> click.cancel());
+        layout.addIngredient('R', Ingredient.simple(resultElement));
 
         // Only the final slot cycles if there are more than seven possible outputs.
         List<GuiElement> byproductElements = buildByproductElements(entry.byproducts(), viewer);
@@ -675,7 +679,9 @@ public final class RecipeHub {
         layout.addIngredient('B', Ingredient.simple(back != null ? style.back(viewer, back) : style.filler(viewer)));
         Component resultLabel = entry.result().displayName() != null && !entry.result().displayName().isBlank()
                 ? GuiIcons.recipeText(entry.result().displayName(), NamedTextColor.DARK_GRAY, viewer)
-                : result.hoverNameComponent().orElseGet(() -> GuiIcons.text("加工详情", NamedTextColor.DARK_GRAY));
+                : (!ItemUtils.isEmpty(result)
+                        ? GuiIcons.itemDisplayComponent(result, GuiIcons.parseKey(entry.result().itemId()))
+                        : GuiIcons.text("加工详情", NamedTextColor.DARK_GRAY));
         Gui gui = BasicGuiImpl.builder()
                 .layout(layout)
                 .inventoryClickConsumer(GuiIcons.inventoryGuard())
@@ -687,8 +693,20 @@ public final class RecipeHub {
 
     // ==================== Item & Slot Builders ====================
 
+    private static List<Item> buildResultItems(RecipeEntry.ResultSlot result, Player viewer) {
+        List<Item> previews = new ArrayList<>(result.choices().size());
+        for (String choiceId : result.choices()) {
+            previews.add(buildResultItem(result, choiceId, viewer));
+        }
+        return previews;
+    }
+
     private static Item buildResultItem(RecipeEntry.ResultSlot result, Player viewer) {
-        Key key = GuiIcons.parseKey(result.itemId());
+        return buildResultItem(result, result.itemId(), viewer);
+    }
+
+    private static Item buildResultItem(RecipeEntry.ResultSlot result, String itemId, Player viewer) {
+        Key key = GuiIcons.parseKey(itemId);
         Item item = GuiIcons.nativePreview(key, result.count(), viewer);
         if (!ItemUtils.isEmpty(item)) {
             if (result.displayName() != null && !result.displayName().isBlank()) {
@@ -697,6 +715,17 @@ public final class RecipeHub {
             if (!result.extraLore().isEmpty()) {
                 GuiIcons.appendLore(item, result.extraLore().stream()
                         .map(line -> GuiIcons.recipeText(line, NamedTextColor.GRAY, viewer)).toList());
+            }
+            if (result.glint()) {
+                try {
+                    item.glint(true);
+                } catch (RuntimeException ignored) {
+                    try {
+                        item.setComponent(Key.of("minecraft:enchantment_glint_override"), true);
+                    } catch (RuntimeException ignored2) {
+                        // Older server versions without enchantment_glint_override component.
+                    }
+                }
             }
         }
         return item;
@@ -718,7 +747,7 @@ public final class RecipeHub {
             Item item = GuiIcons.nativePreview(GuiIcons.parseKey(choiceId), slot.count(), viewer);
             if (!ItemUtils.isEmpty(item)) {
                 if (slot.displayName() != null && !slot.displayName().isBlank()) {
-                    item.customNameComponent(GuiIcons.text(slot.displayName(), NamedTextColor.WHITE));
+                    item.customNameComponent(GuiIcons.recipeText(slot.displayName(), NamedTextColor.WHITE, viewer));
                 }
                 GuiIcons.appendLore(item, extra);
             }
@@ -739,7 +768,7 @@ public final class RecipeHub {
             Item item = GuiIcons.nativePreview(GuiIcons.parseKey(liquid.iconId()), 1, viewer);
             if (!ItemUtils.isEmpty(item)) {
                 if (liquid.label() != null && !liquid.label().isBlank()) {
-                    item.customNameComponent(GuiIcons.text(liquid.label(), NamedTextColor.AQUA));
+                    item.customNameComponent(GuiIcons.recipeText(liquid.label(), NamedTextColor.AQUA, viewer));
                 }
                 List<Component> extra = new ArrayList<>();
                 if (liquid.amountMb() > 0) {
@@ -839,6 +868,14 @@ public final class RecipeHub {
         return out;
     }
 
+    public static boolean matchesQuery(RecipeEntry entry, String query) {
+        Objects.requireNonNull(entry, "entry");
+        if (query == null || query.isBlank()) {
+            return true;
+        }
+        return matchesQuery(new IndexedRecipe(null, "", entry), query.trim().toLowerCase(Locale.ROOT));
+    }
+
     static List<IndexedRecipe> filterRecipes(List<IndexedRecipe> source, String query) {
         String needle = query.toLowerCase(Locale.ROOT);
         List<IndexedRecipe> matches = new ArrayList<>();
@@ -858,10 +895,18 @@ public final class RecipeHub {
             return true;
         }
         RecipeEntry.ResultSlot result = entry.result();
-        if (contains(result.itemId(), needle)
-                || contains(result.displayName(), needle)
-                || containsItemName(result.itemId(), needle)) {
+        if (contains(result.displayName(), needle)) {
             return true;
+        }
+        for (String choice : result.choices()) {
+            if (contains(choice, needle) || containsItemName(choice, needle)) {
+                return true;
+            }
+        }
+        for (String lore : result.extraLore()) {
+            if (contains(lore, needle)) {
+                return true;
+            }
         }
         for (String term : entry.searchTerms()) {
             if (contains(term, needle)) {

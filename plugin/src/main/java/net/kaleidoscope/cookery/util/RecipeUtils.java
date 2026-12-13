@@ -16,6 +16,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import net.kaleidoscope.lib.item.PlacementTooltips;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.CookingPlan;
@@ -232,12 +233,10 @@ public final class RecipeUtils {
         Component title = displayName(result);
         if (output.quality() != null) title = title.colorIfAbsent(NamedTextColor.NAMES.value(output.quality().color()));
         writeDisplay(meta, title, applianceDisplayName(appliance), ingredients,
-                label(TEXT_OUTPUT).append(Component.space()).append(images(output.key(), Math.min(9, output.count()))), liquid);
-        if (output.quality() != null) {
-            List<Component> lore = new ArrayList<>(meta.lore());
-            lore.add(label(output.quality().translationKey()).color(NamedTextColor.NAMES.value(output.quality().color())));
-            meta.lore(lore);
-        }
+                label(TEXT_OUTPUT).append(Component.space()).append(images(output.key(), Math.min(9, output.count()))),
+                liquid,
+                output.quality() == null ? null
+                        : label(output.quality().translationKey()).color(NamedTextColor.NAMES.value(output.quality().color())));
         if (!stack.setItemMeta(meta)) return Optional.empty();
         Item recorded = BukkitItemManager.instance().wrap(stack);
         if (output.quality() != null) ict.minesunshineone.cookery.dish.SourceDishQuality.stamp(recorded, output.quality());
@@ -254,6 +253,11 @@ public final class RecipeUtils {
 
     private static void writeDisplay(ItemMeta meta, Component resultName, Component applianceName, List<Key> ingredients,
                                      Component outLine, Key liquid) {
+        writeDisplay(meta, resultName, applianceName, ingredients, outLine, liquid, null);
+    }
+
+    private static void writeDisplay(ItemMeta meta, Component resultName, Component applianceName, List<Key> ingredients,
+                                     Component outLine, Key liquid, Component extraLine) {
         List<Component> lore = new ArrayList<>();
         lore.add(Component.empty());
         lore.add(label(TEXT_INGREDIENTS).append(Component.space()).append(images(ingredients)));
@@ -263,6 +267,12 @@ public final class RecipeUtils {
             lore.add(Component.empty());
             lore.add(label(TEXT_REQUIRED_LIQUID).append(Component.space()).append(image(liquid)));
         }
+        if (extraLine != null) {
+            lore.add(extraLine);
+        }
+        lore.add(Component.translatable(PlacementTooltips.KEY_PLACEABLE)
+                .color(NamedTextColor.DARK_GRAY)
+                .decoration(TextDecoration.ITALIC, true));
         meta.lore(lore);
         meta.displayName(Component.translatable(TEXT_TITLE, NamedTextColor.WHITE, resultName, applianceName)
                 .decoration(TextDecoration.ITALIC, false));

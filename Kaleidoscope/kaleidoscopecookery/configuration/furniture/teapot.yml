@@ -31,7 +31,7 @@ items:
         - "<!i><white><image:kaleidoscopecookery:tea_left><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_empty><shift:-1><image:kaleidoscopecookery:tea_right>"
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
       components:
-        max_stack_size: 1
+        minecraft:max_stack_size: 1
     model:
       type: minecraft:select
       property: minecraft:display_context

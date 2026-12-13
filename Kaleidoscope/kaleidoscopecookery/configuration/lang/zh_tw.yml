@@ -269,6 +269,8 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "茶壺聲"
     subtitles.kaleidoscopecookery.block.trash_can: "垃圾桶聲"
     subtitles.kaleidoscopecookery.item.dough_transform: "拉麵聲"
+    tooltip.kaleidoscopecookery.placeable: "可放置"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[潛行 + 右鍵] 放置"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "原料："
     tooltip.kaleidoscopecookery.recipe_item.output: "輸出："
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "所需湯底："

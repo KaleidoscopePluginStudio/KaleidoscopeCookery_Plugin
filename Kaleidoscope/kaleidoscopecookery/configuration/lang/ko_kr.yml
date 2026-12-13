@@ -269,6 +269,8 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "찻주전자가 끓음"
     subtitles.kaleidoscopecookery.block.trash_can: "쓰레기통이 덜컹거림"
     subtitles.kaleidoscopecookery.item.dough_transform: "반죽을 늘림"
+    tooltip.kaleidoscopecookery.placeable: "설치 가능"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[웅크리기 + 우클릭] 설치"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "재료:"
     tooltip.kaleidoscopecookery.recipe_item.output: "결과:"
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "필요한 국물:"

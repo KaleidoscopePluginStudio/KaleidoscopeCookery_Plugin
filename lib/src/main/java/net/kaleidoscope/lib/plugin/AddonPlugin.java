@@ -321,7 +321,15 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             try (InputStream known = getResource("managed-defaults.properties")) {
                 if (known != null) stockHashes.load(known);
             }
-            Set<String> conflicts = ContentInstaller.install(getResource("pack.zip"), root, hasKitchen, filter, stockHashes);
+            Set<String> retired = Set.of();
+            try (InputStream list = getResource("retired-assets.list")) {
+                if (list != null) retired = new String(list.readAllBytes(), StandardCharsets.UTF_8).lines()
+                        .filter(line -> !line.isBlank()).collect(java.util.stream.Collectors.toUnmodifiableSet());
+            }
+            Set<String> conflicts = ContentInstaller.install(getResource("pack.zip"), root, hasKitchen, filter, stockHashes, retired);
+            for (String name : retired) {
+                if (conflicts.contains(name)) getLogger().warning("保留已被本地修改的旧资源：" + name);
+            }
             for (String path : stockHashes.stringPropertyNames()) {
                 if (conflicts.contains(path)) getLogger().warning("保留自定义目录文件，请检查旧条目并合并更新：" + path + ".new");
             }
