@@ -1,23 +1,39 @@
 package net.kaleidoscope.lib.ui;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
+import net.momirealms.craftengine.core.item.component.DataComponentKeys;
+import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.gui.Click;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;
 import net.momirealms.craftengine.core.plugin.gui.PagedGui;
+import net.momirealms.craftengine.core.plugin.locale.ClientLangData;
+import net.momirealms.craftengine.core.plugin.locale.TranslationManager;
 import net.momirealms.craftengine.core.util.AdventureHelper;
 import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.libraries.adventure.text.Component;
 import net.momirealms.craftengine.libraries.adventure.text.TextComponent;
 import net.momirealms.craftengine.libraries.adventure.text.TranslatableComponent;
@@ -39,6 +55,7 @@ public final class GuiIcons {
 
     private static final Set<String> MOVE_INTO_GUI = Set.of("SHIFT_LEFT", "SHIFT_RIGHT", "DOUBLE_CLICK");
     private static final Map<Key, String> PLAIN_NAME_CACHE = new ConcurrentHashMap<>();
+    private static volatile Map<String, String> resourceLangCache;
 
     private static final Pattern ITEM_REF = Pattern.compile("\\{item:([a-z0-9_.-]+:[a-z0-9_./-]+)}");
 
@@ -189,18 +206,32 @@ public final class GuiIcons {
         return item;
     }
 
+    private static final Key LEGACY_HIDE_TOOLTIP = Key.of("minecraft:hide_tooltip");
+
+    private static boolean useTooltipDisplayComponent() {
+        try {
+            return VersionHelper.isOrAbove1_21_5;
+        } catch (LinkageError | RuntimeException offline) {
+            return true;
+        }
+    }
+
     public static void hideTooltip(Item item) {
         if (ItemUtils.isEmpty(item)) {
             return;
         }
-        try {
-            item.setComponent(Key.of("minecraft:tooltip_display"), Map.of("hide_tooltip", true));
-        } catch (RuntimeException ignored) {
+        if (useTooltipDisplayComponent()) {
             try {
-                item.setComponent(Key.of("minecraft:hide_tooltip"), Map.of());
-            } catch (RuntimeException ignored2) {
-                // Older server versions without tooltip hiding component.
+                item.setJavaComponent(DataComponentKeys.TOOLTIP_DISPLAY, Map.of("hide_tooltip", true));
+            } catch (RuntimeException ignored) {
+                // Ignore if tooltip_display codec differs on an unexpected server build.
             }
+            return;
+        }
+        try {
+            item.setJavaComponent(LEGACY_HIDE_TOOLTIP, Map.of());
+        } catch (RuntimeException ignored) {
+            // Older server versions without hide_tooltip component.
         }
     }
 
@@ -208,14 +239,18 @@ public final class GuiIcons {
         if (ItemUtils.isEmpty(item)) {
             return;
         }
-        try {
-            item.setComponent(Key.of("minecraft:tooltip_display"), Map.of("hide_tooltip", false));
-        } catch (RuntimeException ignored) {
+        if (useTooltipDisplayComponent()) {
             try {
-                item.removeComponent(Key.of("minecraft:hide_tooltip"));
-            } catch (RuntimeException ignored2) {
-                // Older server versions without tooltip hiding component.
+                item.setJavaComponent(DataComponentKeys.TOOLTIP_DISPLAY, Map.of("hide_tooltip", false));
+            } catch (RuntimeException ignored) {
+                // Ignore if tooltip_display codec differs on an unexpected server build.
             }
+            return;
+        }
+        try {
+            item.removeComponent(LEGACY_HIDE_TOOLTIP);
+        } catch (RuntimeException ignored) {
+            // Older server versions without hide_tooltip component.
         }
     }
 
@@ -295,6 +330,7 @@ public final class GuiIcons {
 
     public static void clearNameCache() {
         PLAIN_NAME_CACHE.clear();
+        resourceLangCache = null;
     }
 
     private static String resolvePlainName(Key key) {
@@ -302,10 +338,24 @@ public final class GuiIcons {
         if (ItemUtils.isEmpty(item)) {
             return key.value();
         }
-        return item.hoverNameComponent()
+        String resolved = item.hoverNameComponent()
                 .map(GuiIcons::extractPlainText)
                 .filter(text -> !text.isEmpty())
-                .orElse(key.value());
+                .orElse("");
+        if (!resolved.isEmpty()) {
+            return resolved;
+        }
+        try {
+            String descId = ItemStackUtils.getDescriptionId(ItemStackUtils.getBukkitStack(item.minecraftItem()));
+            if (descId != null && !descId.isEmpty()) {
+                String translated = resolveTranslationText(descId, null);
+                if (!translated.isEmpty() && !translated.equals(descId)) {
+                    return translated;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return key.value();
     }
 
     private static String extractPlainText(Component component) {
@@ -318,11 +368,129 @@ public final class GuiIcons {
         if (component instanceof TextComponent text) {
             out.append(text.content());
         } else if (component instanceof TranslatableComponent translatable) {
-            String fallback = translatable.fallback();
-            out.append(fallback != null ? fallback : translatable.key());
+            out.append(resolveTranslationText(translatable.key(), translatable.fallback()));
         }
         for (Component child : component.children()) {
             appendPlainText(child, out);
+        }
+    }
+
+    private static String resolveTranslationText(String key, String fallback) {
+        Set<String> parts = new LinkedHashSet<>(4);
+        if (key != null && !key.isEmpty()) {
+            try {
+                CraftEngine engine = CraftEngine.instance();
+                if (engine != null) {
+                    TranslationManager tm = engine.translationManager();
+                    if (tm != null) {
+                        Map<String, ClientLangData> clientLangs = tm.clientLangData();
+                        if (clientLangs != null) {
+                            addTranslationCandidate(parts, clientLangs.get("zh_cn"), key);
+                            addTranslationCandidate(parts, clientLangs.get("en_us"), key);
+                        }
+                        addMiniMessageCandidate(parts, tm.miniMessageTranslation(key, Locale.SIMPLIFIED_CHINESE));
+                        addMiniMessageCandidate(parts, tm.miniMessageTranslation(key, Locale.US));
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            String rp = resourcePackTranslations().get(key);
+            if (rp != null && !rp.isEmpty()) {
+                parts.add(rp);
+            }
+        }
+        if (fallback != null && !fallback.isEmpty()) {
+            parts.add(fallback);
+        }
+        if (parts.isEmpty()) {
+            return key != null ? key : "";
+        }
+        return String.join(" ", parts);
+    }
+
+    private static void addTranslationCandidate(Set<String> out, ClientLangData data, String key) {
+        if (data == null) {
+            return;
+        }
+        String value = data.translate(key);
+        if (value != null && !value.isEmpty()) {
+            out.add(value);
+        }
+    }
+
+    private static void addMiniMessageCandidate(Set<String> out, String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return;
+        }
+        try {
+            String plain = AdventureHelper.plainTextContent(AdventureHelper.customMiniMessage().deserialize(raw));
+            if (plain != null && !plain.isEmpty()) {
+                out.add(plain);
+                return;
+            }
+        } catch (Throwable ignored) {
+        }
+        out.add(raw);
+    }
+
+    private static Map<String, String> resourcePackTranslations() {
+        Map<String, String> cached = resourceLangCache;
+        if (cached != null) {
+            return cached;
+        }
+        Map<String, Set<String>> merged = new HashMap<>();
+        try {
+            CraftEngine engine = CraftEngine.instance();
+            if (engine != null) {
+                Path resourcesDir = engine.dataFolderPath().resolve("resources");
+                if (Files.isDirectory(resourcesDir)) {
+                    try (Stream<Path> packs = Files.list(resourcesDir)) {
+                        for (Path pack : packs.toList()) {
+                            Path assetsDir = pack.resolve("resourcepack").resolve("assets");
+                            if (!Files.isDirectory(assetsDir)) {
+                                continue;
+                            }
+                            try (Stream<Path> namespaces = Files.list(assetsDir)) {
+                                for (Path ns : namespaces.toList()) {
+                                    loadLangJson(merged, ns.resolve("lang").resolve("zh_cn.json"));
+                                    loadLangJson(merged, ns.resolve("lang").resolve("en_us.json"));
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        Map<String, String> flat = new HashMap<>(merged.size());
+        for (Map.Entry<String, Set<String>> entry : merged.entrySet()) {
+            flat.put(entry.getKey(), String.join(" ", entry.getValue()));
+        }
+        resourceLangCache = flat;
+        return flat;
+    }
+
+    private static void loadLangJson(Map<String, Set<String>> target, Path file) {
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            JsonElement root = JsonParser.parseReader(reader);
+            if (!root.isJsonObject()) {
+                return;
+            }
+            JsonObject obj = root.getAsJsonObject();
+            for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
+                JsonElement value = entry.getValue();
+                if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+                    String text = value.getAsString();
+                    if (!text.isEmpty()) {
+                        target.computeIfAbsent(entry.getKey(), ignored -> new LinkedHashSet<>(2)).add(text);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
 }

@@ -18,6 +18,8 @@ import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.util.Direction;
+import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
@@ -33,6 +35,8 @@ import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
 
 public final class ShawarmaSpitBehavior extends BukkitBlockBehavior implements EntityBlock {
     public static final BlockBehaviorFactory<ShawarmaSpitBehavior> FACTORY = new Factory();
+    private static final Key SOUND_ADD_MEAT = Key.of("minecraft:entity.item_frame.add_item");
+    private static final Key SOUND_REMOVE_MEAT = Key.of("minecraft:entity.item_frame.remove_item");
     private int controllerId;
     private final Property<Boolean> poweredProperty;
     private final Property<DoubleBlockHalf> halfProperty;
@@ -84,13 +88,13 @@ public final class ShawarmaSpitBehavior extends BukkitBlockBehavior implements E
 
         // 手持食材则放入 空手则取出
         if (!itemInHand.isEmpty()) {
-            return handlePlaceFood(controller, player, hand, itemInHand, layer);
+            return handlePlaceFood(context, controller, player, hand, itemInHand, layer);
         }
-        return handleTakeProduct(controller, player, hand, layer);
+        return handleTakeProduct(context, controller, player, hand, layer);
     }
 
     // 把手中食材逐个放入该层空槽
-    private InteractionResult handlePlaceFood(ShawarmaSpitController controller, Player player,
+    private InteractionResult handlePlaceFood(UseOnContext context, ShawarmaSpitController controller, Player player,
                                               InteractionHand hand, Item itemInHand, int layer) {
         if (!controller.canCook(itemInHand)) {
             return InteractionResult.PASS;
@@ -102,15 +106,17 @@ public final class ShawarmaSpitBehavior extends BukkitBlockBehavior implements E
         }
         if (placed > 0) {
             InventoryUtils.shrinkHeld(player, itemInHand, placed);
+            context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ADD_MEAT, 1.0f, 1.0f);
             player.swingHand(hand);
         }
         return InteractionResult.SUCCESS_AND_CANCEL;
     }
 
     // 空手取出该层成品或生料
-    private InteractionResult handleTakeProduct(ShawarmaSpitController controller, Player player,
+    private InteractionResult handleTakeProduct(UseOnContext context, ShawarmaSpitController controller, Player player,
                                                 InteractionHand hand, int layer) {
         if (controller.takeFromLayer(layer, player, hand)) {
+            context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_REMOVE_MEAT, 1.0f, 1.0f);
             player.swingHand(hand);
             return InteractionResult.SUCCESS_AND_CANCEL;
         }

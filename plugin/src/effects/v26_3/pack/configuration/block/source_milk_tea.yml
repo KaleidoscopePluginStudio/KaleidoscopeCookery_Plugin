@@ -11,6 +11,9 @@ blocks:
       sounds:
         break: minecraft:block.decorated_pot.break
         place: minecraft:block.decorated_pot.place
+        step: minecraft:block.decorated_pot.step
+        hit: minecraft:block.decorated_pot.hit
+        fall: minecraft:block.decorated_pot.fall
     behavior:
       type: kaleidoscopecookery:source_milk_tea
     states:

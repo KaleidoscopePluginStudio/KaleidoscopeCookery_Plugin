@@ -76,6 +76,9 @@ public final class TeapotController extends BlockEntityController {
     private static final Key CRACKLE = Key.of("minecraft:block.fire.extinguish");
     private static final Key BUCKET_EMPTY = Key.of("minecraft:item.bucket.empty");
     private static final Key BUCKET_EMPTY_LAVA = Key.of("minecraft:item.bucket.empty_lava");
+    private static final Key BUCKET_FILL = Key.of("minecraft:item.bucket.fill");
+    private static final Key BUCKET_FILL_LAVA = Key.of("minecraft:item.bucket.fill_lava");
+    private static final Key LANTERN_BREAK = Key.of("minecraft:block.lantern.break");
     private static final Key[] TEAPOT_SOUNDS = {
             Key.of("kaleidoscopecookery:teapot_0"),
             Key.of("kaleidoscopecookery:teapot_1"),
@@ -177,10 +180,12 @@ public final class TeapotController extends BlockEntityController {
         } else {
             return false;
         }
+        Key drained = fluid;
         fluid = null;
         currentTick = -1;
         cookingPlan = null;
         completionBlocked = false;
+        playSound(drained.equals(ItemKeys.LAVA) ? BUCKET_FILL_LAVA : BUCKET_FILL, 1.0f);
         if (!player.canInstabuild()) {
             InventoryUtils.shrinkHeld(player, emptyBucket, 1);
             InventoryUtils.giveOrHold(player, hand, InventoryUtils.createOrEmpty(back));
@@ -248,6 +253,7 @@ public final class TeapotController extends BlockEntityController {
             input = Item.empty();
         }
         pickedUp = true;
+        playSound(LANTERN_BREAK, 0.6f);
         InventoryUtils.giveOrHold(player, hand, teapot);
         removeBlock();
         return true;

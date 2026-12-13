@@ -13,6 +13,7 @@ import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.plugin.context.*;
 import net.momirealms.craftengine.core.plugin.context.function.Function;
 import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextParameters;
+import net.momirealms.craftengine.core.sound.SoundData;
 import net.momirealms.craftengine.core.util.*;
 import net.momirealms.craftengine.core.world.WorldPosition;
 import net.momirealms.craftengine.core.world.context.*;
@@ -116,6 +117,13 @@ public class SourceDishBehavior extends BukkitBlockBehavior implements BlockShap
         var drops = state.getDrops(ContextHolder.builder().withParameter(DirectContextParameters.CUSTOM_BLOCK_STATE, state)
                 .withParameter(DirectContextParameters.POSITION, position).build(), context.getLevel(), context.getPlayer());
         if (!remove(at, state)) return InteractionResult.FAIL;
+        SoundData breakSound = state.settings().sounds().breakSound();
+        boolean hasBreakSound = breakSound != null && breakSound != SoundData.EMPTY
+                && !BlockSounds.EMPTY_SOUND.id().equals(breakSound.id());
+        String soundKey = hasBreakSound ? breakSound.id().asString() : "minecraft:block.wood.break";
+        float volume = hasBreakSound ? breakSound.volume().get() : 1.0f;
+        float pitch = hasBreakSound ? breakSound.pitch().get() : 0.8f;
+        at.getWorld().playSound(at.clone().add(0.5, 0.5, 0.5), soundKey, SoundCategory.BLOCKS, volume, pitch);
         if (event.isDropItems() && GameRuleCompat.blockDrops(at.getWorld()))
             for (var drop : drops) context.getLevel().dropItemNaturally(position, drop);
         return InteractionResult.SUCCESS_AND_CANCEL;

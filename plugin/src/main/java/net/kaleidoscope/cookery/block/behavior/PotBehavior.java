@@ -68,6 +68,7 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
     private static final Key SOUND_ADD_OIL = Key.of("minecraft:block.lava.extinguish");
     private static final Key SOUND_STIR_FRY = Key.of("minecraft:block.lava.extinguish");
     private static final Key SOUND_ADD_INGREDIENT = Key.of("minecraft:block.lantern.place");
+    private static final Key SOUND_ITEM_PICKUP = Key.of("minecraft:entity.item.pickup");
 
     private int controllerId;
     private Property<Boolean> hasBaseProperty;
@@ -156,7 +157,7 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
             }
         }
         if (mainItem.isEmpty()) {
-            return handleTakeIngredient(controller, player, InteractionHand.MAIN_HAND);
+            return handleTakeIngredient(context, controller, player, InteractionHand.MAIN_HAND);
         }
         if (ApplianceFoodRegistry.instance().isAllowed(ApplianceType.POT, mainItem.id())) {
             return handleAddIngredient(context, controller, player, InteractionHand.MAIN_HAND, mainItem, hasHeatSource);
@@ -221,12 +222,13 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         controller.consumeResult(servings);
         // Keep one-item deliveries for nonstackable custom outputs.
         for (int i = 0; i < servings; i++) InventoryUtils.giveOrHold(player, hand, dish.copyWithCount(1));
+        context.getLevel().playBlockSound(Vec3d.atCenterOf(pos), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
         player.swingHand(hand);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }
 
     // 空手取出顶层食材
-    private InteractionResult handleTakeIngredient(PotController controller, Player player, InteractionHand hand) {
+    private InteractionResult handleTakeIngredient(UseOnContext context, PotController controller, Player player, InteractionHand hand) {
         InteractionResult intercepted = CookeryExtensionRegistry.instance().beforePotTakeIngredient(controller, player, hand);
         if (intercepted != null) {
             return intercepted;
@@ -234,6 +236,7 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         Item extracted = controller.extractItem(player);
         if (extracted == null || extracted.isEmpty()) return InteractionResult.PASS;
         InventoryUtils.giveOrHold(player, hand, extracted);
+        context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
         player.swingHand(hand);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }

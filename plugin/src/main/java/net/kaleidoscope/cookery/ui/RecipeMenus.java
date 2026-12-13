@@ -213,7 +213,7 @@ public final class RecipeMenus {
         GuiLayout layout = new GuiLayout(
                 "#########",
                 "#ABCDEFG#",
-                "###LHZ###");
+                "###LHZ##S");
         layout.addIngredient('#', Ingredient.simple(MenuIcons.filler(viewer)));
         char slot = 'A';
         for (ApplianceType cook : SUPPORTED) {
@@ -231,6 +231,8 @@ public final class RecipeMenus {
         layout.addIngredient('Z', Ingredient.simple(editable
                 ? foodGroupButton(bukkitPlayer, viewer)
                 : MenuIcons.filler(viewer)));
+        layout.addIngredient('S', Ingredient.simple(RecipeHub.globalSearchButton(
+                bukkitPlayer, viewer, () -> openHome(bukkitPlayer, editable))));
         Gui gui = BasicGuiImpl.builder()
                 .layout(layout)
                 .inventoryClickConsumer(inventoryGuard())

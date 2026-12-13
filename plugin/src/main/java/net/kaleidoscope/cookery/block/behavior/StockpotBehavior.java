@@ -30,6 +30,7 @@ import net.momirealms.craftengine.core.util.Direction;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.CEWorld;
+import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
@@ -66,6 +67,14 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
 
     private static final AtomicBoolean CHAIN_SUPPORT_WARNED = new AtomicBoolean();
     public static final BlockBehaviorFactory<StockpotBehavior> FACTORY = new Factory();
+    private static final Key SOUND_LID_PLACE = Key.of("minecraft:block.lantern.place");
+    private static final Key SOUND_LID_BREAK = Key.of("minecraft:block.lantern.break");
+    private static final Key SOUND_BUCKET_EMPTY = Key.of("minecraft:item.bucket.empty");
+    private static final Key SOUND_BUCKET_EMPTY_LAVA = Key.of("minecraft:item.bucket.empty_lava");
+    private static final Key SOUND_BUCKET_FILL = Key.of("minecraft:item.bucket.fill");
+    private static final Key SOUND_BUCKET_FILL_LAVA = Key.of("minecraft:item.bucket.fill_lava");
+    private static final Key SOUND_ITEM_PICKUP = Key.of("minecraft:entity.item.pickup");
+    private static final Key SOUND_EXTRACT_SOUP = Key.of("minecraft:block.honey_block.hit");
     private int controllerId;
     private Property<Boolean> hasLidProperty;
     private Property<Boolean> hasBaseProperty;
@@ -146,13 +155,13 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
             }
 
             // 食谱本 工具
-            result = handleRecipe(controller, player, toolHand, toolItem);
+            result = handleRecipe(context, controller, player, toolHand, toolItem);
             if (result != InteractionResult.PASS) {
                 return result;
             }
 
             // 食材 只认主手
-            result = handleIngredient(controller, player, mainHand, mainItem);
+            result = handleIngredient(context, controller, player, mainHand, mainItem);
             if (result != InteractionResult.PASS) {
                 return result;
             }
@@ -182,6 +191,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
             if (controller.addLid(itemInHand)) {
                 InventoryUtils.shrinkHeld(player, itemInHand, 1);
                 updateLidState(context, state, true);
+                context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_LID_PLACE, 0.5f, 0.5f);
                 KaleidoscopeAdvancements.recordEvent(player, "use_lid_on_stockpot");
                 player.swingHand(hand);
                 if (controller.stage() == StockpotStage.PUT_INGREDIENT && !controller.ingredients().isEmpty()) {
@@ -202,6 +212,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
             if (lid != null) {
                 InventoryUtils.giveOrHold(player, hand, lid);
                 updateLidState(context, state, false);
+                context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_LID_BREAK, 0.5f, 0.5f);
                 player.swingHand(hand);
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
@@ -215,10 +226,13 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
                                              InteractionHand hand, Item itemInHand) {
         // 放入汤底
         if (SoupBaseRegistry.instance().isSoupBase(itemInHand.id())) {
-            if (controller.addSoupBase(itemInHand.id(), HeatSourceUtils.isHeatSourceBelow(context))) {
+            Key soupBucketId = itemInHand.id();
+            if (controller.addSoupBase(soupBucketId, HeatSourceUtils.isHeatSourceBelow(context))) {
                 KaleidoscopeAdvancements.recordEvent(player, "put_soup_base_in_stockpot");
                 InventoryUtils.shrinkHeld(player, itemInHand, 1);
                 InventoryUtils.giveOrHold(player, hand, InventoryUtils.createOrEmpty(ItemKeys.BUCKET));
+                Key emptySound = ItemKeys.LAVA_BUCKET.equals(soupBucketId) ? SOUND_BUCKET_EMPTY_LAVA : SOUND_BUCKET_EMPTY;
+                context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), emptySound, 1.0f, 1.0f);
                 player.swingHand(hand);
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
@@ -231,6 +245,8 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
                 if (extractedSoup != null) {
                     InventoryUtils.shrinkHeld(player, itemInHand, 1);
                     InventoryUtils.giveOrHold(player, hand, extractedSoup);
+                    Key fillSound = ItemKeys.LAVA_BUCKET.equals(extractedSoup.id()) ? SOUND_BUCKET_FILL_LAVA : SOUND_BUCKET_FILL;
+                    context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), fillSound, 1.0f, 1.0f);
                     player.swingHand(hand);
                     return InteractionResult.SUCCESS_AND_CANCEL;
                 }
@@ -242,7 +258,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
     }
 
     // 食谱 一键投料 / 记录食谱
-    private InteractionResult handleRecipe(StockpotController controller,
+    private InteractionResult handleRecipe(UseOnContext context, StockpotController controller,
                                            Player player,
                                            InteractionHand hand, Item itemInHand) {
         if (!ItemMatch.is(itemInHand, recipeItemNoRecipe) && !ItemMatch.is(itemInHand, recipeItemHasRecipe)) {
@@ -266,6 +282,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
                         controller::addIngredient
                 );
                 if (filled) {
+                    context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
                     player.swingHand(hand);
                 } else {
                     player.sendActionBar(Localization.component(MessageKeys.STOCKPOT_NOT_ENOUGH_INGREDIENTS));
@@ -317,7 +334,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
     }
 
     // 加入/取出食材
-    private InteractionResult handleIngredient(StockpotController controller,
+    private InteractionResult handleIngredient(UseOnContext context, StockpotController controller,
                                                Player player,
                                                InteractionHand hand, Item itemInHand) {
         InteractionResult intercepted = CookeryExtensionRegistry.instance().beforeStockpotIngredient(
@@ -330,6 +347,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
                 && controller.ingredients().size() < StockpotController.MAX_INGREDIENTS) {
             if (controller.addIngredient(itemInHand.copyWithCount(1))) {
                 InventoryUtils.shrinkHeld(player, itemInHand, 1);
+                context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
                 player.swingHand(hand);
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
@@ -340,6 +358,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
             Item extracted = controller.extractIngredient(player);
             if (!extracted.isEmpty()) {
                 InventoryUtils.giveOrHold(player, hand, extracted);
+                context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
                 player.swingHand(hand);
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
@@ -386,6 +405,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
             InventoryUtils.shrinkHeld(player, itemInHand, 1);
         }
         InventoryUtils.giveOrHold(player, hand, finalResult);
+        world.world().playBlockSound(Vec3d.atCenterOf(pos), SOUND_EXTRACT_SOUP, 0.8f, 1.0f);
         player.swingHand(hand);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }

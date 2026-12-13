@@ -25,6 +25,8 @@ import java.util.function.Consumer;
 public final class ChairController extends FurnitureController {
     private static final String DATA_KEY = "kaleidoscopecookery:chair";
     private static final String K_CARPET = "carpet";
+    private static final Key SOUND_CARPET_PLACE = Key.of("minecraft:block.wool.place");
+    private static final Key SOUND_CARPET_BREAK = Key.of("minecraft:block.wool.break");
 
     private final ChairBehavior behavior;
     private final ChairElement element;
@@ -75,6 +77,7 @@ public final class ChairController extends FurnitureController {
             InventoryUtils.giveOrHold(player, InteractionHand.MAIN_HAND, InventoryUtils.createOrEmpty(previous));
         }
         refresh();
+        furniture().position().world().playBlockSound(furniture().position(), SOUND_CARPET_PLACE, 1.0f, 1.0f);
         player.swingHand(InteractionHand.MAIN_HAND);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }
@@ -87,6 +90,7 @@ public final class ChairController extends FurnitureController {
         this.carpet = null;
         InventoryUtils.giveOrHold(player, InteractionHand.MAIN_HAND, InventoryUtils.createOrEmpty(previous));
         refresh();
+        furniture().position().world().playBlockSound(furniture().position(), SOUND_CARPET_BREAK, 1.0f, 1.0f);
         player.swingHand(InteractionHand.MAIN_HAND);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }
