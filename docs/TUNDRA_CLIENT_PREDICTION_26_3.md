@@ -1,5 +1,7 @@
 # 寒带疾行：26.3 可选客户端预测
 
+> **⚠️ 演进提示（Deprecated）**：本独立预测组件已被统一的客户端增强模组 [**KaleidoscopeClientEnhanced_Mod**](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod)（支持 Minecraft `1.21–26.3`、单 JAR 即插即用、无需 Fabric API）替代。新部署请直接使用统一客户端模组；本文档仅保留用于历史协议与实现参考。
+
 目前是候选实现，未作为默认插件或通用客户端依赖交付。插件继续在饮用者连接的实体类型标签同步里附加 `ict_kaleidoscope:tundra_prediction/v1`。它开启本地玩家的地面预测。若原始细雪标签没有 Player，插件同时追加 Player（留给纯原版客户端做本地碰撞），并以 `ict_kaleidoscope:tundra_prediction/synthetic_snow_v1` 明确标明该成员是插件临时追加的。两枚标记都不加入服务端注册表、不入存档。原始数据包实际允许 Player 时不标成临时成员；恢复按最新原始快照，不清真正的数据包成员。
 
 Fabric 客户端按原 Mod 的**受判定实体是否具有效果**判断细雪。自己的效果由连接标记决定；远端效果由服务端按原生追踪关系下发 `ict_kaleidoscope:tundra_prediction/tracked_v1`，只发开启／清除和已生效实体刚进入追踪时的状态，包内带实体 ID 和 UUID。客户端只接受当前游戏连接和当前世界中对应的真实实体，移除、跨世界或换连不继承。纯原版客户端忽略这个未知的客户端包。没有客户端回包、命令、常驻属性或逐刻位置修正。
