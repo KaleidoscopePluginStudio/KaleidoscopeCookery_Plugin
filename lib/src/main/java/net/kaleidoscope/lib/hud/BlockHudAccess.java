@@ -22,18 +22,26 @@ public final class BlockHudAccess {
     private static final ThreadLocal<BlockHudAccess> CURRENT = new ThreadLocal<>();
     private final Player viewer;
     private final Block block;
-    private final BlockEntity entity;
+    private final Location location;
+    private BlockEntity entity;
+    private boolean resolved;
 
-    private BlockHudAccess(Player viewer, Block block) {
+    private BlockHudAccess(Player viewer, Block block, Location location) {
         this.viewer = viewer;
         this.block = block;
-        this.entity = loadedEntity(block.getWorld(), new BlockPos(block.getX(), block.getY(), block.getZ()));
+        this.location = location;
     }
 
     public static BlockHudAccess target(Player viewer, Block block) {
         BlockHudAccess active = CURRENT.get();
         if (active != null && active.viewer == viewer && active.block == block) return active;
-        return block != null && canView(viewer, block.getLocation()) ? new BlockHudAccess(viewer, block) : null;
+        if (block == null) return null;
+        Location location = block.getLocation();
+        return canView(viewer, location) ? new BlockHudAccess(viewer, block, location) : null;
+    }
+
+    boolean eligible() {
+        return eligible(this.viewer, this.location);
     }
 
     BlockHudSnapshot dispatch(Supplier<BlockHudSnapshot> query) {
@@ -48,6 +56,13 @@ public final class BlockHudAccess {
     }
 
     public BlockEntity entity() {
+        if (!eligible()) return null;
+        // Skipped provider polls and furniture-only queries need no block-entity lookup.
+        if (!this.resolved) {
+            this.entity = loadedEntity(this.location.getWorld(), new BlockPos(
+                    this.location.getBlockX(), this.location.getBlockY(), this.location.getBlockZ()));
+            this.resolved = true;
+        }
         return entity != null && entity.isValid() ? entity : null;
     }
 

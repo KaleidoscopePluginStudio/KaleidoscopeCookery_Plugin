@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +35,13 @@ public abstract class RetainingSectionParser extends IdSectionConfigParser {
     private Map<Key, Path> acceptedIds = Map.of();
     private volatile boolean loadFailed;
 
+    protected final boolean loadFailed() {
+        return this.loadFailed;
+    }
+
+    /** Validate derived state after CE has parsed all sections, before committing searchable IDs. */
+    protected void validateSnapshot() { }
+
     @Override
     public void setErrorHandler(Consumer<ResourceException> handler) {
         super.setErrorHandler(error -> {
@@ -50,28 +58,56 @@ public abstract class RetainingSectionParser extends IdSectionConfigParser {
 
     @Override
     public void addConfig(CachedConfigSection section) {
-        super.addConfig(section);
+        super.addConfig(enabledEntries(section));
         this.currentSources.add(section.path().toAbsolutePath().normalize());
+    }
+
+    // CE 26.11 returns from the entire IdSectionConfigParser batch on a disabled entry.
+    // Strip only literal opt-outs. Keep templates, arguments and the shared CE source immutable.
+    static CachedConfigSection enabledEntries(CachedConfigSection section) {
+        Map<String, Object> values = section.config().values();
+        Map<String, Object> enabled = null;
+        for (var entry : values.entrySet()) {
+            if (entry.getValue() instanceof Map<?, ?> data && Boolean.FALSE.equals(data.get("enable"))) {
+                if (enabled == null) enabled = new LinkedHashMap<>(values);
+                enabled.remove(entry.getKey());
+            }
+        }
+        return enabled == null ? section : new CachedConfigSection(section.pack(), section.path(),
+                section.config().withSamePath(enabled), section.arguments());
     }
 
     @Override
     public void loadAll() {
         this.loadFailed = false;
         Set<Path> current = Set.copyOf(this.currentSources);
-        if (!this.acceptedSources.isEmpty()) {
+        if (!current.containsAll(this.acceptedSources)) {
             for (ResourceException error : missingSourceErrors(
                     this.acceptedSources, current, CraftEngine.instance().packManager().loadedPacks())) {
                 this.errorHandler.accept(error);
             }
         }
         super.loadAll();
+        if (!this.loadFailed) {
+            try {
+                // A template can also expand to enable:false. Never publish a silently aborted batch.
+                if (this.idToPath.size() > this.pendingConfigSections.size()) {
+                    throw new IllegalStateException("CE stopped before parsing all entries; check template enable flags");
+                }
+                validateSnapshot();
+            } catch (RuntimeException failure) {
+                this.loadFailed = true;
+                Path path = current.stream().findFirst().orElse(Path.of("."));
+                this.errorHandler.accept(new UnknownResourceException(path, type().asString(), failure));
+            }
+        }
         if (this.loadFailed) {
             clearIdToPath();
             if (!this.acceptedIds.isEmpty()) {
                 this.idToPath.putAll(this.acceptedIds);
             }
         } else {
-            this.acceptedSources = Set.copyOf(current);
+            this.acceptedSources = current;
             this.acceptedIds = Map.copyOf(this.idToPath);
         }
     }

@@ -206,6 +206,13 @@ public final class DatapackVersioner {
         return removed;
     }
 
+    // Files under only/<numeric MC version>/ are never installed on any other release.
+    private static String selectPath(String name, int version) {
+        if (!name.startsWith("only/")) return name;
+        String prefix = "only/" + version + "/";
+        return name.startsWith(prefix + "data/") ? name.substring(prefix.length()) : null;
+    }
+
     public static byte[] transformZip(byte[] sourceZip, int mcVersion) throws IOException {
         return transformZip(sourceZip, mcVersion, -1);
     }
@@ -220,6 +227,8 @@ public final class DatapackVersioner {
                     continue;
                 }
                 String name = entry.getName().replace('\\', '/');
+                name = selectPath(name, mcVersion);
+                if (name == null) continue;
                 byte[] content = in.readAllBytes();
                 String mappedPath = remapEntryPath(name, mcVersion);
                 byte[] transformed = transformEntryContent(name, content, mcVersion, runtimeMajor);
@@ -308,6 +317,8 @@ public final class DatapackVersioner {
         try (java.util.stream.Stream<Path> stream = Files.walk(sourceDir)) {
             for (Path source : stream.filter(Files::isRegularFile).toList()) {
                 String rel = sourceDir.relativize(source).toString().replace('\\', '/');
+                rel = selectPath(rel, mcVersion);
+                if (rel == null) continue;
                 String mapped = remapEntryPath(rel, mcVersion);
                 byte[] transformed = transformEntryContent(rel, Files.readAllBytes(source), mcVersion);
                 Path dest = targetDir.resolve(mapped);

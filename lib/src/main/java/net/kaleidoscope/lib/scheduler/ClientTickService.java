@@ -21,6 +21,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.plugin.Plugin;
 
 /**
@@ -55,6 +56,7 @@ public final class ClientTickService {
         Subscriber subscriber = new Subscriber(hasWork, onTick, onQuit, new AtomicBoolean());
         Hub hub;
         synchronized (HUBS) {
+            if (!plugin.isEnabled()) return () -> { };
             hub = HUBS.computeIfAbsent(plugin, Hub::new);
             hub.subscribers.add(subscriber);
         }
@@ -71,31 +73,49 @@ public final class ClientTickService {
     private static final class Hub implements Listener, AutoCloseable {
         private final Plugin plugin;
         private final CopyOnWriteArrayList<Subscriber> subscribers = new CopyOnWriteArrayList<>();
-        private final Map<UUID, ScheduledTask> fallbackTasks = new ConcurrentHashMap<>();
+
+        private static final class Ticker {
+            final Player player;
+            volatile ScheduledTask task;
+
+            Ticker(Player player) {
+                this.player = player;
+            }
+
+            void cancel() {
+                ScheduledTask scheduled = this.task;
+                if (scheduled != null) scheduled.cancel();
+            }
+        }
+
+        private final Map<UUID, Ticker> fallbackTasks = new ConcurrentHashMap<>();
         private final boolean nativeClientTick;
         private volatile boolean closed;
 
         Hub(Plugin plugin) {
             this.plugin = plugin;
-            this.nativeClientTick = registerClientTickHook();
-            Bukkit.getPluginManager().registerEvents(this, plugin);
-            if (!this.nativeClientTick) {
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    startFallbackTicker(player);
+            try {
+                this.nativeClientTick = registerClientTickHook();
+                Bukkit.getPluginManager().registerEvents(this, plugin);
+                if (!this.nativeClientTick) {
+                    for (Player player : Bukkit.getOnlinePlayers()) startFallbackTicker(player, false);
                 }
+            } catch (RuntimeException | LinkageError error) {
+                close();
+                throw error;
             }
         }
 
         private void dispatch(Player player, boolean quitting) {
-            if (closed || !plugin.isEnabled()) return;
             for (Subscriber subscriber : subscribers) {
+                if (closed || !plugin.isEnabled()) return;
                 try {
-                    if (quitting) {
-                        if (subscriber.onQuit != null) subscriber.onQuit.accept(player);
-                    } else if (subscriber.hasWork.getAsBoolean()) {
-                        subscriber.onTick.accept(player);
-                    }
-                } catch (RuntimeException error) {
+                    Consumer<Player> callback = quitting ? subscriber.onQuit : subscriber.onTick;
+                    if (callback == null || (!quitting && !subscriber.hasWork.getAsBoolean())) continue;
+                    // A preceding subscriber can close the hub or start an asynchronous teleport.
+                    if (closed || !Bukkit.isOwnedByCurrentRegion(player)) return;
+                    callback.accept(player);
+                } catch (RuntimeException | LinkageError error) {
                     if (subscriber.failed.compareAndSet(false, true)) {
                         plugin.getLogger().log(Level.SEVERE, "Client tick subscriber failed (reported once)", error);
                     }
@@ -133,27 +153,32 @@ public final class ClientTickService {
             }
         }
 
-        private void startFallbackTicker(Player player) {
-            if (this.closed || this.nativeClientTick) {
+        private void startFallbackTicker(Player player, boolean joining) {
+            if (this.closed || this.nativeClientTick) return;
+            UUID id = player.getUniqueId();
+            Ticker ticker = new Ticker(player);
+            // Install before scheduling: retirement may race the return of runAtFixedRate.
+            // An old online-player snapshot must never replace a newer join.
+            if (joining) {
+                Ticker previous = this.fallbackTasks.put(id, ticker);
+                if (previous != null) previous.cancel();
+            } else if (this.fallbackTasks.putIfAbsent(id, ticker) != null) {
                 return;
             }
-            UUID id = player.getUniqueId();
-            ScheduledTask task = SafeScheduler.runEntityAtFixedRate(this.plugin, player, scheduled -> {
-                if (this.closed || !player.isOnline()) {
-                    scheduled.cancel();
-                    this.fallbackTasks.remove(id, scheduled);
-                    return;
-                }
-                dispatch(player, false);
-            }, null, 1L, 1L);
-            if (task != null) {
-                ScheduledTask previous = this.fallbackTasks.put(id, task);
-                if (previous != null) {
-                    previous.cancel();
-                }
-                if (this.closed) {
-                    task.cancel();
-                    this.fallbackTasks.remove(id, task);
+            try {
+                if (this.closed) return;
+                ticker.task = SafeScheduler.runEntityAtFixedRate(this.plugin, player, scheduled -> {
+                    if (this.closed || this.fallbackTasks.get(id) != ticker || !player.isOnline()) {
+                        this.fallbackTasks.remove(id, ticker);
+                        scheduled.cancel();
+                        return;
+                    }
+                    dispatch(player, false);
+                }, () -> this.fallbackTasks.remove(id, ticker), 1L, 1L);
+            } finally {
+                if (ticker.task == null || this.closed || this.fallbackTasks.get(id) != ticker) {
+                    this.fallbackTasks.remove(id, ticker);
+                    ticker.cancel();
                 }
             }
         }
@@ -161,18 +186,23 @@ public final class ClientTickService {
         @EventHandler(priority = EventPriority.MONITOR)
         public void onJoin(PlayerJoinEvent event) {
             if (!this.nativeClientTick) {
-                startFallbackTicker(event.getPlayer());
+                startFallbackTicker(event.getPlayer(), true);
             }
         }
 
         @EventHandler(priority = EventPriority.MONITOR)
         public void onQuit(PlayerQuitEvent event) {
             Player player = event.getPlayer();
-            ScheduledTask task = this.fallbackTasks.remove(player.getUniqueId());
-            if (task != null) {
-                task.cancel();
-            }
+            UUID id = player.getUniqueId();
+            Ticker ticker = this.fallbackTasks.get(id);
+            if (ticker != null && ticker.player != player) return;
+            if (ticker != null && this.fallbackTasks.remove(id, ticker)) ticker.cancel();
             dispatch(player, true);
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onDisable(PluginDisableEvent event) {
+            if (event.getPlugin() == this.plugin) unregisterAll(this.plugin);
         }
 
         @Override
@@ -180,7 +210,7 @@ public final class ClientTickService {
             this.closed = true;
             this.subscribers.clear();
             HandlerList.unregisterAll(this);
-            for (ScheduledTask task : this.fallbackTasks.values()) {
+            for (Ticker task : this.fallbackTasks.values()) {
                 task.cancel();
             }
             this.fallbackTasks.clear();

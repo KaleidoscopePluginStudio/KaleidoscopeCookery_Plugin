@@ -1,7 +1,9 @@
 package net.kaleidoscope.lib.recipe;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -26,6 +28,20 @@ public record StationRecipe(
         }
     }
 
+    /** Build at reload time. Smaller alternatives win; equally specific recipes keep source order. */
+    public static Map<String, StationRecipe> singleInputIndex(List<StationRecipe> recipes) {
+        Map<String, StationRecipe> winners = new HashMap<>();
+        for (StationRecipe recipe : recipes) {
+            if (recipe.ingredients.size() != 1) continue;
+            Set<String> choices = recipe.ingredients.getFirst();
+            for (String id : choices) {
+                StationRecipe previous = winners.get(id);
+                if (previous == null || choices.size() < previous.ingredients.getFirst().size()) winners.put(id, recipe);
+            }
+        }
+        return Map.copyOf(winners);
+    }
+
     public boolean matches(List<String> input) {
         return matches(this.ingredients, input);
     }
@@ -35,6 +51,9 @@ public record StationRecipe(
             return false;
         }
         if (input.size() == 1) return ingredients.getFirst().contains(input.getFirst());
+        // Small machines have at most four occupied slots. Backtrack without per-candidate arrays;
+        // keep the polynomial augmenting-path algorithm for larger workstations.
+        if (input.size() <= 4) return matchSmall(ingredients, input, 0, 0);
         boolean[] visited = new boolean[input.size()];
         int[] owners = new int[input.size()];
         Arrays.fill(owners, -1);
@@ -45,6 +64,17 @@ public record StationRecipe(
             }
         }
         return true;
+    }
+
+    private static boolean matchSmall(List<Set<String>> groups, List<String> input, int group, int used) {
+        if (group == groups.size()) return true;
+        Set<String> options = groups.get(group);
+        for (int slot = 0; slot < input.size(); slot++) {
+            int bit = 1 << slot;
+            if ((used & bit) == 0 && options.contains(input.get(slot))
+                    && matchSmall(groups, input, group + 1, used | bit)) return true;
+        }
+        return false;
     }
 
     private static boolean assign(List<Set<String>> ingredients, List<String> input,

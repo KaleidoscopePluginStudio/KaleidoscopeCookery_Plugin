@@ -1,7 +1,7 @@
 package ict.minesunshineone.cookery.dish;
 
+import net.kaleidoscope.lib.block.BlockControllers;
 import java.util.UUID;
-import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.world.BlockPos;
@@ -90,14 +90,8 @@ public class SourceDishController extends BlockEntityController {
         if (world == null) {
             return DEFAULT_QUALITY;
         }
-        BlockEntity entity = BukkitAdaptor.adapt(world).storageWorld()
-                .getBlockEntityAtIfLoaded(new BlockPos(x, y, z));
-        if (entity != null) {
-            SourceDishController controller = entity.controller.get(SourceDishController.class, 0);
-            if (controller != null) {
-                return controller.quality();
-            }
-        }
+        SourceDishController controller = BlockControllers.existing(world, new BlockPos(x, y, z), SourceDishController.class);
+        if (controller != null) return controller.quality();
         RemovedKey removed = LAST_REMOVED.get();
         if (removed != null
                 && removed.world().equals(world.getUID())
@@ -111,13 +105,7 @@ public class SourceDishController extends BlockEntityController {
         if (location == null || location.getWorld() == null) {
             return;
         }
-        BlockEntity entity = BukkitAdaptor.adapt(location.getWorld()).storageWorld()
-                .getBlockEntityAtIfLoaded(new BlockPos(location.getBlockX(), location.getBlockY(), location.getBlockZ()));
-        if (entity != null) {
-            SourceDishController controller = entity.controller.get(SourceDishController.class, 0);
-            if (controller != null) {
-                controller.setQuality(quality);
-            }
-        }
+        SourceDishController controller = BlockControllers.interactive(location, SourceDishController.class);
+        if (controller != null) controller.setQuality(quality);
     }
 }

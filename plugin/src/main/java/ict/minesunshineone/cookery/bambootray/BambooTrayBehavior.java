@@ -1,7 +1,7 @@
 package ict.minesunshineone.cookery.bambootray;
 
+import net.kaleidoscope.lib.block.BlockControllers;
 import net.kaleidoscope.cookery.util.InventoryUtils;
-import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.item.behavior.BlockItemBehavior;
@@ -53,10 +53,7 @@ public final class BambooTrayBehavior extends BukkitBlockBehavior implements Ent
     private static boolean tray(ImmutableBlockState state){return state!=null&&state.owner().value().id().equals(TYPE);}
     private static Location location(Object level,BlockPos p){return new Location(LevelProxy.INSTANCE.getWorld(level),p.x(),p.y(),p.z());}
     static BambooTrayController controller(Location at){
-        if(!Bukkit.isOwnedByCurrentRegion(at)||!at.getWorld().isChunkLoaded(at.getBlockX()>>4,at.getBlockZ()>>4))return null;
-        var p=new BlockPos(at.getBlockX(),at.getBlockY(),at.getBlockZ());
-        var entity=BukkitAdaptor.adapt(at.getWorld()).storageWorld().getBlockEntityAtIfLoaded(p);
-        return entity==null?null:entity.controller.get(BambooTrayController.class,0);
+        return BlockControllers.interactive(at, BambooTrayController.class);
     }
     @Override public Object getContainer(Object block,Object[] args){
         var c=controller(location(args[1],LocationUtils.fromBlockPos(args[2])));return c==null?null:c.container();

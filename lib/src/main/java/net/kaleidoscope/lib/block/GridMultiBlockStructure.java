@@ -1,26 +1,17 @@
 package net.kaleidoscope.lib.block;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.event.CustomBlockBreakEvent;
-import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
-import net.momirealms.craftengine.core.util.Direction;
-import net.momirealms.craftengine.core.world.BlockPos;
-import net.momirealms.craftengine.libraries.antigrieflib.Flag;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -37,14 +28,12 @@ import org.bukkit.plugin.Plugin;
 public final class GridMultiBlockStructure {
     public static final List<String> TABLE_2X2_PARTS = List.of("right_bottom", "left_bottom", "right_top", "left_top");
 
-    private record Anchor(UUID world, int x, int y, int z) { }
-
     private final List<String> parts;
     private final BiFunction<String, String, int[]> offsetResolver;
     private final Predicate<ImmutableBlockState> memberPredicate;
     private final Consumer<BlockEntity> remoteValidator;
-    private final ThreadLocal<Set<Anchor>> placing = ThreadLocal.withInitial(HashSet::new);
-    private final ThreadLocal<Set<Anchor>> removing = ThreadLocal.withInitial(HashSet::new);
+    private final StructureEdits placing = new StructureEdits();
+    private final StructureEdits removing = new StructureEdits();
 
     public GridMultiBlockStructure(List<String> parts,
                                    BiFunction<String, String, int[]> offsetResolver,
@@ -104,7 +93,7 @@ public final class GridMultiBlockStructure {
     }
 
     public static String facing(ImmutableBlockState state) {
-        return state.get(state.<Direction>getProperty("facing")).name().toLowerCase(Locale.ROOT);
+        return StructureNeighbors.facing(state).name().toLowerCase(Locale.ROOT);
     }
 
     public Location part(Location anchor, ImmutableBlockState state, String part) {
@@ -117,41 +106,31 @@ public final class GridMultiBlockStructure {
         return location.clone().add(-offset[0], 0, -offset[1]);
     }
 
-    private static Anchor key(Location anchor) {
-        return new Anchor(anchor.getWorld().getUID(), anchor.getBlockX(), anchor.getBlockY(), anchor.getBlockZ());
-    }
-
     public AutoCloseable placement(Location anchor) {
-        Anchor key = key(anchor);
-        if (!this.placing.get().add(key)) {
-            throw new IllegalStateException("Nested multi-block placement");
-        }
-        return () -> {
-            Set<Anchor> active = this.placing.get();
-            active.remove(key);
-            if (active.isEmpty()) {
-                this.placing.remove();
-            }
-        };
+        return this.placing.enter(anchor);
     }
 
     public boolean placing(Location location, ImmutableBlockState state) {
-        return this.placing.get().contains(key(anchor(location, state)));
+        return this.placing.contains(anchor(location, state));
     }
 
     public static boolean known(Location location) {
-        return location.getBlockY() >= location.getWorld().getMinHeight()
-                && location.getBlockY() < location.getWorld().getMaxHeight()
-                && location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)
-                && Bukkit.isOwnedByCurrentRegion(location)
-                && BukkitAdaptor.adapt(location.getWorld()).storageWorld()
-                        .getChunkAtIfLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4) != null;
+        return BlockControllers.stored(location);
+    }
+
+    public ImmutableBlockState base(ImmutableBlockState state) {
+        return state.with(state.<String>getProperty("part"), parts.getFirst());
+    }
+
+    public List<StructurePlacement.Cell> cells(Location anchor, ImmutableBlockState state) {
+        return parts.stream().map(part -> new StructurePlacement.Cell(part(anchor, state, part),
+                state.with(state.<String>getProperty("part"), part))).toList();
     }
 
     public boolean matches(ImmutableBlockState base, ImmutableBlockState candidate, String part) {
         return isMember(candidate)
                 && base.owner() == candidate.owner()
-                && base.get(base.<Direction>getProperty("facing")) == candidate.get(candidate.<Direction>getProperty("facing"))
+                && StructureNeighbors.facing(base) == StructureNeighbors.facing(candidate)
                 && part.equals(candidate.get(candidate.<String>getProperty("part")));
     }
 
@@ -160,39 +139,11 @@ public final class GridMultiBlockStructure {
      * the actor's location nor any part's block state changed during AntiGrief checks.
      */
     public boolean canBreak(Player actor, Location removed, ImmutableBlockState state) {
-        if (actor == null || removed == null || state == null
-                || !Bukkit.isOwnedByCurrentRegion(actor)
-                || actor.getWorld() != removed.getWorld()) {
-            return false;
-        }
-        Location actorBefore = actor.getLocation();
+        if (removed == null || state == null || !known(removed)) return false;
         Location anchor = anchor(removed, state);
-        Map<Location, ImmutableBlockState> checked = new HashMap<>(this.parts.size());
-        for (String part : this.parts) {
-            if (!Bukkit.isOwnedByCurrentRegion(actor) || !actorBefore.equals(actor.getLocation())) {
-                return false;
-            }
-            Location target = part(anchor, state, part);
-            if (!known(target)) {
-                return false;
-            }
-            ImmutableBlockState live = CraftEngineBlocks.getCustomBlockState(target.getBlock());
-            if (matches(state, live, part)
-                    && !BukkitCraftEngine.instance().antiGriefProvider().test(actor, Flag.BREAK, target)) {
-                return false;
-            }
-            checked.put(target, live);
-        }
-        if (!Bukkit.isOwnedByCurrentRegion(actor) || !actorBefore.equals(actor.getLocation())) {
-            return false;
-        }
-        for (Map.Entry<Location, ImmutableBlockState> entry : checked.entrySet()) {
-            Location target = entry.getKey();
-            if (!known(target) || CraftEngineBlocks.getCustomBlockState(target.getBlock()) != entry.getValue()) {
-                return false;
-            }
-        }
-        return true;
+        var targets = parts.stream().map(part -> part(anchor, state, part)).toList();
+        return StructureAccess.canBreak(actor, targets, GridMultiBlockStructure::known,
+                (index, live) -> matches(state, live, parts.get(index)));
     }
 
     public void removeOthers(Location removed, ImmutableBlockState state, Plugin plugin) {
@@ -200,11 +151,8 @@ public final class GridMultiBlockStructure {
             return;
         }
         Location anchor = anchor(removed, state);
-        Anchor key = key(anchor);
-        if (!this.removing.get().add(key)) {
-            return;
-        }
-        try {
+        if (this.removing.contains(anchor)) return;
+        try (var ignored = this.removing.enter(anchor)) {
             for (String part : this.parts) {
                 Location target = part(anchor, state, part);
                 if (target.equals(removed)) {
@@ -218,23 +166,16 @@ public final class GridMultiBlockStructure {
                         && target.getWorld().isChunkLoaded(target.getBlockX() >> 4, target.getBlockZ() >> 4)) {
                     // Revalidate live structure on its owner region; never blindly delete across regions.
                     Bukkit.getRegionScheduler().execute(plugin, target, () -> {
-                        if (!known(target)) {
+                        if (!known(target) || !matches(state, CraftEngineBlocks.getCustomBlockState(target.getBlock()), part)) {
                             return;
                         }
                         BlockEntity entity = BukkitAdaptor.adapt(target.getWorld()).storageWorld()
-                                .getBlockEntityAtIfLoaded(new BlockPos(
-                                        target.getBlockX(), target.getBlockY(), target.getBlockZ()));
-                        if (entity != null) {
+                                .getBlockEntityAtIfLoaded(BlockControllers.pos(target), false);
+                        if (entity != null && entity.isValid()) {
                             this.remoteValidator.accept(entity);
                         }
                     });
                 }
-            }
-        } finally {
-            Set<Anchor> active = this.removing.get();
-            active.remove(key);
-            if (active.isEmpty()) {
-                this.removing.remove();
             }
         }
     }

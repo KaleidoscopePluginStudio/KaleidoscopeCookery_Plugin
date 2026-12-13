@@ -208,11 +208,32 @@ public record BlockHudSnapshot(
         return new Builder(title);
     }
 
+    // Reject oversized cards while writing, not after growing and copying a multi-megabyte buffer.
+    private static final class PayloadBuffer extends ByteArrayOutputStream {
+        PayloadBuffer(int capacity) {
+            super(capacity);
+        }
+
+        private void checkSize(int extra) {
+            if (extra > MAX_PAYLOAD_BYTES - count) throw new IllegalArgumentException("Oversized block HUD payload");
+        }
+
+        @Override public void write(int value) {
+            checkSize(1);
+            super.write(value);
+        }
+
+        @Override public void write(byte[] bytes, int offset, int length) {
+            checkSize(length);
+            super.write(bytes, offset, length);
+        }
+    }
+
     public byte[] encode() {
         int itemCount = Math.min(this.items.size(), MAX_ITEMS);
         int barCount = Math.min(this.bars.size(), MAX_BARS);
         int lineCount = Math.min(this.lines.size(), MAX_LINES);
-        ByteArrayOutputStream out = new ByteArrayOutputStream(64 + itemCount * 48 + barCount * 32 + lineCount * 24);
+        ByteArrayOutputStream out = new PayloadBuffer(64 + itemCount * 48 + barCount * 32 + lineCount * 24);
         WireCodec.writeU8(out, VERSION);
         WireCodec.writeUtf8(out, this.title);
         WireCodec.writeI32(out, this.accentColor);
@@ -467,9 +488,9 @@ public record BlockHudSnapshot(
         private int accentColor = DEFAULT_ACCENT;
         private String subtitle = "";
         private String bottomCounter = "";
-        private final List<ItemEntry> items = new ArrayList<>();
-        private final List<BarEntry> bars = new ArrayList<>();
-        private final List<LineEntry> lines = new ArrayList<>();
+        private List<ItemEntry> items;
+        private List<BarEntry> bars;
+        private List<LineEntry> lines;
 
         private Builder(String title) {
             this.title = Objects.requireNonNullElse(title, "");
@@ -490,38 +511,49 @@ public record BlockHudSnapshot(
             return this;
         }
 
+        private boolean itemsFull() {
+            return this.items != null && this.items.size() >= MAX_ITEMS;
+        }
+
         public Builder item(ItemEntry entry) {
-            if (entry != null && this.items.size() < MAX_ITEMS) {
-                this.items.add(entry);
-            }
+            if (entry == null) return this;
+            if (this.items == null) this.items = new ArrayList<>();
+            if (this.items.size() < MAX_ITEMS) this.items.add(entry);
             return this;
         }
 
         public Builder item(Player viewer, ItemStack stack) {
+            if (itemsFull()) return this;
             return item(ItemEntry.fromItemStack(viewer, stack));
         }
 
         public Builder item(Player viewer, ItemStack stack, int count) {
+            if (itemsFull()) return this;
             return item(ItemEntry.fromItemStack(viewer, stack, count, null, false));
         }
 
         public Builder item(Player viewer, ItemStack stack, int count, String label) {
+            if (itemsFull()) return this;
             return item(ItemEntry.fromItemStack(viewer, stack, count, label, false));
         }
 
         public Builder gridItem(Player viewer, ItemStack stack) {
+            if (itemsFull()) return this;
             return item(ItemEntry.fromItemStack(viewer, stack, stack == null ? 0 : stack.getAmount(), "", true));
         }
 
         public Builder gridItem(Player viewer, ItemStack stack, int count) {
+            if (itemsFull()) return this;
             return item(ItemEntry.fromItemStack(viewer, stack, count, "", true));
         }
 
         public Builder spriteItem(String spriteId, int tintColor, int count) {
+            if (itemsFull()) return this;
             return item(ItemEntry.sprite(spriteId, tintColor, count, true));
         }
 
         public Builder bar(String label, float progress, int fillColor, String valueText) {
+            if (this.bars == null) this.bars = new ArrayList<>();
             if (this.bars.size() < MAX_BARS) {
                 this.bars.add(new BarEntry(label, progress, fillColor, valueText));
             }
@@ -533,7 +565,9 @@ public record BlockHudSnapshot(
         }
 
         public Builder line(String text, int color) {
-            if (text != null && !text.isEmpty() && this.lines.size() < MAX_LINES) {
+            if (text == null || text.isEmpty()) return this;
+            if (this.lines == null) this.lines = new ArrayList<>();
+            if (this.lines.size() < MAX_LINES) {
                 this.lines.add(new LineEntry(text, color));
             }
             return this;

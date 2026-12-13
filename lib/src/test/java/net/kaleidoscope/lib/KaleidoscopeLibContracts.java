@@ -646,6 +646,7 @@ public final class KaleidoscopeLibContracts {
         ByteArrayOutputStream srcBytes = new ByteArrayOutputStream();
         try (ZipOutputStream zos = new ZipOutputStream(srcBytes)) {
             putEntry(zos, "pack.mcmeta", mcmeta263);
+            putEntry(zos, "only/12104/data/example/tags/item/compat.json", "{}");
             putEntry(zos, "data/example/worldgen/feature/wild_crop.json", "{\"type\":\"minecraft:no_op\"}");
             putEntry(zos, "data/example/advancement/root.json",
                     "{\"display\":{\"background\":\"minecraft:block/smoker_front\",\"icon\":{\"id\":\"minecraft:apple\",\"components\":{\"minecraft:item_model\":\"example:apple\"}}}}");
@@ -664,6 +665,10 @@ public final class KaleidoscopeLibContracts {
 
         // Transform to 1.21.4 (item_model preserved, background rewritten, worldgen/feature still remapped)
         Map<String, String> out1214 = readZip(DatapackVersioner.transformZip(srcBytes.toByteArray(), 12104));
+        String compatTag = "data/example/tags/item/compat.json";
+        assertTrue(out1214.containsKey(compatTag) && !out1211.containsKey(compatTag)
+                && !readZip(DatapackVersioner.transformZip(srcBytes.toByteArray(), 12105)).containsKey(compatTag),
+                "only/12104 must be installed exclusively on 1.21.4");
         assertTrue(out1214.containsKey("data/example/worldgen/configured_feature/wild_crop.json"), "feature remapped on 1.21.4");
         JsonObject adv1214 = JsonParser.parseString(out1214.get("data/example/advancement/root.json")).getAsJsonObject();
         assertTrue(adv1214.getAsJsonObject("display").getAsJsonObject("icon").getAsJsonObject("components").has("minecraft:item_model"),
@@ -890,7 +895,7 @@ public final class KaleidoscopeLibContracts {
     }
 
     private static void verifyPhase1ASharedUtilities() throws IOException {
-        assertTrue(KaleidoscopeLibVersion.API_LEVEL >= 3, "KaleidoscopeLibVersion API_LEVEL >= 3");
+        assertTrue(KaleidoscopeLibVersion.API_LEVEL >= 4, "KaleidoscopeLibVersion API_LEVEL >= 4");
         assertEquals(120, SourceFoodEffectProfiles.qualityDuration(100, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT quality 0 scales 1.2x");
         assertEquals(0, SourceFoodEffectProfiles.qualityDuration(100, 0.5, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT probabilistic returns 0");
         assertEquals(0, SourceFoodEffectProfiles.qualityDuration(-1, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT infinite returns 0");

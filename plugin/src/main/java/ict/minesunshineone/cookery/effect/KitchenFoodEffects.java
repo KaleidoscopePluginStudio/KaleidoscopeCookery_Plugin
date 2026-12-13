@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.effect;
 
+import net.kaleidoscope.lib.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.item.Items;
 import ict.minesunshineone.cookery.dish.SourceDishQuality;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -7,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
 import net.kaleidoscope.cookery.recipe.DishQuality;
 import net.kaleidoscope.lib.compat.DataComponentCompat;
 import net.kaleidoscope.lib.effect.EffectCategory;
@@ -17,8 +18,6 @@ import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
-import net.momirealms.craftengine.core.plugin.config.IdSectionConfigParser;
-import net.momirealms.craftengine.core.plugin.config.ResourceException;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStages;
 import net.momirealms.craftengine.core.util.Key;
@@ -37,7 +36,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 /** Source defaults are CE data; successful native consumption applies one current immutable profile. */
-public final class KitchenFoodEffects extends IdSectionConfigParser {
+public final class KitchenFoodEffects extends RetainingSectionParser {
     private record Effect(String id, PotionEffectType vanilla, int duration, int amplifier, double probability) { }
 
     private record Profile(List<Effect> effects, List<String> declared, List<Effect> placed, List<String> placedDeclared,
@@ -48,9 +47,8 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
     private final JavaPlugin plugin;
     private final KitchenEffects effects;
     private final LoadingStage stage = new LoadingStage("Kitchen source food effects");
-    private final Map<String, Profile> pending = new LinkedHashMap<>();
-    private volatile Map<String, Profile> profiles = Map.of();
-    private boolean failed;
+    private final Map<Key, Profile> pending = new LinkedHashMap<>();
+    private volatile Map<Key, Profile> profiles = Map.of();
 
     public KitchenFoodEffects(JavaPlugin plugin, KitchenEffects effects) {
         this.plugin = plugin;
@@ -86,15 +84,6 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
     public void preProcess() {
         this.pending.clear();
         this.clearIdToPath();
-        this.failed = false;
-    }
-
-    @Override
-    public void setErrorHandler(Consumer<ResourceException> handler) {
-        super.setErrorHandler(error -> {
-            this.failed = true;
-            handler.accept(error);
-        });
     }
 
     @Override
@@ -122,7 +111,7 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
         if (extra.size() > 128 || extra.stream().anyMatch(key -> Item.byId(key) == null)) {
             throw new IllegalArgumentException("Invalid Kitchen extra loot: " + id);
         }
-        this.pending.put(id.asString(), new Profile(List.copyOf(values), values.stream().map(Effect::id).toList(),
+        this.pending.put(id, new Profile(List.copyOf(values), values.stream().map(Effect::id).toList(),
                 List.copyOf(placed), placed.stream().map(Effect::id).toList(), extra, damage, clear,
                 section.getBoolean("quality", false)));
     }
@@ -159,7 +148,7 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
 
     @Override
     public void postProcess() {
-        if (!this.failed) {
+        if (!loadFailed()) {
             this.profiles = Map.copyOf(this.pending);
         } else {
             this.plugin.getLogger().warning("Kitchen food effects reload failed; retaining previous snapshot");
@@ -168,7 +157,7 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
 
     public void consume(LivingEntity actor, ItemStack food) {
         Item item = ItemStackUtils.wrap(food);
-        Profile profile = this.profiles.get(item.id().asString());
+        Profile profile = this.profiles.get(item.id());
         if (profile == null) {
             return;
         }
@@ -198,7 +187,7 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
         if (!Bukkit.isOwnedByCurrentRegion(actor) || !actor.isValid() || !DataComponentCompat.hasFood(food)) {
             return;
         }
-        Profile profile = this.profiles.get(ItemStackUtils.wrap(food).id().asString());
+        Profile profile = this.profiles.get(Items.key(food));
         if (profile != null && profile.magicDamage > 0) {
             actor.damage(profile.magicDamage, MAGIC);
         }
@@ -253,7 +242,7 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
 
     public void placed(LivingEntity actor, ItemStack food) {
         Item item = ItemStackUtils.wrap(food);
-        Profile profile = this.profiles.get(item.id().asString());
+        Profile profile = this.profiles.get(item.id());
         if (profile == null) {
             return;
         }
@@ -280,7 +269,7 @@ public final class KitchenFoodEffects extends IdSectionConfigParser {
     }
 
     public void preserve(LivingEntity actor, ItemStack food) {
-        Profile profile = this.profiles.get(ItemStackUtils.wrap(food).id().asString());
+        Profile profile = this.profiles.get(Items.key(food));
         if (profile != null) {
             FoodPreservation.declaredEffects(actor, food, profile.declared);
         }

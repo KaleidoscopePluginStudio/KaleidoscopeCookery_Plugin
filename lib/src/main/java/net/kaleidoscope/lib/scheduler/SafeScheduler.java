@@ -8,6 +8,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Unified Folia-safe and shutdown-safe scheduling utilities replacing duplicated
@@ -73,7 +74,7 @@ public final class SafeScheduler {
     }
 
     public static void runEntityOrNow(Plugin plugin, Entity entity, Runnable task) {
-        if (entity == null) {
+        if (plugin == null || !plugin.isEnabled() || entity == null) {
             return;
         }
         if (Bukkit.isOwnedByCurrentRegion(entity)) {
@@ -108,7 +109,7 @@ public final class SafeScheduler {
     }
 
     public static void runRegionOrNow(Plugin plugin, Location location, Runnable task) {
-        if (location == null || location.getWorld() == null) {
+        if (plugin == null || !plugin.isEnabled() || location == null || location.getWorld() == null) {
             return;
         }
         if (Bukkit.isOwnedByCurrentRegion(location)) {
@@ -119,7 +120,7 @@ public final class SafeScheduler {
     }
 
     public static void runRegionOrNow(Plugin plugin, World world, int chunkX, int chunkZ, Runnable task) {
-        if (world == null) {
+        if (plugin == null || !plugin.isEnabled() || world == null) {
             return;
         }
         if (Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ)) {
@@ -200,24 +201,24 @@ public final class SafeScheduler {
     }
 
     public static void teleportThen(Plugin plugin, Entity entity, Location destination, Runnable after) {
-        if (entity == null || destination == null) {
+        if (plugin == null || !plugin.isEnabled() || entity == null || destination == null) return;
+        if (!Bukkit.isOwnedByCurrentRegion(entity)) {
+            Location target = destination.clone();
+            runEntity(plugin, entity, () -> teleportThen(plugin, entity, target, after));
             return;
         }
-        entity.teleportAsync(destination).thenAccept(success -> {
-            if (Boolean.TRUE.equals(success) && after != null) {
-                runEntityOrNow(plugin, entity, after);
-            }
-        });
+        var result = entity.teleportAsync(destination);
+        if (after != null) {
+            result.thenAccept(success -> {
+                if (Boolean.TRUE.equals(success)) runEntityOrNow(plugin, entity, after);
+            });
+        }
     }
 
+    /** Prefer the overload taking the caller's plugin, so its disable also invalidates the callback. */
+    @Deprecated
     public static void teleportThen(Entity entity, Location destination, Runnable after) {
-        if (entity == null || destination == null) {
-            return;
-        }
-        entity.teleportAsync(destination).thenAccept(success -> {
-            if (Boolean.TRUE.equals(success) && after != null) {
-                after.run();
-            }
-        });
+        if (entity == null || destination == null) return;
+        teleportThen(JavaPlugin.getProvidingPlugin(SafeScheduler.class), entity, destination, after);
     }
 }

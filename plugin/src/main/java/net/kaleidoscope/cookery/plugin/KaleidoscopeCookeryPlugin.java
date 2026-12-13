@@ -38,7 +38,6 @@ import net.kaleidoscope.cookery.recipe.FoodRecipeManager;
 import net.kaleidoscope.cookery.ui.RecipeMenuConfig;
 import net.kaleidoscope.cookery.ui.RecipeMenus;
 import net.kaleidoscope.cookery.ui.input.AnvilTextPrompt;
-import net.kaleidoscope.lib.recipe.CraftEngineBrowserBridge;
 import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.cookery.item.ItemIcons;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
@@ -84,7 +83,6 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     private ict.minesunshineone.cookery.teacup.TeaTrayShapes teaTrayShapes;
     private net.kaleidoscope.lib.block.NativeShapeUnload teaTrayShapeUnload;
     private volatile KitchenEffectRuntime effectRuntime;
-    private CraftEngineBrowserBridge browserBridge;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
 
     @Override
@@ -161,7 +159,6 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         }
         AnvilTextPrompt.ensureRegistered(this);
         RecipeMenus.registerInRecipeHub(this);
-        this.browserBridge = CraftEngineBrowserBridge.register(this);
         LootFormulas.register();
         Conditions.register();
         BlockBehaviors.register();
@@ -201,10 +198,6 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         retireManagedParsers();
         net.kaleidoscope.cookery.recipe.edit.RecipeTemplateReplayGuard.deactivateTracker();
         CookeryExtensionRegistry.instance().unregisterAll(this);
-        if (this.browserBridge != null) {
-            this.browserBridge.unregister();
-            this.browserBridge = null;
-        }
         BlockHudService.instance().unregisterAll(this);
         ClientEnhancedHandshake.instance().unregisterCallbacks(this);
         ClientEnhancedHandshake.instance().stop(this);

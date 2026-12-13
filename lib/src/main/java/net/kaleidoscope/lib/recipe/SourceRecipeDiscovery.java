@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.recipe;
 
+import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import java.io.IOException;
 import java.io.InputStream;
@@ -64,7 +65,7 @@ public final class SourceRecipeDiscovery implements Listener, AutoCloseable {
     private final List<Rule> rules;
     private final Map<NamespacedKey, Rule> byRecipe;
     private final boolean hasTagRules;
-    private volatile Map<String, List<Rule>> byItem;
+    private volatile Map<Key, List<Rule>> byItem;
     private final Map<UUID, BitSet> completedByPlayer = new ConcurrentHashMap<>();
 
     public SourceRecipeDiscovery(JavaPlugin plugin, String namespace) {
@@ -151,16 +152,16 @@ public final class SourceRecipeDiscovery implements Listener, AutoCloseable {
                 "Invalid recipe discovery resource key: " + id);
     }
 
-    private static Map<String, List<Rule>> buildStaticIndex(List<Rule> rules) {
-        Map<String, List<Rule>> map = new HashMap<>();
+    private static Map<Key, List<Rule>> buildStaticIndex(List<Rule> rules) {
+        Map<Key, List<Rule>> map = new HashMap<>();
         for (Rule rule : rules) {
             if (rule.staticInputs() != null) {
                 for (String input : rule.staticInputs()) {
-                    map.computeIfAbsent(input, ignored -> new ArrayList<>()).add(rule);
+                    map.computeIfAbsent(Key.of(input), ignored -> new ArrayList<>()).add(rule);
                 }
             } else {
                 for (String input : rule.fallback()) {
-                    map.computeIfAbsent(input, ignored -> new ArrayList<>()).add(rule);
+                    map.computeIfAbsent(Key.of(input), ignored -> new ArrayList<>()).add(rule);
                 }
             }
         }
@@ -172,12 +173,13 @@ public final class SourceRecipeDiscovery implements Listener, AutoCloseable {
         return this.rules.size();
     }
 
-    public void rebuildTagIndex() {
+    public synchronized void rebuildTagIndex() {
         if (!this.hasTagRules) {
             return;
         }
-        Map<String, List<Rule>> prepared = new HashMap<>();
+        Map<Key, List<Rule>> prepared = new HashMap<>();
         ItemManager items = CraftEngine.instance().itemManager();
+        var selectors = IngredientSelectors.ce();
         for (Rule rule : this.rules) {
             Set<String> inputs = new HashSet<>();
             if (rule.staticInputs() != null) {
@@ -186,10 +188,10 @@ public final class SourceRecipeDiscovery implements Listener, AutoCloseable {
                 if (this.tagResolver == null || !this.tagResolver.collect(rule.tag(), items.allItemIds(), inputs)) {
                     inputs.addAll(rule.fallback());
                 }
-                items.itemIdsByTag(rule.tag()).forEach(key -> inputs.add(key.key().asString()));
+                inputs.addAll(selectors.tag(rule.tag().asString()));
             }
             for (String input : inputs) {
-                prepared.computeIfAbsent(input, ignored -> new ArrayList<>()).add(rule);
+                prepared.computeIfAbsent(Key.of(input), ignored -> new ArrayList<>()).add(rule);
             }
         }
         prepared.replaceAll((id, values) -> List.copyOf(values));
@@ -207,6 +209,17 @@ public final class SourceRecipeDiscovery implements Listener, AutoCloseable {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
+    public void nativeReload(ServerResourcesReloadedEvent event) {
+        if (CraftEngine.instance().isReloading()) return;
+        this.completedByPlayer.clear();
+        try {
+            rebuildTagIndex();
+        } catch (RuntimeException error) {
+            this.plugin.getLogger().log(java.util.logging.Level.WARNING, "Could not rebuild recipe discovery tags; retaining previous index", error);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
     public void quit(PlayerQuitEvent event) {
         this.completedByPlayer.remove(event.getPlayer().getUniqueId());
     }
@@ -218,7 +231,7 @@ public final class SourceRecipeDiscovery implements Listener, AutoCloseable {
         if (!this.plugin.isEnabled() || stack.isEmpty() || !player.isValid() || !Bukkit.isOwnedByCurrentRegion(player)) {
             return;
         }
-        List<Rule> candidates = this.byItem.get(Items.id(stack));
+        List<Rule> candidates = this.byItem.get(Items.key(stack));
         if (candidates == null) {
             return;
         }

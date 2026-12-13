@@ -1,7 +1,9 @@
 package net.kaleidoscope.cookery.plugin;
 
+import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
 import net.kaleidoscope.cookery.item.ItemNames;
 import net.kaleidoscope.cookery.ui.RecipeMenuConfig;
+import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.lib.ui.GuiIcons;
 
 import net.kaleidoscope.cookery.util.ConsoleMessages;
@@ -38,7 +40,13 @@ public final class CraftEngineRegistryCheckListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
+    public void onResourceReload(ServerResourcesReloadedEvent event) {
+        RecipeHub.invalidateRecipes();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onCraftEngineReload(CraftEngineReloadEvent event) {
+        RecipeHub.invalidateRecipes();
         ConsoleMessages.reloadFromDisk(plugin);
         // 物品显示名跟着配置走 重载后必须重算
         ItemNames.clearCache();

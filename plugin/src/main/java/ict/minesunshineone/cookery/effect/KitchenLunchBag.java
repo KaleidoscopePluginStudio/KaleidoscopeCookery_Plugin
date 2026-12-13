@@ -1,5 +1,6 @@
 package ict.minesunshineone.cookery.effect;
 
+import net.kaleidoscope.lib.item.Items;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -88,7 +89,7 @@ public final class KitchenLunchBag {
                     }
                     ItemStack remainder = event.getReplacement() != null ? event.getReplacement() : result;
                     if ((remainder == null || remainder.isEmpty()) && event.getReplacement() == null) {
-                        Key carrier = DishCarriers.of(ItemStackUtils.wrap(event.getItem()).id());
+                        Key carrier = DishCarriers.of(Items.key(event.getItem()));
                         if (carrier != null) {
                             Item built = Item.byId(carrier);
                             if (built != null) {
