@@ -9,7 +9,7 @@
 | **包名** | `net.kaleidoscope.cookery` |
 | **主类** | `net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin`（Paper Bootstrap：`KitchenBootstrap`） |
 | **运行环境** | Minecraft **`1.21.1–26.3`**（Paper / Folia）、**CraftEngine `26.11`**、Java **21+**（构建使用 **JDK 25**，统一输出 Java 21 字节码） |
-| **共享核心库** | `net.kaleidoscope:kaleidoscope-lib`（API 级别 **`3`** / 版本 `26.12.12`，随主插件内置且不重定位，供全部森罗系列附属插件共用） |
+| **共享核心库** | `net.kaleidoscope:kaleidoscope-lib`（API 级别 **`5`** / 版本 `26.12.14`，随主插件内置且不重定位，供全部森罗系列附属插件共用） |
 | **客户端增强** | 可选安装统一开源模组 [`KaleidoscopeClientEnhanced_Mod`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod)（MC `1.21–26.3`，整合状态效果 HUD、注视方块 HUD 卡片 `ict_kaleidoscope:block_hud/v1` 与客户端表现预测，替代旧版单一用途配套模组） |
 | **物品命名空间** | 主物品 `kaleidoscopecookery:` · 纯展示模型 `show:` |
 | **行为类型命名空间** | `kaleidoscopecookery:` |
@@ -49,7 +49,6 @@
 - **服务端方块容量**：多款森罗插件联装时，建议在 `plugins/CraftEngine/config.yml` 的 `block` 节设置 `serverside-blocks: 16000`（`KaleidoscopeLibVersion.RECOMMENDED_SERVER_SIDE_BLOCKS`，已有更高值请勿下调），停服备份后修改并冷启动。
 - **拆包部署（`-slim.jar` + 外置资源包）**：若使用精简版，请从 GitHub Releases 同步下载 `KaleidoscopeCookeryPlugin-<版本>-slim.jar` 与 **`KaleidoscopeCookeryPlugin-<版本>-resourcepack.zip`**，将 `-slim.jar` 放入 `plugins/`，并将 `*-resourcepack.zip` 解压至 `plugins/CraftEngine/resources/`（源码构建或检索未打包配置也可参考 [`external-pack`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack) 分支）。升级前请备份自定义配置，对照 `.new` 合并改动后执行 `/ce reload all` 重新生成下发资源包。
 - **原版载体与 MC `26.3` 版本守卫**：厨房基础资源在 `configuration/crop/block_state_mappings.yml` 中提供共享原版载体的 `block_state_mappings` 回退；屏障和光源本身不可见，不要额外添加 `transparent: true`。`minecraft:cooking_fuel` 与 `minecraft:compostable` 组件自 **MC `26.3`** 起引入，自定义物品配置中务必使用 `$$>=26.3` / `$$<26.3` 进行版本条件守卫。
-- **范围收割补丁**：范围收割作物的掉落补丁见 [docs/patches/kitchen-ripe-crop-block-loot.patch](patches/kitchen-ripe-crop-block-loot.patch)。
 
 ---
 
@@ -826,7 +825,7 @@ KaleidoscopeCookeryAPI.recipeMenuHooks().provider(new RecipeMenuProvider() {
 
 | 核心类 | 包路径 | 职责与核心能力 |
 | --- | --- | --- |
-| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 3`、`VERSION = "26.12.12"`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
+| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 5`、`VERSION = "26.12.14"`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
 | `AddonPlugin` | `net.kaleidoscope.lib.plugin` | 系列附属插件统一基类，封装托管资源包安装（`ContentInstaller`）、受管配置解析器生命周期（`ManagedConfigParser`）、Paper/Bukkit 命令注册、可选工作台/食谱书/效果配置/玩偶/菜刀/战利品装配、`ClientEnhancedHandshake` 握手及关服自动清理 |
 | `SourceFoodEffectProfiles` | `net.kaleidoscope.lib.effect` | 统一的 `<namespace>:food_effects` 配置段解析器（继承 `RetainingSectionParser`，重载失败自动保留旧快照），支持 `source_quality` 品质时长缩放（`SCALE_FINITE` / `STRICT`）、原版药水与 `EffectService` 本地优先效果分发及保鲜效果联动 |
 | `GridMultiBlockStructure` | `net.kaleidoscope.lib.block` | 共享水平多方块结构辅助（内置 2×2 餐桌 `TABLE_2X2_PARTS` 工厂），提供原子化多格破坏权限快照校验（同时拦截 `CustomBlockBreakEvent` 与 `BlockBreakEvent`）与 Folia 跨区域安全重验证 |
@@ -887,7 +886,7 @@ dish_carrier:
 
 ---
 
-## 🧱 核心方块状态契约（v26.12.12）
+## 🧱 核心方块状态契约（v26.12.14）
 
 为大幅压缩 CraftEngine 内部方块状态占用（配合多包联装推荐 `serverside-blocks: 16000`），多个核心方块采用了精简状态属性与 BlockEntity NBT 持久化设计。自定义配置或覆写资源包时请严格遵循下表属性契约：
 
