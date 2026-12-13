@@ -4,13 +4,11 @@ on:
   push:
     branches:
       - main
-      - external-pack
     tags:
       - 'v*'
   pull_request:
     branches:
       - main
-      - external-pack
   workflow_dispatch:
     inputs:
       version:
@@ -116,7 +114,7 @@ jobs:
             dist-release/*.jar
             dist-release/SHA256SUMS.txt
             dist-release/release-notes.md
-          retention-days: 14
+          retention-days: 3
 
       - name: Publish GitHub Release
         if: steps.meta.outputs.should_release == 'true'
