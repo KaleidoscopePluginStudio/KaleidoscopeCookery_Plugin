@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
+import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.Click;
@@ -58,11 +59,22 @@ public final class GuiIcons {
             Key key = Key.of(matches.group(1));
             Item item = createOrEmpty(key, viewer);
             Component label = ItemUtils.isEmpty(item) ? text("未知物品", NamedTextColor.GRAY)
-                    : item.hoverNameComponent().orElseGet(() -> Component.text(key.value()));
+                    : itemDisplayComponent(item, key);
             result.append(label.decoration(TextDecoration.ITALIC, false));
             start = matches.end();
         }
         return result.append(Component.text(value.substring(start))).build();
+    }
+
+    public static Component itemDisplayComponent(Item item, Key fallbackKey) {
+        return item.hoverNameComponent().orElseGet(() -> {
+            org.bukkit.inventory.ItemStack stack = ItemStackUtils.getBukkitStack(item.minecraftItem());
+            String descriptionId = stack == null ? null : ItemStackUtils.getDescriptionId(stack);
+            if (descriptionId != null && !descriptionId.isEmpty()) {
+                return Component.translatable(descriptionId);
+            }
+            return Component.text(fallbackKey != null ? fallbackKey.value() : "");
+        });
     }
 
     public static Player adapt(org.bukkit.entity.Player player) {

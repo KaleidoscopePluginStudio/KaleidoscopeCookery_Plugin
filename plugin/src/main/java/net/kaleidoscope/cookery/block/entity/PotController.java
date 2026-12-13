@@ -240,9 +240,11 @@ public class PotController extends BlockEntityController {
         result = CookeryExtensionRegistry.instance().transformPotCookedResult(this, result, stage);
         currentTick = burntToCharcoalTime();
         lastSentBrightness = -1;
+        element.deactivate();
         updateBlockState();
         blockEntity.updateConstantRenderers();
         element.refreshPackets();
+        refreshDynamicElement(PotElement::update);
         blockEntity.world.blockEntityChanged(blockEntity.pos);
     }
 
@@ -283,7 +285,8 @@ public class PotController extends BlockEntityController {
     public enum StirResult { OK, IDLE, DENIED }
 
     public StirResult stirFry(boolean hasHeatSource, Player player) {
-        if (stage == PotStage.DONE || stage == PotStage.BURNT || (animating && exactCooking == null) || ingredients.isEmpty()) {
+        if (stage == PotStage.DONE || stage == PotStage.BURNT || animating || ingredients.isEmpty()
+                || (exactCooking != null && exactCooking.enoughStirs(stirFryCount))) {
             return StirResult.IDLE;
         }
         if (processingBlocked) return StirResult.DENIED;
@@ -427,9 +430,11 @@ public class PotController extends BlockEntityController {
         cookedDishCount = result.isEmpty() ? 0 : result.count();
         heated = hasHeatBelow();
 
+        element.deactivate();
         updateBlockState();
         blockEntity.updateConstantRenderers();
         element.refreshPackets();
+        refreshDynamicElement(PotElement::update);
         blockEntity.world.blockEntityChanged(blockEntity.pos);
     }
 
@@ -533,13 +538,12 @@ public class PotController extends BlockEntityController {
 
         boolean changed = false;
         while (ingredients.size() > target && !ingredients.isEmpty()) {
-            final int idx = ingredients.size() - 1;
-            ingredients.remove(idx);
-            refreshDynamicElement((el, p) -> el.hideIndex(p, idx));
+            ingredients.remove(ingredients.size() - 1);
             changed = true;
         }
         if (changed) {
             element.refreshPackets();
+            refreshDynamicElement(PotElement::update);
         }
         blockEntity.world.blockEntityChanged(blockEntity.pos);
     }

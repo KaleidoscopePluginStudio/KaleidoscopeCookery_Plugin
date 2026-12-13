@@ -134,6 +134,19 @@ blocks:
           conditions:  
             - type: random 
               value: 0.1
+    merges:
+      loot:
+        pools:
+          - rolls: 1
+            conditions:
+              - type: match_block_property
+                properties:
+                  age: 7
+              - type: random
+                value: 0.1
+            entries:
+              - type: item
+                item: kaleidoscopecookery:caterpillar
 
   #辣椒作物
   kaleidoscopecookery:chili_crop:
@@ -153,6 +166,19 @@ blocks:
                   value: 0.2
             - type: item
               item: kaleidoscopecookery:red_chili
+    merges:
+      loot:
+        pools:
+          - rolls: 1
+            conditions:
+              - type: match_block_property
+                properties:
+                  age: 7
+              - type: random
+                value: 0.2
+            entries:
+              - type: item
+                item: kaleidoscopecookery:green_chili
 
 config_factory#crop_stage_displays:
   instances:

@@ -269,6 +269,8 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "ティーポットが煮立つ"
     subtitles.kaleidoscopecookery.block.trash_can: "ゴミ箱が鳴る"
     subtitles.kaleidoscopecookery.item.dough_transform: "生地を伸ばす音"
+    tooltip.kaleidoscopecookery.placeable: "設置可能"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[スニーク + 右クリック] 設置"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "材料："
     tooltip.kaleidoscopecookery.recipe_item.output: "出力："
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "必要なスープベース："

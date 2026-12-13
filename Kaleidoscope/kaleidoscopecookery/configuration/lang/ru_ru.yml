@@ -269,6 +269,8 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "Чайник кипит"
     subtitles.kaleidoscopecookery.block.trash_can: "Мусорное ведро гремит"
     subtitles.kaleidoscopecookery.item.dough_transform: "Тесто растягивается"
+    tooltip.kaleidoscopecookery.placeable: "Можно разместить"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[Красться + ПКМ] Разместить"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "Ингредиенты:"
     tooltip.kaleidoscopecookery.recipe_item.output: "Результат:"
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "Нужная основа:"

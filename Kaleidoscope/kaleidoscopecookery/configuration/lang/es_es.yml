@@ -269,6 +269,8 @@ lang#items:
     subtitles.kaleidoscopecookery.block.teapot: "La tetera hierve suavemente"
     subtitles.kaleidoscopecookery.block.trash_can: "El cubo de basura traquetea"
     subtitles.kaleidoscopecookery.item.dough_transform: "La masa se estira"
+    tooltip.kaleidoscopecookery.placeable: "Colocable"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[Agacharse + Clic derecho] Colocar"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "Ingredientes:"
     tooltip.kaleidoscopecookery.recipe_item.output: "Resultado:"
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "Base necesaria:"

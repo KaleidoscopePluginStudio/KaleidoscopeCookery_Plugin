@@ -24,10 +24,17 @@ public record RecipeEntry(
 ) {
     public static final int MAX_INPUTS = 9;
 
-    public record ResultSlot(String itemId, int count, String displayName, List<String> extraLore) {
+    public record ResultSlot(List<String> choices, int count, String displayName, List<String> extraLore, boolean glint) {
         public ResultSlot {
-            if (itemId == null || itemId.isBlank()) {
-                throw new IllegalArgumentException("Result itemId must not be blank");
+            Objects.requireNonNull(choices, "choices");
+            choices = List.copyOf(choices);
+            if (choices.isEmpty()) {
+                throw new IllegalArgumentException("Result choices must not be empty");
+            }
+            for (String choice : choices) {
+                if (choice == null || choice.isBlank()) {
+                    throw new IllegalArgumentException("Result itemId must not be blank");
+                }
             }
             if (count < 1 || count > 64) {
                 throw new IllegalArgumentException("Result count must be in 1..64: " + count);
@@ -35,16 +42,43 @@ public record RecipeEntry(
             extraLore = extraLore == null ? List.of() : List.copyOf(extraLore);
         }
 
+        public ResultSlot(String itemId, int count, String displayName, List<String> extraLore) {
+            this(List.of(requireItemId(itemId)), count, displayName, extraLore, false);
+        }
+
+        private static String requireItemId(String itemId) {
+            if (itemId == null || itemId.isBlank()) {
+                throw new IllegalArgumentException("Result itemId must not be blank");
+            }
+            return itemId;
+        }
+
+        public String itemId() {
+            return this.choices.get(0);
+        }
+
         public static ResultSlot of(String itemId) {
-            return new ResultSlot(itemId, 1, null, List.of());
+            return new ResultSlot(List.of(requireItemId(itemId)), 1, null, List.of(), false);
         }
 
         public static ResultSlot of(String itemId, int count) {
-            return new ResultSlot(itemId, count, null, List.of());
+            return new ResultSlot(List.of(requireItemId(itemId)), count, null, List.of(), false);
         }
 
         public static ResultSlot of(String itemId, int count, List<String> extraLore) {
-            return new ResultSlot(itemId, count, null, extraLore);
+            return new ResultSlot(List.of(requireItemId(itemId)), count, null, extraLore, false);
+        }
+
+        public static ResultSlot of(List<String> choices) {
+            return new ResultSlot(choices, 1, null, List.of(), false);
+        }
+
+        public static ResultSlot of(List<String> choices, int count) {
+            return new ResultSlot(choices, count, null, List.of(), false);
+        }
+
+        public static ResultSlot of(List<String> choices, int count, boolean glint) {
+            return new ResultSlot(choices, count, null, List.of(), glint);
         }
     }
 
@@ -222,7 +256,8 @@ public record RecipeEntry(
         }
 
         public Builder resultName(String displayName) {
-            this.result = new ResultSlot(this.result.itemId(), this.result.count(), displayName, this.result.extraLore());
+            this.result = new ResultSlot(this.result.choices(), this.result.count(), displayName,
+                    this.result.extraLore(), this.result.glint());
             return this;
         }
 
@@ -233,7 +268,26 @@ public record RecipeEntry(
                     merged.add(line);
                 }
             }
-            this.result = new ResultSlot(this.result.itemId(), this.result.count(), this.result.displayName(), merged);
+            this.result = new ResultSlot(this.result.choices(), this.result.count(), this.result.displayName(),
+                    merged, this.result.glint());
+            return this;
+        }
+
+        public Builder resultChoices(List<String> choices) {
+            this.result = new ResultSlot(choices, this.result.count(), this.result.displayName(),
+                    this.result.extraLore(), this.result.glint());
+            return this;
+        }
+
+        public Builder resultChoices(List<String> choices, int amount) {
+            this.result = new ResultSlot(choices, amount, this.result.displayName(),
+                    this.result.extraLore(), this.result.glint());
+            return this;
+        }
+
+        public Builder resultGlint(boolean glint) {
+            this.result = new ResultSlot(this.result.choices(), this.result.count(), this.result.displayName(),
+                    this.result.extraLore(), glint);
             return this;
         }
 

@@ -59,6 +59,12 @@ public final class ContentInstaller {
     // live CE directory. They allow standalone packs predating the managed index to upgrade.
     public static Set<String> install(InputStream input, Path root, boolean kitchen, EntryFilter filter,
                                       Properties stockHashes) throws IOException {
+        return install(input, root, kitchen, filter, stockHashes, Set.of());
+    }
+
+    // An absent asset is not automatically obsolete: slim updates must leave external packs alone.
+    public static Set<String> install(InputStream input, Path root, boolean kitchen, EntryFilter filter,
+                                      Properties stockHashes, Set<String> retiredAssets) throws IOException {
         Set<String> conflicts = new HashSet<>();
         Set<String> omitted = new HashSet<>();
         Path normalizedRoot = root.toAbsolutePath().normalize();
@@ -129,7 +135,13 @@ public final class ContentInstaller {
         if (!configurationFound) {
             throw new IOException("Embedded content pack contains no configuration");
         }
-        // A slim archive omits textures. Only retire assets explicitly excluded from this archive.
+        for (String name : retiredAssets) {
+            if (!name.startsWith("resourcepack/assets/") || current.containsKey(name)) {
+                throw new IOException("Invalid retired asset: " + name);
+            }
+            // No index means the file may be part of an external pack. Leave it alone.
+            if (previous.containsKey(name)) omitted.add(name);
+        }
         for (String name : omitted) {
             if (!previous.containsKey(name) && Files.exists(checkedPath(normalizedRoot, index, name))) {
                 conflicts.add(name);
@@ -169,6 +181,72 @@ public final class ContentInstaller {
         writeIndex(index, previous, current);
     }
 
+    /**
+     * Updates the managed hash index after an addon migrator rewrites a file in place,
+     * only when the pre-migration bytes match the tracked hash or a known stock hash.
+     */
+    public static boolean recordMigration(Path root, String relativePath, byte[] beforeBytes, byte[] afterBytes) throws IOException {
+        return recordMigration(root, relativePath, beforeBytes, afterBytes, null);
+    }
+
+    public static boolean recordMigration(Path root, String relativePath, byte[] beforeBytes, byte[] afterBytes,
+                                          Properties stockHashes) throws IOException {
+        Objects.requireNonNull(root, "root");
+        Objects.requireNonNull(relativePath, "relativePath");
+        Objects.requireNonNull(beforeBytes, "beforeBytes");
+        Objects.requireNonNull(afterBytes, "afterBytes");
+        Path normalizedRoot = root.toAbsolutePath().normalize();
+        Path index = normalizedRoot.resolve(".kaleidoscope-managed.properties");
+        Path legacyIndex = normalizedRoot.resolve(".binary-addon-managed.properties");
+        checkedPath(normalizedRoot, index, relativePath);
+        Properties previous = new Properties();
+        Path readIndex = Files.exists(index) ? index : (Files.exists(legacyIndex) ? legacyIndex : null);
+        if (readIndex != null) {
+            try (InputStream stream = Files.newInputStream(readIndex)) {
+                previous.load(stream);
+            }
+        }
+        String beforeHash = hash(beforeBytes);
+        String oldHash = previous.getProperty(relativePath);
+        String knownStock = stockHashes == null ? null : stockHashes.getProperty(relativePath);
+        if (!beforeHash.equals(oldHash) && !matchesStockHash(knownStock, beforeHash)) {
+            return false;
+        }
+        String afterHash = hash(afterBytes);
+        Properties current = (Properties) previous.clone();
+        current.setProperty(relativePath, afterHash);
+        Files.createDirectories(normalizedRoot);
+        writeIndex(index, previous, current);
+        return true;
+    }
+
+    public static boolean recordMigration(Path root, Path target, byte[] beforeBytes, byte[] afterBytes) throws IOException {
+        return recordMigration(root, target, beforeBytes, afterBytes, null);
+    }
+
+    public static boolean recordMigration(Path root, Path target, byte[] beforeBytes, byte[] afterBytes,
+                                          Properties stockHashes) throws IOException {
+        Path normalizedRoot = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+        Path normalizedTarget = Objects.requireNonNull(target, "target").toAbsolutePath().normalize();
+        if (!normalizedTarget.startsWith(normalizedRoot)) {
+            throw new IOException("Unsafe content pack entry outside root: " + target);
+        }
+        String relativePath = normalizedRoot.relativize(normalizedTarget).toString().replace('\\', '/');
+        return recordMigration(normalizedRoot, relativePath, beforeBytes, afterBytes, stockHashes);
+    }
+
+    private static boolean matchesStockHash(String stockHashes, String digest) {
+        if (stockHashes == null || stockHashes.isEmpty()) {
+            return false;
+        }
+        for (String candidate : stockHashes.split(",")) {
+            if (digest.equals(candidate.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void writeIndex(Path index, Properties previous, Properties current) throws IOException {
         if (!Files.exists(index) || !current.equals(previous)) {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -206,7 +284,7 @@ public final class ContentInstaller {
             current.setProperty(name, nextHash);
             return true;
         }
-        if (diskHash.equals(oldHash) || (stockHashes != null && java.util.Arrays.asList(stockHashes.split(",")).contains(diskHash))) {
+        if (diskHash.equals(oldHash) || matchesStockHash(stockHashes, diskHash)) {
             replace(target, bytes);
             current.setProperty(name, nextHash);
             return true;
