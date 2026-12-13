@@ -48,9 +48,6 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 sourceSets {
-    main {
-        java.srcDir('src/tundra-sync/v26_3/shared')
-    }
     compat {
         java.srcDir('src/compat/java')
     }
@@ -232,68 +229,6 @@ def verifyTundraSnowProjection = tasks.register('verifyTundraSnowProjection', Ja
 if (nativeRuntimeFile != null && nativeRuntimeFile.isFile()) {
     tasks.named('check') { dependsOn(verifyTundraSnowProjection) }
 }
-
-def tundraClientClasspath = providers.gradleProperty('tundraClientClasspathFile').orNull
-if (tundraClientClasspath != null) {
-    def tundraMixin = providers.gradleProperty('tundraClientMixinJar').get()
-    sourceSets.create('tundraClient') {
-        java.srcDirs('src/tundra-sync/v26_3/shared', 'src/tundra-sync/v26_3/client')
-        resources.srcDir('src/tundra-sync/v26_3/resources')
-        compileClasspath += files(file(tundraClientClasspath).getText('UTF-8').trim().split(java.util.regex.Pattern.quote(File.pathSeparator))) + files(tundraMixin)
-    }
-    tasks.named('compileTundraClientJava', JavaCompile) {
-        javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
-        options.release.set(25)
-        options.compilerArgs.add('-proc:none')
-    }
-    def tundraMetadata = [version: '26.12.14']
-    tasks.named('processTundraClientResources', ProcessResources) {
-        inputs.properties(tundraMetadata)
-        filesMatching('fabric.mod.json') { expand(tundraMetadata) }
-    }
-    tasks.register('tundraPredictionClientJar', Jar) {
-        dependsOn(tasks.named('tundraClientClasses'))
-        archiveBaseName.set('KaleidoscopeTundraPrediction')
-        archiveVersion.set(tundraMetadata.version)
-        from(sourceSets.tundraClient.output)
-        preserveFileTimestamps = false
-        reproducibleFileOrder = true
-    }
-    sourceSets.create('tundraClientTest') {
-        java.srcDir('src/tundra-sync/v26_3/clientTest')
-        compileClasspath += sourceSets.tundraClient.output + sourceSets.tundraClient.compileClasspath
-        runtimeClasspath += output + compileClasspath
-    }
-    tasks.named('compileTundraClientTestJava', JavaCompile) {
-        javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
-        options.release.set(25)
-        options.compilerArgs.add('-proc:none')
-    }
-    def verifyEffectStatusInventoryContract = tasks.register('verifyEffectStatusInventoryContract', JavaExec) {
-        dependsOn(tasks.named('tundraClientTestClasses'))
-        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
-        classpath = sourceSets.tundraClientTest.runtimeClasspath
-        mainClass.set('ict.minesunshineone.kaleido.tundra.EffectStatusInventoryContract')
-    }
-    tasks.named('check') { dependsOn(verifyEffectStatusInventoryContract) }
-}
-
-sourceSets.create('tundraWireContract') {
-    java.srcDirs('src/tundra-sync/v26_3/shared', 'src/tundra-sync/v26_3/test')
-}
-def verifyTundraPredictionWire = tasks.register('verifyTundraPredictionWire', JavaExec) {
-    dependsOn(tasks.named('tundraWireContractClasses'))
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
-    classpath = sourceSets.tundraWireContract.runtimeClasspath
-    mainClass.set('ict.minesunshineone.kaleido.tundra.TundraPredictionWireContract')
-}
-def verifyEffectStatusLayout = tasks.register('verifyEffectStatusLayout', JavaExec) {
-    dependsOn(tasks.named('tundraWireContractClasses'))
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
-    classpath = sourceSets.tundraWireContract.runtimeClasspath
-    mainClass.set('ict.minesunshineone.kaleido.tundra.EffectStatusLayoutCheck')
-}
-tasks.named('check') { dependsOn(verifyTundraPredictionWire, verifyEffectStatusLayout) }
 
 sourceSets.create('millstoneContract') {
     compileClasspath = sourceSets.main.output + sourceSets.main.compileClasspath

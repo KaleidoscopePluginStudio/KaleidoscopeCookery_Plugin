@@ -75,7 +75,7 @@
 - [炉灶与被动悬挂串（`docs/BLOCK_COMPAT.md`）](docs/BLOCK_COMPAT.md) —— 炉灶与 `hanging_string` 通用扩展行为说明
 - [原版分口盘菜与茶杯托盘（`docs/source-dishes.md`](docs/source-dishes.md) · [`docs/source-tea-trays.md`）](docs/source-tea-trays.md) —— `source_dish`（NBT 品质）、`source_teacup`（`cups` / `cup_count`）与旧档升级说明
 - [石磨出料与镰刀区域安全（`docs/MILLSTONE_OUTPUT_CONTRACT.md`](docs/MILLSTONE_OUTPUT_CONTRACT.md) · [`docs/sickle-region-safety.md`）](docs/sickle-region-safety.md) —— 石磨四格出料相位、Folia 区域校验与 `SickleHarvestEvent` 扩展约定
-- [客户端预测与细雪投影说明（`docs/TUNDRA_CLIENT_PREDICTION_26_3.md`](docs/TUNDRA_CLIENT_PREDICTION_26_3.md) · [`docs/TUNDRA_SNOW_PROJECTION_CONTRACT.md`）](docs/TUNDRA_SNOW_PROJECTION_CONTRACT.md) —— 寒带疾行旧版预测协议与纯原版细雪投影存档（客户端增强已由 `KaleidoscopeClientEnhanced_Mod` 替代）
+- [寒带疾行细雪投影说明（`docs/TUNDRA_SNOW_PROJECTION_CONTRACT.md`）](docs/TUNDRA_SNOW_PROJECTION_CONTRACT.md) —— 纯原版客户端细雪站立标签投影契约（完整客户端增强由 [`KaleidoscopeClientEnhanced_Mod`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod) 提供）
 - [兼容迁移与实验特性（`docs/LEGACY_SICKLE_MIGRATION.md`](docs/LEGACY_SICKLE_MIGRATION.md) · [`docs/VILLAGE_KITCHENS_COLD.md`）](docs/VILLAGE_KITCHENS_COLD.md) —— 旧版镰刀延迟迁移与实验性村庄厨房冷启动说明
 
 ## 版权、许可与致谢
