@@ -41,7 +41,7 @@ stock_exact_foods:
 - 精确炒锅（含 `conditional_exact_foods`）可加 `carrier_tag: c:foods/cooked_rice`。`carrier` 仍提供食谱和提示的代表物品；盛出只看手中实际物品 ID 是否属于活动标签，不按底层材质或代表物品兜底。`item_tags`、CE 自定义标签与原生物品标签都参与；缺席的可选物品不会被注册或视为可用。批次/成品存档保留标签 ID，盛出和可取消事件之后都用当时的标签成员复核。旧配方/旧存档没有此字段时仍按单一 ID（或空手）。此字段不适用于高汤锅。
 - 精确批次的剩余时间、翻炒要求与产物计划一同存档，配置重载不改变已开炒批次；时间数据损坏时暂停并保留原料。没有新计时字段的旧批次继续走原翻炒完成机制。原灵活配方的加工时长和出锅窗口保持现有配置。
 - 配方参与现有不可变注册表快照、配置加载回滚和持久化 `CookingPlan`，不修改旧批次的已保存计划。所有可替代原料都会进入对应厨具白名单。
-- 同时匹配的精确配方按ID排序选择。新类型暂不进入旧 flex 配方编辑菜单；可用CE配置和 `FoodRecipeRegistry.exactRecipes(type)` 查询，专用编辑界面仍待补充。
+- 同时匹配的精确配方按 ID 排序选择。`pot_exact_foods` 与 `stock_exact_foods` 已接入 `/kcrecipe` 浏览列表与五槽详情页（`/kcrecipe edit` 编辑模式下保持只读），插件也可通过 `FoodRecipeRegistry.exactRecipes(type)` 查询。
 
 来源对照：[原 Mod 1.21.1 NeoForge 分支](https://github.com/KaleidoscopeMods/KaleidoscopeCookery/tree/4d39e36cfa749939ba5f9d6d3b715ef9a984cb9c)，重点是 `PotRecipe`、`StockpotRecipe`、`BaseRecipe` 的9槽精确匹配和固定结果。该扩展没有用比例缩放代替这些规则。
 
@@ -62,6 +62,10 @@ stock_exact_foods:
 `source_kitchen_stockpot.yml` 根据同一固定原版提交补全 68 条：38 条固定物品、30 条含标签。已有 `source_milk_tea.yml` 的 9 条奶茶按原 JSON 逐项核对后保留，不重复注册。保留默认水底、300 刻和碗；空容器列表接空手。鱼桶按桶身份匹配，熔岩和水不互相替代。9 条米饭将每批的实际用时与专用完成纹理绑到精确配方，1–9 份分别为 100–900 刻，原有 flex 路径和旧存档状态不动。
 
 配置生成与一致性核对由独立校验脚本负责。米饭原版额外的气泡颜色字段仍单列，不以通用粒子冒充；若与外部附属插件存在同输入配方，合装优先级按配方 ID 排序确定。
+
+### 糖浆锅精确配方（1.7.0）
+
+`source_sugar_syrup.yml` 随厨房托管内容包 `kaleidoscopecookery_effects` 提供 **45 条**糖浆高汤锅精确配方（5 种基础水果串 × 1–9 份糖，每份 `liquid: [minecraft:water_bucket]`、`cooking_time: 300`、`syrup: true`，以对应基础串作为 `carrier` 盛出裹糖串/糖葫芦），并配套 `stock_visuals` 声明熬煮中与完成的糖浆液面模型（`show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished`）。
 
 ### 原版模糊炒锅和高汤锅
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify built plugin JARs (Java 21 bytecode + resourcepack presence), emit SHA256SUMS.txt and release-notes.md."""
+"""Verify built plugin JARs (Java 21 bytecode + resourcepack presence), build standalone *-resourcepack.zip, and emit SHA256SUMS.txt and release-notes.md."""
 import hashlib
 import io
 import os
@@ -57,8 +57,90 @@ def check_jar(jar_path: Path, inner_pack: str, expect_rp: bool) -> tuple[int, in
     return max_major, rp_count
 
 
+def parse_pack_namespace(pack_yml_bytes: bytes, pack_name: str) -> str:
+    text = pack_yml_bytes.decode("utf-8")
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = re.match(r"^namespace\s*:\s*([^\s#]+)", line)
+        if m:
+            ns = m.group(1).strip().strip("'\"")
+            if not re.fullmatch(r"[a-z0-9_.-]+", ns):
+                raise SystemExit(f"ERROR: invalid pack namespace {ns!r} in {pack_name}")
+            return ns
+    raise SystemExit(f"ERROR: missing namespace in {pack_name}/pack.yml")
+
+
+def resolve_pack_dir(pack_name: str, pack_yml_bytes: bytes) -> str:
+    ns = parse_pack_namespace(pack_yml_bytes, pack_name)
+    if pack_name == "kitchen-effects-pack.zip":
+        return f"{ns}_effects"
+    return ns
+
+
+def build_standalone_resourcepack(
+    bundled_jar: Path, inner_pack: str, out_path: Path, expected_rp_count: int
+) -> int:
+    pack_names = [p.strip() for p in inner_pack.split(",") if p.strip()]
+    if not pack_names:
+        raise SystemExit("ERROR: no embedded pack specified")
+
+    collected: dict[str, bytes] = {}
+    with zipfile.ZipFile(bundled_jar) as zf:
+        for pack_name in pack_names:
+            with zipfile.ZipFile(io.BytesIO(zf.read(pack_name))) as pack:
+                pack_dir = resolve_pack_dir(pack_name, pack.read("pack.yml"))
+                for info in pack.infolist():
+                    if info.is_dir() or info.filename.endswith("/"):
+                        continue
+                    rel = info.filename
+                    if not rel.startswith("resourcepack/"):
+                        continue
+                    if ".." in rel.split("/") or rel.startswith("/"):
+                        raise SystemExit(f"ERROR: unsafe resourcepack entry {rel!r} in {pack_name}")
+                    arcname = f"{pack_dir}/{rel}"
+                    if arcname in collected:
+                        raise SystemExit(f"ERROR: duplicate resourcepack entry {arcname!r}")
+                    collected[arcname] = pack.read(info)
+
+    if len(collected) != expected_rp_count:
+        raise SystemExit(
+            f"ERROR: {out_path.name}: collected {len(collected)} resourcepack files, expected {expected_rp_count}"
+        )
+
+    sorted_names = sorted(collected)
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as out_zip:
+        for arcname in sorted_names:
+            zi = zipfile.ZipInfo(filename=arcname, date_time=(1980, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.create_system = 3
+            zi.external_attr = 0o100644 << 16
+            out_zip.writestr(zi, collected[arcname])
+
+    with zipfile.ZipFile(out_path, "r") as check_zip:
+        infos = check_zip.infolist()
+        actual_names = [i.filename for i in infos]
+        if any(i.is_dir() or i.filename.endswith("/") for i in infos):
+            raise SystemExit(f"ERROR: {out_path.name}: unexpected directory entry")
+        if any("/configuration/" in f"/{n}" for n in actual_names):
+            raise SystemExit(f"ERROR: {out_path.name}: must not contain configuration/ files")
+        if any(not re.fullmatch(r"[^/]+/resourcepack/.+", n) for n in actual_names):
+            raise SystemExit(f"ERROR: {out_path.name}: unexpected non-resourcepack entry")
+        if actual_names != sorted_names or len(actual_names) != expected_rp_count:
+            raise SystemExit(
+                f"ERROR: {out_path.name}: entry list mismatch ({len(actual_names)} vs {expected_rp_count})"
+            )
+        for info in infos:
+            if check_zip.read(info) != collected[info.filename]:
+                raise SystemExit(f"ERROR: {out_path.name}: byte mismatch for {info.filename}")
+
+    print(f"OK {out_path.name}: size={out_path.stat().st_size / (1024*1024):.2f} MiB, rp_files={len(sorted_names)}")
+    return len(sorted_names)
+
+
 def git_out(*args: str) -> str:
-    res = subprocess.run(["git", *args], capture_output=True, text=True)
+    res = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return res.stdout.strip() if res.returncode == 0 else ""
 
 
@@ -142,17 +224,23 @@ def main() -> None:
 
     _, bundled_rp = check_jar(bundled, inner_pack, expect_rp=True)
     _, _ = check_jar(slim, inner_pack, expect_rp=False)
+    rp_zip = dist_dir / f"{bundled.stem}-resourcepack.zip"
+    rp_zip_count = build_standalone_resourcepack(bundled, inner_pack, rp_zip, bundled_rp)
 
     sha_lines = []
     artifact_rows = []
-    for jar, desc in [
+    for artifact, desc in [
         (bundled, f"开箱即用版（内嵌 `{bundled_rp}` 个 `resourcepack/` 资源文件）"),
         (slim, "精简拆包版（不含 `resourcepack/**`，适用于外部自托管/合并资源包）"),
+        (
+            rp_zip,
+            f"独立外置资源包（含 `{rp_zip_count}` 个 `resourcepack/` 资源文件，搭配 `-slim.jar` 解压至 `plugins/CraftEngine/resources/` 或供外部自托管合并）",
+        ),
     ]:
-        digest = sha256_file(jar)
-        size_mib = jar.stat().st_size / (1024 * 1024)
-        sha_lines.append(f"{digest}  {jar.name}")
-        artifact_rows.append(f"| `{jar.name}` | {size_mib:.2f} MiB | {desc} | `{digest[:16]}...` |")
+        digest = sha256_file(artifact)
+        size_mib = artifact.stat().st_size / (1024 * 1024)
+        sha_lines.append(f"{digest}  {artifact.name}")
+        artifact_rows.append(f"| `{artifact.name}` | {size_mib:.2f} MiB | {desc} | `{digest[:16]}...` |")
 
     (dist_dir / "SHA256SUMS.txt").write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
 

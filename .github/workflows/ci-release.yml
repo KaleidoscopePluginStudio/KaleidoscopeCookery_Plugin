@@ -112,6 +112,7 @@ jobs:
           name: KaleidoscopeCookeryPlugin-${{ steps.meta.outputs.version }}
           path: |
             dist-release/*.jar
+            dist-release/*-resourcepack.zip
             dist-release/SHA256SUMS.txt
             dist-release/release-notes.md
           retention-days: 3
@@ -126,9 +127,9 @@ jobs:
           TITLE="Kaleidoscope Cookery ${TAG}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release edit "${TAG}" --title "${TITLE}" --notes-file dist-release/release-notes.md
-            gh release upload "${TAG}" dist-release/*.jar dist-release/SHA256SUMS.txt --clobber
+            gh release upload "${TAG}" dist-release/*.jar dist-release/*-resourcepack.zip dist-release/SHA256SUMS.txt --clobber
           else
-            gh release create "${TAG}" dist-release/*.jar dist-release/SHA256SUMS.txt \
+            gh release create "${TAG}" dist-release/*.jar dist-release/*-resourcepack.zip dist-release/SHA256SUMS.txt \
               --title "${TITLE}" \
               --notes-file dist-release/release-notes.md \
               --target "${{ github.sha }}"

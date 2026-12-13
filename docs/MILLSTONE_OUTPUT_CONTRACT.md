@@ -8,13 +8,12 @@
 - 研磨完成事件仍可改产物；取消时实际行为保持原料挂起可取回（CE 特有保全），不是抛出产物，也不是把取消的配方反复重试。正常研磨期间空手不取回。
 - 四个产物格按带数据版本的 CE 物品 NBT 持久化，旧档没有新增字段时为空。缓冲只展示第一组（最多八个模型），真实可拾取实体在释放相位后才出现。
 - 落料附近区块未加载或跨 Folia 区域时保留仓内物品，等后续同相位；不加载新区块、也不把掉落移动到不同的磨心位置。剪断绳的抛出仍走独立旧路线。
-- 不代签原 Mod 的 Forge/Create 投料 capability，也不以服务端仓状态代签真人推磨与视觉。默认四圈的自定义方块回退未全局变更；附属的一圈是各自 17 个显式规则的范围。
+- 不代签原 Mod 的 Forge/Create 投料 capability，也不以服务端仓状态代签真人推磨与视觉。默认四圈的自定义方块回退未全局变更；外部附属配方如需自定义圈数，可在对应精确配方中显式配置 `rotations`。
 
 ## 验证
 
-```powershell
-.\gradlew.bat --offline millstoneOutputContract
-.\gradlew.bat --offline shadowJar "-PbinaryEffectsServerDir=<本地26.3测试端>" "-Pversion=1.3.1-binary-compat-SNAPSHOT"
+```sh
+./gradlew :plugin:millstoneOutputContract :plugin:millstoneRecipeMenuContract :plugin:shadowJar -PserverDir=/path/to/initialized-26.3-server
 ```
 
 无头合约覆盖四格同组件合栈、不同组件分格、物品本身堆叠上限、四格溢出、快照恢复、相位与逐槽释放无重复。冷装回归要独立记录服务端实物：`359°` 无缓冲／无掉落、`360°` 有仓／无掉落、新投料不扣手、非相位不出、相位 `9` 正面只出一次，取料完成后才接受第二批；另留一次存档重开读回和真人推磨／拾取。不用旧版立即出料验收替代这轮。

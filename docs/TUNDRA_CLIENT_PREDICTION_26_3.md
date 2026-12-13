@@ -18,11 +18,11 @@ Fabric 客户端按原 Mod 的**受判定实体是否具有效果**判断细雪�
 
 服务器仍构建 `shadowJar`，组件由独立的 `tundraPredictionClientJar` 生成，只包含 Fabric 元数据、公开客户端 Mixin、受控载荷解码器和预测类；不把客户端类放进插件，也不内嵌 Minecraft、Fabric Loader、Mixin 或 Fabric API。`tundraClientClasspathFile` 是 Java 25 使用的 26.3 客户端依赖类路径文本（使用构建系统的路径分隔符），`tundraClientMixinJar` 是编译使用的 Mixin JAR。若无需组件，不配置这两个参数即可正常构建插件。
 
-```powershell
-.\gradlew.bat --offline shadowJar tundraPredictionClientJar verifyTundraPredictionWire verifyTundraSnowProjection `
-  "-PbinaryEffectsServerDir=<本地26.3测试端>" `
-  "-PtundraClientClasspathFile=<本地26.3类路径文本>" `
-  "-PtundraClientMixinJar=<本地Mixin JAR>"
+```sh
+./gradlew :plugin:shadowJar :plugin:tundraPredictionClientJar :plugin:verifyTundraPredictionWire :plugin:verifyTundraSnowProjection \
+  -PserverDir=/path/to/initialized-26.3-server \
+  -PtundraClientClasspathFile=<本地26.3类路径文本> \
+  -PtundraClientMixinJar=<本地Mixin JAR>
 ```
 
 纯原版本人的细雪落点不依赖组件，远端逐人表现和冰面加速依赖组件。真实数据包重载以及多人场景实机复演仍需独立验证。
