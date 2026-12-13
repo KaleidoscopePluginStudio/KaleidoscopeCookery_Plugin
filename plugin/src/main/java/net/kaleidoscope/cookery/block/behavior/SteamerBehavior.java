@@ -20,7 +20,6 @@ import net.momirealms.craftengine.core.block.behavior.EntityBlock;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.property.Property;
-import net.momirealms.craftengine.core.block.property.type.SlabType;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.Player;
@@ -94,8 +93,11 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
     public int particleInterval = 20;
     public int particleCount = 3;
 
+    public static final String TYPE_BOTTOM = "bottom";
+    public static final String TYPE_DOUBLE = "double";
+
     private int controllerId;
-    private Property<SlabType> typeProperty;
+    private Property<String> typeProperty;
     private Property<Boolean> hasLidProperty;
     private Property<Boolean> hasBaseProperty;
     private Property<Direction> facingProperty;
@@ -223,7 +225,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         while (walkState != null
                 && walkState.owner().value() == super.blockDefinition
                 && !walkState.get(hasLidProperty)
-                && walkState.get(typeProperty) == SlabType.DOUBLE
+                && TYPE_DOUBLE.equals(walkState.get(typeProperty))
                 && placePos.y() < maxY - 1) {
             placePos = placePos.above();
             walkState = level.getBlock(placePos).customBlockState();
@@ -240,7 +242,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
 
         boolean sameSteamer = targetState != null && targetState.owner().value() == super.blockDefinition;
         boolean canStackHere = sameSteamer
-                ? targetState.get(typeProperty) == SlabType.BOTTOM && !targetState.get(hasLidProperty)
+                ? TYPE_BOTTOM.equals(targetState.get(typeProperty)) && !targetState.get(hasLidProperty)
                 : level.getBlock(placePos).canBeReplaced(placeContext);
         if (canStackHere) {
             return placeSteamer(placeContext);
@@ -261,9 +263,9 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         if (returned.isEmpty()) return InteractionResult.FAIL;
         var nmsLevel = level.minecraftWorld();
         var nmsPos = LocationUtils.toBlockPos(pos);
-        boolean changed = state.get(typeProperty) == SlabType.DOUBLE
+        boolean changed = TYPE_DOUBLE.equals(state.get(typeProperty))
                 ? LevelWriterProxy.INSTANCE.setBlock(nmsLevel, nmsPos,
-                    state.with(typeProperty, SlabType.BOTTOM).customBlockState().minecraftState(), UPDATE_ALL)
+                    state.with(typeProperty, TYPE_BOTTOM).customBlockState().minecraftState(), UPDATE_ALL)
                 // Original takeFood explicitly clears the final half, even in an isolated water cell.
                 // Ordinary mining remains on the native removeBlock path and its fluid semantics.
                 : LevelWriterProxy.INSTANCE.setBlock(nmsLevel, nmsPos, BlocksProxy.AIR$defaultState, UPDATE_ALL);
@@ -314,7 +316,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
             if (s == null || s.owner().value() != super.blockDefinition) {
                 break;
             }
-            layers += (s.get(typeProperty) == SlabType.DOUBLE) ? 2 : 1;
+            layers += TYPE_DOUBLE.equals(s.get(typeProperty)) ? 2 : 1;
             p = p.above();
         }
         return layers;
@@ -526,7 +528,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
             Vec3d dropPos = Vec3d.atCenterOf(pos);
 
             var saved = data.tag.getCompound(SteamerController.DATA_KEY);
-            int layers = data.steamerState.get(typeProperty) == SlabType.DOUBLE ? 2 : 1;
+            int layers = TYPE_DOUBLE.equals(data.steamerState.get(typeProperty)) ? 2 : 1;
             Key steamerKey = data.steamerState.owner().value().id();
             for (int layer = 0; layer < layers; layer++) {
                 Item basket = InventoryUtils.createOrEmpty(steamerKey);
@@ -554,13 +556,13 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         // A filled stack may only replace a half through the transactional branch that keeps its existing slots.
         if (existingState != null && existingState.owner().value() == super.blockDefinition) {
             if (marked && !stackTransaction) return null;
-            return existingState.with(this.typeProperty, SlabType.DOUBLE);
+            return existingState.with(this.typeProperty, TYPE_DOUBLE);
         }
 
         Object level = context.getLevel().minecraftWorld();
         boolean wet = hasSourceWater(BlockGetterProxy.INSTANCE.getBlockState(level, LocationUtils.toBlockPos(clickedPos)));
         if (wet && waterloggedProperty == null) return null; // An older external pack must not drain water.
-        var placed = state.with(typeProperty, SlabType.BOTTOM).with(facingProperty, context.getHorizontalDirection().opposite())
+        var placed = state.with(typeProperty, TYPE_BOTTOM).with(facingProperty, context.getHorizontalDirection().opposite())
                 .with(hasBaseProperty, shouldHasBase(level, clickedPos));
         return waterloggedProperty == null ? placed : placed.with(waterloggedProperty, wet);
     }
@@ -640,8 +642,8 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
 
     @Override
     public boolean canBeReplaced(BlockPlaceContext context, ImmutableBlockState state) {
-        SlabType type = state.get(this.typeProperty);
-        if (type == SlabType.DOUBLE || type == SlabType.TOP) {
+        String type = state.get(this.typeProperty);
+        if (!TYPE_BOTTOM.equals(type)) {
             return false;
         }
         if (ItemUtils.isEmpty(context.getItem()) || context.getItem().getDefinition().isEmpty()) {
@@ -684,7 +686,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         return this.controllerId;
     }
 
-    public Property<SlabType> getTypeProperty() {
+    public Property<String> getTypeProperty() {
         return typeProperty;
     }
 
@@ -706,7 +708,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
             Property<Boolean> wet = block.getProperty("waterlogged") == null ? null
                     : BlockBehaviorFactory.getProperty(section.path(), block, "waterlogged", Boolean.class);
             SteamerBehavior behavior = new SteamerBehavior(block, wet);
-            behavior.typeProperty = BlockBehaviorFactory.getProperty(section.path(), block, "type", SlabType.class);
+            behavior.typeProperty = BlockBehaviorFactory.getProperty(section.path(), block, "type", String.class);
             behavior.hasLidProperty = BlockBehaviorFactory.getProperty(section.path(), block, "has_lid", Boolean.class);
             behavior.hasBaseProperty = BlockBehaviorFactory.getProperty(section.path(), block, "has_base", Boolean.class);
             behavior.facingProperty = BlockBehaviorFactory.getProperty(section.path(), block, "facing", Direction.class);

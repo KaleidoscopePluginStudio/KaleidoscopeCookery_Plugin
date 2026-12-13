@@ -7,6 +7,9 @@ import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.momirealms.craftengine.core.block.*;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviorFactory;
+import net.momirealms.craftengine.core.block.behavior.EntityBlock;
+import net.momirealms.craftengine.core.block.entity.BlockEntity;
+import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
@@ -26,8 +29,8 @@ import org.bukkit.event.entity.FoodLevelChangeEvent;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Source serving rules, driven only by interactions; all progress lives in CE block state. */
-public class SourceDishBehavior extends BukkitBlockBehavior implements BlockShape {
+/** Source serving rules, driven only by interactions; dish quality lives in non-ticking BlockEntity NBT. */
+public class SourceDishBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape {
     public static final Key TYPE = Key.of("kaleidoscopecookery:source_dish");
     public static final BlockBehaviorFactory<SourceDishBehavior> FACTORY = (block, section) -> section.getBoolean("wide", false)
             ? new WideSourceDishBehavior(block, section) : new SourceDishBehavior(block, section);
@@ -68,15 +71,24 @@ public class SourceDishBehavior extends BukkitBlockBehavior implements BlockShap
         shape = boxes.stream().reduce(ShapesProxy.INSTANCE::or).orElseThrow();
     }
     public static SourceDishBehavior from(ImmutableBlockState state) { return state == null ? null : state.behavior().getFirst(SourceDishBehavior.class); }
+    @Override public void initControllerId(int id) { }
+    @Override public BlockEntityController createBlockEntityController(BlockEntity entity) { return new SourceDishController(entity); }
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
         return state.with(state.<Direction>getProperty("facing"), context.getHorizontalDirection().opposite())
-                .with(state.<Integer>getProperty("bites"), 0).with(state.<Integer>getProperty("quality"), SourceDishQuality.read(context.getItem()));
+                .with(state.<Integer>getProperty("bites"), 0);
     }
     private static Location at(UseOnContext context) { var p = context.getClickedPos(); return new Location((World) context.getLevel().platformWorld(), p.x(), p.y(), p.z()); }
     protected boolean structureReady(Location at, ImmutableBlockState state) { return true; }
     protected boolean canInteract(UseOnContext context, Location at, ImmutableBlockState state) { return InteractGuard.canInteract((Player) context.getPlayer().platformPlayer(), at); }
     protected boolean canBreak(UseOnContext context, Location at, ImmutableBlockState state) { return InteractGuard.canBreak(context.getPlayer(), context.getLevel(), at.getBlockX(), at.getBlockY(), at.getBlockZ()); }
-    protected boolean change(Location at, ImmutableBlockState old, ImmutableBlockState next) { return CraftEngineBlocks.place(at, next, false); }
+    protected boolean change(Location at, ImmutableBlockState old, ImmutableBlockState next) {
+        int quality = SourceDishController.qualityAt(at);
+        if (!CraftEngineBlocks.place(at, next, false)) {
+            return false;
+        }
+        SourceDishController.writeQuality(at, quality);
+        return true;
+    }
     protected boolean remove(Location at, ImmutableBlockState old) { return CraftEngineBlocks.remove(at.getBlock()); }
     private boolean ready(Player player, Location at, ImmutableBlockState state) {
         return Bukkit.isOwnedByCurrentRegion(player) && Bukkit.isOwnedByCurrentRegion(at) && player.getWorld() == at.getWorld()
@@ -90,7 +102,7 @@ public class SourceDishBehavior extends BukkitBlockBehavior implements BlockShap
         int bites = state.get(state.<Integer>getProperty("bites"));
         if (bites >= maxBites) return clear(context, player, at, state);
         if (!always && player.getFoodLevel() >= 20 && player.getGameMode() != GameMode.CREATIVE) return InteractionResult.PASS;
-        int quality = state.get(state.<Integer>getProperty("quality"));
+        int quality = SourceDishController.qualityAt(at);
         int oldFood = player.getFoodLevel(); float oldSaturation = player.getSaturation();
         FoodLevelChangeEvent event = new FoodLevelChangeEvent(player, Math.min(20, oldFood + SourceDishRules.scaled(nutrition, quality)));
         Bukkit.getPluginManager().callEvent(event);

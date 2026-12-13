@@ -5,6 +5,7 @@ import java.util.function.IntConsumer;
 import org.bukkit.entity.Player;
 
 // 菜单里一切文本与数字输入的统一入口（委托 kaleidoscope-lib MenuInput）
+@Deprecated(forRemoval = true)
 public final class MenuInput {
     private MenuInput() { }
 

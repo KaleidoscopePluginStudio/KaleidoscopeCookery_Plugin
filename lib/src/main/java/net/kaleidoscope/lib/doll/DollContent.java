@@ -50,6 +50,12 @@ public final class DollContent implements AutoCloseable {
         }
     }
 
+    public void restoreShapes() {
+        for (StateBlockShape shape : this.shapes) {
+            shape.close();
+        }
+    }
+
     @Override
     public void close() {
         try {

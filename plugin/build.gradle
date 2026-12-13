@@ -168,6 +168,9 @@ processResources {
 tasks.named('jar', Jar) {
     archiveClassifier.set('api')
     from(sourceSets.compat.output)
+    manifest {
+        attributes('paperweight-mappings-namespace': 'mojang')
+    }
     preserveFileTimestamps = false
     reproducibleFileOrder = true
 }
@@ -175,6 +178,9 @@ tasks.named('jar', Jar) {
 shadowJar {
     archiveClassifier.set('')
     from(sourceSets.compat.output)
+    manifest {
+        attributes('paperweight-mappings-namespace': 'mojang')
+    }
     // Never relocate net.kaleidoscope.lib: all companion plugins share its classpath types.
     relocate 'net.momirealms.antigrieflib', 'net.kaleidoscope.cookery.libs.antigrieflib'
     relocate 'org.bstats', 'net.kaleidoscope.cookery.libs.bstats'
@@ -217,11 +223,14 @@ dependencies {
         compatTestRuntimeOnly(fileTree(new File(serverHome, 'libraries')) { include '**/*.jar' })
     }
 }
-tasks.register('verifyTundraSnowProjection', JavaExec) {
+def verifyTundraSnowProjection = tasks.register('verifyTundraSnowProjection', JavaExec) {
     dependsOn(tasks.named('compatTestClasses'))
     javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.compatTest.runtimeClasspath
     mainClass.set('ict.minesunshineone.cookery.effect.TundraSnowProjectionContract')
+}
+if (nativeRuntimeFile != null && nativeRuntimeFile.isFile()) {
+    tasks.named('check') { dependsOn(verifyTundraSnowProjection) }
 }
 
 def tundraClientClasspath = providers.gradleProperty('tundraClientClasspathFile').orNull
@@ -237,7 +246,7 @@ if (tundraClientClasspath != null) {
         options.release.set(25)
         options.compilerArgs.add('-proc:none')
     }
-    def tundraMetadata = [version: '1.3.13']
+    def tundraMetadata = [version: '26.12.10']
     tasks.named('processTundraClientResources', ProcessResources) {
         inputs.properties(tundraMetadata)
         filesMatching('fabric.mod.json') { expand(tundraMetadata) }
@@ -250,12 +259,29 @@ if (tundraClientClasspath != null) {
         preserveFileTimestamps = false
         reproducibleFileOrder = true
     }
+    sourceSets.create('tundraClientTest') {
+        java.srcDir('src/tundra-sync/v26_3/clientTest')
+        compileClasspath += sourceSets.tundraClient.output + sourceSets.tundraClient.compileClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+    tasks.named('compileTundraClientTestJava', JavaCompile) {
+        javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) })
+        options.release.set(25)
+        options.compilerArgs.add('-proc:none')
+    }
+    def verifyEffectStatusInventoryContract = tasks.register('verifyEffectStatusInventoryContract', JavaExec) {
+        dependsOn(tasks.named('tundraClientTestClasses'))
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+        classpath = sourceSets.tundraClientTest.runtimeClasspath
+        mainClass.set('ict.minesunshineone.kaleido.tundra.EffectStatusInventoryContract')
+    }
+    tasks.named('check') { dependsOn(verifyEffectStatusInventoryContract) }
 }
 
 sourceSets.create('tundraWireContract') {
     java.srcDirs('src/tundra-sync/v26_3/shared', 'src/tundra-sync/v26_3/test')
 }
-tasks.register('verifyTundraPredictionWire', JavaExec) {
+def verifyTundraPredictionWire = tasks.register('verifyTundraPredictionWire', JavaExec) {
     dependsOn(tasks.named('tundraWireContractClasses'))
     javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.tundraWireContract.runtimeClasspath
@@ -267,7 +293,7 @@ def verifyEffectStatusLayout = tasks.register('verifyEffectStatusLayout', JavaEx
     classpath = sourceSets.tundraWireContract.runtimeClasspath
     mainClass.set('ict.minesunshineone.kaleido.tundra.EffectStatusLayoutCheck')
 }
-tasks.named('check') { dependsOn(verifyEffectStatusLayout) }
+tasks.named('check') { dependsOn(verifyTundraPredictionWire, verifyEffectStatusLayout) }
 
 sourceSets.create('millstoneContract') {
     compileClasspath = sourceSets.main.output + sourceSets.main.compileClasspath
@@ -278,7 +304,12 @@ def millstoneOutputContract = tasks.register('millstoneOutputContract', JavaExec
     classpath = sourceSets.millstoneContract.runtimeClasspath
     mainClass.set('net.kaleidoscope.cookery.block.entity.MillstoneOutputContract')
 }
-tasks.named('check') { dependsOn(millstoneOutputContract) }
+def millstoneRecipeMenuContract = tasks.register('millstoneRecipeMenuContract', JavaExec) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+    classpath = sourceSets.millstoneContract.runtimeClasspath
+    mainClass.set('net.kaleidoscope.cookery.ui.MillstoneRecipeMenuContract')
+}
+tasks.named('check') { dependsOn(millstoneOutputContract, millstoneRecipeMenuContract) }
 
 sourceSets.create('choppingContract') {
     compileClasspath = sourceSets.main.output

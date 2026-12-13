@@ -1,12 +1,9 @@
 package net.kaleidoscope.lib.world.compat;
 
-import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.kaleidoscope.lib.compat.EntityClassResolver;
@@ -15,8 +12,6 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.bukkit.world.gen.CraftEngineFeatures;
 import net.momirealms.craftengine.core.world.chunk.ChunkGenerationStage;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.AsmVisitorWrapper;
 import net.momirealms.craftengine.libraries.bytebuddy.description.method.MethodDescription;
@@ -29,18 +24,16 @@ import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Label;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.MethodVisitor;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Opcodes;
 import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.hasDescriptor;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
-import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 /**
  * Multi-version (1.21.1-26.3) decorator weaver supporting both MC 26.3 addVanillaDecorations/FeaturePlacer
  * and MC 1.21.1-26.1 applyBiomeDecoration/ChunkGenerator, paired with CE 26.11 InjectedCustomChunkGenerator.
  */
-final class NativeFeatureWeave implements AutoCloseable {
+public final class NativeFeatureWeave implements AutoCloseable {
     static final String TARGET = "net.minecraft.world.level.chunk.ChunkGenerator";
     static final String CE_TARGET = "net.momirealms.craftengine.bukkit.world.gen.InjectedCustomChunkGenerator";
     private static final String BRIDGE_CLASS = FeatureDecorationBridge.class.getName();
@@ -70,9 +63,10 @@ final class NativeFeatureWeave implements AutoCloseable {
             synchronized (this.bridge) {
                 Field registry = this.bridge.getField("providers");
                 Object[][] prior = (Object[][]) registry.get(null);
+                Object[][] priorCallbacks = (Object[][]) this.bridge.getField("stageCallbacks").get(null);
                 Object[][] next = Arrays.copyOf(prior, prior.length + 1);
                 next[prior.length] = new Object[] {this.token, resolve, place};
-                if (prior.length == 0) {
+                if (prior.length == 0 && priorCallbacks.length == 0) {
                     Field methodField = this.bridge.getField("featuresMethod");
                     methodField.set(null, featuresMethod);
                     try {
@@ -89,6 +83,79 @@ final class NativeFeatureWeave implements AutoCloseable {
         }
     }
 
+    /**
+     * Registers a stage-filtered callback invoked during ChunkGenerator biome decoration
+     * with {@code new Object[] {level, origin, features, random, placer, seed, stage, captured}},
+     * sharing the single ref-counted ChunkGenerator / InjectedCustomChunkGenerator ASM hook.
+     */
+    public static AutoCloseable registerStageCallback(int stage, Consumer<Object[]> callback) {
+        if (callback == null) {
+            throw new IllegalArgumentException("Stage callback cannot be null");
+        }
+        try {
+            ClassLoader serverLoader = ChunkGenerator.class.getClassLoader();
+            Class<?> ceClass = Class.forName(CE_TARGET, true, BukkitCraftEngine.class.getClassLoader());
+            ceClass.getDeclaredMethod("beginStage", Object.class, ChunkGenerationStage.class);
+            Method featuresMethod = ceClass.getDeclaredMethod("features", Object.class);
+            featuresMethod.setAccessible(true);
+            ceClass.getDeclaredMethod("placeFeatures", CraftEngineFeatures.class, Object.class, Object.class, Object.class);
+            ceClass.getDeclaredMethod("finishDecoration", Object.class, Object.class, Object.class, Runnable.class);
+            boolean hasVanillaSplit = hasAddVanillaDecorations(ChunkGenerator.class);
+            boolean hasFeaturePlacer = EntityClassResolver.resolveOptional(
+                    "net.minecraft.world.level.levelgen.placement.FeaturePlacer") != null;
+            Class<?> bridge = NativeHookInstaller.injectClass(serverLoader, FeatureDecorationBridge.class);
+            Object token = new Object();
+            synchronized (bridge) {
+                Field callbacksField = bridge.getField("stageCallbacks");
+                Object[][] priorCallbacks = (Object[][]) callbacksField.get(null);
+                Object[][] priorProviders = (Object[][]) bridge.getField("providers").get(null);
+                Object[][] next = Arrays.copyOf(priorCallbacks, priorCallbacks.length + 1);
+                next[priorCallbacks.length] = new Object[] {token, Integer.valueOf(stage), callback};
+                if (priorProviders.length == 0 && priorCallbacks.length == 0) {
+                    Field methodField = bridge.getField("featuresMethod");
+                    methodField.set(null, featuresMethod);
+                    try {
+                        bridge.getField("restore").set(null, install(hasVanillaSplit, hasFeaturePlacer));
+                    } catch (RuntimeException | Error failure) {
+                        methodField.set(null, null);
+                        throw failure;
+                    }
+                }
+                callbacksField.set(null, next);
+            }
+            return () -> {
+                synchronized (bridge) {
+                    try {
+                        Field callbacksField = bridge.getField("stageCallbacks");
+                        Object[][] prior = (Object[][]) callbacksField.get(null);
+                        int index = 0;
+                        while (index < prior.length && prior[index][0] != token) {
+                            index++;
+                        }
+                        if (index == prior.length) {
+                            return;
+                        }
+                        Object[][] next = new Object[prior.length - 1][];
+                        System.arraycopy(prior, 0, next, 0, index);
+                        System.arraycopy(prior, index + 1, next, index, next.length - index);
+                        callbacksField.set(null, next);
+                        Object[][] remainingProviders = (Object[][]) bridge.getField("providers").get(null);
+                        if (next.length == 0 && remainingProviders.length == 0) {
+                            Field restore = bridge.getField("restore");
+                            ((Runnable) restore.get(null)).run();
+                            restore.set(null, null);
+                            bridge.getField("featuresMethod").set(null, null);
+                        }
+                    } catch (ReflectiveOperationException error) {
+                        throw new IllegalStateException(error);
+                    }
+                }
+            };
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot register feature decoration stage callback", error);
+        }
+    }
+
     private static boolean hasAddVanillaDecorations(Class<?> generatorClass) {
         for (Method method : generatorClass.getDeclaredMethods()) {
             if ("addVanillaDecorations".equals(method.getName()) && method.getParameterCount() == 3) {
@@ -99,37 +166,12 @@ final class NativeFeatureWeave implements AutoCloseable {
     }
 
     private static Runnable install(boolean hasVanillaSplit, boolean hasFeaturePlacer) {
-        Instrumentation instrumentation = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        Set<String> changed = ConcurrentHashMap.newKeySet();
-        ResettableClassFileTransformer transformer = new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader l, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader l, JavaModule module,
-                                                 boolean loaded, DynamicType bytecode) {
-                        changed.add(type.getName());
-                    }
-                })
-                .type(namedOneOf(TARGET, CE_TARGET))
-                .transform((builder, type, l, module, domain) ->
-                        TARGET.equals(type.getName()) ? nativeVisitor(builder, hasVanillaSplit, hasFeaturePlacer) : ceVisitor(builder))
-                .installOn(instrumentation);
-        if (failure.get() != null || !changed.containsAll(Set.of(TARGET, CE_TARGET))) {
-            transformer.reset(instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            throw new IllegalStateException("Native source feature decoration weaving failed: " + changed, failure.get());
-        }
-        return () -> {
-            if (!transformer.reset(instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-                throw new IllegalStateException("Cannot restore native source decoration hook");
-            }
-        };
+        NativeHookInstaller.InstalledHook installed = NativeHookInstaller.retransform(
+                "Native source feature decoration",
+                Set.of(TARGET, CE_TARGET),
+                (builder, type, l, module, domain) ->
+                        TARGET.equals(type.getName()) ? nativeVisitor(builder, hasVanillaSplit, hasFeaturePlacer) : ceVisitor(builder));
+        return installed::close;
     }
 
     static DynamicType.Builder<?> nativeVisitor(DynamicType.Builder<?> builder, boolean hasVanillaSplit, boolean hasFeaturePlacer) {
@@ -438,7 +480,8 @@ final class NativeFeatureWeave implements AutoCloseable {
                 System.arraycopy(prior, 0, next, 0, index);
                 System.arraycopy(prior, index + 1, next, index, next.length - index);
                 registry.set(null, next);
-                if (next.length == 0) {
+                Object[][] remainingCallbacks = (Object[][]) this.bridge.getField("stageCallbacks").get(null);
+                if (next.length == 0 && remainingCallbacks.length == 0) {
                     Field restore = this.bridge.getField("restore");
                     ((Runnable) restore.get(null)).run();
                     restore.set(null, null);

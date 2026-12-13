@@ -6,6 +6,7 @@ import net.kaleidoscope.cookery.item.behavior.SickleRangeHarvestBehavior;
 import net.kaleidoscope.cookery.item.behavior.OilPotItemBehavior;
 import net.kaleidoscope.cookery.item.behavior.TeapotItemBehavior;
 import net.kaleidoscope.cookery.item.behavior.TransmutationLunchBagBehavior;
+import net.kaleidoscope.cookery.item.behavior.CandiedSkewerItemBehavior;
 
 // 物品行为注册
 public final class ItemBehaviors {
@@ -16,6 +17,7 @@ public final class ItemBehaviors {
     public static ItemBehaviorType<TeapotItemBehavior> TEAPOT;
     public static ItemBehaviorType<OilPotItemBehavior> OIL_POT;
     public static ItemBehaviorType<TransmutationLunchBagBehavior> TRANSMUTATION_LUNCH_BAG;
+    public static ItemBehaviorType<CandiedSkewerItemBehavior> CANDIED_SKEWER_ITEM;
 
     private static Object oakTable;
     private static Object teaBanner;
@@ -63,6 +65,12 @@ public final class ItemBehaviors {
             TRANSMUTATION_LUNCH_BAG = RegistryUtils.registerItemBehavior(
                     Key.of("kaleidoscopecookery:transmutation_lunch_bag"),
                     TransmutationLunchBagBehavior.FACTORY
+            );
+        }
+        if (CANDIED_SKEWER_ITEM == null) {
+            CANDIED_SKEWER_ITEM = RegistryUtils.registerItemBehavior(
+                    CandiedSkewerItemBehavior.TYPE,
+                    CandiedSkewerItemBehavior.FACTORY
             );
         }
     }

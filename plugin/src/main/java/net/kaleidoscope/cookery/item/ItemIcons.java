@@ -69,6 +69,7 @@ public final class ItemIcons {
     private static void refresh(boolean generate) {
         Plugin ce = Bukkit.getPluginManager().getPlugin("CraftEngine");
         if (ce == null) {
+            icons = Map.of();
             return;
         }
         try {
@@ -84,12 +85,17 @@ public final class ItemIcons {
             }
             Map<String, String> entries = new TreeMap<>();
             collectPackTextures(packRoot, entries);
+            Path effectsPack = CookeryPackRoot.installationRoot(resourcesRoot, true);
+            if (Files.isDirectory(effectsPack) && !effectsPack.equals(packRoot)) {
+                collectPackTextures(effectsPack, entries);
+            }
             collectVanillaIds(packRoot, entries);
             writeConfig(packRoot, entries);
             int loaded = loadExistingConfig(generatedFile);
             KaleidoscopeCookeryPlugin.instance().getLogger().info(
                     "[icon] 已在资源包 " + packRoot.getFileName() + " 加载 " + loaded + " 条物品图标字体");
         } catch (IOException | org.bukkit.configuration.InvalidConfigurationException | IllegalArgumentException e) {
+            icons = Map.of(); // Never retain glyph IDs from a previous resource generation.
             KaleidoscopeCookeryPlugin.instance().getLogger().warning(
                     "[icon] 生成物品图标失败 lore 将回退为文字: " + e.getMessage());
         }

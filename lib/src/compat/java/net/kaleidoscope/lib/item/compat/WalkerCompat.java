@@ -4,15 +4,12 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
@@ -21,16 +18,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.bytecode.assign.Assigner;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
-import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 /**
@@ -47,8 +38,7 @@ public final class WalkerCompat implements AutoCloseable {
     private final int slot;
     private final ClassLoader serverLoader;
     private final BiFunction<Object, Object, Object> callback;
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private boolean active;
     private boolean closed;
 
@@ -73,28 +63,12 @@ public final class WalkerCompat implements AutoCloseable {
         }
         this.serverLoader = Entity.class.getClassLoader();
         NativeHookInstaller.ensureRegistryInjected(this.serverLoader);
-        this.instrumentation = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        Set<String> applied = ConcurrentHashMap.newKeySet();
         Set<String> targets = Set.of("net.minecraft.world.entity.Entity", "net.minecraft.world.entity.LivingEntity");
         int boundSlot = this.slot;
-        this.transformer = new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                 boolean loaded, DynamicType dynamic) {
-                        applied.add(type.getName());
-                    }
-                })
-                .type(namedOneOf(targets.toArray(String[]::new)))
-                .transform((builder, type, loader, module, domain) -> {
+        this.hook = NativeHookInstaller.retransform(
+                "Native walker",
+                targets,
+                (builder, type, loader, module, domain) -> {
                     if (type.getName().endsWith(".Entity")) {
                         return builder.visit(Advice.withCustomMapping().bind(HookSlot.class, boundSlot)
                                 .to(Collision.class).on(named("collide").and(takesArguments(1))));
@@ -105,12 +79,7 @@ public final class WalkerCompat implements AutoCloseable {
                     }
                     return builder.visit(Advice.withCustomMapping().bind(HookSlot.class, boundSlot)
                             .to(Jump.class).on(named("jumpFromGround").and(takesArguments(0))));
-                })
-                .installOn(this.instrumentation);
-        if (failure.get() != null || !applied.containsAll(targets)) {
-            this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            throw new IllegalStateException("Native walker hooks not installed", failure.get());
-        }
+                });
     }
 
     public synchronized void setActive(boolean active) {
@@ -160,9 +129,7 @@ public final class WalkerCompat implements AutoCloseable {
         this.closed = true;
         this.active = false;
         NativeHookInstaller.unbindSlot(this.serverLoader, this.slot, this.callback);
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Native walker hooks reset rejected");
-        }
+        this.hook.close();
     }
 
     public static final class Collision {

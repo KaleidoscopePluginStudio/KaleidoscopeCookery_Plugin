@@ -63,6 +63,10 @@
 
 ## 📦 依赖与构建
 
+**多包联装容量与升级**：建议在 `plugins/CraftEngine/config.yml` 现有 `block` 节设置 `serverside-blocks: 16000`，已有更高值不要下调。停服备份后修改并冷启动。每个方块占用的内部 ID 数是各属性取值数的乘积；旧缓存和其他包也占位。外观组耗尽与内部 ID 不足是两类问题，不要直接删缓存。
+
+厨房基础资源提供共享原版载体的 `blockstates` 回退。屏障和光源本来不可见，不要额外加 `transparent: true`；它会让 CE 覆写原版模型。只用精简 JAR 时须同时更新外置完整资源。升级前备份资源和托管索引；对照 `.new` 合并自定义配置，检查其他包的同名文件，再生成并重新下发资源包。
+
 - **运行环境**：Paper / Folia，前置为 [CraftEngine](https://github.com/Xiao-MoMi/craft-engine)（`plugin.yml` 的 `depend` 声明）。同时兼容 **CraftEngine 26.9.2 和 26.10**，支持 Minecraft **26.3** 蒸笼下落的新数据包转换；26.10 对应 `26.10-SNAPSHOT`。
 
 - **独立安装**：森罗物语和农夫乐事是两个独立插件。森罗 JAR 不包含或自动释放农夫乐事的插件及资源包；森罗的物品图标字体只在已有且 `pack.yml` 声明 `namespace: kaleidoscopecookery` 的包内生成。
@@ -1708,7 +1712,7 @@ teapot_result:
 
 26.3 兼容构建还支持 `kaleidoscopecookery:source_dish_effects` 和 `source_dish_bite` CE 家具函数。基础内容包36种盘菜具有原版每口 BLOCK 效果（45条），37种菜品具有原版逐口营养、品质饱和度及份数，包括无药水效果的冷切烤肉；品质读取 CE 家具已保存的原物品。取消 FoodLevelChangeEvent 不消耗份数或给予效果，空盘下一次点击移除可由 FurnitureBreakEvent 取消。37种整盘食用、空盘完成和中途打掉的容器/副产物来自固定原Mod注册表及37份原掉落表，手持路径仅补发原生 use_remainder 之外的副产物，保留重复雪团数量；插入背包时避开尚待原生写回的主手槽，满背包余物落地，不新增延迟任务。更新厨房 JAR 时须合并 dishes.yml 的 source-whole-food、source-placed-bite/merges、extra_effects 及 leftover/eaten_pools/broken_pools 段，以及 source_effects.yml；events 使用映射替换继承列表，保留本地修改及安装器生成的 `.new`。已验证冷启动与CE重载后的实际家具函数、品质、营养、完整份数、保鲜及源掉落数量；爆炸/自然生物AI、真实网络交互与客户端画面仍待验收。
 
-酥油茶与谜之茶的独立四杯茶盘、单杯杯托模型及原始贴图随26.3兼容包安装。酥油茶包按八片干茶叶加油合成，牛奶加一包煮12杯；无匹配配方时按原版200 tick备料、2400 tick烹煮得到四杯谜之茶，保留存档和携带容量。回退仅在谜之茶已注册为茶杯时启用，正常配方优先，不向配方浏览器加入伪造配方。牛奶配置已归厨房所有，新版中式包不再定义；管理员应合并旧 `.new` 并迁移重复的 `teapot_liquid.minecraft:milk`，保留自定义值。原闲置粒子、牛奶进度条专用颜色及真人客户端验收仍待处理。
+酥油茶与谜之茶的独立四杯茶盘、单杯杯托模型及原始贴图随26.3兼容包安装。酥油茶包按八片干茶叶加油合成，牛奶加一包煮12杯；无匹配配方时按原版200 tick备料、2400 tick烹煮得到四杯谜之茶，保留存档和携带容量。回退仅在谜之茶已注册为茶杯时启用，正常配方优先，不向配方浏览器加入伪造配方。牛奶配置已归厨房所有，其他内容包不应重复定义；管理员应合并旧 `.new` 并迁移重复的 `teapot_liquid.minecraft:milk`，保留自定义值。原闲置粒子、牛奶进度条专用颜色及真人客户端验收仍待处理。
 
 红、青辣椒的原构造器伤害分别为2/1点 MAGIC，已由 CE `source_effects.yml` 中的 `magic_damage` 在食用事件通过后的原生方法入口执行，并保持伤害先于营养，避免同优先级较晚取消食用时已扣血。更新时必须同时移除 `generated_full_items.yml` 中这两个物品原 `events.consume` 的 `damage` 动作；其余本地动作和字段应保留，旧动作与新回调并存会重复伤害。已验证主副手/品质、晚取消食用、取消伤害事件及非玩家完成；伤害先于FoodLevelChangeEvent的原版顺序已核对，致死场景和全部保护插件组合仍未全面验证。
 

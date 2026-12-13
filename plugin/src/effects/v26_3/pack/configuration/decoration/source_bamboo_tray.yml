@@ -31,7 +31,7 @@ blocks:
           entity_renderer:
             item: show:kaleidoscopecookery/bamboo_tray/base
         stand:
-          state: "minecraft:iron_trapdoor[facing=south,half=bottom,open=false,powered=true,waterlogged=false]"
+          state: "minecraft:iron_trapdoor[facing=north,half=bottom,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bamboo_tray/stand

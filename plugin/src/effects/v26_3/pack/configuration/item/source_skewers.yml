@@ -1,0 +1,425 @@
+# Source: KaleidoscopeCookery 1.7.0 fruit skewers & candied skewers.
+items:
+  kaleidoscopecookery:apple_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/apple_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.apple_skewer>"
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 8
+            saturation: 4.8
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 8
+            saturation: 4.8
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+  kaleidoscopecookery:sweet_berry_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/sweet_berry_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.sweet_berry_skewer>"
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 4
+            saturation: 0.8
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 4
+            saturation: 0.8
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+  kaleidoscopecookery:glow_berry_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/glow_berry_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.glow_berry_skewer>"
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 4
+            saturation: 0.8
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 4
+            saturation: 0.8
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+  kaleidoscopecookery:chorus_fruit_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/chorus_fruit_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.chorus_fruit_skewer>"
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 8
+            saturation: 4.8
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 8
+            saturation: 4.8
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+  kaleidoscopecookery:caterpillar_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/caterpillar_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.caterpillar_skewer>"
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 18
+            saturation: 7.0
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 18
+            saturation: 7.0
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+  kaleidoscopecookery:candied_apple_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/candied_apple_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.candied_apple_skewer>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_apple_skewer>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+      attribute_modifiers:
+        - type: minecraft:attack_knockback
+          slot: mainhand
+          id: kaleidoscopecookery:candied_apple_skewer_knockback
+          amount: 3.0
+          operation: add_value
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 16
+            saturation: 9.6
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 16
+            saturation: 9.6
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_item
+      upright_block: kaleidoscopecookery:candied_apple_skewer_upright
+      side_block: kaleidoscopecookery:candied_apple_skewer_side
+  kaleidoscopecookery:candied_sweet_berry_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/candied_sweet_berry_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_sweet_berry_skewer>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+      attribute_modifiers:
+        - type: minecraft:attack_knockback
+          slot: mainhand
+          id: kaleidoscopecookery:candied_sweet_berry_skewer_knockback
+          amount: 3.0
+          operation: add_value
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 10
+            saturation: 1.6
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 10
+            saturation: 1.6
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_item
+      upright_block: kaleidoscopecookery:candied_sweet_berry_skewer_upright
+      side_block: kaleidoscopecookery:candied_sweet_berry_skewer_side
+  kaleidoscopecookery:candied_glow_berry_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/candied_glow_berry_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_glow_berry_skewer>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+      attribute_modifiers:
+        - type: minecraft:attack_knockback
+          slot: mainhand
+          id: kaleidoscopecookery:candied_glow_berry_skewer_knockback
+          amount: 3.0
+          operation: add_value
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 10
+            saturation: 1.6
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 10
+            saturation: 1.6
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_item
+      upright_block: kaleidoscopecookery:candied_glow_berry_skewer_upright
+      side_block: kaleidoscopecookery:candied_glow_berry_skewer_side
+      attack_effect: minecraft:glowing
+      attack_effect_duration: 100
+      attack_effect_amplifier: 0
+  kaleidoscopecookery:candied_chorus_fruit_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/candied_chorus_fruit_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_chorus_fruit_skewer>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+      attribute_modifiers:
+        - type: minecraft:attack_knockback
+          slot: mainhand
+          id: kaleidoscopecookery:candied_chorus_fruit_skewer_knockback
+          amount: 3.0
+          operation: add_value
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 16
+            saturation: 9.6
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 16
+            saturation: 9.6
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_item
+      upright_block: kaleidoscopecookery:candied_chorus_fruit_skewer_upright
+      side_block: kaleidoscopecookery:candied_chorus_fruit_skewer_side
+  kaleidoscopecookery:candied_caterpillar_skewer:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/candied_caterpillar_skewer
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_caterpillar_skewer>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+      attribute_modifiers:
+        - type: minecraft:attack_knockback
+          slot: mainhand
+          id: kaleidoscopecookery:candied_caterpillar_skewer_knockback
+          amount: 3.0
+          operation: add_value
+      components:
+        $$>=1.21.2:
+          minecraft:food:
+            nutrition: 36
+            saturation: 14.0
+            can_always_eat: true
+          minecraft:consumable:
+            consume_seconds: 1.6
+            animation: eat
+            sound: minecraft:entity.generic.eat
+        $$<1.21.2:
+          minecraft:food:
+            nutrition: 36
+            saturation: 14.0
+            can_always_eat: true
+            eat_seconds: 1.6
+      $$>=1.21.2:
+        use_remainder:
+          id: minecraft:stick
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_item
+      upright_block: kaleidoscopecookery:candied_caterpillar_skewer_upright
+      side_block: kaleidoscopecookery:candied_caterpillar_skewer_side
+      attack_effect: minecraft:nausea
+      attack_effect_duration: 300
+      attack_effect_amplifier: 0
+
+recipes:
+  kaleidoscopecookery:craft_apple_skewer:
+    type: shaped
+    unlock_on_ingredient_obtained: false
+    unlock_on_join: false
+    category: misc
+    pattern: ["F", "F", "S"]
+    ingredients:
+      F: minecraft:apple
+      S: minecraft:stick
+    result:
+      id: kaleidoscopecookery:apple_skewer
+      count: 1
+  kaleidoscopecookery:craft_sweet_berry_skewer:
+    type: shaped
+    unlock_on_ingredient_obtained: false
+    unlock_on_join: false
+    category: misc
+    pattern: ["F", "F", "S"]
+    ingredients:
+      F: minecraft:sweet_berries
+      S: minecraft:stick
+    result:
+      id: kaleidoscopecookery:sweet_berry_skewer
+      count: 1
+  kaleidoscopecookery:craft_glow_berry_skewer:
+    type: shaped
+    unlock_on_ingredient_obtained: false
+    unlock_on_join: false
+    category: misc
+    pattern: ["F", "F", "S"]
+    ingredients:
+      F: minecraft:glow_berries
+      S: minecraft:stick
+    result:
+      id: kaleidoscopecookery:glow_berry_skewer
+      count: 1
+  kaleidoscopecookery:craft_chorus_fruit_skewer:
+    type: shaped
+    unlock_on_ingredient_obtained: false
+    unlock_on_join: false
+    category: misc
+    pattern: ["F", "F", "S"]
+    ingredients:
+      F: minecraft:chorus_fruit
+      S: minecraft:stick
+    result:
+      id: kaleidoscopecookery:chorus_fruit_skewer
+      count: 1
+  kaleidoscopecookery:craft_caterpillar_skewer:
+    type: shaped
+    unlock_on_ingredient_obtained: false
+    unlock_on_join: false
+    category: misc
+    pattern: ["C", "S"]
+    ingredients:
+      C: kaleidoscopecookery:caterpillar
+      S: minecraft:stick
+    result:
+      id: kaleidoscopecookery:caterpillar_skewer
+      count: 1
+
+# 1.21.1 has no use_remainder; return sticks via dish_carrier.
+$$<1.21.2:
+  dish_carrier:
+    kaleidoscopecookery:apple_skewer: minecraft:stick
+    kaleidoscopecookery:sweet_berry_skewer: minecraft:stick
+    kaleidoscopecookery:glow_berry_skewer: minecraft:stick
+    kaleidoscopecookery:chorus_fruit_skewer: minecraft:stick
+    kaleidoscopecookery:caterpillar_skewer: minecraft:stick
+    kaleidoscopecookery:candied_apple_skewer: minecraft:stick
+    kaleidoscopecookery:candied_sweet_berry_skewer: minecraft:stick
+    kaleidoscopecookery:candied_glow_berry_skewer: minecraft:stick
+    kaleidoscopecookery:candied_chorus_fruit_skewer: minecraft:stick
+    kaleidoscopecookery:candied_caterpillar_skewer: minecraft:stick
+
+lang#source_skewers:
+  en_us:
+    tip.kaleidoscope_cookery.stockpot.need_fruit_skewer: "Use a fruit skewer to dip into the syrup"
+    item.kaleidoscopecookery.apple_skewer: "Apple Skewer"
+    item.kaleidoscopecookery.sweet_berry_skewer: "Sweet Berry Skewer"
+    item.kaleidoscopecookery.glow_berry_skewer: "Glow Berry Skewer"
+    item.kaleidoscopecookery.chorus_fruit_skewer: "Chorus Fruit Skewer"
+    item.kaleidoscopecookery.caterpillar_skewer: "Caterpillar Skewer"
+    item.kaleidoscopecookery.candied_apple_skewer: "Candied Apple Skewer"
+    tooltip.kaleidoscopecookery.candied_apple_skewer: "An apple skewer coated in crystal-clear candy. Attracts bees."
+    item.kaleidoscopecookery.candied_sweet_berry_skewer: "Candied Sweet Berry Skewer"
+    tooltip.kaleidoscopecookery.candied_sweet_berry_skewer: "A sweet berry skewer coated in crystal-clear candy. Attracts foxes."
+    item.kaleidoscopecookery.candied_glow_berry_skewer: "Candied Glow Berry Skewer"
+    tooltip.kaleidoscopecookery.candied_glow_berry_skewer: "A glow berry skewer coated in crystal-clear candy. Attracts bees."
+    item.kaleidoscopecookery.candied_chorus_fruit_skewer: "Candied Chorus Fruit Skewer"
+    tooltip.kaleidoscopecookery.candied_chorus_fruit_skewer: "A chorus fruit skewer coated in crystal-clear candy. Attracts endermen."
+    item.kaleidoscopecookery.candied_caterpillar_skewer: "Candied Caterpillar Skewer"
+    tooltip.kaleidoscopecookery.candied_caterpillar_skewer: "The candy cannot hide the nausea-inducing caterpillar. Attracts chickens."
+  zh_cn:
+    tip.kaleidoscope_cookery.stockpot.need_fruit_skewer: "糖浆需要使用果串蘸取"
+    item.kaleidoscopecookery.apple_skewer: "苹果串"
+    item.kaleidoscopecookery.sweet_berry_skewer: "甜浆果串"
+    item.kaleidoscopecookery.glow_berry_skewer: "发光浆果串"
+    item.kaleidoscopecookery.chorus_fruit_skewer: "紫颂果串"
+    item.kaleidoscopecookery.caterpillar_skewer: "猪儿虫串"
+    item.kaleidoscopecookery.candied_apple_skewer: "裹糖苹果串"
+    tooltip.kaleidoscopecookery.candied_apple_skewer: "裹着晶莹糖衣的苹果串，可以吸引蜜蜂"
+    item.kaleidoscopecookery.candied_sweet_berry_skewer: "裹糖甜浆果串"
+    tooltip.kaleidoscopecookery.candied_sweet_berry_skewer: "裹着晶莹糖衣的甜浆果串，可以吸引狐狸"
+    item.kaleidoscopecookery.candied_glow_berry_skewer: "裹糖发光浆果串"
+    tooltip.kaleidoscopecookery.candied_glow_berry_skewer: "裹着晶莹糖衣的发光浆果串，可以吸引蜜蜂"
+    item.kaleidoscopecookery.candied_chorus_fruit_skewer: "裹糖紫颂果串"
+    tooltip.kaleidoscopecookery.candied_chorus_fruit_skewer: "裹着晶莹糖衣的紫颂果串，可以吸引末影人"
+    item.kaleidoscopecookery.candied_caterpillar_skewer: "裹糖猪儿虫串"
+    tooltip.kaleidoscopecookery.candied_caterpillar_skewer: "糖衣也遮不住猪儿虫带来的反胃感，可以吸引鸡"

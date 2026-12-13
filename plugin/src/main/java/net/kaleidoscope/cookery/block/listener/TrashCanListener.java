@@ -78,6 +78,7 @@ public class TrashCanListener implements Listener {
         if (ctrl != null) {
             ctrl.exit();
         }
+        TrashCanController.departed(event.getPlayer());
     }
 
     // 硬崩溃兜底 onDisable 没跑导致玩家卡在旁观加南瓜 登录时据持久化数据还原

@@ -24,7 +24,9 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import net.kaleidoscope.lib.block.FixedBlockShape;
 import net.kaleidoscope.lib.block.ItemDisplaySlots;
+import net.kaleidoscope.lib.block.NativeShapeUnload;
 import net.kaleidoscope.lib.block.StateBlockShape;
 import net.kaleidoscope.lib.block.WorkstationBehavior;
 import net.kaleidoscope.lib.block.WorkstationController;
@@ -36,6 +38,8 @@ import net.kaleidoscope.lib.effect.EffectHudAssets;
 import net.kaleidoscope.lib.effect.EffectProfiles;
 import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.effect.LivingEffects;
+import net.kaleidoscope.lib.hud.BlockHudService;
+import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.item.KnifeSupport;
 import net.kaleidoscope.lib.item.NativeItemUses;
@@ -50,8 +54,10 @@ import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.ui.GuiIcons;
 import net.kaleidoscope.lib.ui.input.AnvilTextPrompt;
 import net.kaleidoscope.lib.util.CeYaml;
+import net.kaleidoscope.lib.util.DeferredItemReturns;
 import net.kaleidoscope.lib.util.OwnedEntityCleanup;
 import net.kaleidoscope.lib.world.TreasureTargetRegistry;
+import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -97,6 +103,9 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
     private RecipeGuide recipeGuide;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
     private final List<AutoCloseable> managedResources = new ArrayList<>();
+    private final List<Runnable> shapeRestores = new ArrayList<>();
+    private NativeShapeUnload shapeUnload;
+    private boolean acquiredLootEquipment;
 
     public final long activation() {
         return this.activation;
@@ -162,7 +171,81 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         StateBlockShape shape = new StateBlockShape(id, boxes, collision);
         getServer().getPluginManager().registerEvents(shape, this);
         shape.bind();
+        registerShapeRestore(shape::close);
         return manage(shape);
+    }
+
+    protected final <T extends FixedBlockShape> T registerFixedBlockShape(T shape) {
+        if (shape != null) {
+            getServer().getPluginManager().registerEvents(shape, this);
+            shape.bind();
+            registerShapeRestore(shape::close);
+            manage(shape);
+        }
+        return shape;
+    }
+
+    /**
+     * Registers a shape-restore callback invoked right before CraftEngine unloads custom blocks
+     * via a single shared {@link NativeShapeUnload} hook owned by this plugin.
+     */
+    protected final void registerShapeRestore(Runnable restore) {
+        if (restore == null) {
+            return;
+        }
+        synchronized (this.shapeRestores) {
+            this.shapeRestores.add(restore);
+            if (this.shapeUnload == null) {
+                this.shapeUnload = new NativeShapeUnload(this::restoreRegisteredShapes);
+            }
+        }
+    }
+
+    private void restoreRegisteredShapes() {
+        List<Runnable> snapshot;
+        synchronized (this.shapeRestores) {
+            snapshot = List.copyOf(this.shapeRestores);
+        }
+        RuntimeException failure = null;
+        for (Runnable restore : snapshot) {
+            try {
+                restore.run();
+            } catch (RuntimeException error) {
+                if (failure == null) {
+                    failure = new IllegalStateException("Cannot restore registered block shapes");
+                }
+                failure.addSuppressed(error);
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    protected int requiredLibApiLevel() {
+        return 1;
+    }
+
+    /** Non-optional block paths in this addon's namespace; checked after every CE load. */
+    protected List<String> requiredBlockPaths() {
+        return List.of();
+    }
+
+    private void verifyBlockRegistry() {
+        List<String> paths = requiredBlockPaths();
+        if (paths.isEmpty()) return;
+        var loaded = CraftEngineBlocks.loadedBlocks();
+        List<String> missing = new ArrayList<>();
+        for (String path : paths) {
+            String id = namespace() + ":" + path;
+            if (!loaded.containsKey(Key.of(id))) missing.add(id);
+        }
+        if (missing.isEmpty()) {
+            getLogger().info("CraftEngine 关键方块注册自检通过：" + paths.size() + "/" + paths.size());
+        } else {
+            getLogger().severe("CraftEngine 关键方块未注册：" + String.join(", ", missing)
+                    + "。请检查资源包冲突、解析错误及 block.serverside-blocks 容量。");
+        }
     }
 
     protected boolean useManagedContentInstaller() {
@@ -296,6 +379,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     @Override
     public void onLoad() {
+        KaleidoscopeLibVersion.requireApiLevel(this, requiredLibApiLevel());
         EffectHudAssets.install(this);
         try (InputStream profile = getResource("dolls.yml")) {
             this.hasDollProfile = profile != null;
@@ -343,9 +427,16 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     @Override
     public void onEnable() {
+        if (!KaleidoscopeLibVersion.check(this, requiredLibApiLevel())) {
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        KaleidoscopeLibVersion.warnIfServerSideBlocksLow(this);
+        SourceDataBootstrap.warnPendingManualDatapacks(this);
         this.activation++;
         OwnedEntityCleanup.install(this);
         AnvilTextPrompt.ensureRegistered(this);
+        ClientEnhancedHandshake.instance().ensureStarted(this);
         if (!this.hasDollProfile) saveDefaultConfig();
         getServer().getPluginManager().registerEvents(new Listener() {
             @EventHandler(priority = EventPriority.MONITOR)
@@ -366,6 +457,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             @EventHandler(priority = EventPriority.MONITOR)
             public void reload(CraftEngineReloadEvent event) {
                 AddonPlugin.this.contentGeneration++;
+                AddonPlugin.this.verifyBlockRegistry();
                 GuiIcons.clearNameCache();
             }
         }, this);
@@ -380,7 +472,8 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         }
 
         if (registerSourceLootSystem()) {
-            this.lootEquipment = new LootEquipment(this);
+            this.lootEquipment = LootEquipment.acquire(this);
+            this.acquiredLootEquipment = true;
             SourceLoot.register(namespace(), this::isEnabled, this.lootEquipment);
         }
 
@@ -399,6 +492,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
         if (this.dollsEnabled) {
             this.dolls = new DollContent(this, namespace());
+            registerShapeRestore(this.dolls::restoreShapes);
         }
 
         registerCommands();
@@ -437,16 +531,47 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             failure = closeQuietly(this.managedResources.get(i), failure);
         }
         this.managedResources.clear();
-        failure = closeQuietly(this.lootEquipment, failure);
+        try {
+            net.kaleidoscope.lib.scheduler.ClientTickService.unregisterAll(this);
+        } catch (RuntimeException error) {
+            failure = recordFailure(failure, error);
+        }
+        NativeShapeUnload unloadHook;
+        synchronized (this.shapeRestores) {
+            unloadHook = this.shapeUnload;
+            this.shapeUnload = null;
+            this.shapeRestores.clear();
+        }
+        failure = closeQuietly(unloadHook, failure);
+        if (this.acquiredLootEquipment) {
+            this.acquiredLootEquipment = false;
+            this.lootEquipment = null;
+            try {
+                LootEquipment.release(this);
+            } catch (Throwable error) {
+                failure = recordFailure(failure, error);
+            }
+        } else {
+            failure = closeQuietly(this.lootEquipment, failure);
+            this.lootEquipment = null;
+        }
         failure = closeQuietly(this.recipeGuide, failure);
         failure = closeQuietly(this.dolls, failure);
         failure = closeQuietly(this.knives, failure);
+        try {
+            DeferredItemReturns.close(this);
+        } catch (Throwable error) {
+            failure = recordFailure(failure, error);
+        }
         try {
             retireManagedParsers();
         } catch (Throwable error) {
             failure = recordFailure(failure, error);
         }
         EffectService.instance().unregisterAll(this);
+        BlockHudService.instance().unregisterAll(this);
+        ClientEnhancedHandshake.instance().unregisterCallbacks(this);
+        ClientEnhancedHandshake.instance().stop(this);
         ConsumptionService.instance().unregisterAll(this);
         DamageArmorHooks.instance().unregisterAll(this);
         TreasureTargetRegistry.instance().unregisterAll(this);

@@ -285,8 +285,13 @@ public final class ScarecrowController extends FurnitureController {
         // 只判锚点还在就 return 会让这个稻草人从此再也停不了第二只鹦鹉 必须连乘客一起判
         if (this.perchUuid != null) {
             Entity anchor = world.getEntity(this.perchUuid);
-            if (anchor != null && !anchor.isDead() && !anchor.getPassengers().isEmpty()) {
-                return;
+            if (anchor != null) {
+                if (!Bukkit.isOwnedByCurrentRegion(anchor)) {
+                    return;
+                }
+                if (!anchor.isDead() && !anchor.getPassengers().isEmpty()) {
+                    return;
+                }
             }
             releasePerch();
         }

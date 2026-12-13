@@ -24,9 +24,10 @@ public final class SourceDishQuality {
         Key id = Key.of("kaleidoscopecookery:source_dish_quality");
         if (BuiltInRegistries.LOOT_FUNCTION_TYPE.getValue(id) != null) return;
         LootFunctions.register(id, section -> (item, context) -> {
-            var state = context.getParameterOrThrow(DirectContextParameters.CUSTOM_BLOCK_STATE);
-            int quality = state.get(state.<Integer>getProperty("quality"));
-            if (quality == 4) return item;
+            int quality = context.getOptionalParameter(DirectContextParameters.POSITION)
+                    .map(SourceDishController::qualityAt)
+                    .orElse(SourceDishController.DEFAULT_QUALITY);
+            if (quality == SourceDishController.DEFAULT_QUALITY) return item;
             return FlexMatcher.buildDish(item.id(), DishQuality.values()[quality]).copyWithCount(item.count());
         });
     }

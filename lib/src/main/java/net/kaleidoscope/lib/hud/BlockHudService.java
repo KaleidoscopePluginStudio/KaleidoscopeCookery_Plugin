@@ -1,0 +1,349 @@
+package net.kaleidoscope.lib.hud;
+
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
+import net.kaleidoscope.lib.compat.RegistryCompat;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+/**
+ * Generic, Folia-safe look-at block HUD dispatcher for enhanced clients.
+ * Schedules a lightweight 2-tick raycast task ONLY for players who have completed
+ * {@link ClientEnhancedHandshake}, incurring zero CPU cost for vanilla players.
+ */
+public final class BlockHudService {
+    private static final long TICK_INTERVAL = 2L;
+    private static final BlockHudService INSTANCE = new BlockHudService();
+
+    private static final class ReachAttributeHolder {
+        static final Attribute INSTANCE = RegistryCompat.attribute(
+                "block_interaction_range", "player.block_interaction_range");
+    }
+
+    private record ProviderEntry(Plugin owner, int priority, BlockHudProvider provider, AtomicBoolean errorReported) { }
+
+    private static final class PlayerSession {
+        final Player player;
+        volatile ScheduledTask task;
+        final BlockHudDelivery delivery = new BlockHudDelivery();
+        long tick;
+        long revision;
+        Location lastEye;
+        Location lastHit;
+        BlockFace lastFace;
+        Locale locale;
+        double lastReach;
+        int idlePolls;
+        boolean reported;
+
+        void send(byte[] payload) {
+            ClientEnhancedHandshake.instance().sendPayload(player, ClientEnhancedHandshake.BLOCK_HUD_PATH, payload);
+        }
+
+        void clear() {
+            idlePolls = 0;
+            lastEye = null;
+            lastHit = null;
+            delivery.update(null, tick, this::send);
+        }
+
+        PlayerSession(Player player) {
+            this.player = player;
+        }
+    }
+
+    private final CopyOnWriteArrayList<ProviderEntry> providers = new CopyOnWriteArrayList<>();
+    private final Map<UUID, PlayerSession> sessions = new ConcurrentHashMap<>();
+    private volatile Plugin owner;
+    private volatile long providerRevision;
+
+    private BlockHudService() { }
+
+    public static BlockHudService instance() {
+        return INSTANCE;
+    }
+
+    public void register(Plugin owner, BlockHudProvider provider) {
+        register(owner, 0, provider);
+    }
+
+    public void register(Plugin owner, int priority, BlockHudProvider provider) {
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(provider, "provider");
+        synchronized (this.providers) {
+            this.providers.add(new ProviderEntry(owner, priority, provider, new AtomicBoolean()));
+            this.providers.sort(Comparator.comparingInt(ProviderEntry::priority).reversed());
+            this.providerRevision++;
+        }
+    }
+
+    public void unregisterAll(Plugin owner) {
+        if (owner == null) {
+            return;
+        }
+        synchronized (this.providers) {
+            if (this.providers.removeIf(entry -> entry.owner() == owner)) this.providerRevision++;
+        }
+    }
+
+    synchronized void ensureStarted(Plugin plugin) {
+        Objects.requireNonNull(plugin, "plugin");
+        Plugin current = this.owner;
+        if (current != null && current.isEnabled()) {
+            return;
+        }
+        if (current != null) {
+            stopInternal();
+        }
+        this.owner = plugin;
+    }
+
+    synchronized void stop(Plugin plugin) {
+        if (plugin != null && plugin == this.owner) {
+            stopInternal();
+        }
+    }
+
+    private void stopInternal() {
+        this.owner = null;
+        for (PlayerSession session : this.sessions.values()) {
+            ScheduledTask task = session.task;
+            if (task != null) {
+                task.cancel();
+            }
+            // A global Folia shutdown thread cannot touch a foreign player. The client lease expires instead.
+            if (Bukkit.isOwnedByCurrentRegion(session.player) && session.player.isOnline()) {
+                clearSafely(session);
+            }
+        }
+        this.sessions.clear();
+    }
+
+    synchronized void onPlayerEnhanced(Player player) {
+        Plugin activeOwner = this.owner;
+        if (activeOwner == null || !activeOwner.isEnabled() || player == null || !player.isOnline()) {
+            return;
+        }
+        UUID id = player.getUniqueId();
+        PlayerSession existing = this.sessions.get(id);
+        if (existing != null && existing.player == player) {
+            return;
+        }
+        if (existing != null && existing.task != null) {
+            existing.task.cancel();
+        }
+        PlayerSession session = new PlayerSession(player);
+        this.sessions.put(id, session);
+        session.task = SafeScheduler.runEntityAtFixedRate(
+                activeOwner,
+                player,
+                task -> tickSession(activeOwner, session, task),
+                () -> this.sessions.remove(id, session),
+                TICK_INTERVAL,
+                TICK_INTERVAL
+        );
+        if (session.task == null) {
+            this.sessions.remove(id, session);
+        }
+    }
+
+    void onPlayerQuit(Player player) {
+        if (player == null) {
+            return;
+        }
+        PlayerSession session = this.sessions.get(player.getUniqueId());
+        if (session != null && session.player == player && this.sessions.remove(player.getUniqueId(), session)) {
+            ScheduledTask task = session.task;
+            if (task != null) {
+                task.cancel();
+            }
+        }
+    }
+
+    void disable(Player player) {
+        PlayerSession session = this.sessions.get(player.getUniqueId());
+        if (session == null || session.player != player) return;
+        onPlayerQuit(player);
+        clearSafely(session);
+    }
+
+    void invalidate(Player player) {
+        PlayerSession session = this.sessions.get(player.getUniqueId());
+        if (session != null && session.player == player && Bukkit.isOwnedByCurrentRegion(player)) clearSafely(session);
+    }
+
+    private static void clearSafely(PlayerSession session) {
+        try {
+            session.clear();
+        } catch (RuntimeException | LinkageError ignored) {
+            // A disconnect can race the transport. Do not kill a repeating task or abort shutdown.
+        }
+    }
+
+    private void tickSession(Plugin activeOwner, PlayerSession session, ScheduledTask task) {
+        Player player = session.player;
+        if (this.owner != activeOwner || !activeOwner.isEnabled() || this.sessions.get(player.getUniqueId()) != session
+                || !player.isOnline() || !ClientEnhancedHandshake.instance().isEnhanced(player)) {
+            task.cancel();
+            this.sessions.remove(player.getUniqueId(), session);
+            return;
+        }
+        session.tick += TICK_INTERVAL;
+        try {
+            sample(session);
+        } catch (RuntimeException | LinkageError error) {
+            clearSafely(session);
+            if (!session.reported) {
+                session.reported = true;
+                activeOwner.getLogger().log(Level.WARNING, "Block HUD sample failed; cleared card", error);
+            }
+        }
+    }
+
+    private void sample(PlayerSession session) {
+        Player player = session.player;
+        if (this.providers.isEmpty() || !player.isValid() || player.isDead() || player.getGameMode() == GameMode.SPECTATOR) {
+            session.clear();
+            return;
+        }
+        double reach = blockReach(player);
+        Location eye = player.getEyeLocation();
+        long revision = providerRevision;
+        boolean stationary = revision == session.revision && reach == session.lastReach && eye.equals(session.lastEye)
+                && player.locale().equals(session.locale);
+        // Only empty space can skip the ray entirely. Movement, rotation and provider changes bypass backoff.
+        if (stationary && !session.delivery.visible() && session.idlePolls > 0) {
+            session.idlePolls--;
+            return;
+        }
+        Vector direction = eye.getDirection();
+        World world = player.getWorld();
+        if (reach <= 0 || !isRayRegionOwned(world, eye, direction, reach)) {
+            session.clear();
+            return;
+        }
+        RayTraceResult blockHit = player.rayTraceBlocks(reach, FluidCollisionMode.NEVER);
+        RayTraceResult furnitureHit = world.rayTraceEntities(eye, direction, reach, 0.05,
+                entity -> entity instanceof Interaction && Bukkit.isOwnedByCurrentRegion(entity) && entity.isValid());
+        Block block;
+        BlockFace face;
+        Location hitLocation;
+        if (furnitureHit != null && furnitureHit.getHitEntity() != null
+                && (blockHit == null || furnitureHit.getHitPosition().distanceSquared(eye.toVector())
+                        <= blockHit.getHitPosition().distanceSquared(eye.toVector()))) {
+            var entity = furnitureHit.getHitEntity();
+            if (!Bukkit.isOwnedByCurrentRegion(entity) || !entity.isValid() || entity.getWorld() != world) {
+                session.clear();
+                return;
+            }
+            Location origin = entity.getLocation();
+            if (!BlockHudAccess.owned(origin)) {
+                session.clear();
+                return;
+            }
+            block = origin.getBlock();
+            face = BlockFace.SELF;
+            hitLocation = furnitureHit.getHitPosition().toLocation(world);
+        } else if (blockHit != null && blockHit.getHitBlock() != null) {
+            block = blockHit.getHitBlock();
+            face = blockHit.getHitBlockFace();
+            hitLocation = blockHit.getHitPosition().toLocation(world);
+        } else {
+            session.clear();
+            remember(session, eye, reach, revision);
+            session.idlePolls = 2;
+            return;
+        }
+        BlockHudAccess target = BlockHudAccess.target(player, block);
+        if (target == null) {
+            session.clear();
+            return;
+        }
+        // Re-trace and re-authorize visible cards every poll. Only defer expensive provider work for
+        // one poll after two equal samples; never renew a lease from a skipped or failed query.
+        if (stationary && session.idlePolls > 0 && face == session.lastFace && hitLocation.equals(session.lastHit)) {
+            session.idlePolls--;
+            return;
+        }
+        BlockHudSnapshot snapshot = target.dispatch(() -> queryProviders(player, block, face, hitLocation));
+        if (revision != providerRevision || !BlockHudAccess.eligible(player, block.getLocation())
+                || this.sessions.get(player.getUniqueId()) != session) {
+            session.clear();
+            return;
+        }
+        boolean changed = session.delivery.update(snapshot, session.tick, session::send);
+        remember(session, eye, reach, revision);
+        session.lastHit = hitLocation;
+        session.lastFace = face;
+        session.idlePolls = snapshot == null ? 2 : changed ? 0 : 1;
+    }
+
+    private static void remember(PlayerSession session, Location eye, double reach, long revision) {
+        session.lastEye = eye;
+        session.lastReach = reach;
+        session.revision = revision;
+        session.locale = session.player.locale();
+    }
+
+    private static boolean isRayRegionOwned(World world, Location eye, Vector direction, double reach) {
+        double endX = eye.getX() + direction.getX() * reach;
+        double endZ = eye.getZ() + direction.getZ() * reach;
+        return BlockHudAccess.ownedSearchArea(world, Math.min(eye.getX(), endX) - 1, Math.min(eye.getZ(), endZ) - 1,
+                Math.max(eye.getX(), endX) + 1, Math.max(eye.getZ(), endZ) + 1);
+    }
+
+    private BlockHudSnapshot queryProviders(Player player, Block block, BlockFace face, Location hitLocation) {
+        for (ProviderEntry entry : this.providers) {
+            if (!entry.owner().isEnabled()) {
+                continue;
+            }
+            try {
+                BlockHudSnapshot snapshot = entry.provider().provide(player, block, face, hitLocation);
+                if (snapshot != null) {
+                    return entry.owner().isEnabled() ? snapshot : null;
+                }
+            } catch (RuntimeException | LinkageError error) {
+                if (entry.errorReported().compareAndSet(false, true)) {
+                    entry.owner().getLogger().log(Level.WARNING, "BlockHudProvider failed", error);
+                }
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static double blockReach(Player player) {
+        double fallback = player.getGameMode() == GameMode.CREATIVE ? 5.0 : 4.5;
+        Attribute attr = ReachAttributeHolder.INSTANCE;
+        if (attr == null) {
+            return fallback;
+        }
+        AttributeInstance instance = player.getAttribute(attr);
+        if (instance == null) {
+            return fallback;
+        }
+        double value = instance.getValue();
+        return Double.isFinite(value) ? Math.min(16.0, value) : 0.0;
+    }
+}

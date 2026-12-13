@@ -1,5 +1,8 @@
 name: KaleidoscopeCookeryPlugin
 version: '${version}'
+description: Kaleidoscope Cookery CraftEngine core plugin and shared runtime library.
+authors:
+  - MineSunshineOne
 main: net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin
 bootstrapper: net.kaleidoscope.cookery.plugin.KitchenBootstrap
 api-version: '1.21'

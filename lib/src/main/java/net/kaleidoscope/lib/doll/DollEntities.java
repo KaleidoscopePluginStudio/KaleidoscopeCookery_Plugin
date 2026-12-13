@@ -5,9 +5,6 @@ import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import io.papermc.paper.event.player.PlayerTrackEntityEvent;
 import io.papermc.paper.event.player.PlayerUntrackEntityEvent;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -17,10 +14,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.BiFunction;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.logging.Level;
 import net.kaleidoscope.lib.block.ItemDisplaySlots;
 import net.kaleidoscope.lib.compat.GameRuleCompat;
@@ -80,54 +73,6 @@ public final class DollEntities implements Listener, AutoCloseable {
     private static final int MAX_ITEM_BYTES = 1_048_576;
     private static final Set<String> ALL_REGISTERED_FORMS = ConcurrentHashMap.newKeySet();
 
-    private static final class NativeHolder {
-        static final MethodHandle RAW;
-        static final MethodHandle PREPARE;
-        static final MethodHandle BASE;
-        static final MethodHandle MOVE;
-        static final MethodHandle VELOCITY;
-        static final MethodHandle FRICTION;
-        static final MethodHandle FLUID;
-        static final MethodHandle IMPULSE;
-        static final MethodHandle FREE;
-        static final MethodHandle PICKABLE;
-        static final MethodHandle INVULNERABLE;
-        static final MethodHandle DAMAGE;
-        static final MethodHandle MAY_PLACE;
-        static final MethodHandle CHANGED_DIMENSION;
-        static final MethodHandle STATIONARY_AT;
-        static final MethodHandle TRACK_ACTOR;
-        static final MethodHandle UNTRACK_ACTOR;
-
-        static {
-            try {
-                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-                Class<?> compat = Class.forName("net.kaleidoscope.lib.doll.compat.DollNative");
-                RAW = lookup.unreflect(compat.getMethod("raw", Entity.class));
-                PREPARE = lookup.unreflect(compat.getMethod("prepare", Object.class));
-                BASE = lookup.unreflect(compat.getMethod("base", Object.class));
-                MOVE = lookup.unreflect(compat.getMethod("move", Object.class));
-                VELOCITY = lookup.unreflect(compat.getMethod("velocity", Object.class, Vector.class));
-                FRICTION = lookup.unreflect(compat.getMethod("friction", Entity.class, Object.class));
-                FLUID = lookup.unreflect(compat.getMethod("fluid", Object.class));
-                IMPULSE = lookup.unreflect(compat.getMethod("impulse", Object.class));
-                FREE = lookup.unreflect(compat.getMethod("free", Entity.class, Object.class));
-                PICKABLE = lookup.unreflect(compat.getMethod("pickable", Entity.class));
-                INVULNERABLE = lookup.unreflect(compat.getMethod("invulnerable", Object.class, Object.class));
-                DAMAGE = lookup.unreflect(compat.getMethod("damage", Object.class, Object.class, double.class));
-                MAY_PLACE = lookup.unreflect(compat.getMethod("mayPlace", Player.class, Block.class, BlockFace.class, ItemStack.class));
-                CHANGED_DIMENSION = lookup.unreflect(compat.getMethod("isChangedDimension", Object.class));
-                STATIONARY_AT = lookup.unreflect(compat.getMethod(
-                        "isStationaryAt", Object.class, double.class, double.class, double.class, float.class, float.class));
-                Class<?> hooks = Class.forName("net.kaleidoscope.lib.doll.compat.DollEntityHooks");
-                TRACK_ACTOR = lookup.unreflect(hooks.getMethod("trackActor", Object.class));
-                UNTRACK_ACTOR = lookup.unreflect(hooks.getMethod("untrackActor", Object.class));
-            } catch (ReflectiveOperationException error) {
-                throw new ExceptionInInitializerError(error);
-            }
-        }
-    }
-
     private final JavaPlugin plugin;
     private final String namespace;
     private final NamespacedKey modelKey;
@@ -186,7 +131,7 @@ public final class DollEntities implements Listener, AutoCloseable {
         State(Interaction entity, String model) {
             this.entity = entity;
             this.world = entity.getWorld();
-            this.raw = callRaw(entity);
+            this.raw = DollNativeBridge.raw(entity);
             this.model = model;
             PersistentDataContainer data = entity.getPersistentDataContainer();
             if (data.has(DollEntities.this.heldKey)
@@ -198,7 +143,7 @@ public final class DollEntities implements Listener, AutoCloseable {
             Location at = entity.getLocation();
             this.anchor = new BlockPos(at.getBlockX(), at.getBlockY(), at.getBlockZ());
             this.display = new ItemDisplaySlots(DollEntities.this.plugin, this.anchor, 2, 2.0f);
-            callPrepare(this.raw);
+            DollNativeBridge.prepare(this.raw);
             if (!entity.isValid()) {
                 dimensions();
             }
@@ -291,7 +236,7 @@ public final class DollEntities implements Listener, AutoCloseable {
 
         void detach() {
             this.removed = true;
-            callUntrackActor(this.raw);
+            DollNativeBridge.untrackActor(this.raw);
             this.observers.clear();
             this.display.deactivate();
         }
@@ -331,32 +276,25 @@ public final class DollEntities implements Listener, AutoCloseable {
     }
 
     private AutoCloseable createHooks(String prefix) {
-        Consumer<Object> tickCb = this::tick;
-        Predicate<Object> ownsCb = this::owns;
-        Consumer<Object> poseCb = raw -> {
-            State state = state(raw);
-            if (state != null && ready(state)) {
-                state.snapshot();
-            }
-        };
-        Function<Object, Object> attachmentCb = raw -> {
-            State state = state(raw);
-            if (state == null || !ready(state)) {
-                return null;
-            }
-            return Vec3Proxy.INSTANCE.newInstance(0.0, state.entity.getVehicle() instanceof Phantom ? 0.625 : 0.8125, 0.0);
-        };
-        BiFunction<Object, Object[], Boolean> hurtCb = this::hurt;
-        Function<Object, Object> pickCb = this::pick;
-        try {
-            Class<?> compat = Class.forName("net.kaleidoscope.lib.doll.compat.DollEntityHooks");
-            Constructor<?> ctor = compat.getConstructor(
-                    String.class, Consumer.class, Predicate.class, Consumer.class,
-                    Function.class, BiFunction.class, Function.class);
-            return (AutoCloseable) ctor.newInstance(prefix, tickCb, ownsCb, poseCb, attachmentCb, hurtCb, pickCb);
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot install DollEntityHooks", error);
-        }
+        return DollNativeBridge.createHooks(
+                prefix,
+                this::tick,
+                this::owns,
+                raw -> {
+                    State state = state(raw);
+                    if (state != null && ready(state)) {
+                        state.snapshot();
+                    }
+                },
+                raw -> {
+                    State state = state(raw);
+                    if (state == null || !ready(state)) {
+                        return null;
+                    }
+                    return Vec3Proxy.INSTANCE.newInstance(0.0, state.entity.getVehicle() instanceof Phantom ? 0.625 : 0.8125, 0.0);
+                },
+                this::hurt,
+                this::pick);
     }
 
     private State state(Object raw) {
@@ -375,10 +313,10 @@ public final class DollEntities implements Listener, AutoCloseable {
             return null;
         }
         state.wake();
-        if (callInvulnerable(raw, source[0])) {
+        if (DollNativeBridge.invulnerable(raw, source[0])) {
             return Boolean.FALSE;
         }
-        EntityDamageEvent event = callDamage(raw, source[0], ((Number) source[1]).doubleValue());
+        EntityDamageEvent event = DollNativeBridge.damage(raw, source[0], ((Number) source[1]).doubleValue());
         if (event.isCancelled()) {
             return Boolean.FALSE;
         }
@@ -431,7 +369,7 @@ public final class DollEntities implements Listener, AutoCloseable {
             return null;
         }
         State old = this.states.get(entity.getUniqueId());
-        if (old != null && !old.removed && old.raw == callRaw(entity)) {
+        if (old != null && !old.removed && old.raw == DollNativeBridge.raw(entity)) {
             return old;
         }
         String model = entity.getPersistentDataContainer().get(this.modelKey, PersistentDataType.STRING);
@@ -455,7 +393,7 @@ public final class DollEntities implements Listener, AutoCloseable {
             if (previous != null) {
                 previous.detach();
             }
-            callTrackActor(state.raw);
+            DollNativeBridge.trackActor(state.raw);
             if (entity.isValid()) {
                 SafeScheduler.runEntity(this.plugin, entity, () -> {
                     if (this.closed || !ready(state)) {
@@ -488,10 +426,10 @@ public final class DollEntities implements Listener, AutoCloseable {
             return;
         }
         State state = this.states.get(entity.getUniqueId());
-        if (state == null || state.raw != callRaw(entity)) {
+        if (state == null || state.raw != DollNativeBridge.raw(entity)) {
             return;
         }
-        if (callChangedDimension(state.raw)) {
+        if (DollNativeBridge.isChangedDimension(state.raw)) {
             state.removedAge = entity.getTicksLived();
             state.migrating = true;
         } else {
@@ -676,7 +614,7 @@ public final class DollEntities implements Listener, AutoCloseable {
         if (spawned != null) {
             State state = this.states.get(spawned.getUniqueId());
             state.throwing = true;
-            callVelocity(state.raw, player.getLocation().getDirection().multiply(throwPower(event.getTicksHeldFor())));
+            DollNativeBridge.velocity(state.raw, player.getLocation().getDirection().multiply(throwPower(event.getTicksHeldFor())));
             if (player.getGameMode() != GameMode.CREATIVE) {
                 spend(player, use.slot, use.before);
             }
@@ -700,7 +638,7 @@ public final class DollEntities implements Listener, AutoCloseable {
         if (this.closed || !actor(player, slot, before, at) || !knownBox(at)
                 || clicked.getWorld() != at.getWorld() || !known(clicked.getLocation())
                 || clicked.getY() < at.getWorld().getMinHeight() || clicked.getY() >= at.getWorld().getMaxHeight()
-                || !callMayPlace(player, clicked, face, before)) {
+                || !DollNativeBridge.mayPlace(player, clicked, face, before)) {
             return false;
         }
         Interaction entity = spawn(player, slot, before, at, clicked, face, null, true);
@@ -751,7 +689,7 @@ public final class DollEntities implements Listener, AutoCloseable {
                 }
             }
             if (!actor(player, slot, before, at) || !knownBox(at)
-                    || (collision && !callFree(candidate, state.raw))
+                    || (collision && !DollNativeBridge.free(candidate, state.raw))
                     || (mount != null && (!Bukkit.isOwnedByCurrentRegion(mount) || !mount.isValid() || !mount.addPassenger(candidate)))) {
                 candidate.remove();
             }
@@ -971,7 +909,7 @@ public final class DollEntities implements Listener, AutoCloseable {
                     && !entity.isInsideVehicle()
                     && entity.isOnGround()
                     && System.nanoTime() >= state.bounceUntil
-                    && callStationaryAt(raw, last.x(), last.y(), last.z(), last.yaw(), last.pitch())) {
+                    && DollNativeBridge.isStationaryAt(raw, last.x(), last.y(), last.z(), last.yaw(), last.pitch())) {
                 state.sleepTicks--;
                 return;
             }
@@ -980,7 +918,7 @@ public final class DollEntities implements Listener, AutoCloseable {
         if (!knownBox(entity.getLocation())) {
             return;
         }
-        callBase(raw);
+        DollNativeBridge.base(raw);
         if (!ready(state)) {
             return;
         }
@@ -1018,7 +956,7 @@ public final class DollEntities implements Listener, AutoCloseable {
         } else if (entity.hasGravity()) {
             movement.setY(movement.getY() - 0.04);
         }
-        callVelocity(raw, movement);
+        DollNativeBridge.velocity(raw, movement);
         boolean recheckSupport = state.restTicks >= 8;
         if (recheckSupport
                 || !entity.isOnGround()
@@ -1026,26 +964,26 @@ public final class DollEntities implements Listener, AutoCloseable {
                 || (entity.getTicksLived() + entity.getEntityId()) % 4 == 0) {
             Location next = entity.getLocation().add(movement);
             if (!knownBox(next)) {
-                callVelocity(raw, before);
+                DollNativeBridge.velocity(raw, before);
                 state.snapshot();
                 return;
             }
-            callMove(raw);
+            DollNativeBridge.move(raw);
             Vector after = entity.getVelocity();
-            double friction = entity.isOnGround() ? callFriction(entity, raw) * 0.98 : 0.98;
+            double friction = entity.isOnGround() ? DollNativeBridge.friction(entity, raw) * 0.98 : 0.98;
             after.multiply(new Vector(friction, 0.98, friction));
             if (entity.isOnGround() && after.getY() < 0.0) {
                 after.setY(after.getY() * -0.5);
             }
-            callVelocity(raw, after);
+            DollNativeBridge.velocity(raw, after);
         }
-        callFluid(raw);
+        DollNativeBridge.fluid(raw);
         Vector current = entity.getVelocity();
         double dx = current.getX() - before.getX();
         double dy = current.getY() - before.getY();
         double dz = current.getZ() - before.getZ();
         if (dx * dx + dy * dy + dz * dz > 0.01) {
-            callImpulse(raw);
+            DollNativeBridge.impulse(raw);
         }
         state.snapshot();
         boolean stationary = !state.throwing
@@ -1083,7 +1021,7 @@ public final class DollEntities implements Listener, AutoCloseable {
         Vector impulse = new Vector(direction.getX() * strength, Math.max(0.2, direction.getY() * strength * 0.5), direction.getZ() * strength);
         for (Entity target : entity.getWorld().getNearbyEntities(entity.getBoundingBox().expand(0.2))) {
             if (target == entity || !Bukkit.isOwnedByCurrentRegion(target) || !target.isValid() || target.isDead()
-                    || !callPickable(target)) {
+                    || !DollNativeBridge.pickable(target)) {
                 continue;
             }
             Vector next = target.getVelocity().add(impulse);
@@ -1111,149 +1049,6 @@ public final class DollEntities implements Listener, AutoCloseable {
             this.hooks.close();
         } catch (Exception error) {
             throw new IllegalStateException("Cannot close DollEntityHooks", error);
-        }
-    }
-
-    private static RuntimeException propagate(String message, Throwable error) {
-        if (error instanceof Error err) {
-            throw err;
-        }
-        return new IllegalStateException(message, error);
-    }
-
-    private static void callTrackActor(Object raw) {
-        try {
-            NativeHolder.TRACK_ACTOR.invokeExact(raw);
-        } catch (Throwable error) {
-            throw propagate("DollEntityHooks.trackActor failed", error);
-        }
-    }
-
-    private static void callUntrackActor(Object raw) {
-        try {
-            NativeHolder.UNTRACK_ACTOR.invokeExact(raw);
-        } catch (Throwable error) {
-            throw propagate("DollEntityHooks.untrackActor failed", error);
-        }
-    }
-
-    private static boolean callStationaryAt(Object raw, double x, double y, double z, float yaw, float pitch) {
-        try {
-            return (boolean) NativeHolder.STATIONARY_AT.invokeExact(raw, x, y, z, yaw, pitch);
-        } catch (Throwable error) {
-            throw propagate("DollNative.isStationaryAt failed", error);
-        }
-    }
-
-    private static Object callRaw(Entity entity) {
-        try {
-            return NativeHolder.RAW.invokeExact(entity);
-        } catch (Throwable error) {
-            throw propagate("DollNative.raw failed", error);
-        }
-    }
-
-    private static void callPrepare(Object raw) {
-        try {
-            NativeHolder.PREPARE.invokeExact(raw);
-        } catch (Throwable error) {
-            throw propagate("DollNative.prepare failed", error);
-        }
-    }
-
-    private static void callBase(Object raw) {
-        try {
-            NativeHolder.BASE.invokeExact(raw);
-        } catch (Throwable error) {
-            throw propagate("DollNative.base failed", error);
-        }
-    }
-
-    private static void callMove(Object raw) {
-        try {
-            NativeHolder.MOVE.invokeExact(raw);
-        } catch (Throwable error) {
-            throw propagate("DollNative.move failed", error);
-        }
-    }
-
-    private static void callVelocity(Object raw, Vector velocity) {
-        try {
-            NativeHolder.VELOCITY.invokeExact(raw, velocity);
-        } catch (Throwable error) {
-            throw propagate("DollNative.velocity failed", error);
-        }
-    }
-
-    private static float callFriction(Entity entity, Object raw) {
-        try {
-            return (float) NativeHolder.FRICTION.invokeExact(entity, raw);
-        } catch (Throwable error) {
-            throw propagate("DollNative.friction failed", error);
-        }
-    }
-
-    private static void callFluid(Object raw) {
-        try {
-            NativeHolder.FLUID.invokeExact(raw);
-        } catch (Throwable error) {
-            throw propagate("DollNative.fluid failed", error);
-        }
-    }
-
-    private static void callImpulse(Object raw) {
-        try {
-            NativeHolder.IMPULSE.invokeExact(raw);
-        } catch (Throwable error) {
-            throw propagate("DollNative.impulse failed", error);
-        }
-    }
-
-    private static boolean callFree(Entity entity, Object raw) {
-        try {
-            return (boolean) NativeHolder.FREE.invokeExact(entity, raw);
-        } catch (Throwable error) {
-            throw propagate("DollNative.free failed", error);
-        }
-    }
-
-    private static boolean callPickable(Entity entity) {
-        try {
-            return (boolean) NativeHolder.PICKABLE.invokeExact(entity);
-        } catch (Throwable error) {
-            throw propagate("DollNative.pickable failed", error);
-        }
-    }
-
-    private static boolean callInvulnerable(Object raw, Object source) {
-        try {
-            return (boolean) NativeHolder.INVULNERABLE.invokeExact(raw, source);
-        } catch (Throwable error) {
-            throw propagate("DollNative.invulnerable failed", error);
-        }
-    }
-
-    private static EntityDamageEvent callDamage(Object raw, Object source, double amount) {
-        try {
-            return (EntityDamageEvent) NativeHolder.DAMAGE.invokeExact(raw, source, amount);
-        } catch (Throwable error) {
-            throw propagate("DollNative.damage failed", error);
-        }
-    }
-
-    private static boolean callMayPlace(Player player, Block block, BlockFace face, ItemStack stack) {
-        try {
-            return (boolean) NativeHolder.MAY_PLACE.invokeExact(player, block, face, stack);
-        } catch (Throwable error) {
-            throw propagate("DollNative.mayPlace failed", error);
-        }
-    }
-
-    private static boolean callChangedDimension(Object raw) {
-        try {
-            return (boolean) NativeHolder.CHANGED_DIMENSION.invokeExact(raw);
-        } catch (Throwable error) {
-            throw propagate("DollNative.isChangedDimension failed", error);
         }
     }
 }

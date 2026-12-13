@@ -7,10 +7,15 @@ import java.lang.annotation.Target;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
+import java.util.function.UnaryOperator;
 import net.kaleidoscope.lib.hook.BridgeBytecode;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
 import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
@@ -23,6 +28,7 @@ import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.scaffold.TypeValidation;
 import net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatcher;
+import net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers;
 import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
 import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
@@ -117,14 +123,60 @@ public final class NativeHookInstaller {
         }
     }
 
+    private static volatile Instrumentation cachedInstrumentation;
+
     private NativeHookInstaller() { }
 
     public static Instrumentation instrumentation() {
-        try {
-            return ByteBuddyAgent.getInstrumentation();
-        } catch (IllegalStateException unavailable) {
-            return ByteBuddyAgent.install();
+        Instrumentation existing = cachedInstrumentation;
+        if (existing != null) {
+            return existing;
         }
+        try {
+            existing = ByteBuddyAgent.getInstrumentation();
+            if (existing != null) {
+                cachedInstrumentation = existing;
+                return existing;
+            }
+        } catch (IllegalStateException unavailable) {
+            // Fall through to CraftEngine RuntimePatcher and ByteBuddyAgent.install().
+        }
+        Instrumentation fromCraftEngine = tryCraftEngineInstrumentation();
+        if (fromCraftEngine != null) {
+            cachedInstrumentation = fromCraftEngine;
+            return fromCraftEngine;
+        }
+        try {
+            Instrumentation installed = ByteBuddyAgent.install();
+            cachedInstrumentation = installed;
+            return installed;
+        } catch (RuntimeException | Error error) {
+            throw new IllegalStateException(
+                    "Unable to acquire JVM Instrumentation (ensure CraftEngine RuntimePatcher JNI is active "
+                            + "or pass -XX:+EnableDynamicAgentLoading on JDK 21+)",
+                    error);
+        }
+    }
+
+    private static Instrumentation tryCraftEngineInstrumentation() {
+        try {
+            Class<?> patcher = Class.forName("net.momirealms.craftengine.bukkit.plugin.agent.RuntimePatcher");
+            Field field = patcher.getDeclaredField("instrumentation");
+            field.setAccessible(true);
+            Object current = field.get(null);
+            if (current instanceof Instrumentation inst) {
+                return inst;
+            }
+            Method method = patcher.getDeclaredMethod("instrumentation");
+            method.setAccessible(true);
+            Object resolved = method.invoke(null);
+            if (resolved instanceof Instrumentation inst) {
+                return inst;
+            }
+        } catch (ReflectiveOperationException | LinkageError | SecurityException unavailable) {
+            // Fall back to direct ByteBuddyAgent.install().
+        }
+        return null;
     }
 
     public static Advice adviceForSlot(Class<?> adviceClass, int slot) {
@@ -135,13 +187,22 @@ public final class NativeHookInstaller {
                                             ElementMatcher<? super TypeDescription> typeMatcher,
                                             int expectedCount,
                                             AgentBuilder.Transformer transformer) {
-        return retransform(description, typeMatcher, expectedCount, false, transformer);
+        return retransform(description, typeMatcher, expectedCount, false, null, transformer);
     }
 
     public static InstalledHook retransform(String description,
                                             ElementMatcher<? super TypeDescription> typeMatcher,
                                             int expectedCount,
                                             boolean disableTypeValidation,
+                                            AgentBuilder.Transformer transformer) {
+        return retransform(description, typeMatcher, expectedCount, disableTypeValidation, null, transformer);
+    }
+
+    public static InstalledHook retransform(String description,
+                                            ElementMatcher<? super TypeDescription> typeMatcher,
+                                            int expectedCount,
+                                            boolean disableTypeValidation,
+                                            UnaryOperator<AgentBuilder> customizer,
                                             AgentBuilder.Transformer transformer) {
         Objects.requireNonNull(description, "description");
         Objects.requireNonNull(typeMatcher, "typeMatcher");
@@ -152,9 +213,13 @@ public final class NativeHookInstaller {
         AgentBuilder builder = disableTypeValidation
                 ? new AgentBuilder.Default(new ByteBuddy().with(TypeValidation.DISABLED))
                 : new AgentBuilder.Default();
-        ResettableClassFileTransformer installed = builder
+        builder = builder
                 .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
+                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+        if (customizer != null) {
+            builder = Objects.requireNonNull(customizer.apply(builder), "customizer returned null AgentBuilder");
+        }
+        ResettableClassFileTransformer installed = builder
                 .with(new AgentBuilder.Listener.Adapter() {
                     @Override
                     public void onError(String typeName, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
@@ -173,6 +238,82 @@ public final class NativeHookInstaller {
             installed.reset(instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
             throw new IllegalStateException(
                     description + " hook incomplete (transformed=" + changed.get() + ", expected=" + expectedCount + ")",
+                    failure.get());
+        }
+        return new InstalledHook(instrumentation, installed);
+    }
+
+    public static InstalledHook retransform(String description,
+                                            Set<String> expectedTypes,
+                                            AgentBuilder.Transformer transformer) {
+        return retransform(description, expectedTypes, false, null, transformer);
+    }
+
+    public static InstalledHook retransform(String description,
+                                            Set<String> expectedTypes,
+                                            boolean disableTypeValidation,
+                                            AgentBuilder.Transformer transformer) {
+        return retransform(description, expectedTypes, disableTypeValidation, null, transformer);
+    }
+
+    public static InstalledHook retransform(String description,
+                                            Set<String> expectedTypes,
+                                            boolean disableTypeValidation,
+                                            UnaryOperator<AgentBuilder> customizer,
+                                            AgentBuilder.Transformer transformer) {
+        return retransform(instrumentation(), description, expectedTypes, disableTypeValidation, customizer, transformer);
+    }
+
+    public static InstalledHook retransform(Instrumentation instrumentation,
+                                            String description,
+                                            Set<String> expectedTypes,
+                                            AgentBuilder.Transformer transformer) {
+        return retransform(instrumentation, description, expectedTypes, false, null, transformer);
+    }
+
+    public static InstalledHook retransform(Instrumentation instrumentation,
+                                            String description,
+                                            Set<String> expectedTypes,
+                                            boolean disableTypeValidation,
+                                            UnaryOperator<AgentBuilder> customizer,
+                                            AgentBuilder.Transformer transformer) {
+        Objects.requireNonNull(instrumentation, "instrumentation");
+        Objects.requireNonNull(description, "description");
+        Objects.requireNonNull(expectedTypes, "expectedTypes");
+        Objects.requireNonNull(transformer, "transformer");
+        if (expectedTypes.isEmpty()) {
+            throw new IllegalArgumentException("expectedTypes cannot be empty");
+        }
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Set<String> applied = ConcurrentHashMap.newKeySet();
+        AgentBuilder builder = disableTypeValidation
+                ? new AgentBuilder.Default(new ByteBuddy().with(TypeValidation.DISABLED))
+                : new AgentBuilder.Default();
+        builder = builder
+                .disableClassFormatChanges()
+                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+        if (customizer != null) {
+            builder = Objects.requireNonNull(customizer.apply(builder), "customizer returned null AgentBuilder");
+        }
+        ResettableClassFileTransformer installed = builder
+                .with(new AgentBuilder.Listener.Adapter() {
+                    @Override
+                    public void onError(String typeName, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
+                        failure.compareAndSet(null, error);
+                    }
+
+                    @Override
+                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
+                        applied.add(type.getName());
+                    }
+                })
+                .type(ElementMatchers.namedOneOf(expectedTypes.toArray(String[]::new)))
+                .transform(transformer)
+                .installOn(instrumentation);
+        if (failure.get() != null || !applied.containsAll(expectedTypes)) {
+            installed.reset(instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+            throw new IllegalStateException(
+                    description + " hook incomplete (transformed=" + applied + ", expected=" + expectedTypes + ")",
                     failure.get());
         }
         return new InstalledHook(instrumentation, installed);

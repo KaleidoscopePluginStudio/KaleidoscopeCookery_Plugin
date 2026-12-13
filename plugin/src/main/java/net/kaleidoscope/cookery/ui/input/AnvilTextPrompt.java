@@ -3,6 +3,7 @@ package net.kaleidoscope.cookery.ui.input;
 import org.bukkit.plugin.Plugin;
 
 // 兼容入口，委托 kaleidoscope-lib AnvilTextPrompt
+@Deprecated(forRemoval = true)
 public final class AnvilTextPrompt {
     private AnvilTextPrompt() { }
 

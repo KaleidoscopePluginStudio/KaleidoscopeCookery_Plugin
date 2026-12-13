@@ -45,8 +45,7 @@ public final class TeaTrayItemBehavior extends BlockItemBehavior {
     }
     @Override protected ImmutableBlockState updateBlockStateProperties(ImmutableBlockState state, Item item) {
         // One placed item cannot fabricate extra cups or tea through item block_state data.
-        state = state.with(state.<Integer>getProperty("cup_count"), 1);
-        return empty ? state : state.with(state.<Integer>getProperty("tea_count"), 1);
+        return TeaTrayBehavior.initialCounts(state, empty);
     }
     @Override protected boolean placeBlock(Location location, ImmutableBlockState state, List<BlockState> revert) {
         var context = active.get(); if (context == null) throw new IllegalStateException("Tea tray placement context is missing");

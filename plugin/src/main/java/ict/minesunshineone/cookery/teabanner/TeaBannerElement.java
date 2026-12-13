@@ -23,7 +23,7 @@ final class TeaBannerElement implements BlockEntityElement {
         var center = new WorldPosition(null, entity.pos.x()+.5, entity.pos.y()+.5, entity.pos.z()+.5);
         var content = controller.content();
         // Models already contain the south-facing original pose and are normalized at quarter scale.
-        int yaw = switch (TeaBannerBehavior.facing(state)) {
+        int yaw = switch (controller.facing()) {
             case WEST -> -90; case NORTH -> 180; case EAST -> 90; default -> 0;
         };
         var rotation = new Quaternionf().rotateY((float)Math.toRadians(yaw));

@@ -6,7 +6,6 @@ import ict.minesunshineone.cookery.worldgen.VillageKitchenStates;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.datafixers.util.Pair;
-import net.kaleidoscope.lib.hook.BridgeBytecode;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -14,9 +13,8 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -28,18 +26,10 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
-import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
 import net.momirealms.craftengine.libraries.bytebuddy.description.method.MethodDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.bytecode.assign.Assigner;
 import net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatcher;
-import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.*;
 
@@ -57,7 +47,7 @@ public final class VillageKitchenPools implements AutoCloseable {
     private final Instrumentation agent;
     private final List<Method> methods;
     private final Field redirects;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private boolean closed;
 
     public static String houseId(String style) {
@@ -106,13 +96,13 @@ public final class VillageKitchenPools implements AutoCloseable {
             Map<Object, Object> planned = compose(activeHouses, processorHolder);
             ClassLoader loader = StructureTemplatePool.class.getClassLoader();
             synchronized (loader) {
-                Class<?> server = link(loader);
+                Class<?> server = NativeHookInstaller.injectClass(loader, VillageKitchenPoolNative.class);
                 this.redirects = server.getField("redirects");
                 if (!((Map<?, ?>) this.redirects.get(null)).isEmpty()) {
                     throw new IllegalStateException("Village kitchen pools are already bound");
                 }
                 server.getField("calls").set(null, Map.copyOf(calls));
-                this.transformer = this.weave();
+                this.hook = this.weave();
                 this.redirects.set(null, planned);
             }
         } catch (ReflectiveOperationException error) {
@@ -184,48 +174,17 @@ public final class VillageKitchenPools implements AutoCloseable {
         }
     }
 
-    private static Class<?> link(ClassLoader loader) throws ClassNotFoundException {
-        String name = VillageKitchenPoolNative.class.getName();
-        try {
-            return Class.forName(name, false, loader);
-        } catch (ClassNotFoundException absent) {
-            var files = BridgeBytecode.locator(VillageKitchenPools.class.getClassLoader());
-            return new ByteBuddy().redefine(TypePool.Default.of(files).describe(name).resolve(), files)
-                    .make().load(loader, ClassLoadingStrategy.Default.INJECTION).getLoaded();
-        }
-    }
-
-    private ResettableClassFileTransformer weave() {
-        AtomicBoolean observed = new AtomicBoolean();
-        AtomicReference<Throwable> error = new AtomicReference<>();
+    private NativeHookInstaller.InstalledHook weave() {
         ElementMatcher.Junction<MethodDescription> match = none();
         for (Method call : this.methods) {
             match = match.or(named(call.getName()).and(takesArguments(call.getParameterTypes())).and(returns(call.getReturnType())));
         }
         ElementMatcher.Junction<MethodDescription> targetMethods = match;
-        ClassLoader targetLoader = StructureTemplatePool.class.getClassLoader();
-        ResettableClassFileTransformer installed = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String n, ClassLoader l, JavaModule m, boolean loaded, Throwable cause) {
-                        if (n.equals(POOL) && l == targetLoader) {
-                            error.compareAndSet(null, cause);
-                        }
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription t, ClassLoader l, JavaModule m, boolean loaded, DynamicType result) {
-                        if (t.getName().equals(POOL) && l == targetLoader) {
-                            observed.set(true);
-                        }
-                    }
-                }).type(named(POOL)).transform((builder, type, loader, module, domain) -> builder.visit(Advice.to(NativeRedirect.class).on(targetMethods)))
-                .installOn(this.agent);
-        if (!observed.get() || error.get() != null) {
-            installed.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            throw new IllegalStateException("Native village kitchen pool wrapper failed", error.get());
-        }
-        return installed;
+        return NativeHookInstaller.retransform(
+                this.agent,
+                "Native village kitchen pool wrapper",
+                Set.of(POOL),
+                (builder, type, loader, module, domain) -> builder.visit(Advice.to(NativeRedirect.class).on(targetMethods)));
     }
 
     public static final class NativeRedirect {
@@ -256,9 +215,7 @@ public final class VillageKitchenPools implements AutoCloseable {
                 throw new IllegalStateException("Cannot retire village pool identity view", error);
             }
             this.closed = true;
-            if (!this.transformer.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-                throw new IllegalStateException("Native village pool reset rejected");
-            }
+            this.hook.close();
         }
     }
 }

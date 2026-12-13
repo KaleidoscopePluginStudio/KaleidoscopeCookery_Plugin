@@ -36,6 +36,7 @@ categories:
     icon: kaleidoscopecookery:kitchenware_racks
     list:
       - kaleidoscopecookery:kitchenware_racks
+      - kaleidoscopecookery:kitchen_shelf
       - kaleidoscopecookery:fruit_basket
       - kaleidoscopecookery:trashcan
       - kaleidoscopecookery:scarecrow
@@ -121,6 +122,11 @@ categories:
       - kaleidoscopecookery:raw_bamboo_tube_rice
       - kaleidoscopecookery:stuffed_dough_food
       - kaleidoscopecookery:sashimi
+      - kaleidoscopecookery:apple_skewer
+      - kaleidoscopecookery:sweet_berry_skewer
+      - kaleidoscopecookery:glow_berry_skewer
+      - kaleidoscopecookery:chorus_fruit_skewer
+      - kaleidoscopecookery:caterpillar_skewer
 
   #菜肴
   kaleidoscopecookery:cuisine:
@@ -237,6 +243,11 @@ categories:
       - kaleidoscopecookery:stir_fried_pork_with_peppers_rice_bowl
       - kaleidoscopecookery:sweet_and_sour_pork_rice_bowl
       - kaleidoscopecookery:zongzi
+      - kaleidoscopecookery:candied_apple_skewer
+      - kaleidoscopecookery:candied_sweet_berry_skewer
+      - kaleidoscopecookery:candied_glow_berry_skewer
+      - kaleidoscopecookery:candied_chorus_fruit_skewer
+      - kaleidoscopecookery:candied_caterpillar_skewer
 
   #拼盘
   kaleidoscopecookery:platters:

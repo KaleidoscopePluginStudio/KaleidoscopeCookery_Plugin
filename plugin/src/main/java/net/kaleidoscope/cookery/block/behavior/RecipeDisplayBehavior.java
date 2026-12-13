@@ -47,8 +47,53 @@ public class RecipeDisplayBehavior extends FurnitureBehaviorTemplate {
 
     // 配方展示控制器 根据承载物品决定是否生成展示用的成品 ItemDisplay 元素
     public static class RecipeDisplayController extends FurnitureController {
+        private record BlockKey(java.util.UUID world, int x, int y, int z) { }
+        private static final java.util.concurrent.ConcurrentHashMap<BlockKey, RecipeDisplayController> BY_BLOCK =
+                new java.util.concurrent.ConcurrentHashMap<>();
+
+        public static RecipeDisplayController at(org.bukkit.World world, int x, int y, int z) {
+            return world == null ? null : BY_BLOCK.get(new BlockKey(world.getUID(), x, y, z));
+        }
+
+        public static void clearAll() {
+            BY_BLOCK.clear();
+        }
+
+        private BlockKey myBlockKey() {
+            net.momirealms.craftengine.core.world.WorldPosition p = furniture.position();
+            org.bukkit.World w = (org.bukkit.World) p.world().platformWorld();
+            return new BlockKey(w.getUID(), (int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(p.z));
+        }
+
         public RecipeDisplayController(Furniture furniture) {
             super(furniture);
+        }
+
+        @Override
+        public void onLoad() {
+            BY_BLOCK.put(myBlockKey(), this);
+        }
+
+        @Override
+        public void onUnload() {
+            BY_BLOCK.remove(myBlockKey(), this);
+        }
+
+        @Override
+        public void preRemove(Player player) {
+            BY_BLOCK.remove(myBlockKey(), this);
+        }
+
+        public Item sourceItem() {
+            return furniture.persistentData.item().orElse(Item.empty());
+        }
+
+        public Key resolvedResultKey() {
+            Item source = sourceItem();
+            if (source == null || source.isEmpty() || !ItemMatch.is(source, ItemKeys.RECIPE_ITEM_HAS_RECIPE)) {
+                return null;
+            }
+            return resolveResultKey(source);
         }
 
         @Override

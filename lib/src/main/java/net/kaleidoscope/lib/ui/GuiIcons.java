@@ -2,7 +2,9 @@ package net.kaleidoscope.lib.ui;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -55,7 +57,15 @@ public final class GuiIcons {
 
     private static final Set<String> MOVE_INTO_GUI = Set.of("SHIFT_LEFT", "SHIFT_RIGHT", "DOUBLE_CLICK");
     private static final Map<Key, String> PLAIN_NAME_CACHE = new ConcurrentHashMap<>();
+    private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+    private static final System.Logger LOGGER = System.getLogger(GuiIcons.class.getName());
     private static volatile Map<String, String> resourceLangCache;
+
+    private static void warnOnce(String category, String message, Exception error) {
+        if (WARNED.add(category)) {
+            LOGGER.log(System.Logger.Level.WARNING, message, error);
+        }
+    }
 
     private static final Pattern ITEM_REF = Pattern.compile("\\{item:([a-z0-9_.-]+:[a-z0-9_./-]+)}");
 
@@ -223,15 +233,15 @@ public final class GuiIcons {
         if (useTooltipDisplayComponent()) {
             try {
                 item.setJavaComponent(DataComponentKeys.TOOLTIP_DISPLAY, Map.of("hide_tooltip", true));
-            } catch (RuntimeException ignored) {
-                // Ignore if tooltip_display codec differs on an unexpected server build.
+            } catch (IllegalArgumentException | UnsupportedOperationException | IllegalStateException error) {
+                warnOnce("hide_tooltip_display", "Failed to apply minecraft:tooltip_display hide_tooltip=true", error);
             }
             return;
         }
         try {
             item.setJavaComponent(LEGACY_HIDE_TOOLTIP, Map.of());
-        } catch (RuntimeException ignored) {
-            // Older server versions without hide_tooltip component.
+        } catch (IllegalArgumentException | UnsupportedOperationException | IllegalStateException error) {
+            warnOnce("hide_tooltip_legacy", "Failed to apply legacy minecraft:hide_tooltip component", error);
         }
     }
 
@@ -242,15 +252,15 @@ public final class GuiIcons {
         if (useTooltipDisplayComponent()) {
             try {
                 item.setJavaComponent(DataComponentKeys.TOOLTIP_DISPLAY, Map.of("hide_tooltip", false));
-            } catch (RuntimeException ignored) {
-                // Ignore if tooltip_display codec differs on an unexpected server build.
+            } catch (IllegalArgumentException | UnsupportedOperationException | IllegalStateException error) {
+                warnOnce("show_tooltip_display", "Failed to apply minecraft:tooltip_display hide_tooltip=false", error);
             }
             return;
         }
         try {
             item.removeComponent(LEGACY_HIDE_TOOLTIP);
-        } catch (RuntimeException ignored) {
-            // Older server versions without hide_tooltip component.
+        } catch (IllegalArgumentException | UnsupportedOperationException | IllegalStateException error) {
+            warnOnce("show_tooltip_legacy", "Failed to remove legacy minecraft:hide_tooltip component", error);
         }
     }
 
@@ -330,6 +340,7 @@ public final class GuiIcons {
 
     public static void clearNameCache() {
         PLAIN_NAME_CACHE.clear();
+        WARNED.clear();
         resourceLangCache = null;
     }
 
@@ -353,7 +364,8 @@ public final class GuiIcons {
                     return translated;
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (RuntimeException error) {
+            warnOnce("resolve_description_id", "Failed to resolve item description id via ItemStackUtils", error);
         }
         return key.value();
     }
@@ -392,7 +404,8 @@ public final class GuiIcons {
                         addMiniMessageCandidate(parts, tm.miniMessageTranslation(key, Locale.US));
                     }
                 }
-            } catch (Throwable ignored) {
+            } catch (RuntimeException error) {
+                warnOnce("ce_translation_lookup", "Failed to query CraftEngine TranslationManager", error);
             }
             String rp = resourcePackTranslations().get(key);
             if (rp != null && !rp.isEmpty()) {
@@ -428,7 +441,8 @@ public final class GuiIcons {
                 out.add(plain);
                 return;
             }
-        } catch (Throwable ignored) {
+        } catch (RuntimeException error) {
+            warnOnce("minimessage_parse", "Failed to deserialize MiniMessage translation candidate", error);
         }
         out.add(raw);
     }
@@ -455,13 +469,15 @@ public final class GuiIcons {
                                     loadLangJson(merged, ns.resolve("lang").resolve("zh_cn.json"));
                                     loadLangJson(merged, ns.resolve("lang").resolve("en_us.json"));
                                 }
-                            } catch (Throwable ignored) {
+                            } catch (IOException | SecurityException error) {
+                                warnOnce("rp_ns_scan:" + assetsDir, "Failed to scan resourcepack namespaces under " + assetsDir, error);
                             }
                         }
                     }
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (IOException | RuntimeException error) {
+            warnOnce("rp_root_scan", "Failed to scan CraftEngine resources directory for translations", error);
         }
         Map<String, String> flat = new HashMap<>(merged.size());
         for (Map.Entry<String, Set<String>> entry : merged.entrySet()) {
@@ -490,7 +506,8 @@ public final class GuiIcons {
                     }
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (IOException | JsonParseException | SecurityException error) {
+            warnOnce("lang_json:" + file, "Failed to read resourcepack language file " + file, error);
         }
     }
 }

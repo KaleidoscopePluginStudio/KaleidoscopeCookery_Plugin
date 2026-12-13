@@ -95,6 +95,7 @@ public final class RecipeMenus {
                         "recipe", AdventureHelper.componentToMiniMessage(result));
             }
         });
+        FoodRecipeRegistry registry = FoodRecipeRegistry.instance();
         List<RecipeHub.Station> stations = new ArrayList<>(SUPPORTED.size());
         for (ApplianceType cook : SUPPORTED) {
             stations.add(RecipeHub.Station.custom(
@@ -102,7 +103,7 @@ public final class RecipeMenus {
                     MenuIcons.displayName(cook),
                     MenuIcons.iconOf(cook).asString(),
                     List.of("森罗厨房基础厨具"),
-                    () -> snapshotApplianceEntries(cook),
+                    RecipeHub.indexed(registry::generation, () -> snapshotApplianceEntries(cook)),
                     (player, back) -> RecipeListMenu.open(player, cook, false, back)
             ));
         }
@@ -117,9 +118,9 @@ public final class RecipeMenus {
     }
 
     private static List<RecipeEntry> snapshotApplianceEntries(ApplianceType cook) {
-        FoodRecipeRegistry registry = FoodRecipeRegistry.instance();
-        List<RecipeEntry> out = new ArrayList<>();
-        for (AccurateFoodRecipe recipe : registry.accurateRecipes(cook)) {
+        ApplianceRecipes recipes = ApplianceRecipes.get(cook, false);
+        List<RecipeEntry> out = new ArrayList<>(recipes.size());
+        for (AccurateFoodRecipe recipe : recipes.accurate()) {
             RecipeEntry.Builder builder = RecipeEntry.builder(recipe.id().asString(), recipe.primaryResult().asString())
                     .input(recipe.input().asString());
             List<WeightedResult> results = recipe.results();
@@ -128,7 +129,7 @@ public final class RecipeMenus {
             }
             out.add(builder.build());
         }
-        for (ExactFoodRecipe recipe : registry.exactRecipes(cook)) {
+        for (ExactFoodRecipe recipe : recipes.exact()) {
             RecipeEntry.Builder builder = RecipeEntry.builder(
                     recipe.id().asString(), recipe.result().asString(), recipe.resultCount());
             int limit = Math.min(recipe.ingredients().size(), RecipeEntry.MAX_INPUTS);
@@ -144,7 +145,7 @@ public final class RecipeMenus {
             }
             out.add(builder.build());
         }
-        for (FlexFoodRecipe recipe : registry.flexRecipes(cook)) {
+        for (FlexFoodRecipe recipe : recipes.flex()) {
             RecipeEntry.Builder builder = RecipeEntry.builder(recipe.id().asString(), recipe.result().asString());
             int count = 0;
             for (Key input : recipe.perfect().keySet()) {
@@ -162,7 +163,7 @@ public final class RecipeMenus {
             out.add(builder.build());
         }
         if (cook == ApplianceType.CHOPPING_BOARD) {
-            for (ChoppingBoardRecipe recipe : registry.choppingRecipes()) {
+            for (ChoppingBoardRecipe recipe : recipes.chopping()) {
                 Key primary = recipe.results().isEmpty() ? recipe.input() : recipe.results().get(0).key();
                 RecipeEntry.Builder builder = RecipeEntry.builder(recipe.id().asString(), primary.asString())
                         .input(recipe.input().asString());
@@ -173,7 +174,7 @@ public final class RecipeMenus {
             }
         }
         if (cook == ApplianceType.TEAPOT) {
-            for (TeapotRecipe recipe : registry.teapotRecipes()) {
+            for (TeapotRecipe recipe : recipes.teapot()) {
                 RecipeEntry.Builder builder = RecipeEntry.builder(
                                 recipe.id().asString(), recipe.result().asString(), Math.max(1, Math.min(64, recipe.resultCount())))
                         .input(recipe.input().asString(), Math.max(1, Math.min(64, recipe.ingredientCount())))
@@ -182,6 +183,10 @@ public final class RecipeMenus {
             }
         }
         return out;
+    }
+
+    static boolean canOpenList(org.bukkit.entity.Player player, boolean editable) {
+        return canOpenHome(player, editable) || (!editable && canOpenHome(player, true));
     }
 
     private static boolean canOpenHome(org.bukkit.entity.Player player, boolean editable) {
@@ -283,7 +288,7 @@ public final class RecipeMenus {
 
     private static GuiElement applianceButton(
             org.bukkit.entity.Player bukkitPlayer, Player viewer, ApplianceType cook, boolean editable) {
-        int count = FoodRecipeRegistry.instance().recipeCount(cook);
+        int count = ApplianceRecipes.get(cook, editable).size();
         return MenuIcons.button(
                 MenuIcons.icon(MenuIcons.iconOf(cook), viewer,
                         MenuIcons.text(MenuIcons.displayName(cook), NamedTextColor.GOLD),

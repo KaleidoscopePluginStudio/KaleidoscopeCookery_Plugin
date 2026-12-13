@@ -18,7 +18,8 @@ import java.util.Optional;
 /** Immutable, versioned batch data. It never retains a live Item, world or registry snapshot. */
 public record CookingPlan(boolean valid, boolean matched, Key recipeId, int workRequired,
                           int ingredientCount, Key carrier, List<Output> outputs,
-                          List<String> choppingValues, StockpotVisuals stockpotVisuals, Key carrierTag) {
+                          List<String> choppingValues, StockpotVisuals stockpotVisuals, Key carrierTag,
+                          boolean syrup) {
     private static final int FORMAT = 1;
     private static final int MAX_OUTPUTS = 256;
 
@@ -40,13 +41,19 @@ public record CookingPlan(boolean valid, boolean matched, Key recipeId, int work
 
     public CookingPlan(boolean valid, boolean matched, Key recipeId, int workRequired,
                        int ingredientCount, Key carrier, List<Output> outputs, List<String> choppingValues) {
-        this(valid, matched, recipeId, workRequired, ingredientCount, carrier, outputs, choppingValues, null);
+        this(valid, matched, recipeId, workRequired, ingredientCount, carrier, outputs, choppingValues, null, null, false);
     }
 
     public CookingPlan(boolean valid, boolean matched, Key recipeId, int workRequired,
                        int ingredientCount, Key carrier, List<Output> outputs,
                        List<String> choppingValues, StockpotVisuals stockpotVisuals) {
-        this(valid, matched, recipeId, workRequired, ingredientCount, carrier, outputs, choppingValues, stockpotVisuals, null);
+        this(valid, matched, recipeId, workRequired, ingredientCount, carrier, outputs, choppingValues, stockpotVisuals, null, false);
+    }
+
+    public CookingPlan(boolean valid, boolean matched, Key recipeId, int workRequired,
+                       int ingredientCount, Key carrier, List<Output> outputs,
+                       List<String> choppingValues, StockpotVisuals stockpotVisuals, Key carrierTag) {
+        this(valid, matched, recipeId, workRequired, ingredientCount, carrier, outputs, choppingValues, stockpotVisuals, carrierTag, false);
     }
 
     public static CookingPlan unmatched(int defaultWork) {
@@ -58,11 +65,11 @@ public record CookingPlan(boolean valid, boolean matched, Key recipeId, int work
     }
 
     public CookingPlan withWorkRequired(int work) {
-        return new CookingPlan(valid, matched, recipeId, Math.max(1, work), ingredientCount, carrier, outputs, choppingValues, stockpotVisuals, carrierTag);
+        return new CookingPlan(valid, matched, recipeId, Math.max(1, work), ingredientCount, carrier, outputs, choppingValues, stockpotVisuals, carrierTag, syrup);
     }
 
     public CookingPlan withStockpotVisuals(StockpotVisuals visuals) {
-        return new CookingPlan(valid, matched, recipeId, workRequired, ingredientCount, carrier, outputs, choppingValues, visuals, carrierTag);
+        return new CookingPlan(valid, matched, recipeId, workRequired, ingredientCount, carrier, outputs, choppingValues, visuals, carrierTag, syrup);
     }
 
     /** Call only on the appliance's owning thread, immediately before committing completion. */
@@ -101,6 +108,7 @@ public record CookingPlan(boolean valid, boolean matched, Key recipeId, int work
         if (recipeId != null) data.putString("recipe", recipeId.asString());
         if (carrier != null) data.putString("carrier", carrier.asString());
         if (carrierTag != null) data.putString("carrier_tag", carrierTag.asString());
+        if (syrup) data.putBoolean("syrup", true);
         if (stockpotVisuals != null) data.put("stockpot_visuals", stockpotVisuals.save());
         ListTag entries = new ListTag();
         for (Output output : outputs) {
@@ -137,7 +145,8 @@ public record CookingPlan(boolean valid, boolean matched, Key recipeId, int work
                     data.getInt("ingredient_count", 1), carrier.isEmpty() ? null : Key.of(carrier),
                     outputs, readStrings(data.getList("models")),
                     data.containsKey("stockpot_visuals") ? StockpotVisuals.load(data.getCompound("stockpot_visuals")) : null,
-                    carrierTag.isEmpty() ? null : Key.of(carrierTag));
+                    carrierTag.isEmpty() ? null : Key.of(carrierTag),
+                    data.getBoolean("syrup", false));
         } catch (RuntimeException malformed) {
             return invalid();
         }

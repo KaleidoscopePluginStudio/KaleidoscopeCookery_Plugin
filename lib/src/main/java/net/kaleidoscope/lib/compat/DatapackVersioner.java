@@ -25,6 +25,8 @@ import java.util.zip.ZipOutputStream;
  */
 public final class DatapackVersioner {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final System.Logger LOGGER = System.getLogger(DatapackVersioner.class.getName());
+    private static volatile boolean warnedVersionFallback;
 
     private DatapackVersioner() { }
 
@@ -258,10 +260,16 @@ public final class DatapackVersioner {
     public static int detectCurrentMcVersion() {
         try {
             return parseMcVersion(io.papermc.paper.ServerBuildInfo.buildInfo().minecraftVersionId());
-        } catch (Throwable ignored) {
+        } catch (LinkageError | RuntimeException paperUnavailable) {
             try {
                 return parseMcVersion(org.bukkit.Bukkit.getMinecraftVersion());
-            } catch (Throwable ignored2) {
+            } catch (LinkageError | RuntimeException bukkitUnavailable) {
+                if (!warnedVersionFallback) {
+                    warnedVersionFallback = true;
+                    LOGGER.log(System.Logger.Level.WARNING,
+                            "Unable to detect running Minecraft version; defaulting datapack target to 26.3",
+                            bukkitUnavailable);
+                }
                 return 260300;
             }
         }
@@ -277,7 +285,7 @@ public final class DatapackVersioner {
                     // Try next field
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (ClassNotFoundException | IllegalAccessException | LinkageError | RuntimeException offline) {
             // Running offline or outside server classpath
         }
         return -1;

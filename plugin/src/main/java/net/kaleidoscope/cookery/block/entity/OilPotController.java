@@ -30,6 +30,14 @@ public final class OilPotController extends BlockEntityController {
         return this.oilCount;
     }
 
+    public int maxOil() {
+        return this.behavior.maxOil;
+    }
+
+    public net.momirealms.craftengine.core.util.Key oilItem() {
+        return this.behavior.oilItem;
+    }
+
     public void setOilCount(int count) {
         int clamped = Math.max(0, Math.min(count, this.behavior.maxOil));
         if (clamped == this.oilCount) {

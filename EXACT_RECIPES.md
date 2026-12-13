@@ -6,7 +6,7 @@
 pot_exact_foods:
   example:oil_one:
     ingredients:
-      - kaleidoscope_nether:hoglin_hide
+      - example:lard_material
     result: kaleidoscopecookery:oil
     count: 4
     carrier: minecraft:air
@@ -14,8 +14,8 @@ pot_exact_foods:
     cooking_time: 200
   example:oil_two:
     ingredients:
-      - kaleidoscope_nether:hoglin_hide
-      - kaleidoscope_nether:hoglin_hide
+      - example:lard_material
+      - example:lard_material
     result: kaleidoscopecookery:oil
     count: 8
     stir_fry_count: 5

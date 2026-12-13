@@ -2,7 +2,10 @@ package net.kaleidoscope.lib.compat;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.LivingEntity;
@@ -26,14 +29,26 @@ import org.bukkit.plugin.Plugin;
 public final class EquipmentChangeCompat {
     private EquipmentChangeCompat() { }
 
-    @SuppressWarnings("unchecked")
     public static Listener register(Plugin plugin, EquipmentSlot filterSlot, Consumer<LivingEntity> onChange) {
+        Set<EquipmentSlot> slots = filterSlot == null ? null : EnumSet.of(filterSlot);
+        return register(plugin, slots, onChange);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Listener register(Plugin plugin, Set<EquipmentSlot> filterSlots, Consumer<LivingEntity> onChange) {
+        EquipmentSlot[] slots = (filterSlots == null || filterSlots.isEmpty())
+                ? null
+                : filterSlots.toArray(EquipmentSlot[]::new);
         try {
             Class<? extends Event> eventClass = (Class<? extends Event>)
                     Class.forName("io.papermc.paper.event.entity.EntityEquipmentChangedEvent");
             MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-            MethodHandle getEntity = lookup.unreflect(eventClass.getMethod("getEntity"));
-            MethodHandle getChanges = filterSlot == null ? null : lookup.unreflect(eventClass.getMethod("getEquipmentChanges"));
+            MethodHandle getEntity = lookup.unreflect(eventClass.getMethod("getEntity"))
+                    .asType(MethodType.methodType(Object.class, Event.class));
+            MethodHandle getChanges = slots == null
+                    ? null
+                    : lookup.unreflect(eventClass.getMethod("getEquipmentChanges"))
+                            .asType(MethodType.methodType(Map.class, Event.class));
             Listener listener = new Listener() { };
             Bukkit.getPluginManager().registerEvent(
                     eventClass,
@@ -45,12 +60,12 @@ public final class EquipmentChangeCompat {
                         }
                         try {
                             if (getChanges != null) {
-                                Map<?, ?> changes = (Map<?, ?>) getChanges.invoke(event);
-                                if (changes == null || !changes.containsKey(filterSlot)) {
+                                Map<?, ?> changes = (Map<?, ?>) getChanges.invokeExact(event);
+                                if (changes == null || !matchesAny(changes, slots)) {
                                     return;
                                 }
                             }
-                            Object entity = getEntity.invoke(event);
+                            Object entity = getEntity.invokeExact(event);
                             if (entity instanceof LivingEntity living) {
                                 onChange.accept(living);
                             }
@@ -92,6 +107,15 @@ public final class EquipmentChangeCompat {
             Bukkit.getPluginManager().registerEvents(fallback, plugin);
             return fallback;
         }
+    }
+
+    private static boolean matchesAny(Map<?, ?> changes, EquipmentSlot[] slots) {
+        for (EquipmentSlot slot : slots) {
+            if (changes.containsKey(slot)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void unregister(Listener listener) {

@@ -8,7 +8,9 @@ import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.SoundCluster;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
+import net.momirealms.craftengine.bukkit.plugin.user.BukkitServerPlayer;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
+import net.momirealms.craftengine.bukkit.util.LevelUtils;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.core.block.BlockDefinition;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -17,38 +19,45 @@ import net.momirealms.craftengine.core.block.behavior.BlockBehaviorFactory;
 import net.momirealms.craftengine.core.block.behavior.BonemealableBlock;
 import net.momirealms.craftengine.core.block.behavior.BucketPickup;
 import net.momirealms.craftengine.core.block.behavior.RandomTickBlock;
-import net.momirealms.craftengine.core.block.property.IntegerProperty;
 import net.momirealms.craftengine.core.block.property.Property;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.Player;
+import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.config.ConfigConstants;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.plugin.context.ContextHolder;
 import net.momirealms.craftengine.core.plugin.context.SimpleContext;
 import net.momirealms.craftengine.core.plugin.context.number.NumberProvider;
 import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextParameters;
+import net.momirealms.craftengine.core.util.Direction;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.core.util.random.RandomUtils;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.core.world.World;
+import net.momirealms.craftengine.core.world.WorldAccessor;
+import net.momirealms.craftengine.core.world.WorldEvents;
 import net.momirealms.craftengine.core.world.WorldPosition;
+import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.event.CraftEventFactoryProxy;
+import net.momirealms.craftengine.proxy.minecraft.core.DirectionProxy;
+import net.momirealms.craftengine.proxy.minecraft.server.level.ServerPlayerProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.item.ItemStackProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.item.ItemsProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.level.material.FluidStateProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.level.material.FluidsProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.BlockAndLightGetterProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.BlockGetterProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.LevelAccessorProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.level.ScheduledTickAccessProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.LevelWriterProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.level.ScheduledTickAccessProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.level.block.BlocksProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.BonemealableBlockProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.level.material.FluidStateProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.level.material.FluidsProxy;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.entity.EntityType;
@@ -60,7 +69,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
-// 水稻 三格高 只有底部一段参与生长与掉落
+// 水稻 三格高 只有底部一段参与生长与掉落（单属性 stage 折叠为 21 个可达状态）
 public final class RiceCropBehavior extends BukkitBlockBehavior
         implements RandomTickBlock, BonemealableBlock, BucketPickup, HarvestableCrop {
     public static final BlockBehaviorFactory<RiceCropBehavior> FACTORY = new Factory();
@@ -76,7 +85,23 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
     private static final int PICKUP_STATE = 3;
 
     private static final int BOTTOM = 0;
+    private static final int MIDDLE = 1;
+    private static final int TOP = 2;
     private static final int SEGMENTS = 3;
+    private static final int MIN_AGE = 0;
+    private static final int MAX_AGE = 7;
+    private static final int TOP_VISIBLE_AGE = 4;
+
+    private static final String[] DOWN_STAGES = {
+            "down_0", "down_1", "down_2", "down_3", "down_4", "down_5", "down_6", "down_7"
+    };
+    private static final String[] MIDDLE_STAGES = {
+            "middle_0", "middle_1", "middle_2", "middle_3", "middle_4", "middle_5", "middle_6", "middle_7"
+    };
+    private static final String[] UP_STAGES = {
+            "up_hidden", "up_hidden", "up_hidden", "up_hidden", "up_4", "up_5", "up_6", "up_7"
+    };
+
     // 原版 Level#isNight 的判定区间
     private static final long NIGHT_START = 13000L;
     private static final long NIGHT_END = 23000L;
@@ -88,9 +113,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
     private static final int BONE_MEAL_PARTICLE_COUNT = 15;
     private static final double BONE_MEAL_PARTICLE_SPREAD = 0.25;
 
-    private final IntegerProperty ageProperty;
-    private final IntegerProperty locationProperty;
-    private final Property<Boolean> waterloggedProperty;
+    private final Property<String> stageProperty;
     private final int baseGrowth;
     private final float extraGrowChance;
     private final int minGrowLight;
@@ -102,14 +125,12 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
     private final ChunkEntityCache boosterCache;
     private final CropHarvestRules harvestRules;
 
-    private RiceCropBehavior(BlockDefinition block, IntegerProperty ageProperty, IntegerProperty locationProperty,
-                             Property<Boolean> waterloggedProperty, float growSpeed, int minGrowLight, int maxGrowLight,
-                             NumberProvider boneMealBonus, Key nightSound, SoundCluster soundCluster, int boosterRadius,
-                             ChunkEntityCache boosterCache, CropHarvestRules harvestRules) {
+    private RiceCropBehavior(BlockDefinition block, Property<String> stageProperty, float growSpeed,
+                             int minGrowLight, int maxGrowLight, NumberProvider boneMealBonus, Key nightSound,
+                             SoundCluster soundCluster, int boosterRadius, ChunkEntityCache boosterCache,
+                             CropHarvestRules harvestRules) {
         super(block);
-        this.ageProperty = ageProperty;
-        this.locationProperty = locationProperty;
-        this.waterloggedProperty = waterloggedProperty;
+        this.stageProperty = stageProperty;
         this.baseGrowth = (int) growSpeed;
         this.extraGrowChance = growSpeed - this.baseGrowth;
         this.minGrowLight = minGrowLight;
@@ -126,19 +147,97 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         return this.boosterCache.tracks(type);
     }
 
-    @Override
-    public boolean canRandomlyTick(ImmutableBlockState state) {
-        return state.get(this.locationProperty) == BOTTOM && state.get(this.ageProperty) < this.ageProperty.max;
+    private int segmentOf(ImmutableBlockState state) {
+        String value = state.get(this.stageProperty);
+        if (value == null || value.startsWith("down_")) {
+            return BOTTOM;
+        }
+        if (value.startsWith("middle_")) {
+            return MIDDLE;
+        }
+        return TOP;
     }
 
-    // 底段泡在水里才活得下去
+    private int ageOf(ImmutableBlockState state) {
+        String value = state.get(this.stageProperty);
+        if (value == null || value.equals("up_hidden")) {
+            return MIN_AGE;
+        }
+        int underscore = value.lastIndexOf('_');
+        if (underscore < 0 || underscore + 1 >= value.length()) {
+            return MIN_AGE;
+        }
+        char digit = value.charAt(underscore + 1);
+        int age = digit - '0';
+        return age >= MIN_AGE && age <= MAX_AGE ? age : MIN_AGE;
+    }
+
+    private ImmutableBlockState stateFor(ImmutableBlockState template, int segment, int age) {
+        int clamped = Math.max(MIN_AGE, Math.min(MAX_AGE, age));
+        String stage = switch (segment) {
+            case BOTTOM -> DOWN_STAGES[clamped];
+            case MIDDLE -> MIDDLE_STAGES[clamped];
+            default -> clamped < TOP_VISIBLE_AGE ? UP_STAGES[0] : UP_STAGES[clamped];
+        };
+        return template.with(this.stageProperty, stage);
+    }
+
+    @Override
+    public boolean canRandomlyTick(ImmutableBlockState state) {
+        return segmentOf(state) == BOTTOM && ageOf(state) < MAX_AGE;
+    }
+
+    @Override
+    public boolean hasMultiState(ImmutableBlockState baseState) {
+        return true;
+    }
+
+    @Override
+    public boolean canPlaceMultiState(WorldAccessor accessor, BlockPos pos, ImmutableBlockState state) {
+        if (pos.y() >= accessor.worldHeight().getMaxBuildHeight() - TOP) {
+            return false;
+        }
+        for (int i = MIDDLE; i <= TOP; i++) {
+            if (!accessor.getBlockState(pos.relative(Direction.UP, i)).isAir()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
+        World world = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        if (pos.y() >= world.worldHeight().getMaxBuildHeight() - TOP) {
+            return null;
+        }
+        for (int i = MIDDLE; i <= TOP; i++) {
+            if (!world.getBlock(pos.relative(Direction.UP, i)).canBeReplaced(context)) {
+                return null;
+            }
+        }
+        return stateFor(state, BOTTOM, MIN_AGE);
+    }
+
+    // 底段泡在水里才活得下去，上两段校验同株连接
     @Override
     public boolean canSurvive(Object thisBlock, Object[] args) {
         ImmutableBlockState state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);
-        if (state == null || state.get(this.locationProperty) != BOTTOM) {
-            return true;
+        if (state == null || state.isEmpty()) {
+            return false;
         }
-        return state.get(this.waterloggedProperty) && isWater(args[1], args[2]);
+        int segment = segmentOf(state);
+        Object level = args[1];
+        Object pos = args[2];
+        if (segment == BOTTOM) {
+            return isWater(level, pos);
+        }
+        if (segment == MIDDLE) {
+            return isSameStalk(level, LocationUtils.above(pos), TOP)
+                    && isSameStalk(level, LocationUtils.below(pos), BOTTOM);
+        }
+        return isSameStalk(level, LocationUtils.below(pos), MIDDLE);
     }
 
     // 分流与源水是两个不同的 Fluid 实例 只比 WATER 会把流动的水判成没水 稻子就种不下去
@@ -147,22 +246,89 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         return type == FluidsProxy.WATER || type == FluidsProxy.FLOWING_WATER;
     }
 
-    // 含水方块必须自己排水流 tick
+    // 含水底段排水流 tick，同时维持三段联动破坏
     @Override
     public Object updateShape(Object thisBlock, Object[] args) {
-        ImmutableBlockState state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);
-        if (state != null && state.get(this.waterloggedProperty)) {
+        Object blockState = args[0];
+        ImmutableBlockState state = BlockStateUtils.getOptionalCustomBlockState(blockState).orElse(null);
+        if (state == null || state.isEmpty() || state.owner().value() != super.blockDefinition) {
+            return blockState;
+        }
+        int segment = segmentOf(state);
+        if (segment == BOTTOM) {
             if (VersionHelper.isOrAbove1_21_2) {
                 ScheduledTickAccessProxy.INSTANCE.scheduleTick$1(args[SHAPE_TICK_TARGET], args[SHAPE_POS], FluidsProxy.WATER, WATER_TICK_DELAY);
             } else {
                 LevelAccessorProxy.INSTANCE.scheduleTick$1(args[SHAPE_TICK_TARGET], args[SHAPE_POS], FluidsProxy.WATER, WATER_TICK_DELAY);
             }
         }
-        // 组合行为靠 args[0] 往下串 原样返回才不会截断 multi_high 与 bush 的处理
-        return args[0];
+        Object direction = args[updateShape$direction];
+        Object level = args[updateShape$level];
+        Object blockPos = args[updateShape$blockPos];
+        if (direction == DirectionProxy.UP && segment < TOP) {
+            if (!isSameStalk(level, LocationUtils.above(blockPos), segment + 1)) {
+                playBreakEffect(state, blockPos, level);
+                return BlocksProxy.AIR$defaultState;
+            }
+        } else if (direction == DirectionProxy.DOWN && segment > BOTTOM) {
+            if (!isSameStalk(level, LocationUtils.below(blockPos), segment - 1)) {
+                playBreakEffect(state, blockPos, level);
+                return BlocksProxy.AIR$defaultState;
+            }
+        }
+        return blockState;
     }
 
-    // multi_high 放置时会把底段的含水值原样抄给上两段 会在半空中渲染出水 这里钉回去
+    private static void playBreakEffect(ImmutableBlockState customState, Object blockPos, Object level) {
+        BlockPos pos = LocationUtils.fromBlockPos(blockPos);
+        World world = BukkitAdaptor.adapt(LevelProxy.INSTANCE.getWorld(level));
+        WorldPosition position = new WorldPosition(world, Vec3d.atCenterOf(pos));
+        world.playBlockSound(position, customState.settings().sounds().breakSound());
+        LevelAccessorProxy.INSTANCE.levelEvent(level, WorldEvents.BLOCK_BREAK_EFFECT, blockPos, customState.customBlockState().registryId());
+    }
+
+    @Override
+    public Object playerWillDestroy(Object thisBlock, Object[] args) {
+        Object player = args[3];
+        Object state = args[2];
+        ImmutableBlockState blockState = BlockStateUtils.getOptionalCustomBlockState(state).orElse(null);
+        if (blockState == null || blockState.isEmpty()) {
+            return state;
+        }
+        BukkitServerPlayer serverPlayer = BukkitAdaptor.adapt(ServerPlayerProxy.INSTANCE.getBukkitEntity(player));
+        if (serverPlayer == null) {
+            return state;
+        }
+        Item item = serverPlayer.getItemInHand(InteractionHand.MAIN_HAND);
+        if (serverPlayer.canInstabuild() || !BlockStateUtils.isCorrectTool(blockState, item)) {
+            preventDropFromBasePart(args[0], args[1], blockState, player);
+        }
+        return state;
+    }
+
+    private void preventDropFromBasePart(Object level, Object pos, ImmutableBlockState state, Object player) {
+        int segment = segmentOf(state);
+        if (segment == BOTTOM) {
+            return;
+        }
+        Object basePos = LocationUtils.below(pos, segment);
+        Object baseRaw = BlockGetterProxy.INSTANCE.getBlockState(level, basePos);
+        ImmutableBlockState baseState = BlockStateUtils.getOptionalCustomBlockState(baseRaw).orElse(null);
+        if (baseState == null || baseState.isEmpty()
+                || baseState.owner().value() != super.blockDefinition
+                || segmentOf(baseState) != BOTTOM) {
+            return;
+        }
+        LevelWriterProxy.INSTANCE.setBlock(
+                level,
+                basePos,
+                BlocksProxy.WATER$defaultState,
+                UpdateFlags.UPDATE_NEIGHBORS | UpdateFlags.UPDATE_CLIENTS | UpdateFlags.UPDATE_SUPPRESS_DROPS
+        );
+        LevelUtils.levelEvent(level, player, WorldEvents.BLOCK_BREAK_EFFECT, basePos, baseState.customBlockState().registryId());
+    }
+
+    // 放置时一次性写好干燥的上两段，避免半空水闪烁
     @Override
     public void placeMultiState(Object thisBlock, Object[] args) {
         Object level = args[0];
@@ -171,10 +337,15 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         if (bottom == null) {
             return;
         }
-        if (!bottom.get(this.waterloggedProperty)) {
-            return;
+        int age = ageOf(bottom);
+        for (int segment = MIDDLE; segment < SEGMENTS; segment++) {
+            LevelWriterProxy.INSTANCE.setBlock(
+                    level,
+                    LocationUtils.above(bottomPos, segment),
+                    stateFor(bottom, segment, age).customBlockState().minecraftState(),
+                    UpdateFlags.UPDATE_ALL
+            );
         }
-        writeUpperSegments(level, bottomPos, bottom);
     }
 
     @Override
@@ -183,15 +354,15 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         Object level = args[1];
         Object blockPos = args[2];
         ImmutableBlockState state = BlockStateUtils.getOptionalCustomBlockState(blockState).orElse(null);
-        if (state == null || state.get(this.locationProperty) != BOTTOM) {
+        if (state == null || segmentOf(state) != BOTTOM) {
             return;
         }
         org.bukkit.World bukkitWorld = LevelProxy.INSTANCE.getWorld(level);
         BlockPos pos = LocationUtils.fromBlockPos(blockPos);
         playNightAmbience(bukkitWorld, pos);
 
-        int age = state.get(this.ageProperty);
-        if (age >= this.ageProperty.max) {
+        int age = ageOf(state);
+        if (age >= MAX_AGE) {
             return;
         }
         int brightness = BlockAndLightGetterProxy.INSTANCE.getRawBrightness(level, blockPos, 0);
@@ -199,11 +370,11 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
             return;
         }
         int after = age + this.baseGrowth;
-        if (after < this.ageProperty.max && RandomUtils.generateRandomFloat(0, 1) < growChance(bukkitWorld, pos)) {
+        if (after < MAX_AGE && RandomUtils.generateRandomFloat(0, 1) < growChance(bukkitWorld, pos)) {
             after++;
         }
         if (after > age) {
-            grow(level, blockPos, state, Math.min(after, this.ageProperty.max));
+            grow(level, blockPos, state, Math.min(after, MAX_AGE));
         }
     }
 
@@ -247,46 +418,47 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
 
     // 三段共用一个 age 上两段只是同一株的渲染 必须跟着底部一起改 否则模型会断层
     private boolean grow(Object level, Object bottomPos, ImmutableBlockState bottomState, int age) {
-        ImmutableBlockState grown = bottomState.with(this.ageProperty, age);
+        ImmutableBlockState grown = stateFor(bottomState, BOTTOM, age);
         boolean success = VersionHelper.isOrAbove1_21_5
                 ? CraftEventFactoryProxy.INSTANCE.handleBlockGrowEvent(level, bottomPos, grown.customBlockState().minecraftState(), UpdateFlags.UPDATE_CLIENTS)
                 : CraftEventFactoryProxy.INSTANCE.handleBlockGrowEvent(level, bottomPos, grown.customBlockState().minecraftState());
         if (success) {
-            writeUpperSegments(level, bottomPos, grown);
+            writeUpperSegments(level, bottomPos, grown, age);
         }
         return success;
     }
 
-    private void writeUpperSegments(Object level, Object bottomPos, ImmutableBlockState bottom) {
-        ImmutableBlockState dry = bottom.with(this.waterloggedProperty, false);
-        for (int segment = BOTTOM + 1; segment < SEGMENTS; segment++) {
+    private void writeUpperSegments(Object level, Object bottomPos, ImmutableBlockState template, int age) {
+        for (int segment = MIDDLE; segment < SEGMENTS; segment++) {
             Object segmentPos = LocationUtils.above(bottomPos, segment);
             if (!isSameStalk(level, segmentPos, segment)) {
                 continue;
             }
-            LevelWriterProxy.INSTANCE.setBlock(level, segmentPos,
-                    dry.with(this.locationProperty, segment).customBlockState().minecraftState(),
-                    UpdateFlags.UPDATE_CLIENTS);
+            LevelWriterProxy.INSTANCE.setBlock(
+                    level,
+                    segmentPos,
+                    stateFor(template, segment, age).customBlockState().minecraftState(),
+                    UpdateFlags.UPDATE_CLIENTS
+            );
         }
     }
 
     private boolean isSameStalk(Object level, Object pos, int segment) {
         ImmutableBlockState state = BlockStateUtils.getOptionalCustomBlockState(BlockGetterProxy.INSTANCE.getBlockState(level, pos)).orElse(null);
-        return state != null && state.owner().value() == super.blockDefinition && state.get(this.locationProperty) == segment;
+        return state != null && state.owner().value() == super.blockDefinition && segmentOf(state) == segment;
     }
 
-    // 空桶抽走底段的水 整株一起没
+    // 空桶抽走底段的水 整株一起没且不残留水方块
     @Override
     public Object pickupBlock(Object thisBlock, Object[] args) {
         Object level = args[PICKUP_LEVEL];
         Object pos = args[PICKUP_POS];
         ImmutableBlockState state = BlockStateUtils.getOptionalCustomBlockState(args[PICKUP_STATE]).orElse(null);
-        if (state == null || state.get(this.locationProperty) != BOTTOM || !state.get(this.waterloggedProperty)) {
+        if (state == null || segmentOf(state) != BOTTOM) {
             return ItemStackProxy.EMPTY;
         }
-        LevelWriterProxy.INSTANCE.setBlock(level, pos,
-                state.with(this.waterloggedProperty, false).customBlockState().minecraftState(), UpdateFlags.UPDATE_ALL);
         LevelWriterProxy.INSTANCE.destroyBlock(level, pos, true);
+        LevelWriterProxy.INSTANCE.setBlock(level, pos, BlocksProxy.AIR$defaultState, UpdateFlags.UPDATE_ALL);
         swingBucketHand(args);
         return ItemStackProxy.INSTANCE.newInstance(ItemsProxy.WATER_BUCKET, 1);
     }
@@ -313,7 +485,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
     @Override
     public boolean isValidBonemealTarget(Object thisBlock, Object[] args) {
         return bottomOf(args[0], args[1], args[2])
-                .filter(state -> state.get(this.ageProperty) < this.ageProperty.max)
+                .filter(state -> ageOf(state) < MAX_AGE)
                 .isPresent();
     }
 
@@ -330,14 +502,14 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         if (clicked == null) {
             return;
         }
-        int segment = clicked.get(this.locationProperty);
+        int segment = segmentOf(clicked);
         Object bottomPos = segment == BOTTOM ? pos : LocationUtils.below(pos, segment);
         ImmutableBlockState bottom = BlockStateUtils.getOptionalCustomBlockState(BlockGetterProxy.INSTANCE.getBlockState(level, bottomPos)).orElse(null);
         if (bottom == null || bottom.owner().value() != super.blockDefinition) {
             return;
         }
-        int age = bottom.get(this.ageProperty);
-        if (age >= this.ageProperty.max) {
+        int age = ageOf(bottom);
+        if (age >= MAX_AGE) {
             return;
         }
         org.bukkit.World bukkitWorld = LevelProxy.INSTANCE.getWorld(level);
@@ -347,7 +519,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
                 .withParameter(DirectContextParameters.POSITION,
                         new WorldPosition(world, Vec3d.atCenterOf(LocationUtils.fromBlockPos(bottomPos))))
                 .build()));
-        int after = Math.min(age + bonus, this.ageProperty.max);
+        int after = Math.min(age + bonus, MAX_AGE);
         if (after > age && grow(level, bottomPos, bottom, after)) {
             emitBoneMealParticles(bukkitWorld, LocationUtils.fromBlockPos(pos), clicked);
         }
@@ -385,7 +557,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
 
     @Override
     public BlockPos rootPos(World world, BlockPos pos, ImmutableBlockState state) {
-        int segment = state.get(this.locationProperty);
+        int segment = segmentOf(state);
         return segment == BOTTOM ? pos : new BlockPos(pos.x(), pos.y() - segment, pos.z());
     }
 
@@ -409,17 +581,19 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         Object nmsBottomPos = LocationUtils.toBlockPos(bottomPos);
         ImmutableBlockState bottom = BlockStateUtils.getOptionalCustomBlockState(
                 BlockGetterProxy.INSTANCE.getBlockState(level, nmsBottomPos)).orElse(null);
-        if (bottom == null || bottom.owner().value() != super.blockDefinition || !this.harvestRules.isMature(bottom)) {
+        if (bottom == null || bottom.owner().value() != super.blockDefinition
+                || !this.harvestRules.isMatureAge(ageOf(bottom))) {
             return false;
         }
         this.harvestRules.logBreak(world, bottomPos, player);
         WorldPosition position = new WorldPosition(world, Vec3d.atCenterOf(bottomPos));
         if (sickle) this.harvestRules.dropSickleLoot(world, position, bottom, player);
         else this.harvestRules.dropLoot(world, position, bottom, player);
-        ImmutableBlockState reset = bottom.with(this.ageProperty, sickle ? this.ageProperty.min : this.harvestRules.resetAge());
+        int resetAge = sickle ? MIN_AGE : this.harvestRules.resetAge();
+        ImmutableBlockState reset = stateFor(bottom, BOTTOM, resetAge);
         LevelWriterProxy.INSTANCE.setBlock(level, nmsBottomPos,
                 reset.customBlockState().minecraftState(), UpdateFlags.UPDATE_CLIENTS);
-        writeUpperSegments(level, nmsBottomPos, reset);
+        writeUpperSegments(level, nmsBottomPos, reset, resetAge);
         this.harvestRules.playSound(world, position);
         return true;
     }
@@ -430,7 +604,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         if (state == null) {
             return Optional.empty();
         }
-        int segment = state.get(this.locationProperty);
+        int segment = segmentOf(state);
         if (segment == BOTTOM) {
             return Optional.of(state);
         }
@@ -472,9 +646,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
             String sound = BehaviorConfig.getString(section, null, NIGHT_SOUND);
             return new RiceCropBehavior(
                     block,
-                    (IntegerProperty) BlockBehaviorFactory.getProperty(section.path(), block, "age", Integer.class),
-                    (IntegerProperty) BlockBehaviorFactory.getProperty(section.path(), block, "location", Integer.class),
-                    BlockBehaviorFactory.getProperty(section.path(), block, "waterlogged", Boolean.class),
+                    BlockBehaviorFactory.getProperty(section.path(), block, "stage", String.class),
                     section.getFloat(GROW_SPEED, DEFAULT_GROW_SPEED),
                     section.getInt(LIGHT_REQUIREMENT),
                     section.getInt(MAX_LIGHT_REQUIREMENT, 15),
@@ -491,7 +663,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
                             boosterTypes(BehaviorConfig.getStringList(section, List.of(), BOOSTER_ENTITIES)),
                             BehaviorConfig.getInt(section, DEFAULT_BOOSTER_CACHE_TICKS, BOOSTER_CACHE_TICKS),
                             BehaviorConfig.getInt(section, DEFAULT_CACHE_MAX_ENTRIES, BOOSTER_CACHE_MAX_CHUNKS)),
-                    CropHarvestRules.fromConfig(block, section, DEFAULT_HARVEST_RESET_AGE)
+                    CropHarvestRules.fromConfigWithoutAge(section, MIN_AGE, MAX_AGE, DEFAULT_HARVEST_RESET_AGE)
             );
         }
 

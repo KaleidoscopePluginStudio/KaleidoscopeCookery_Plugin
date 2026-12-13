@@ -1,6 +1,7 @@
 package net.kaleidoscope.lib.effect;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -71,6 +72,63 @@ public final class EffectEntities {
         return (int) value;
     }
 
+    /**
+     * Synchronous snapshot for event handlers and AI that cannot defer work to another region.
+     * Native lookups search adjacent sections for overlapping hitboxes. At a boundary read only
+     * resident entity slices, never a clipped AABB that could still reach a neighbour.
+     */
+    public static <T extends Entity> List<T> nearbyOwned(Entity source, BoundingBox area, Class<T> type) {
+        if (!Bukkit.isOwnedByCurrentRegion(source)) {
+            return List.of();
+        }
+        World world = source.getWorld();
+        List<Chunk> covered = chunks(area);
+        List<T> result = new ArrayList<>();
+        if (allOwnedAndLoaded(world, covered)) {
+            for (Entity entity : world.getNearbyEntities(area, type::isInstance)) {
+                if (entity != source && ownedMatch(world, area, entity)) {
+                    result.add(type.cast(entity));
+                }
+            }
+            return result;
+        }
+        Set<UUID> seen = new HashSet<>();
+        for (Chunk pos : covered) {
+            if (!ownedAndLoaded(world, pos)) {
+                continue;
+            }
+            org.bukkit.Chunk chunk = world.getChunkAt(pos.x(), pos.z(), false);
+            if (!chunk.isEntitiesLoaded()) {
+                continue;
+            }
+            for (Entity entity : chunk.getEntities()) {
+                if (entity != source && type.isInstance(entity) && ownedMatch(world, area, entity)
+                        && seen.add(entity.getUniqueId())) {
+                    result.add(type.cast(entity));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static boolean ownedMatch(World world, BoundingBox area, Entity entity) {
+        return Bukkit.isOwnedByCurrentRegion(entity) && entity.isValid() && entity.getWorld() == world
+                && area.overlaps(entity.getBoundingBox());
+    }
+
+    private static boolean ownedAndLoaded(World world, Chunk pos) {
+        return Bukkit.isOwnedByCurrentRegion(world, pos.x(), pos.z()) && world.isChunkLoaded(pos.x(), pos.z());
+    }
+
+    private static boolean allOwnedAndLoaded(World world, List<Chunk> chunks) {
+        for (Chunk pos : chunks) {
+            if (!ownedAndLoaded(world, pos)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static <T extends Entity> CompletableFuture<Void> visit(
             Plugin plugin, LivingEntity caster, BoundingBox box,
             Class<?> nativeType, Class<T> type, BooleanSupplier active, Consumer<T> action) {
@@ -108,14 +166,7 @@ public final class EffectEntities {
             Class<?> nativeType, Class<T> type, BooleanSupplier active, Function<T, CompletableFuture<Void>> action) {
         BoundingBox area = box.clone();
         List<Chunk> chunkList = chunks(area);
-        boolean local = true;
-        for (Chunk chunk : chunkList) {
-            if (!world.isChunkLoaded(chunk.x(), chunk.z()) || !Bukkit.isOwnedByCurrentRegion(world, chunk.x(), chunk.z())) {
-                local = false;
-                break;
-            }
-        }
-        if (local) {
+        if (allOwnedAndLoaded(world, chunkList)) {
             try {
                 if (!active.getAsBoolean()) {
                     return CompletableFuture.completedFuture(null);
@@ -204,11 +255,7 @@ public final class EffectEntities {
             Plugin plugin, World world, BoundingBox area, T entity,
             BooleanSupplier active, Function<T, CompletableFuture<Void>> action) {
         Supplier<CompletableFuture<Void>> run = () -> {
-            if (active.getAsBoolean()
-                    && Bukkit.isOwnedByCurrentRegion(entity)
-                    && entity.isValid()
-                    && entity.getWorld() == world
-                    && area.overlaps(entity.getBoundingBox())) {
+            if (active.getAsBoolean() && ownedMatch(world, area, entity)) {
                 return Objects.requireNonNull(action.apply(entity));
             }
             return CompletableFuture.completedFuture(null);

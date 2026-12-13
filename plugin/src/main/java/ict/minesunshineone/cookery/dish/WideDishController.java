@@ -16,7 +16,7 @@ import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.*;
 
 /** Event-driven reconciliation only; a complete idle dish has no scheduled task. */
-public final class WideDishController extends BlockEntityController {
+public final class WideDishController extends SourceDishController {
     private static final AtomicInteger TOTAL_LOADED = new AtomicInteger();
     private static final ConcurrentHashMap<UUID, ConcurrentHashMap<Long, AtomicInteger>> LOADED_CHUNKS = new ConcurrentHashMap<>();
 
@@ -183,6 +183,7 @@ public final class WideDishController extends BlockEntityController {
     public void onRemove() {
         Location at = location();
         ImmutableBlockState state = blockEntity.blockState;
+        super.onRemove();
         onUnload();
         if (!WideDishStructure.editing(at, state)) request(WideDishStructure.other(at, state));
     }

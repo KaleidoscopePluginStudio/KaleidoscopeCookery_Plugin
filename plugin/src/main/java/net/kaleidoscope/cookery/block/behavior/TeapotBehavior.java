@@ -21,6 +21,7 @@ import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.util.Direction;
+import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.CEWorld;
 import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
@@ -35,14 +36,32 @@ import net.kaleidoscope.cookery.item.ItemMatch;
 import net.kaleidoscope.cookery.util.BehaviorConfig;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.SupportStateUtils;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
 public final class TeapotBehavior extends BukkitBlockBehavior implements EntityBlock {
     public static final BlockBehaviorFactory<TeapotBehavior> FACTORY = new Factory();
+    private static final String MOUNT_NONE = "none";
+    private static final String MOUNT_CHAINS = "chains";
+    private static final long PENDING_TTL_NANOS = 5_000_000_000L;
+    private static final int PENDING_PRUNE_THRESHOLD = 64;
+
+    private record PosKey(UUID worldId, int x, int y, int z) {
+        static PosKey of(UUID worldId, BlockPos pos) {
+            return new PosKey(worldId, pos.x(), pos.y(), pos.z());
+        }
+    }
+
+    private record PendingFacing(Direction facing, long nanos) { }
+
+    private final Map<PosKey, PendingFacing> pendingFacing = new ConcurrentHashMap<>();
 
     private int controllerId;
-    private Property<Direction> facingProperty;
-    private Property<Boolean> hasBaseProperty;
-    private Property<Boolean> hasChainsProperty;
+    private Property<String> mountProperty;
     public int animChunkRadius = TrackedPlayers.DEFAULT_ANIM_CHUNK_RADIUS;
     public int particleInterval = 20;
     public int particleCount = 3;
@@ -100,18 +119,77 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
         return InteractionResult.PASS;
     }
 
+    public Direction consumePendingFacing(UUID worldId, BlockPos pos) {
+        PendingFacing entry = this.pendingFacing.remove(PosKey.of(worldId, pos));
+        if (entry != null && (System.nanoTime() - entry.nanos()) <= PENDING_TTL_NANOS) {
+            return entry.facing();
+        }
+        return null;
+    }
+
+    private void recordPendingFacing(UUID worldId, BlockPos pos, Direction facing) {
+        long now = System.nanoTime();
+        if (this.pendingFacing.size() >= PENDING_PRUNE_THRESHOLD) {
+            this.pendingFacing.entrySet().removeIf(e -> (now - e.getValue().nanos()) > PENDING_TTL_NANOS);
+        }
+        this.pendingFacing.put(PosKey.of(worldId, pos), new PendingFacing(facing, now));
+    }
+
+    private Direction resolveFacing(Object level, Object blockPos) {
+        org.bukkit.World bukkitWorld = LevelProxy.INSTANCE.getWorld(level);
+        if (bukkitWorld == null) {
+            return Direction.NORTH;
+        }
+        BlockPos pos = LocationUtils.fromBlockPos(blockPos);
+        if (Bukkit.isOwnedByCurrentRegion(bukkitWorld, pos.x() >> 4, pos.z() >> 4)) {
+            var ceWorldWrapper = BukkitWorldManager.instance().getWorld(bukkitWorld.getUID());
+            if (ceWorldWrapper != null) {
+                BlockEntity be = ceWorldWrapper.storageWorld().getBlockEntityAtIfLoaded(pos);
+                if (be != null) {
+                    TeapotController controller = be.controller.get(TeapotController.class, this.controllerId);
+                    if (controller != null) {
+                        return controller.facing();
+                    }
+                }
+            }
+        }
+        PendingFacing pending = this.pendingFacing.get(PosKey.of(bukkitWorld.getUID(), pos));
+        if (pending != null && (System.nanoTime() - pending.nanos()) <= PENDING_TTL_NANOS) {
+            return pending.facing();
+        }
+        return Direction.NORTH;
+    }
+
+    private static String baseMount(Direction facing) {
+        return switch (facing) {
+            case SOUTH -> "south_base";
+            case EAST -> "east_base";
+            case WEST -> "west_base";
+            default -> "north_base";
+        };
+    }
+
     // 上方有铁链显示链子 否则脚下无支撑显示底座 链子优先 与汤锅一致
     @Override
     public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
+        Direction facing = context.getHorizontalDirection().opposite();
+        org.bukkit.World bukkitWorld = (org.bukkit.World) context.getLevel().platformWorld();
+        recordPendingFacing(bukkitWorld.getUID(), context.getClickedPos(), facing);
+
         Object level = context.getLevel().minecraftWorld();
         Object clickedPos = LocationUtils.toBlockPos(context.getClickedPos());
         Object abovePos = LocationUtils.above(clickedPos);
         Object aboveState = BlockGetterProxy.INSTANCE.getBlockState(level, abovePos);
         boolean shouldHaveChains = canHangChains(level, abovePos, aboveState);
-        Object belowPos = LocationUtils.below(clickedPos);
-        Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
-        boolean shouldHaveBase = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) && !shouldHaveChains;
-        return state.with(this.hasChainsProperty, shouldHaveChains).with(this.hasBaseProperty, shouldHaveBase);
+        String targetMount;
+        if (shouldHaveChains) {
+            targetMount = MOUNT_CHAINS;
+        } else {
+            Object belowPos = LocationUtils.below(clickedPos);
+            Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
+            targetMount = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) ? baseMount(facing) : MOUNT_NONE;
+        }
+        return state.with(this.mountProperty, targetMount);
     }
 
     @Override
@@ -127,14 +205,18 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
         }
 
         Direction nmsDirection = DirectionUtils.fromNMSDirection(direction);
+        String currentMount = customState.get(this.mountProperty);
 
         if (nmsDirection == Direction.DOWN) {
-            Object belowPos = LocationUtils.below(blockPos);
-            Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
-            boolean hasChains = customState.get(this.hasChainsProperty);
-            boolean shouldHaveBase = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) && !hasChains;
-            if (customState.get(this.hasBaseProperty) != shouldHaveBase) {
-                return customState.with(this.hasBaseProperty, shouldHaveBase).customBlockState().minecraftState();
+            if (!MOUNT_CHAINS.equals(currentMount)) {
+                Object belowPos = LocationUtils.below(blockPos);
+                Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
+                String targetMount = !SupportStateUtils.isSturdyUp(level, belowPos, belowState)
+                        ? baseMount(resolveFacing(level, blockPos))
+                        : MOUNT_NONE;
+                if (!targetMount.equals(currentMount)) {
+                    return customState.with(this.mountProperty, targetMount).customBlockState().minecraftState();
+                }
             }
         }
 
@@ -142,14 +224,19 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
             Object abovePos = LocationUtils.above(blockPos);
             Object aboveState = BlockGetterProxy.INSTANCE.getBlockState(level, abovePos);
             boolean shouldHaveChains = canHangChains(level, abovePos, aboveState);
-            Object belowPos = LocationUtils.below(blockPos);
-            Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
-            boolean shouldHaveBase = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) && !shouldHaveChains;
-            if (customState.get(this.hasChainsProperty) != shouldHaveChains
-                    || customState.get(this.hasBaseProperty) != shouldHaveBase) {
+            String targetMount;
+            if (shouldHaveChains) {
+                targetMount = MOUNT_CHAINS;
+            } else {
+                Object belowPos = LocationUtils.below(blockPos);
+                Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
+                targetMount = !SupportStateUtils.isSturdyUp(level, belowPos, belowState)
+                        ? baseMount(resolveFacing(level, blockPos))
+                        : MOUNT_NONE;
+            }
+            if (!targetMount.equals(currentMount)) {
                 return customState
-                        .with(this.hasChainsProperty, shouldHaveChains)
-                        .with(this.hasBaseProperty, shouldHaveBase)
+                        .with(this.mountProperty, targetMount)
                         .customBlockState().minecraftState();
             }
         }
@@ -179,11 +266,18 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
         return player != null && player.getGameMode() == GameMode.CREATIVE;
     }
 
+    private static volatile boolean warnedHangChains;
+
     private boolean canHangChains(Object level, Object abovePos, Object aboveState) {
         try {
             return BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isFaceSturdy(
                     aboveState, level, abovePos, DirectionProxy.DOWN, SupportTypeProxy.CENTER);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            if (!warnedHangChains) {
+                warnedHangChains = true;
+                System.getLogger(TeapotBehavior.class.getName()).log(
+                        System.Logger.Level.WARNING, "Failed to evaluate TeapotBehavior.canHangChains", e);
+            }
             return false;
         }
     }
@@ -198,25 +292,15 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
         this.controllerId = id;
     }
 
-    public Property<Direction> getFacingProperty() {
-        return facingProperty;
-    }
-
-    public Property<Boolean> getHasBaseProperty() {
-        return hasBaseProperty;
-    }
-
-    public Property<Boolean> getHasChainsProperty() {
-        return hasChainsProperty;
+    public Property<String> getMountProperty() {
+        return mountProperty;
     }
 
     private static class Factory implements BlockBehaviorFactory<TeapotBehavior> {
         @Override
         public TeapotBehavior create(BlockDefinition block, ConfigSection section) {
             TeapotBehavior b = new TeapotBehavior(block);
-            b.facingProperty = BlockBehaviorFactory.getProperty(section.path(), block, "facing", Direction.class);
-            b.hasBaseProperty = BlockBehaviorFactory.getProperty(section.path(), block, "has_base", Boolean.class);
-            b.hasChainsProperty = BlockBehaviorFactory.getProperty(section.path(), block, "has_chains", Boolean.class);
+            b.mountProperty = BlockBehaviorFactory.getProperty(section.path(), block, "mount", String.class);
             b.animChunkRadius = BehaviorConfig.getInt(section, b.animChunkRadius, "animation_view_distance", "animation-view-distance");
             b.particleInterval = BehaviorConfig.getInt(section, b.particleInterval, "particle_interval", "particle-interval");
             b.particleCount = BehaviorConfig.getInt(section, b.particleCount, "particle_count", "particle-count");

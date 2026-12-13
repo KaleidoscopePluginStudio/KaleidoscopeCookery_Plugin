@@ -2,7 +2,10 @@ package net.kaleidoscope.lib.recipe;
 
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kaleidoscope.lib.compat.EquipmentChangeCompat;
@@ -23,42 +26,113 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Publishes owner-region equipment snapshots so foreign loot callbacks never read live cross-region inventories.
+ * Use {@link #acquire(Plugin)} / {@link #release(Plugin)} so all addons share a single listener and snapshot cache.
  */
 public final class LootEquipment implements Listener, AutoCloseable {
     public record Gear(LivingEntity actor, String hand, String head, int looting) { }
 
-    private final JavaPlugin plugin;
+    private static final Set<EquipmentSlot> WATCHED_SLOTS = EnumSet.of(EquipmentSlot.HAND, EquipmentSlot.HEAD);
+    private static final Object SHARED_LOCK = new Object();
+    private static final Set<Plugin> SHARED_OWNERS = new LinkedHashSet<>();
+    private static LootEquipment sharedInstance;
+
+    private final boolean shared;
+    private volatile Plugin hostPlugin;
     private final Map<UUID, Gear> snapshots = new ConcurrentHashMap<>();
-    private final Listener equipmentListener;
+    private Listener equipmentListener;
     private volatile boolean closed;
 
     public LootEquipment(JavaPlugin plugin) {
-        this.plugin = plugin;
-        Bukkit.getPluginManager().registerEvents(this, plugin);
-        this.equipmentListener = EquipmentChangeCompat.register(plugin, null, this::capture);
+        this(plugin, false);
+    }
+
+    private LootEquipment(Plugin plugin, boolean shared) {
+        this.shared = shared;
+        attach(plugin);
         seedLoaded();
     }
 
+    public static LootEquipment acquire(Plugin owner) {
+        if (owner == null) {
+            throw new IllegalArgumentException("LootEquipment owner cannot be null");
+        }
+        synchronized (SHARED_LOCK) {
+            SHARED_OWNERS.add(owner);
+            if (sharedInstance == null || sharedInstance.closed) {
+                sharedInstance = new LootEquipment(owner, true);
+            } else if (sharedInstance.hostPlugin == null || !sharedInstance.hostPlugin.isEnabled()) {
+                sharedInstance.rebind(owner);
+            }
+            return sharedInstance;
+        }
+    }
+
+    public static void release(Plugin owner) {
+        if (owner == null) {
+            return;
+        }
+        synchronized (SHARED_LOCK) {
+            if (!SHARED_OWNERS.remove(owner) || sharedInstance == null) {
+                return;
+            }
+            if (SHARED_OWNERS.isEmpty()) {
+                LootEquipment closing = sharedInstance;
+                sharedInstance = null;
+                closing.shutdownInternal();
+            } else if (sharedInstance.hostPlugin == owner) {
+                Plugin nextHost = null;
+                for (Plugin candidate : SHARED_OWNERS) {
+                    if (candidate.isEnabled()) {
+                        nextHost = candidate;
+                        break;
+                    }
+                }
+                if (nextHost != null) {
+                    sharedInstance.rebind(nextHost);
+                } else {
+                    LootEquipment closing = sharedInstance;
+                    sharedInstance = null;
+                    SHARED_OWNERS.clear();
+                    closing.shutdownInternal();
+                }
+            }
+        }
+    }
+
+    private void attach(Plugin plugin) {
+        this.hostPlugin = plugin;
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        this.equipmentListener = EquipmentChangeCompat.register(plugin, WATCHED_SLOTS, this::capture);
+    }
+
+    private void rebind(Plugin nextHost) {
+        EquipmentChangeCompat.unregister(this.equipmentListener);
+        HandlerList.unregisterAll(this);
+        attach(nextHost);
+    }
+
     private void seedLoaded() {
-        if (this.closed) {
+        Plugin host = this.hostPlugin;
+        if (this.closed || host == null || !host.isEnabled()) {
             return;
         }
         for (Player player : Bukkit.getOnlinePlayers()) {
-            SafeScheduler.runEntity(this.plugin, player, () -> capture(player));
+            SafeScheduler.runEntity(host, player, () -> capture(player));
         }
         for (World world : Bukkit.getWorlds()) {
             for (Chunk chunk : world.getLoadedChunks()) {
                 int x = chunk.getX();
                 int z = chunk.getZ();
-                SafeScheduler.runRegion(this.plugin, world, x, z, () -> {
+                SafeScheduler.runRegion(host, world, x, z, () -> {
                     if (this.closed || !world.isChunkLoaded(x, z)) {
                         return;
                     }
@@ -115,15 +189,6 @@ public final class LootEquipment implements Listener, AutoCloseable {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void loaded(EntitiesLoadEvent event) {
-        for (Entity entity : event.getEntities()) {
-            if (entity instanceof LivingEntity actor) {
-                capture(actor);
-            }
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
     public void unloaded(EntitiesUnloadEvent event) {
         for (Entity entity : event.getEntities()) {
             if (Bukkit.isOwnedByCurrentRegion(entity)) {
@@ -159,11 +224,19 @@ public final class LootEquipment implements Listener, AutoCloseable {
         seedLoaded();
     }
 
-    @Override
-    public void close() {
+    private void shutdownInternal() {
         this.closed = true;
         EquipmentChangeCompat.unregister(this.equipmentListener);
+        this.equipmentListener = null;
         HandlerList.unregisterAll(this);
         this.snapshots.clear();
+        this.hostPlugin = null;
+    }
+
+    @Override
+    public void close() {
+        if (!this.shared) {
+            shutdownInternal();
+        }
     }
 }

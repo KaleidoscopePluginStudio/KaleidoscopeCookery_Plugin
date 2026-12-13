@@ -54,28 +54,37 @@ public final class LegacySickleMigration implements Listener, AutoCloseable {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void click(InventoryClickEvent e) {
-        if (e.getWhoClicked() instanceof Player player) {
+        if (e.getWhoClicked() instanceof Player player
+                && (isCandidate(e.getCurrentItem()) || isCandidate(e.getCursor()))) {
             enqueue(player);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void drag(InventoryDragEvent e) {
-        if (e.getWhoClicked() instanceof Player player) {
+        if (e.getWhoClicked() instanceof Player player
+                && (isCandidate(e.getOldCursor()) || isCandidate(e.getCursor()))) {
             enqueue(player);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void pickup(EntityPickupItemEvent e) {
-        if (e.getEntity() instanceof Player player) {
+        if (e.getEntity() instanceof Player player && isCandidate(e.getItem().getItemStack())) {
             enqueue(player);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void select(PlayerItemHeldEvent e) {
-        enqueue(e.getPlayer());
+        Player player = e.getPlayer();
+        if (isCandidate(player.getInventory().getItem(e.getNewSlot()))) {
+            enqueue(player);
+        }
+    }
+
+    private static boolean isCandidate(org.bukkit.inventory.ItemStack stack) {
+        return stack != null && stack.getType() == Material.IRON_HOE && stack.getAmount() == 1;
     }
 
     private void enqueue(Player player) {

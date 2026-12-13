@@ -18,13 +18,18 @@ public final class TrackedPlayers {
     public static void forEach(BlockEntity blockEntity, Consumer<Player> action) {
         CEChunk chunk = blockEntity.world.getChunkAtIfLoaded(blockEntity.pos.x() >> 4, blockEntity.pos.z() >> 4);
         if (chunk == null) return;
-        for (Player player : new ArrayList<>(chunk.getTrackedBy())) {
+        java.util.Collection<Player> tracked = chunk.getTrackedBy();
+        if (tracked.isEmpty()) return;
+        for (Player player : new ArrayList<>(tracked)) {
             action.accept(player);
         }
     }
 
     // 先快照再回调 回调里可能触发追踪集合变更
     public static void forEach(Iterable<Player> tracked, Consumer<Player> action) {
+        if (tracked instanceof java.util.Collection<Player> collection && collection.isEmpty()) {
+            return;
+        }
         List<Player> players = new ArrayList<>();
         tracked.forEach(players::add);
         players.forEach(action);

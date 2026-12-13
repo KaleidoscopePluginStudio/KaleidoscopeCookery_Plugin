@@ -1,0 +1,198 @@
+# Source: KaleidoscopeCookery 1.7.0 kitchen_shelf.
+blocks:
+  kaleidoscopecookery:kitchen_shelf:
+    settings:
+      item: kaleidoscopecookery:kitchen_shelf
+      hardness: 2.0
+      resistance: 2.0
+      map_color: wood
+      push_reaction: normal
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+      tags:
+        - minecraft:mineable/axe
+    behavior:
+      type: kaleidoscopecookery:kitchen_shelf
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        part:
+          type: string
+          values:
+            - single
+            - left
+            - middle
+            - right
+          default: single
+      appearances:
+        single_north:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/single
+            yaw: 180
+        single_east:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/single
+            yaw: 270
+        single_south:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/single
+            yaw: 0
+        single_west:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/single
+            yaw: 90
+        left_north:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/left
+            yaw: 180
+        left_east:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/left
+            yaw: 270
+        left_south:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/left
+            yaw: 0
+        left_west:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/left
+            yaw: 90
+        middle_north:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/middle
+            yaw: 180
+        middle_east:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/middle
+            yaw: 270
+        middle_south:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/middle
+            yaw: 0
+        middle_west:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/middle
+            yaw: 90
+        right_north:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/right
+            yaw: 180
+        right_east:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/right
+            yaw: 270
+        right_south:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/right
+            yaw: 0
+        right_west:
+          state: minecraft:barrier
+          entity_renderer:
+            item: show:kaleidoscopecookery/kitchen_shelf/right
+            yaw: 90
+      variants:
+        facing=north,part=single:
+          appearance: single_north
+        facing=east,part=single:
+          appearance: single_east
+        facing=south,part=single:
+          appearance: single_south
+        facing=west,part=single:
+          appearance: single_west
+        facing=north,part=left:
+          appearance: left_north
+        facing=east,part=left:
+          appearance: left_east
+        facing=south,part=left:
+          appearance: left_south
+        facing=west,part=left:
+          appearance: left_west
+        facing=north,part=middle:
+          appearance: middle_north
+        facing=east,part=middle:
+          appearance: middle_east
+        facing=south,part=middle:
+          appearance: middle_south
+        facing=west,part=middle:
+          appearance: middle_west
+        facing=north,part=right:
+          appearance: right_north
+        facing=east,part=right:
+          appearance: right_east
+        facing=south,part=right:
+          appearance: right_south
+        facing=west,part=right:
+          appearance: right_west
+    loot:
+      template: default:loot_table/self
+items:
+  show:kaleidoscopecookery/kitchen_shelf/single:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/kitchen_shelf/single
+  show:kaleidoscopecookery/kitchen_shelf/left:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/kitchen_shelf/left
+  show:kaleidoscopecookery/kitchen_shelf/middle:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/kitchen_shelf/middle
+  show:kaleidoscopecookery/kitchen_shelf/right:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/kitchen_shelf/right
+  kaleidoscopecookery:kitchen_shelf:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:item/kitchen_shelf
+    data:
+      item_name: "<!i><lang:block.kaleidoscopecookery.kitchen_shelf>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
+    behavior:
+      type: block_item
+      block: kaleidoscopecookery:kitchen_shelf
+recipes:
+  kaleidoscopecookery:craft_kitchen_shelf:
+    type: shaped
+    unlock_on_ingredient_obtained: false
+    unlock_on_join: false
+    category: misc
+    pattern:
+      - " B "
+      - "BCB"
+      - " B "
+    ingredients:
+      B: minecraft:barrel
+      C: minecraft:dispenser
+    result:
+      id: kaleidoscopecookery:kitchen_shelf
+      count: 1
+lang#source_kitchen_shelf:
+  en_us:
+    block.kaleidoscopecookery.kitchen_shelf: "Kitchen Shelf"
+    subtitles.kaleidoscopecookery.block.kitchen_shelf: "Kitchen Shelf Dispenses"
+  zh_cn:
+    block.kaleidoscopecookery.kitchen_shelf: "厨架"
+    subtitles.kaleidoscopecookery.block.kitchen_shelf: "厨架发射物品"

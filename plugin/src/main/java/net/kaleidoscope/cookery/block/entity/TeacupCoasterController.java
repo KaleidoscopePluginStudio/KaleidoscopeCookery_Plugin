@@ -83,6 +83,10 @@ public final class TeacupCoasterController extends BlockEntityController {
         return cupItems.size();
     }
 
+    public List<Item> cupItems() {
+        return List.copyOf(cupItems);
+    }
+
     public Key cupModel(int index) {
         return cupModels.get(index);
     }

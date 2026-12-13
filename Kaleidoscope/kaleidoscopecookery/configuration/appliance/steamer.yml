@@ -1,7 +1,7 @@
 templates:
   #半格蒸笼外观
   kaleidoscopecookery:appearance/steamer_half:
-    state: "sculk_sensor[power=${power}]"
+    state: "sculk_sensor[power=${power},sculk_sensor_phase=inactive,waterlogged=false]"
     model:
       path: "minecraft:block/custom/cook/block/${model}"
       y: ${y}
@@ -41,8 +41,11 @@ items:
         states:
           properties:
             type:
-              type: slab_type
+              type: string
               default: bottom
+              values:
+                - bottom
+                - double
             has_lid:
               type: boolean
               default: false
@@ -144,7 +147,7 @@ items:
                 model: steamer_half_lid_base
                 y: 270
             half_lid_base_west:
-              state: sculk_sensor[power=15, sculk_sensor_phase=cooldown]
+              state: calibrated_sculk_sensor[facing=north,power=1,sculk_sensor_phase=inactive,waterlogged=false]
               model:
                 path: minecraft:block/custom/cook/block/steamer_half_lid_base
                 y: 90
@@ -229,67 +232,67 @@ items:
                 model: steamer_full_lid_base
                 y: 90
           variants:
-            type=bottom,waterlogged=false,has_lid=false,has_base=false,facing=north:
+            type=bottom,has_lid=false,has_base=false,facing=north:
               appearance: half_north
-            type=bottom,waterlogged=false,has_lid=false,has_base=false,facing=south:
+            type=bottom,has_lid=false,has_base=false,facing=south:
               appearance: half_south
-            type=bottom,waterlogged=false,has_lid=false,has_base=false,facing=east:
+            type=bottom,has_lid=false,has_base=false,facing=east:
               appearance: half_east
-            type=bottom,waterlogged=false,has_lid=false,has_base=false,facing=west:
+            type=bottom,has_lid=false,has_base=false,facing=west:
               appearance: half_west
-            type=bottom,waterlogged=false,has_lid=false,has_base=true,facing=north:
+            type=bottom,has_lid=false,has_base=true,facing=north:
               appearance: half_base_north
-            type=bottom,waterlogged=false,has_lid=false,has_base=true,facing=south:
+            type=bottom,has_lid=false,has_base=true,facing=south:
               appearance: half_base_south
-            type=bottom,waterlogged=false,has_lid=false,has_base=true,facing=east:
+            type=bottom,has_lid=false,has_base=true,facing=east:
               appearance: half_base_east
-            type=bottom,waterlogged=false,has_lid=false,has_base=true,facing=west:
+            type=bottom,has_lid=false,has_base=true,facing=west:
               appearance: half_base_west
-            type=bottom,waterlogged=false,has_lid=true,has_base=false,facing=north:
+            type=bottom,has_lid=true,has_base=false,facing=north:
               appearance: half_lid_north
-            type=bottom,waterlogged=false,has_lid=true,has_base=false,facing=south:
+            type=bottom,has_lid=true,has_base=false,facing=south:
               appearance: half_lid_south
-            type=bottom,waterlogged=false,has_lid=true,has_base=false,facing=east:
+            type=bottom,has_lid=true,has_base=false,facing=east:
               appearance: half_lid_east
-            type=bottom,waterlogged=false,has_lid=true,has_base=false,facing=west:
+            type=bottom,has_lid=true,has_base=false,facing=west:
               appearance: half_lid_west
-            type=bottom,waterlogged=false,has_lid=true,has_base=true,facing=north:
+            type=bottom,has_lid=true,has_base=true,facing=north:
               appearance: half_lid_base_north
-            type=bottom,waterlogged=false,has_lid=true,has_base=true,facing=south:
+            type=bottom,has_lid=true,has_base=true,facing=south:
               appearance: half_lid_base_south
-            type=bottom,waterlogged=false,has_lid=true,has_base=true,facing=east:
+            type=bottom,has_lid=true,has_base=true,facing=east:
               appearance: half_lid_base_east
-            type=bottom,waterlogged=false,has_lid=true,has_base=true,facing=west:
+            type=bottom,has_lid=true,has_base=true,facing=west:
               appearance: half_lid_base_west
-            type=double,waterlogged=false,has_lid=false,has_base=false,facing=north:
+            type=double,has_lid=false,has_base=false,facing=north:
               appearance: full_north
-            type=double,waterlogged=false,has_lid=false,has_base=false,facing=south:
+            type=double,has_lid=false,has_base=false,facing=south:
               appearance: full_south
-            type=double,waterlogged=false,has_lid=false,has_base=false,facing=east:
+            type=double,has_lid=false,has_base=false,facing=east:
               appearance: full_east
-            type=double,waterlogged=false,has_lid=false,has_base=false,facing=west:
+            type=double,has_lid=false,has_base=false,facing=west:
               appearance: full_west
-            type=double,waterlogged=false,has_lid=false,has_base=true,facing=north:
+            type=double,has_lid=false,has_base=true,facing=north:
               appearance: full_base_north
-            type=double,waterlogged=false,has_lid=false,has_base=true,facing=south:
+            type=double,has_lid=false,has_base=true,facing=south:
               appearance: full_base_south
-            type=double,waterlogged=false,has_lid=false,has_base=true,facing=east:
+            type=double,has_lid=false,has_base=true,facing=east:
               appearance: full_base_east
-            type=double,waterlogged=false,has_lid=false,has_base=true,facing=west:
+            type=double,has_lid=false,has_base=true,facing=west:
               appearance: full_base_west
-            type=double,waterlogged=false,has_lid=true,has_base=false,facing=north:
+            type=double,has_lid=true,has_base=false,facing=north:
               appearance: full_lid_north
-            type=double,waterlogged=false,has_lid=true,has_base=false,facing=south:
+            type=double,has_lid=true,has_base=false,facing=south:
               appearance: full_lid_south
-            type=double,waterlogged=false,has_lid=true,has_base=false,facing=east:
+            type=double,has_lid=true,has_base=false,facing=east:
               appearance: full_lid_east
-            type=double,waterlogged=false,has_lid=true,has_base=false,facing=west:
+            type=double,has_lid=true,has_base=false,facing=west:
               appearance: full_lid_west
-            type=double,waterlogged=false,has_lid=true,has_base=true,facing=north:
+            type=double,has_lid=true,has_base=true,facing=north:
               appearance: full_lid_base_north
-            type=double,waterlogged=false,has_lid=true,has_base=true,facing=south:
+            type=double,has_lid=true,has_base=true,facing=south:
               appearance: full_lid_base_south
-            type=double,waterlogged=false,has_lid=true,has_base=true,facing=east:
+            type=double,has_lid=true,has_base=true,facing=east:
               appearance: full_lid_base_east
-            type=double,waterlogged=false,has_lid=true,has_base=true,facing=west:
+            type=double,has_lid=true,has_base=true,facing=west:
               appearance: full_lid_base_west

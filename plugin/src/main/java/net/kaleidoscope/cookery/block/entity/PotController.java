@@ -605,6 +605,29 @@ public class PotController extends BlockEntityController {
         return hasOil;
     }
 
+    public boolean isHeated() {
+        return this.heated || hasHeatBelow();
+    }
+
+    public int stirFryCount() {
+        return this.stirFryCount;
+    }
+
+    public int workRequired() {
+        if (this.cookingPlan != null && this.cookingPlan.valid()) {
+            return Math.max(1, this.cookingPlan.workRequired());
+        }
+        return Math.max(1, this.behavior.stirFryCount);
+    }
+
+    public boolean isExactCooking() {
+        return this.exactCooking != null;
+    }
+
+    public int cookDoneTime() {
+        return this.exactCooking == null ? this.behavior.cookDoneTime : ExactPotCooking.TAKEOUT_TICKS;
+    }
+
     // 可盛出的份数
     // null 表示空手就能取
     public Key resultCarrierTag() {
@@ -839,11 +862,15 @@ public class PotController extends BlockEntityController {
         }
         cookedIngredientCount = data.getInt(K_COOKED_ING, ingredients.size());
         cookedDishCount = data.getInt(K_COOKED_DISH, 0);
-        // 读档时下方区块可能还没加载 取热源会抛异常 按无热源处理 tick 起来后会自行纠正
-        try {
-            heated = (stage == PotStage.DONE || stage == PotStage.BURNT) && hasHeatBelow();
-        } catch (Exception ignored) {
-            heated = false;
+        // 读档时先校验下方区块已加载且归当前区域所有 避免吞异常掩盖真实故障
+        heated = false;
+        if ((stage == PotStage.DONE || stage == PotStage.BURNT) && super.blockEntity.world != null) {
+            org.bukkit.World bukkitWorld = (org.bukkit.World) super.blockEntity.world.world().platformWorld();
+            int cx = super.blockEntity.pos.x() >> 4;
+            int cz = super.blockEntity.pos.z() >> 4;
+            if (bukkitWorld.isChunkLoaded(cx, cz) && org.bukkit.Bukkit.isOwnedByCurrentRegion(bukkitWorld, cx, cz)) {
+                heated = hasHeatBelow();
+            }
         }
         element.refreshPackets();
         CookeryExtensionRegistry.instance().loadPotCustomData(this, tag);

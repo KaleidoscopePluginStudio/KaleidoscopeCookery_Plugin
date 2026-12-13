@@ -16,8 +16,12 @@ import java.util.UUID;
 
 // ItemDisplay 假实体发包构建器 链式设置数据后调用 spawn 或 meta 只更新数据时用 builder
 public final class ItemDisplayPackets {
+    public static final float DEFAULT_CULL_WIDTH = 1.2f;
+    public static final float DEFAULT_CULL_HEIGHT = 1.2f;
+
     private final List<Object> data = new ArrayList<>();
     private double baseX, baseY, baseZ;
+    private boolean boundsSet;
 
     private ItemDisplayPackets() {}
 
@@ -37,6 +41,21 @@ public final class ItemDisplayPackets {
 
     public ItemDisplayPackets item(Item item) {
         DisplayData.ItemDisplayData.ItemStack.addEntityData(item.minecraftItem(), data);
+        if (!boundsSet) {
+            cullingBounds(DEFAULT_CULL_WIDTH, DEFAULT_CULL_HEIGHT);
+        }
+        return this;
+    }
+
+    public ItemDisplayPackets cullingBounds(float width, float height) {
+        boundsSet = true;
+        DisplayData.ItemDisplayData.Width.addEntityData(width, data);
+        DisplayData.ItemDisplayData.Height.addEntityData(height, data);
+        return this;
+    }
+
+    public ItemDisplayPackets viewRange(float range) {
+        DisplayData.ItemDisplayData.ViewRange.addEntityData(range, data);
         return this;
     }
 

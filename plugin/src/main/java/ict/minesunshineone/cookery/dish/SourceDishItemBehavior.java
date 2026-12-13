@@ -48,7 +48,7 @@ public final class SourceDishItemBehavior extends BlockItemBehavior {
         finally { if (previous == null) active.remove(); else active.set(previous); }
     }
     @Override protected ImmutableBlockState updateBlockStateProperties(ImmutableBlockState state, Item item) {
-        state = state.with(state.<Integer>getProperty("bites"), 0).with(state.<Integer>getProperty("quality"), SourceDishQuality.read(item));
+        state = state.with(state.<Integer>getProperty("bites"), 0);
         return WideDishStructure.wide(state) ? state.with(state.<Integer>getProperty("position"), 1) : state;
     }
     @Override protected boolean canPlace(BlockPlaceContext context, ImmutableBlockState state) {
@@ -81,11 +81,16 @@ public final class SourceDishItemBehavior extends BlockItemBehavior {
                 || !context.getLevel().getBlock(context.getClickedPos()).canBeReplaced(context) || !InteractGuard.canPlace(player, at) || !fitsOther(context, state, false)
                 || context.getItem().isEmpty() || !context.getItem().id().equals(item)
                 || !player.getInventory().getItem(hand).equals(ItemStackUtils.getBukkitStack(context.getItem()))) throw new Rejected();
+        int quality = SourceDishQuality.read(context.getItem());
         Location other = WideDishStructure.wide(state) ? WideDishStructure.other(at, state) : null;
         if (other != null) revert.add(other.getBlock().getState());
         try {
             if (!super.placeBlock(at, state, revert)) throw new Rejected();
-            if (other != null && !CraftEngineBlocks.place(other, WideDishStructure.otherState(state), false)) throw new Rejected();
+            SourceDishController.writeQuality(at, quality);
+            if (other != null) {
+                if (!CraftEngineBlocks.place(other, WideDishStructure.otherState(state), false)) throw new Rejected();
+                SourceDishController.writeQuality(other, quality);
+            }
             return true;
         } catch (RuntimeException failure) {
             for (BlockState old : revert) {

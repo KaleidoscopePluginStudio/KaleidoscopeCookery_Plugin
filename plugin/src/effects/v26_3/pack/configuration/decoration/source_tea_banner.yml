@@ -23,15 +23,16 @@ blocks:
         wall:
           type: boolean
           default: false
-        facing:
-          type: 4-direction
-          default: north
       appearances:
         floor:
-          state: "minecraft:twisting_vines[age=1]"
+          auto_state:
+            type: twisting_vines
+            id: kaleidoscope/hidden_twisting_vine
           transparent: true
         wall:
-          state: "minecraft:weeping_vines[age=1]"
+          auto_state:
+            type: weeping_vines
+            id: kaleidoscope/hidden_weeping_vine
           transparent: true
       variants:
         wall=false:

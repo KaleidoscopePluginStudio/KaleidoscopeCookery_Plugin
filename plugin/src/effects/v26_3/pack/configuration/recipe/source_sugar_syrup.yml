@@ -1,0 +1,498 @@
+# Source: KaleidoscopeCookery 1.7.0 sugar syrup stockpot recipes (45 entries).
+stock_exact_foods:
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_1:
+    ingredients: ["minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_2:
+    ingredients: ["minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_3:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_4:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_5:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_6:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_7:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_8:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_9:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_apple_skewer
+    count: 1
+    carrier: kaleidoscopecookery:apple_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_1:
+    ingredients: ["minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_2:
+    ingredients: ["minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_3:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_4:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_5:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_6:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_7:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_8:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_9:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_sweet_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:sweet_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_1:
+    ingredients: ["minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_2:
+    ingredients: ["minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_3:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_4:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_5:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_6:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_7:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_8:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_9:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_glow_berry_skewer
+    count: 1
+    carrier: kaleidoscopecookery:glow_berry_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_1:
+    ingredients: ["minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_2:
+    ingredients: ["minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_3:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_4:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_5:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_6:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_7:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_8:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_9:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_chorus_fruit_skewer
+    count: 1
+    carrier: kaleidoscopecookery:chorus_fruit_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_1:
+    ingredients: ["minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_2:
+    ingredients: ["minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_3:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_4:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_5:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_6:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_7:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_8:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_9:
+    ingredients: ["minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar", "minecraft:sugar"]
+    liquid: ["minecraft:water_bucket"]
+    result: kaleidoscopecookery:candied_caterpillar_skewer
+    count: 1
+    carrier: kaleidoscopecookery:caterpillar_skewer
+    cooking_time: 300
+    syrup: true
+stock_visuals:
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_1:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_2:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_3:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_4:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_5:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_6:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_7:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_8:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_apple_9:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_1:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_2:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_3:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_4:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_5:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_6:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_7:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_8:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_sweet_berry_9:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_1:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_2:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_3:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_4:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_5:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_6:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_7:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_8:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_glow_berry_9:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_1:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_2:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_3:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_4:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_5:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_6:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_7:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_8:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_chorus_fruit_9:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_1:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_2:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_3:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_4:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_5:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_6:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_7:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_8:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished
+  kaleidoscopecookery:stockpot/sugar_syrup_caterpillar_9:
+    cooking: show:kaleidoscopecookery/source_stockpot/default_cooking
+    finished: show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished

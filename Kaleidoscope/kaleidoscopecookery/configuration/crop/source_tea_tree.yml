@@ -94,42 +94,42 @@ blocks:
         '0':
           auto_state:
             type: sugar_cane
-            id: kaleidoscopecookery/tea_tree_hidden
+            id: kaleidoscope/hidden_plant_dry
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/0
         '1':
           auto_state:
             type: sugar_cane
-            id: kaleidoscopecookery/tea_tree_hidden
+            id: kaleidoscope/hidden_plant_dry
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/1
         '2':
           auto_state:
             type: sugar_cane
-            id: kaleidoscopecookery/tea_tree_hidden
+            id: kaleidoscope/hidden_plant_dry
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/2
         '3':
           auto_state:
             type: sugar_cane
-            id: kaleidoscopecookery/tea_tree_hidden
+            id: kaleidoscope/hidden_plant_dry
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/3
         '4':
           auto_state:
             type: sugar_cane
-            id: kaleidoscopecookery/tea_tree_hidden
+            id: kaleidoscope/hidden_plant_dry
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/4
         '5':
           auto_state:
             type: sugar_cane
-            id: kaleidoscopecookery/tea_tree_hidden
+            id: kaleidoscope/hidden_plant_dry
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tree/5

@@ -352,6 +352,22 @@ public class ShawarmaSpitController extends BlockEntityController {
         return items;
     }
 
+    public boolean isLower() {
+        return lower;
+    }
+
+    public boolean isPoweredState() {
+        return isPowered();
+    }
+
+    public int[][] cookingProgress() {
+        return cookingProgress;
+    }
+
+    public int[][] cookingTime() {
+        return cookingTime;
+    }
+
     public float getCurrentRotation() {
         return currentRotation;
     }

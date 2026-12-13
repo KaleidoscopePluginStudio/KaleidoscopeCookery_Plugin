@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
 }
 
-version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('26.12.9').get()
+version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('26.12.10').get()
 
 def craftEngineVersion = providers.gradleProperty('craftEngineVersion').get()
 def serverDir = providers.gradleProperty('serverDir')
@@ -124,6 +124,17 @@ def verifyLibContracts = tasks.register('verifyLibContracts', JavaExec) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
     classpath = sourceSets.test.runtimeClasspath
     mainClass.set('net.kaleidoscope.lib.KaleidoscopeLibContracts')
+}
+
+// Run API-proxy tests in separate VMs so they cannot leave Bukkit singletons in other tests.
+['effect.OwnedEffectQueryTest', 'recipe.RecipeIndexContracts', 'hud.BlockHudContracts'].each { suite ->
+    def verify = tasks.register('verify' + suite.tokenize('.').last(), JavaExec) {
+        dependsOn(tasks.named('testClasses'))
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass.set('net.kaleidoscope.lib.' + suite)
+    }
+    tasks.named('check') { dependsOn(verify) }
 }
 
 tasks.named('test') {

@@ -1,6 +1,7 @@
 package net.kaleidoscope.lib.effect;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -9,6 +10,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
+import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
+import net.kaleidoscope.lib.hud.EffectSyncWire;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -36,6 +39,8 @@ public final class EffectHud implements AutoCloseable {
     private final Plugin plugin;
     private final String namespace;
     private final Map<UUID, Row> rows = new ConcurrentHashMap<>();
+    private final Map<UUID, byte[]> enhancedPayloads = new ConcurrentHashMap<>();
+    private final Map<UUID, Player> enhancedPlayers = new ConcurrentHashMap<>();
     private final Map<String, Key> iconKeyCache = new ConcurrentHashMap<>();
     private final Map<String, CachedIcon> iconComponentCache = new ConcurrentHashMap<>();
     private final Map<String, Component> nameComponentCache = new ConcurrentHashMap<>();
@@ -58,6 +63,10 @@ public final class EffectHud implements AutoCloseable {
 
     private void updateOwned(Player player, LivingEffects... sources) {
         if (this.closed || !Bukkit.isOwnedByCurrentRegion(player)) {
+            return;
+        }
+        if (ClientEnhancedHandshake.instance().isEnhanced(player)) {
+            updateEnhanced(player, sources);
             return;
         }
         Map<String, Entry> entries = null;
@@ -283,11 +292,77 @@ public final class EffectHud implements AutoCloseable {
         }
     }
 
-    public void remove(Player player) {
+    private void updateEnhanced(Player player, LivingEffects... sources) {
+        removeVanillaBars(player);
+        Map<String, EffectSyncWire.EffectEntry> synced = null;
+        for (LivingEffects effects : sources) {
+            if (effects == null) {
+                continue;
+            }
+            Map<String, Integer> durations = effects.durations(player);
+            if (durations.isEmpty()) {
+                continue;
+            }
+            for (Map.Entry<String, Integer> item : durations.entrySet()) {
+                String id = item.getKey();
+                if (!effects.hudVisible(id)) {
+                    continue;
+                }
+                if (synced == null) {
+                    synced = new TreeMap<>();
+                }
+                int remainingTicks = Math.max(0, item.getValue().intValue());
+                int amplifier = Math.max(0, effects.amplifier(player, id));
+                int category = EffectSyncWire.encodeCategory(effects.effectCategory(id));
+                int rgbColor = effects.effectColor(id);
+                synced.put(id, new EffectSyncWire.EffectEntry(
+                        id,
+                        amplifier,
+                        remainingTicks,
+                        category,
+                        rgbColor,
+                        EffectSyncWire.translationKey(id)
+                ));
+            }
+        }
+        if (synced == null || synced.isEmpty()) {
+            clearEnhancedSync(player);
+            return;
+        }
+        byte[] encoded = EffectSyncWire.encode(this.namespace, new ArrayList<>(synced.values()));
+        UUID id = player.getUniqueId();
+        byte[] previous = this.enhancedPayloads.get(id);
+        if (previous != null && Arrays.equals(previous, encoded)) {
+            return;
+        }
+        this.enhancedPayloads.put(id, encoded);
+        this.enhancedPlayers.put(id, player);
+        ClientEnhancedHandshake.instance().sendPayload(player, ClientEnhancedHandshake.EFFECT_SYNC_PATH, encoded);
+    }
+
+    private void removeVanillaBars(Player player) {
         Row row = this.rows.get(player.getUniqueId());
         if (row != null && row.player() == player && this.rows.remove(player.getUniqueId(), row)) {
             hideRetired(row);
         }
+    }
+
+    private void clearEnhancedSync(Player player) {
+        UUID id = player.getUniqueId();
+        boolean hadPayload = this.enhancedPayloads.remove(id) != null;
+        this.enhancedPlayers.remove(id, player);
+        if (hadPayload && player.isOnline() && ClientEnhancedHandshake.instance().isEnhanced(player)) {
+            byte[] emptySync = EffectSyncWire.encode(this.namespace, List.of());
+            ClientEnhancedHandshake.instance().sendPayload(player, ClientEnhancedHandshake.EFFECT_SYNC_PATH, emptySync);
+        }
+    }
+
+    public void remove(Player player) {
+        if (player == null) {
+            return;
+        }
+        removeVanillaBars(player);
+        clearEnhancedSync(player);
     }
 
     @Override
@@ -298,12 +373,24 @@ public final class EffectHud implements AutoCloseable {
             retiring = List.copyOf(this.rows.values());
             this.rows.clear();
         }
+        List<Player> retiringEnhanced = List.copyOf(this.enhancedPlayers.values());
+        this.enhancedPayloads.clear();
+        this.enhancedPlayers.clear();
         this.iconKeyCache.clear();
         this.iconComponentCache.clear();
         this.nameComponentCache.clear();
         this.spacedNameCache.clear();
         for (Row row : retiring) {
             hideRetired(row);
+        }
+        if (!retiringEnhanced.isEmpty()) {
+            byte[] emptySync = EffectSyncWire.encode(this.namespace, List.of());
+            for (Player player : retiringEnhanced) {
+                if (player.isOnline() && ClientEnhancedHandshake.instance().isEnhanced(player)) {
+                    ClientEnhancedHandshake.instance().sendPayload(
+                            player, ClientEnhancedHandshake.EFFECT_SYNC_PATH, emptySync);
+                }
+            }
         }
     }
 }
