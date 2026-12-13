@@ -79,6 +79,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.PluginDescriptionFile;
@@ -425,6 +426,18 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         }
     }
 
+    // The declaration is optional and belongs to the provider, not to the shared library.
+    private byte[] clientCapabilities() {
+        try (InputStream stream = getResource("META-INF/kaleidoscope/" + getName() + ".channels")) {
+            if (stream == null) return null;
+            byte[] bytes = stream.readNBytes(4097);
+            if (bytes.length == 0 || bytes.length > 4096) throw new IOException("Invalid channel table size");
+            return bytes;
+        } catch (IOException error) {
+            throw new IllegalStateException("Cannot read client capabilities for " + getName(), error);
+        }
+    }
+
     @Override
     public void onEnable() {
         if (!KaleidoscopeLibVersion.check(this, requiredLibApiLevel())) {
@@ -437,8 +450,22 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         OwnedEntityCleanup.install(this);
         AnvilTextPrompt.ensureRegistered(this);
         ClientEnhancedHandshake.instance().ensureStarted(this);
+        byte[] capabilities = clientCapabilities();
+        if (capabilities != null) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                SafeScheduler.runEntity(this, player, () -> ClientEnhancedHandshake.instance()
+                        .sendPayload(player, "capabilities/v1", capabilities));
+            }
+        }
         if (!this.hasDollProfile) saveDefaultConfig();
         getServer().getPluginManager().registerEvents(new Listener() {
+            @EventHandler(priority = EventPriority.LOWEST)
+            public void announceCapabilities(PlayerJoinEvent event) {
+                // Must precede the ordinary join-time movement offers.
+                if (capabilities != null) ClientEnhancedHandshake.instance()
+                        .sendPayload(event.getPlayer(), "capabilities/v1", capabilities);
+            }
+
             @EventHandler(priority = EventPriority.MONITOR)
             public void quit(PlayerQuitEvent event) {
                 if (AddonPlugin.this.recipeGuide != null) {

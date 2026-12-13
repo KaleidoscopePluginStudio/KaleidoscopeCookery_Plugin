@@ -166,7 +166,7 @@ public final class RecipeUtils {
 
     private static ItemStack findInInventory(Player player, Key key) {
         for (ItemStack item : player.getInventory().getContents()) {
-            if (item == null || item.getType() == Material.AIR) {
+            if (item == null || item.isEmpty() || item.getType() == Material.AIR) {
                 continue;
             }
             Item wrapped = BukkitItemManager.instance().wrap(item);

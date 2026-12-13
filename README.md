@@ -79,5 +79,6 @@
 ## 版权、许可与致谢
 
 - **服务端移植维护**：[KaleidoscopePluginStudio](https://github.com/KaleidoscopePluginStudio)（`MineSunshineOne`）
+- **早期插件基础参考**：基于 [**Nicoppara/KaleidoscopeCookery_Plugin**](https://github.com/Nicoppara/KaleidoscopeCookery_Plugin)（CraftEngine 插件版 `1.3.0`，感谢原作者 `Nicoppara` 及早期贡献者 `ydxc2009`、`33444_dirge` 等）持续重构与扩展
 - **原版模组与版权归属**：[**森罗物语：厨房 (Kaleidoscope Cookery)**](https://modrinth.com/mod/kaleidoscope-cookery) · 作者：`ysbbbbbb`, `tartaric_acid`, `Azumic`（Kaleidoscope Official Production Team）· [上游源码](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) · [MC百科 #20850](https://www.mcmod.cn/class/20850.html)
 - **许可协议**：遵循上游双许可——代码采用 `BSD-3-Clause`，原版美术、文本与音效资源采用 `CC BY-NC-SA 4.0`；完整许可与声明文件随 `plugin/src/main/resources/licenses/` 及产物 JAR 内 `licenses/` 附带。

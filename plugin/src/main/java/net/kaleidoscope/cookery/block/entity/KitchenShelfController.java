@@ -37,10 +37,9 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -48,7 +47,7 @@ import java.util.function.Consumer;
  * - Single-type storage up to 256 items with full component/NBT preservation.
  * - Auto-restocks up to 16 items every 83 ticks (coordinate-staggered) from non-front adjacent vanilla containers.
  * - Redstone rising edge dispenses 1 item from every connected shelf simultaneously after a 4-tick delay.
- * - Recipe dispensing pops 1 of each required ingredient across connected shelves.
+ * - Recipe dispensing pops the required quantity of each ingredient across connected shelves.
  */
 public final class KitchenShelfController extends BlockEntityController {
     public static final int CAPACITY = 256;
@@ -184,46 +183,51 @@ public final class KitchenShelfController extends BlockEntityController {
     }
 
     public void dispense() {
-        if (this.storedCount <= 0 || this.storedItem.isEmpty()) {
-            return;
+        dispense(1);
+    }
+
+    public int dispense(int requested) {
+        if (requested <= 0 || this.storedCount <= 0 || this.storedItem.isEmpty()) {
+            return 0;
         }
-        Item one = this.storedItem.copyWithCount(1);
-        this.storedCount--;
+        int amount = Math.min(requested, this.storedCount);
+        Item prototype = this.storedItem.copyWithCount(1);
+        this.storedCount -= amount;
         if (this.storedCount <= 0) {
             this.storedCount = 0;
             this.storedItem = Item.empty();
         }
         refresh();
-        dispenseStack(one);
+        dispenseItems(prototype, amount);
+        return amount;
     }
 
     public boolean dispenseMatching(List<Key> ingredients) {
-        if (super.blockEntity.world == null || ingredients.isEmpty()) {
+        if (super.blockEntity.world == null || ingredients == null || ingredients.isEmpty()) {
             return false;
         }
         World world = (World) super.blockEntity.world.world().platformWorld();
-        Set<Key> needed = new LinkedHashSet<>();
-        for (Key key : ingredients) {
-            if (key != null) {
-                needed.add(key);
-            }
-        }
-        if (needed.isEmpty()) {
-            return false;
-        }
         List<BlockPos> connected = this.behavior.getConnectedShelves(world, super.blockEntity.pos);
+        List<KitchenShelfController> shelves = new ArrayList<>(connected.size());
+        List<KitchenShelfDispense.ShelfStock> stocks = new ArrayList<>(connected.size());
+        for (BlockPos shelfPos : connected) {
+            BlockEntity be = super.blockEntity.world.getBlockEntityAtIfLoaded(shelfPos);
+            KitchenShelfController shelf = be == null
+                    ? null
+                    : be.controller.get(KitchenShelfController.class, this.behavior.controllerId());
+            shelves.add(shelf);
+            stocks.add(shelf != null && shelf.storedCount > 0 && !shelf.storedItem.isEmpty()
+                    ? new KitchenShelfDispense.ShelfStock(shelf.storedItem.id(), shelf.storedCount)
+                    : null);
+        }
+        int[] planned = KitchenShelfDispense.plan(ingredients, stocks);
         boolean dispensed = false;
-        for (Key key : needed) {
-            for (BlockPos shelfPos : connected) {
-                BlockEntity be = super.blockEntity.world.getBlockEntityAtIfLoaded(shelfPos);
-                if (be == null) {
-                    continue;
-                }
-                KitchenShelfController shelf = be.controller.get(KitchenShelfController.class, this.behavior.controllerId());
-                if (shelf != null && shelf.storedCount > 0 && shelf.storedItem.id().equals(key)) {
-                    shelf.dispense();
+        for (int i = 0; i < planned.length; i++) {
+            int count = planned[i];
+            if (count > 0) {
+                KitchenShelfController shelf = shelves.get(i);
+                if (shelf != null && shelf.dispense(count) > 0) {
                     dispensed = true;
-                    break;
                 }
             }
         }
@@ -347,20 +351,16 @@ public final class KitchenShelfController extends BlockEntityController {
         }
     }
 
-    private void dispenseStack(Item stack) {
-        if (super.blockEntity.world == null || ItemUtils.isEmpty(stack)) {
+    private void dispenseItems(Item prototype, int totalCount) {
+        if (super.blockEntity.world == null || ItemUtils.isEmpty(prototype) || totalCount <= 0) {
             return;
         }
-        World world = (World) super.blockEntity.world.world().platformWorld();
+        dropToFront(prototype, totalCount);
         BlockPos pos = super.blockEntity.pos;
         Direction front = facing();
         double x = pos.x() + 0.5 + front.stepX() * 0.65;
         double y = pos.y() + 0.45;
         double z = pos.z() + 0.5 + front.stepZ() * 0.65;
-        Location spawnLoc = new Location(world, x, y, z);
-        ItemStack bukkitStack = ItemStackUtils.getBukkitStack(stack);
-        org.bukkit.entity.Item entity = world.dropItem(spawnLoc, bukkitStack);
-        entity.setVelocity(new Vector(front.stepX() * 0.2, 0.15, front.stepZ() * 0.2));
         super.blockEntity.world.world().playSound(
                 Vec3d.atCenterOf(pos), SOUND_DISPENSE, 1.0f, 1.0f, SoundSource.BLOCK);
         Particles.emit(super.blockEntity.world, Particle.CLOUD, x, y, z, 6, 0.12, 0.08, 0.12, 0.01, null);
@@ -377,14 +377,10 @@ public final class KitchenShelfController extends BlockEntityController {
         double y = pos.y() + 0.45;
         double z = pos.z() + 0.5 + front.stepZ() * 0.65;
         Location spawnLoc = new Location(world, x, y, z);
-        int maxStack = Math.max(1, prototype.maxStackSize());
-        int remaining = totalCount;
-        while (remaining > 0) {
-            int count = Math.min(remaining, maxStack);
+        for (int count : KitchenShelfDispense.splitStackCounts(totalCount, prototype.maxStackSize())) {
             ItemStack bukkitStack = ItemStackUtils.getBukkitStack(prototype.copyWithCount(count));
             org.bukkit.entity.Item entity = world.dropItem(spawnLoc, bukkitStack);
             entity.setVelocity(new Vector(front.stepX() * 0.2, 0.15, front.stepZ() * 0.2));
-            remaining -= count;
         }
     }
 

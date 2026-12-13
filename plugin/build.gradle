@@ -246,7 +246,7 @@ if (tundraClientClasspath != null) {
         options.release.set(25)
         options.compilerArgs.add('-proc:none')
     }
-    def tundraMetadata = [version: '26.12.11']
+    def tundraMetadata = [version: '26.12.12']
     tasks.named('processTundraClientResources', ProcessResources) {
         inputs.properties(tundraMetadata)
         filesMatching('fabric.mod.json') { expand(tundraMetadata) }
@@ -348,6 +348,17 @@ def teaCadenceContract = tasks.register('teaCadenceContract', JavaExec) {
     mainClass.set('net.kaleidoscope.cookery.block.entity.TeapotSourceCadenceContract')
 }
 tasks.named('check') { dependsOn(teaCadenceContract) }
+
+sourceSets.create('shelfContract') {
+    compileClasspath = sourceSets.main.output + sourceSets.main.compileClasspath
+    runtimeClasspath = output + compileClasspath
+}
+def kitchenShelfDispenseContract = tasks.register('kitchenShelfDispenseContract', JavaExec) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+    classpath = sourceSets.shelfContract.runtimeClasspath
+    mainClass.set('net.kaleidoscope.cookery.block.entity.KitchenShelfDispenseContract')
+}
+tasks.named('check') { dependsOn(kitchenShelfDispenseContract) }
 
 tasks.named('test') {
     failOnNoDiscoveredTests = false
