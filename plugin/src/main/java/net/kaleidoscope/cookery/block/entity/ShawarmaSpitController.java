@@ -15,8 +15,10 @@ import net.momirealms.craftengine.core.block.property.type.DoubleBlockHalf;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
+import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.CEWorld;
+import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.libraries.nbt.CompoundTag;
 import net.momirealms.craftengine.libraries.nbt.ListTag;
 import net.momirealms.craftengine.libraries.nbt.Tag;
@@ -37,6 +39,7 @@ import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 
 public class ShawarmaSpitController extends BlockEntityController {
@@ -55,6 +58,8 @@ public class ShawarmaSpitController extends BlockEntityController {
     private static final String K_PLAN = "cooking_plan";
     private static final String K_BLOCKED = "completion_blocked";
     private static final String K_CURRENT_ROTATION = "current_rotation";
+    private static final Key SOUND_CAMPFIRE_CRACKLE = Key.of("minecraft:block.campfire.crackle");
+    private static final Key SOUND_COOK_DONE = Key.of("minecraft:block.fire.extinguish");
 
     private final ShawarmaSpitBehavior behavior;
     private final boolean lower;
@@ -141,6 +146,8 @@ public class ShawarmaSpitController extends BlockEntityController {
         }
 
         boolean changed = false;
+        boolean cookingAny = false;
+        boolean finishedAny = false;
         for (int l = 0; l < LAYERS; l++) {
             for (int s = 0; s < SLOTS; s++) {
                 if (cookingTime[l][s] <= 0 || completionBlocked[l][s]) {
@@ -152,6 +159,7 @@ public class ShawarmaSpitController extends BlockEntityController {
                     changed = true;
                     continue;
                 }
+                cookingAny = true;
                 cookingProgress[l][s]++;
                 progressDirty = true;
                 if (cookingProgress[l][s] >= cookingTime[l][s]) {
@@ -166,8 +174,15 @@ public class ShawarmaSpitController extends BlockEntityController {
                     cookingProgress[l][s] = 0;
                     element.updateSlotItem(l, s, items[l][s]);
                     changed = true;
+                    finishedAny = true;
                 }
             }
+        }
+        if (finishedAny) {
+            blockEntity.world.world().playBlockSound(Vec3d.atCenterOf(blockEntity.pos), SOUND_COOK_DONE, 0.5f, 1.0f);
+        } else if (cookingAny && animationTick % 20 == 0 && ThreadLocalRandom.current().nextInt(3) == 0) {
+            float pitch = 0.8f + ThreadLocalRandom.current().nextFloat() * 0.4f;
+            blockEntity.world.world().playBlockSound(Vec3d.atCenterOf(blockEntity.pos), SOUND_CAMPFIRE_CRACKLE, 0.5f, pitch);
         }
         if (changed) {
             progressDirty = false;

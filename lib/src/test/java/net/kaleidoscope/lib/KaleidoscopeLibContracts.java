@@ -38,8 +38,10 @@ import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.item.KnifeRepairRules;
 import net.kaleidoscope.lib.item.PlacementTooltips;
 import net.kaleidoscope.lib.plugin.ContentInstaller;
+import net.kaleidoscope.lib.recipe.CraftEngineBrowserBridge;
 import net.kaleidoscope.lib.recipe.RecipeEntry;
 import net.kaleidoscope.lib.recipe.RecipeHub;
+import org.bukkit.event.inventory.ClickType;
 import net.kaleidoscope.lib.recipe.SourceRules;
 import net.kaleidoscope.lib.recipe.StationRecipe;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
@@ -490,11 +492,63 @@ public final class KaleidoscopeLibContracts {
                     "barrel", "橡木桶", "minecraft:barrel", () -> List.of(zeroInput, ordered));
             RecipeHub.registerAddon(RecipeHub.AddonEntry.of(
                     null, "demo_addon", "演示附属", "minecraft:barrel", List.of(station)));
+            RecipeHub.registerAddon(RecipeHub.AddonEntry.of(
+                    null, "kaleidoscopecookery", "森罗厨房", "minecraft:campfire", List.of(
+                            RecipeHub.Station.of("pot", "炒锅", "minecraft:campfire", () -> List.of(cyclingResult)))));
             assertTrue(RecipeHub.hasAddon("demo_addon"), "RecipeHub registers addon");
             assertTrue(RecipeHub.hasStation("demo_addon", "barrel"), "RecipeHub resolves station");
             assertTrue(RecipeHub.hasExternalAddons("kaleidoscopecookery"), "external addon detected");
             assertEquals(1, RecipeHub.externalAddonCount("kaleidoscopecookery"), "external addon count");
+            assertEquals(2, RecipeHub.activeAddonsExcluding(null).size(), "global addon list includes kitchen and addons");
+
+            // Exact item lookup matching for RESULT (left click) and USAGE (right click)
+            assertTrue(RecipeHub.matchesItem(zeroInput, "minecraft:potion", RecipeHub.LookupMode.RESULT),
+                    "RESULT matches primary output");
+            assertTrue(RecipeHub.matchesItem(zeroInput, "minecraft:sugar", RecipeHub.LookupMode.RESULT),
+                    "RESULT matches byproduct");
+            assertTrue(!RecipeHub.matchesItem(zeroInput, "minecraft:glass_bottle", RecipeHub.LookupMode.RESULT),
+                    "RESULT does not match carrier");
+            assertTrue(RecipeHub.matchesItem(zeroInput, "minecraft:water_bucket", RecipeHub.LookupMode.USAGE),
+                    "USAGE matches liquid icon");
+            assertTrue(RecipeHub.matchesItem(zeroInput, "minecraft:glass_bottle", RecipeHub.LookupMode.USAGE),
+                    "USAGE matches carrier");
+            assertTrue(!RecipeHub.matchesItem(zeroInput, "minecraft:potion", RecipeHub.LookupMode.USAGE),
+                    "USAGE does not match result");
+            assertTrue(RecipeHub.matchesItem(ordered, "minecraft:egg", RecipeHub.LookupMode.USAGE),
+                    "USAGE matches multi-choice input");
+            assertTrue(RecipeHub.matchesItem(ordered, "minecraft:stick", RecipeHub.LookupMode.USAGE),
+                    "USAGE matches non-consumed tool");
+            assertTrue(RecipeHub.matchesItem(cyclingResult, "minecraft:diamond_boots", RecipeHub.LookupMode.RESULT),
+                    "RESULT matches cycling result choice");
+            assertTrue(!RecipeHub.matchesItem(cyclingResult, " ", RecipeHub.LookupMode.RESULT),
+                    "blank itemId never matches");
+
+            // CraftEngine /ce browser bridge click & fallback predicates
+            assertEquals(RecipeHub.LookupMode.RESULT, CraftEngineBrowserBridge.resolveLookupMode(ClickType.LEFT),
+                    "LEFT click maps to RESULT lookup");
+            assertEquals(RecipeHub.LookupMode.USAGE, CraftEngineBrowserBridge.resolveLookupMode(ClickType.RIGHT),
+                    "RIGHT click maps to USAGE lookup");
+            assertTrue(CraftEngineBrowserBridge.resolveLookupMode(ClickType.SHIFT_LEFT) == null,
+                    "SHIFT_LEFT ignored for creative item take");
+            assertTrue(CraftEngineBrowserBridge.resolveLookupMode(ClickType.SHIFT_RIGHT) == null,
+                    "SHIFT_RIGHT ignored for creative stack take");
+            assertTrue(CraftEngineBrowserBridge.resolveLookupMode(ClickType.MIDDLE) == null,
+                    "MIDDLE click ignored for creative pick");
+            assertTrue(CraftEngineBrowserBridge.resolveLookupMode(ClickType.DOUBLE_CLICK) == null,
+                    "DOUBLE_CLICK ignored");
+            assertTrue(CraftEngineBrowserBridge.shouldTriggerFallback(true, false),
+                    "trigger when player stayed on same CE browser inventory");
+            assertTrue(CraftEngineBrowserBridge.shouldTriggerFallback(false, true),
+                    "trigger when CE opened No Recipe screen");
+            assertTrue(!CraftEngineBrowserBridge.shouldTriggerFallback(false, false),
+                    "do not trigger when CE opened a valid recipe or subcategory");
+            assertTrue(CraftEngineBrowserBridge.isIgnorableItemId("minecraft:air"), "air ignored");
+            assertTrue(CraftEngineBrowserBridge.isIgnorableItemId("minecraft:barrier"), "barrier ignored");
+            assertTrue(!CraftEngineBrowserBridge.isIgnorableItemId("kaleidoscopecookery:braised_chicken_wings"),
+                    "custom dish is not ignored");
+
             RecipeHub.unregisterAddon("demo_addon");
+            RecipeHub.unregisterAddon("kaleidoscopecookery");
             assertTrue(!RecipeHub.hasAddon("demo_addon"), "unregisterAddon removes addon");
         } finally {
             RecipeHub.clearForTest();

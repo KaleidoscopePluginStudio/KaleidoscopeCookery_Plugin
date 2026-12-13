@@ -16,6 +16,7 @@ import net.kaleidoscope.cookery.recipe.edit.TeapotRecipeDraft;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.edit.AccurateRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.FlexRecipeDraft;
+import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.lib.ui.LazyPagedGui;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -69,13 +70,15 @@ public final class RecipeListMenu {
                 "#XXXXXXX#",
                 "#XXXXXXX#",
                 "#XXXXXXX#",
-                "R#<###>#N");
+                "R#<#S#>#N");
         layout.addIngredient('#', Ingredient.simple(MenuIcons.filler(viewer)));
         layout.addIngredient('X', Ingredient.paged());
         layout.addIngredient('<', Ingredient.simple(MenuIcons.previousPage(viewer)));
         layout.addIngredient('>', Ingredient.simple(MenuIcons.nextPage(viewer)));
         layout.addIngredient('R', Ingredient.simple(
                 MenuIcons.back(viewer, backAction)));
+        layout.addIngredient('S', Ingredient.simple(RecipeHub.globalSearchButton(
+                bukkitPlayer, viewer, () -> open(bukkitPlayer, cook, editable, backAction))));
         layout.addIngredient('N', Ingredient.simple(editable
                 ? MenuIcons.button(MenuIcons.icon(MenuButton.CREATE, viewer,
                         MenuIcons.text("新建食谱", NamedTextColor.GREEN)),

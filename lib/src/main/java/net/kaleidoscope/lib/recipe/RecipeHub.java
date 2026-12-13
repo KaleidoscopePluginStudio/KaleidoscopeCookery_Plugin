@@ -270,8 +270,16 @@ public final class RecipeHub {
         return listedAddons(excludeAddonId).filter(addon -> hasBrowsePermission(player, addon));
     }
 
+    public enum LookupMode {
+        RESULT,
+        USAGE
+    }
+
+    private static final String GLOBAL_SEARCH_TITLE = "全局搜索";
+
     private static boolean hasBrowsePermission(org.bukkit.entity.Player player, AddonEntry addon) {
-        return player.hasPermission(addon.id() + ".recipe.browse");
+        return player.hasPermission(addon.id() + ".recipe.browse")
+                || player.hasPermission(addon.id() + ".recipe.edit");
     }
 
     private static boolean canBrowse(org.bukkit.entity.Player player, AddonEntry addon) {
@@ -359,6 +367,64 @@ public final class RecipeHub {
                 openDetailSync(bukkitPlayer, new IndexedRecipe(null, stationTitle, entry), back));
     }
 
+    public static void openGlobalSearch(org.bukkit.entity.Player bukkitPlayer, Runnable back) {
+        MenuTasks.runFor(bukkitPlayer, () -> openGlobalSearchSync(bukkitPlayer, back));
+    }
+
+    public static GuiElement globalSearchButton(org.bukkit.entity.Player bukkitPlayer, Player viewer, Runnable back) {
+        return GuiIcons.button(
+                GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
+                        GuiIcons.text("全局搜索配方", NamedTextColor.AQUA),
+                        GuiIcons.lore("按产物名、原料名或关键词搜索", "涵盖厨房本体与全部已接入附属")),
+                () -> openGlobalSearch(bukkitPlayer, back));
+    }
+
+    public static boolean hasMatchingRecipes(org.bukkit.entity.Player player, String itemId, LookupMode mode) {
+        if (player == null || itemId == null || itemId.isBlank() || mode == null) {
+            return false;
+        }
+        String normalized = itemId.trim();
+        for (AddonEntry addon : INSTANCE.addons) {
+            if (addon.stations().isEmpty() || !isActive(addon) || !hasBrowsePermission(player, addon)) {
+                continue;
+            }
+            for (Station station : addon.stations()) {
+                for (RecipeEntry entry : station.snapshot()) {
+                    if (matchesItem(entry, normalized, mode)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean openItemRecipes(org.bukkit.entity.Player bukkitPlayer, String itemId,
+                                          LookupMode mode, Runnable back) {
+        if (bukkitPlayer == null || itemId == null || itemId.isBlank() || mode == null) {
+            return false;
+        }
+        List<IndexedRecipe> matches = collectMatchingRecipes(bukkitPlayer, itemId.trim(), mode);
+        if (matches.isEmpty()) {
+            return false;
+        }
+        MenuTasks.runFor(bukkitPlayer, () -> {
+            if (matches.size() == 1) {
+                openDetailSync(bukkitPlayer, matches.get(0), back);
+            } else {
+                String heading = mode == LookupMode.RESULT ? "配方查询" : "用途查询";
+                openRecipeListSync(bukkitPlayer, null, heading, matches, "", true, back);
+            }
+        });
+        return true;
+    }
+
+    private static void openGlobalSearchSync(org.bukkit.entity.Player bukkitPlayer, Runnable back) {
+        promptSearch(bukkitPlayer, null, "", query -> openRecipeListSync(
+                bukkitPlayer, null, GLOBAL_SEARCH_TITLE, collectAllRecipes(bukkitPlayer, null),
+                query, true, back), back);
+    }
+
     // ==================== L1: Addon & Station Overview ====================
 
     private static GuiLayout listLayout(Player viewer, Runnable back, int size, boolean overview) {
@@ -370,7 +436,7 @@ public final class RecipeHub {
             int slots = overview ? Math.clamp(size - row * 7, 0, 7) : 7;
             pattern[row + 1] = "#" + "X".repeat(slots) + "#".repeat(8 - slots);
         }
-        pattern[rows + 1] = "B#<###>#S";
+        pattern[rows + 1] = overview ? "B#<###>#S" : "B#<#G#>#S";
         GuiLayout layout = new GuiLayout(pattern);
         layout.addIngredient('#', Ingredient.simple(style.filler(viewer)));
         layout.addIngredient('X', Ingredient.paged());
@@ -388,13 +454,7 @@ public final class RecipeHub {
         List<AddonEntry> visible = visibleAddons(bukkitPlayer, excludeAddonId).toList();
         Runnable returnToHome = () -> openHomeSync(bukkitPlayer, excludeAddonId, back);
         GuiLayout layout = listLayout(viewer, back, visible.size(), true);
-        layout.addIngredient('S', Ingredient.simple(GuiIcons.button(
-                GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
-                        GuiIcons.text("全局搜索配方", NamedTextColor.AQUA),
-                        GuiIcons.lore("按产物名、原料名或关键词搜索", "涵盖当前所有已接入附属")),
-                () -> promptSearch(bukkitPlayer, null, "", query -> openRecipeListSync(
-                        bukkitPlayer, null, "全局搜索", collectAllRecipes(bukkitPlayer, excludeAddonId),
-                        query, true, returnToHome), returnToHome))));
+        layout.addIngredient('S', Ingredient.simple(globalSearchButton(bukkitPlayer, viewer, returnToHome)));
 
         LazyPagedGui gui = new LazyPagedGui(layout, GuiIcons.inventoryGuard(), visible.size(), (from, count) -> {
             List<ItemWithAction> page = new ArrayList<>(count);
@@ -443,13 +503,7 @@ public final class RecipeHub {
         List<Station> stations = addon.stations();
         Runnable returnToAddon = () -> openAddonSync(bukkitPlayer, addon, back);
         GuiLayout layout = listLayout(viewer, back, stations.size(), true);
-        layout.addIngredient('S', Ingredient.simple(GuiIcons.button(
-                GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
-                        GuiIcons.text("搜索本附属配方", NamedTextColor.AQUA),
-                        GuiIcons.lore("按产物或原料筛选 " + addon.title() + " 配方")),
-                () -> promptSearch(bukkitPlayer, addon, "", query -> openRecipeListSync(
-                        bukkitPlayer, addon, addon.title(), collectRecipes(bukkitPlayer, addon, stations),
-                        query, true, returnToAddon), returnToAddon))));
+        layout.addIngredient('S', Ingredient.simple(globalSearchButton(bukkitPlayer, viewer, returnToAddon)));
 
         LazyPagedGui gui = new LazyPagedGui(layout, GuiIcons.inventoryGuard(), stations.size(), (from, count) -> {
             if (!canBrowse(bukkitPlayer, addon)) {
@@ -531,10 +585,14 @@ public final class RecipeHub {
         Runnable search = () -> promptSearch(bukkitPlayer, scope, normalizedQuery, reopen, returnToList);
 
         GuiLayout layout = listLayout(viewer, back, filtered.size(), false);
+        boolean isGlobalList = scope == null && GLOBAL_SEARCH_TITLE.equals(title);
+        layout.addIngredient('G', Ingredient.simple(isGlobalList
+                ? style.filler(viewer)
+                : globalSearchButton(bukkitPlayer, viewer, returnToList)));
         GuiElement searchButton = normalizedQuery.isEmpty()
                 ? GuiIcons.button(
                         GuiIcons.icon(GuiIcons.DEFAULT_SEARCH, viewer,
-                                GuiIcons.text("搜索配方", NamedTextColor.AQUA),
+                                GuiIcons.text(isGlobalList ? "全局搜索配方" : "搜索本页配方", NamedTextColor.AQUA),
                                 GuiIcons.lore("按产物名、原料名或关键词筛选", "左键输入关键词")),
                         search)
                 : GuiElement.constant(
@@ -866,6 +924,64 @@ public final class RecipeHub {
             }
         }
         return out;
+    }
+
+    private static List<IndexedRecipe> collectMatchingRecipes(org.bukkit.entity.Player player, String itemId,
+                                                              LookupMode mode) {
+        List<IndexedRecipe> out = new ArrayList<>();
+        visibleAddons(player, null).forEach(addon -> {
+            for (Station station : addon.stations()) {
+                if (!canBrowse(player, addon)) {
+                    break;
+                }
+                for (RecipeEntry entry : station.snapshot()) {
+                    if (matchesItem(entry, itemId, mode)) {
+                        out.add(new IndexedRecipe(addon, station.title(), entry));
+                    }
+                }
+            }
+        });
+        out.sort(Comparator.comparing(item -> item.entry().id()));
+        return out;
+    }
+
+    public static boolean matchesItem(RecipeEntry entry, String itemId, LookupMode mode) {
+        Objects.requireNonNull(entry, "entry");
+        if (itemId == null || itemId.isBlank() || mode == null) {
+            return false;
+        }
+        String target = itemId.trim();
+        if (mode == LookupMode.RESULT) {
+            for (String choice : entry.result().choices()) {
+                if (target.equalsIgnoreCase(choice)) {
+                    return true;
+                }
+            }
+            for (RecipeEntry.ByproductSlot byproduct : entry.byproducts()) {
+                if (target.equalsIgnoreCase(byproduct.itemId())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (RecipeEntry.InputSlot input : entry.inputs()) {
+            for (String choice : input.choices()) {
+                if (target.equalsIgnoreCase(choice)) {
+                    return true;
+                }
+            }
+        }
+        for (RecipeEntry.LiquidSlot liquid : entry.liquids()) {
+            if (target.equalsIgnoreCase(liquid.iconId())) {
+                return true;
+            }
+        }
+        for (String carrier : entry.carriers()) {
+            if (target.equalsIgnoreCase(carrier)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean matchesQuery(RecipeEntry entry, String query) {
