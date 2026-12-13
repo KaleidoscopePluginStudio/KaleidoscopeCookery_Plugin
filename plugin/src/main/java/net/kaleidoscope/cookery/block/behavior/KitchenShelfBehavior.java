@@ -48,7 +48,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * - Horizontal auto-connection for same-facing non-sneak-placed shelves (single/left/middle/right).
  * - Sneak-placed shelves stay single and do not connect to adjacent shelves.
  * - Normal right-click stores/takes 1 item; sneak right-click stores/takes a full batch.
- * - Right-clicking with a recorded recipe dispenses 1 of each needed ingredient across connected shelves.
+ * - Right-clicking with a recorded recipe dispenses the required quantity of each needed ingredient across connected shelves.
  * - Redstone rising edge schedules a 4-tick synchronized dispense across connected shelves.
  */
 public final class KitchenShelfBehavior extends BukkitBlockBehavior implements EntityBlock {
