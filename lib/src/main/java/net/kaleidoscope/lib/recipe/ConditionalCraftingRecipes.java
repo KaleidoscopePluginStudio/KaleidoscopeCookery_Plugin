@@ -308,6 +308,7 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
         } catch (Throwable error) {
             throw new IllegalStateException("Cannot update conditional CE crafting recipes", error);
         } finally {
+            RecipeHub.invalidateRecipes();
             this.registry.finalizeRegistration();
             if (this.finalizeRecipes != null) {
                 try {

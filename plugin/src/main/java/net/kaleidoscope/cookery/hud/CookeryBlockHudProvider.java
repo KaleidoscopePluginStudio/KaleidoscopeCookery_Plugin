@@ -20,19 +20,23 @@ import net.kaleidoscope.cookery.block.entity.TeacupCoasterController;
 import net.kaleidoscope.cookery.block.entity.TeapotController;
 import net.kaleidoscope.cookery.block.entity.TrashCanController;
 import net.kaleidoscope.cookery.item.ItemKeys;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.TeapotLiquid;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.lib.hud.BlockHudProvider;
+import net.kaleidoscope.lib.hud.BlockHudAccess;
 import net.kaleidoscope.lib.hud.BlockHudSnapshot;
-import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.momirealms.antigrieflib.Flag;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
+import net.momirealms.craftengine.core.entity.furniture.behavior.FurnitureController;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
-import net.momirealms.craftengine.core.world.CEWorld;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -60,16 +64,18 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
 
     @Override
     public BlockHudSnapshot provide(Player viewer, Block block, BlockFace face, Location hitLocation) {
+        BlockHudAccess access = BlockHudAccess.target(viewer, block);
+        if (access == null) return null;
         World world = block.getWorld();
         int x = block.getX();
         int y = block.getY();
         int z = block.getZ();
 
         // 1. Check CraftEngine custom BlockEntities at the target block.
-        CEWorld storage = BukkitAdaptor.adapt(world).storageWorld();
-        BlockEntity be = storage == null ? null : storage.getBlockEntityAtIfLoaded(new BlockPos(x, y, z));
-        if (be != null && be.isValid()) {
-            BlockHudSnapshot snapshot = provideBlockEntity(viewer, storage, be, x, y, z);
+        BlockEntity be = access.entity();
+        if (be != null) {
+            if (!canInspect(viewer, block.getLocation()) || !be.isValid()) return null;
+            BlockHudSnapshot snapshot = provideBlockEntity(viewer, world, be, x, y, z);
             if (snapshot != null) {
                 return snapshot;
             }
@@ -78,24 +84,46 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
         // 2. Check Cookery furniture controllers at the target block (or adjacent face for wall-mounted items).
         TrashCanController trashCan = TrashCanController.at(world, x, y, z);
         if (trashCan != null) {
-            return trashCanHud(viewer, trashCan);
+            return canInspectFurniture(viewer, trashCan, block.getLocation()) ? trashCanHud(viewer, trashCan) : null;
         }
         MillstoneController millstone = MillstoneController.at(world, x, y, z);
         if (millstone != null) {
-            return millstoneHud(viewer, millstone);
+            return canInspectFurniture(viewer, millstone, block.getLocation()) ? millstoneHud(viewer, millstone) : null;
         }
         RecipeDisplayBehavior.RecipeDisplayController recipe = RecipeDisplayBehavior.RecipeDisplayController.at(world, x, y, z);
-        if (recipe == null && face != null && face != BlockFace.SELF) {
-            Block adj = block.getRelative(face);
-            recipe = RecipeDisplayBehavior.RecipeDisplayController.at(world, adj.getX(), adj.getY(), adj.getZ());
-        }
-        if (recipe != null) {
-            return recipeBlockHud(viewer, recipe);
+        if (recipe != null) return canInspectFurniture(viewer, recipe, block.getLocation()) ? recipeBlockHud(viewer, recipe) : null;
+        if (face != null && face != BlockFace.SELF) {
+            Location adj = new Location(world, x + face.getModX(), y + face.getModY(), z + face.getModZ());
+            if (!BlockHudAccess.owned(adj)) return null;
+            recipe = RecipeDisplayBehavior.RecipeDisplayController.at(world, adj.getBlockX(), adj.getBlockY(), adj.getBlockZ());
+            if (recipe != null && canInspectFurniture(viewer, recipe, adj)) {
+                return recipeBlockHud(viewer, recipe);
+            }
         }
         return null;
     }
 
-    private static BlockHudSnapshot provideBlockEntity(Player viewer, CEWorld storage, BlockEntity be, int x, int y, int z) {
+    private static boolean canInspectFurniture(Player viewer, FurnitureController controller, Location expected) {
+        var furniture = controller.furniture();
+        if (!(furniture.metaDataEntity.platformEntity() instanceof org.bukkit.entity.Entity meta)
+                || !Bukkit.isOwnedByCurrentRegion(meta) || !meta.isValid() || !furniture.isValid()) return false;
+        var pos = furniture.position();
+        Location origin = new Location((World) pos.world().platformWorld(), pos.x, pos.y, pos.z);
+        return expected.getWorld() == origin.getWorld() && expected.getBlockX() == origin.getBlockX()
+                && expected.getBlockY() == origin.getBlockY() && expected.getBlockZ() == origin.getBlockZ()
+                && BlockHudAccess.canView(viewer, origin) && canInspect(viewer, origin)
+                && Bukkit.isOwnedByCurrentRegion(meta) && meta.isValid() && furniture.isValid();
+    }
+
+    // Cookery has its own protection provider and bypass policy in addition to the shared CE guard.
+    private static boolean canInspect(Player viewer, Location at) {
+        var guard = KaleidoscopeCookeryPlugin.antiGrief();
+        return guard != null && guard.test(viewer, Flag.INTERACT, at.clone()) && BlockHudAccess.owned(at)
+                && guard.test(viewer, Flag.OPEN_CONTAINER, at.clone()) && BlockHudAccess.owned(at)
+                && viewer.getWorld() == at.getWorld();
+    }
+
+    private static BlockHudSnapshot provideBlockEntity(Player viewer, World world, BlockEntity be, int x, int y, int z) {
         KitchenShelfController shelf = be.controller.get(KitchenShelfController.class, 0);
         if (shelf != null) {
             return kitchenShelfHud(viewer, shelf);
@@ -142,14 +170,12 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
         }
         ShawarmaSpitController spit = be.controller.get(ShawarmaSpitController.class, 0);
         if (spit != null) {
-            if (!spit.isLower() && storage != null) {
-                BlockEntity lowerBe = storage.getBlockEntityAtIfLoaded(new BlockPos(x, y - 1, z));
-                if (lowerBe != null && lowerBe.isValid()) {
-                    ShawarmaSpitController lower = lowerBe.controller.get(ShawarmaSpitController.class, 0);
-                    if (lower != null) {
-                        spit = lower;
-                    }
-                }
+            if (!spit.isLower()) {
+                BlockPos lower = new BlockPos(x, y - 1, z);
+                BlockEntity lowerBe = BlockHudAccess.secondary(viewer, world, lower);
+                if (lowerBe == null || !canInspect(viewer, new Location(world, x, y - 1, z)) || !lowerBe.isValid()) return null;
+                spit = lowerBe.controller.get(ShawarmaSpitController.class, 0);
+                if (spit == null || !spit.isLower()) return null;
             }
             return shawarmaSpitHud(viewer, spit);
         }
@@ -604,7 +630,8 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
     }
 
     private static BlockHudSnapshot millstoneHud(Player viewer, MillstoneController controller) {
-        String subtitle = controller.hasPullingAnimal() ? "生物拉磨中"
+        // The optional puller may already be in another Folia region. Only read local animation there.
+        String subtitle = !SafeScheduler.isFolia() && controller.hasPullingAnimal() ? "生物拉磨中"
                 : (controller.isAnimating() ? "运转中" : "待推磨");
         BlockHudSnapshot.Builder builder = BlockHudSnapshot.builder(
                 BlockHudSnapshot.tr("block.kaleidoscope_cookery.millstone", "石磨"))

@@ -19,7 +19,9 @@ equipments:
 templates:
   #悬挂串外观
   kaleidoscopecookery:appearance/hanging_string:
-    state: minecraft:sugar_cane[age=13]
+    auto_state:
+      type: sugar_cane
+      id: kaleidoscope/hidden_plant_dry
     transparent: true
     entity_renderer:
       item: "show:${item}"
@@ -51,7 +53,7 @@ items:
               hit: minecraft:block.slime_block.hit
               fall: minecraft:block.slime_block.fall
         state:
-          auto_state: solid
+          auto_state: note_block
           texture: minecraft:block/custom/cook/block/oil_block
 
   #辣椒串串
@@ -200,17 +202,17 @@ items:
               default: y
           appearances:
             axisY:
-              auto_state: solid
+              auto_state: note_block
               model:
                 path: minecraft:block/custom/cook/block/straw_block
             axisX:
-              auto_state: solid
+              auto_state: note_block
               model:
                 x: 90
                 y: 90
                 path: minecraft:block/custom/cook/block/straw_block_horizontal
             axisZ:
-              auto_state: solid
+              auto_state: note_block
               model:
                 x: 90
                 path: minecraft:block/custom/cook/block/straw_block_horizontal

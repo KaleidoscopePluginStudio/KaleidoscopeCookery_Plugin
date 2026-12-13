@@ -35,15 +35,17 @@ public final class CropHarvestRules {
     // 镰刀有自己的范围收割 再走右键收割会掉两份
     private static final List<String> DEFAULT_BLACKLIST = List.of("#kaleidoscopecookery:range_harvest_tool");
 
-    private final IntegerProperty ageProperty;
+    private final @Nullable IntegerProperty ageProperty;
+    private final int maxAge;
     private final int resetAge;
     private final ItemMatcher blacklist;
     private final Key sound;
     private final LootTable loot;
 
-    private CropHarvestRules(IntegerProperty ageProperty, int resetAge, ItemMatcher blacklist, Key sound, LootTable loot) {
+    private CropHarvestRules(@Nullable IntegerProperty ageProperty, int minAge, int maxAge, int resetAge, ItemMatcher blacklist, Key sound, LootTable loot) {
         this.ageProperty = ageProperty;
-        this.resetAge = Math.max(ageProperty.min, Math.min(resetAge, ageProperty.max));
+        this.maxAge = maxAge;
+        this.resetAge = Math.max(minAge, Math.min(resetAge, maxAge));
         this.blacklist = blacklist;
         this.sound = sound;
         this.loot = loot;
@@ -52,8 +54,24 @@ public final class CropHarvestRules {
     public static CropHarvestRules fromConfig(BlockDefinition block, ConfigSection section, int defaultResetAge) {
         ConfigSection lootSection = section.getSection("loot");
         String soundId = BehaviorConfig.getString(section, DEFAULT_SOUND, SOUND);
+        IntegerProperty age = (IntegerProperty) BlockBehaviorFactory.getProperty(section.path(), block, "age", Integer.class);
         return new CropHarvestRules(
-                (IntegerProperty) BlockBehaviorFactory.getProperty(section.path(), block, "age", Integer.class),
+                age,
+                age.min,
+                age.max,
+                BehaviorConfig.getInt(section, defaultResetAge, RESET_AGE),
+                ItemMatcher.fromConfig(section, DEFAULT_BLACKLIST, BLACKLIST),
+                soundId == null || soundId.isEmpty() ? null : Key.of(soundId),
+                lootSection == null ? null : LootTable.fromConfig(lootSection));
+    }
+
+    public static CropHarvestRules fromConfigWithoutAge(ConfigSection section, int minAge, int maxAge, int defaultResetAge) {
+        ConfigSection lootSection = section.getSection("loot");
+        String soundId = BehaviorConfig.getString(section, DEFAULT_SOUND, SOUND);
+        return new CropHarvestRules(
+                null,
+                minAge,
+                maxAge,
                 BehaviorConfig.getInt(section, defaultResetAge, RESET_AGE),
                 ItemMatcher.fromConfig(section, DEFAULT_BLACKLIST, BLACKLIST),
                 soundId == null || soundId.isEmpty() ? null : Key.of(soundId),
@@ -69,7 +87,11 @@ public final class CropHarvestRules {
     }
 
     public boolean isMature(ImmutableBlockState state) {
-        return state.get(this.ageProperty) >= this.ageProperty.max;
+        return this.ageProperty != null && state.get(this.ageProperty) >= this.ageProperty.max;
+    }
+
+    public boolean isMatureAge(int age) {
+        return age >= this.maxAge;
     }
 
     // 手里拿着黑名单里的东西就别按右键收割走

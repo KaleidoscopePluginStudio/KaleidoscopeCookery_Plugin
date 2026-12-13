@@ -75,10 +75,12 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
     private static final Key SOUND_BUCKET_FILL_LAVA = Key.of("minecraft:item.bucket.fill_lava");
     private static final Key SOUND_ITEM_PICKUP = Key.of("minecraft:entity.item.pickup");
     private static final Key SOUND_EXTRACT_SOUP = Key.of("minecraft:block.honey_block.hit");
+    private static final String MOUNT_NONE = "none";
+    private static final String MOUNT_BASE = "base";
+    private static final String MOUNT_CHAINS = "chains";
     private int controllerId;
     private Property<Boolean> hasLidProperty;
-    private Property<Boolean> hasBaseProperty;
-    private Property<Boolean> hasChainsProperty;
+    private Property<String> mountProperty;
     private Property<Direction> facingProperty;
 
     public int animChunkRadius = TrackedPlayers.DEFAULT_ANIM_CHUNK_RADIUS;
@@ -457,13 +459,15 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         Direction nmsDirection = DirectionUtils.fromNMSDirection(direction);
 
         if (nmsDirection == Direction.DOWN) {
-            Object belowPos = LocationUtils.below(blockPos);
-            Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
-            boolean hasChains = customState.get(this.hasChainsProperty);
-            boolean shouldHaveBase = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) && !hasChains;
-            if (customState.get(this.hasBaseProperty) != shouldHaveBase) {
-                return customState.with(this.hasBaseProperty, shouldHaveBase)
-                        .customBlockState().minecraftState();
+            String currentMount = customState.get(this.mountProperty);
+            if (!MOUNT_CHAINS.equals(currentMount)) {
+                Object belowPos = LocationUtils.below(blockPos);
+                Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
+                String targetMount = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) ? MOUNT_BASE : MOUNT_NONE;
+                if (!targetMount.equals(currentMount)) {
+                    return customState.with(this.mountProperty, targetMount)
+                            .customBlockState().minecraftState();
+                }
             }
         }
 
@@ -471,14 +475,17 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
             Object abovePos = LocationUtils.above(blockPos);
             Object aboveState = BlockGetterProxy.INSTANCE.getBlockState(level, abovePos);
             boolean shouldHaveChains = canHangChains(level, abovePos, aboveState);
-            Object belowPos = LocationUtils.below(blockPos);
-            Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
-            boolean shouldHaveBase = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) && !shouldHaveChains;
-            if (customState.get(this.hasChainsProperty) != shouldHaveChains
-                    || customState.get(this.hasBaseProperty) != shouldHaveBase) {
+            String targetMount;
+            if (shouldHaveChains) {
+                targetMount = MOUNT_CHAINS;
+            } else {
+                Object belowPos = LocationUtils.below(blockPos);
+                Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
+                targetMount = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) ? MOUNT_BASE : MOUNT_NONE;
+            }
+            if (!targetMount.equals(customState.get(this.mountProperty))) {
                 return customState
-                        .with(this.hasChainsProperty, shouldHaveChains)
-                        .with(this.hasBaseProperty, shouldHaveBase)
+                        .with(this.mountProperty, targetMount)
                         .customBlockState().minecraftState();
             }
         }
@@ -491,21 +498,20 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         Object level = context.getLevel().minecraftWorld();
         Object clickedPos = LocationUtils.toBlockPos(context.getClickedPos());
 
-        ImmutableBlockState newState = state;
-
         Object abovePos = LocationUtils.above(clickedPos);
         Object aboveState = BlockGetterProxy.INSTANCE.getBlockState(level, abovePos);
         boolean shouldHaveChains = canHangChains(level, abovePos, aboveState);
 
-        Object belowPos = LocationUtils.below(clickedPos);
-        Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
-        boolean shouldHaveBase = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) && !shouldHaveChains;
+        String targetMount;
+        if (shouldHaveChains) {
+            targetMount = MOUNT_CHAINS;
+        } else {
+            Object belowPos = LocationUtils.below(clickedPos);
+            Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
+            targetMount = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) ? MOUNT_BASE : MOUNT_NONE;
+        }
 
-        newState = newState
-                .with(this.hasChainsProperty, shouldHaveChains)
-                .with(this.hasBaseProperty, shouldHaveBase);
-
-        return newState;
+        return state.with(this.mountProperty, targetMount);
     }
 
     private boolean canHangChains(Object level, Object abovePos, Object aboveState) {
@@ -536,12 +542,8 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         return hasLidProperty;
     }
 
-    public Property<Boolean> getHasBaseProperty() {
-        return hasBaseProperty;
-    }
-
-    public Property<Boolean> getHasChainsProperty() {
-        return hasChainsProperty;
+    public Property<String> getMountProperty() {
+        return mountProperty;
     }
 
     public Property<Direction> getFacingProperty() {
@@ -553,8 +555,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         public StockpotBehavior create(BlockDefinition block, ConfigSection section) {
             StockpotBehavior behavior = new StockpotBehavior(block);
             behavior.hasLidProperty = BlockBehaviorFactory.getProperty(section.path(), block, "has_lid", Boolean.class);
-            behavior.hasBaseProperty = BlockBehaviorFactory.getProperty(section.path(), block, "has_base", Boolean.class);
-            behavior.hasChainsProperty = BlockBehaviorFactory.getProperty(section.path(), block, "has_chains", Boolean.class);
+            behavior.mountProperty = BlockBehaviorFactory.getProperty(section.path(), block, "mount", String.class);
             behavior.facingProperty = BlockBehaviorFactory.getProperty(section.path(), block, "facing", Direction.class);
 
             behavior.animChunkRadius = BehaviorConfig.getInt(section, behavior.animChunkRadius, "animation_view_distance", "animation-view-distance");

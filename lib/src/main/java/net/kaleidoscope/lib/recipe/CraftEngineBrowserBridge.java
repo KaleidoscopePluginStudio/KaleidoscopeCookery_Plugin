@@ -1,10 +1,12 @@
 package net.kaleidoscope.lib.recipe;
 
+import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
 import java.util.Objects;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.lib.ui.GuiIcons;
 import net.kaleidoscope.lib.ui.LazyPagedGui;
+import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.bukkit.plugin.gui.CraftEngineGUIHolder;
 import net.momirealms.craftengine.bukkit.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -57,6 +59,16 @@ public final class CraftEngineBrowserBridge implements Listener {
         HandlerList.unregisterAll(this);
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onResourceReload(ServerResourcesReloadedEvent event) {
+        RecipeHub.invalidateRecipes();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEngineReload(CraftEngineReloadEvent event) {
+        RecipeHub.invalidateRecipes();
+    }
+
     // Do NOT set ignoreCancelled = true: CraftEngine cancels browser GUI clicks at NORMAL priority.
     @EventHandler(priority = EventPriority.MONITOR)
     public void onInventoryClick(InventoryClickEvent event) {
@@ -96,9 +108,7 @@ public final class CraftEngineBrowserBridge implements Listener {
         if (isIgnorableItemId(itemId) || isBrowserControlIcon(itemId)) {
             return;
         }
-        if (!RecipeHub.hasMatchingRecipes(player, itemId, mode)) {
-            return;
-        }
+        // Query once, only after CE has had a chance to open its own recipe screen.
         SafeScheduler.runEntityDelayed(this.plugin, player, () -> {
             if (!this.plugin.isEnabled() || !player.isOnline()) {
                 return;

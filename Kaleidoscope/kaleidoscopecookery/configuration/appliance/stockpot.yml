@@ -36,12 +36,13 @@ items:
             has_lid:
               type: boolean
               default: false
-            has_base:
-              type: boolean
-              default: false
-            has_chains:
-              type: boolean
-              default: false
+            mount:
+              type: string
+              values:
+                - none
+                - base
+                - chains
+              default: none
           appearances:
             north:
               template: kaleidoscopecookery:appearance/stockpot
@@ -102,26 +103,6 @@ items:
               template: kaleidoscopecookery:appearance/stockpot
               arguments:
                 item: show:stockpot_chains
-                yaw: 90
-            north_base_chains:
-              template: kaleidoscopecookery:appearance/stockpot
-              arguments:
-                item: show:stockpot_base
-                yaw: 180
-            south_base_chains:
-              template: kaleidoscopecookery:appearance/stockpot
-              arguments:
-                item: show:stockpot_base
-                yaw: 0
-            east_base_chains:
-              template: kaleidoscopecookery:appearance/stockpot
-              arguments:
-                item: show:stockpot_base
-                yaw: -90
-            west_base_chains:
-              template: kaleidoscopecookery:appearance/stockpot
-              arguments:
-                item: show:stockpot_base
                 yaw: 90
             north_lid:
               template: kaleidoscopecookery:appearance/stockpot
@@ -184,70 +165,54 @@ items:
                 item: show:stockpot_chains_has_lid
                 yaw: 90
           variants:
-            facing=north,has_base=false,has_chains=false,has_lid=false:
+            facing=north,mount=none,has_lid=false:
               appearance: north
-            facing=south,has_base=false,has_chains=false,has_lid=false:
+            facing=south,mount=none,has_lid=false:
               appearance: south
-            facing=east,has_base=false,has_chains=false,has_lid=false:
+            facing=east,mount=none,has_lid=false:
               appearance: east
-            facing=west,has_base=false,has_chains=false,has_lid=false:
+            facing=west,mount=none,has_lid=false:
               appearance: west
-            facing=north,has_base=true,has_chains=false,has_lid=false:
+            facing=north,mount=base,has_lid=false:
               appearance: north_base
-            facing=south,has_base=true,has_chains=false,has_lid=false:
+            facing=south,mount=base,has_lid=false:
               appearance: south_base
-            facing=east,has_base=true,has_chains=false,has_lid=false:
+            facing=east,mount=base,has_lid=false:
               appearance: east_base
-            facing=west,has_base=true,has_chains=false,has_lid=false:
+            facing=west,mount=base,has_lid=false:
               appearance: west_base
-            facing=north,has_base=false,has_chains=true,has_lid=false:
+            facing=north,mount=chains,has_lid=false:
               appearance: north_chains
-            facing=south,has_base=false,has_chains=true,has_lid=false:
+            facing=south,mount=chains,has_lid=false:
               appearance: south_chains
-            facing=east,has_base=false,has_chains=true,has_lid=false:
+            facing=east,mount=chains,has_lid=false:
               appearance: east_chains
-            facing=west,has_base=false,has_chains=true,has_lid=false:
+            facing=west,mount=chains,has_lid=false:
               appearance: west_chains
-            facing=north,has_base=true,has_chains=true,has_lid=false:
-              appearance: north_base_chains
-            facing=south,has_base=true,has_chains=true,has_lid=false:
-              appearance: south_base_chains
-            facing=east,has_base=true,has_chains=true,has_lid=false:
-              appearance: east_base_chains
-            facing=west,has_base=true,has_chains=true,has_lid=false:
-              appearance: west_base_chains
-            facing=north,has_base=false,has_chains=false,has_lid=true:
+            facing=north,mount=none,has_lid=true:
               appearance: north_lid
-            facing=south,has_base=false,has_chains=false,has_lid=true:
+            facing=south,mount=none,has_lid=true:
               appearance: south_lid
-            facing=east,has_base=false,has_chains=false,has_lid=true:
+            facing=east,mount=none,has_lid=true:
               appearance: east_lid
-            facing=west,has_base=false,has_chains=false,has_lid=true:
+            facing=west,mount=none,has_lid=true:
               appearance: west_lid
-            facing=north,has_base=true,has_chains=false,has_lid=true:
+            facing=north,mount=base,has_lid=true:
               appearance: north_base_lid
-            facing=south,has_base=true,has_chains=false,has_lid=true:
+            facing=south,mount=base,has_lid=true:
               appearance: south_base_lid
-            facing=east,has_base=true,has_chains=false,has_lid=true:
+            facing=east,mount=base,has_lid=true:
               appearance: east_base_lid
-            facing=west,has_base=true,has_chains=false,has_lid=true:
+            facing=west,mount=base,has_lid=true:
               appearance: west_base_lid
-            facing=north,has_base=false,has_chains=true,has_lid=true:
+            facing=north,mount=chains,has_lid=true:
               appearance: north_chains_lid
-            facing=south,has_base=false,has_chains=true,has_lid=true:
+            facing=south,mount=chains,has_lid=true:
               appearance: south_chains_lid
-            facing=east,has_base=false,has_chains=true,has_lid=true:
+            facing=east,mount=chains,has_lid=true:
               appearance: east_chains_lid
-            facing=west,has_base=false,has_chains=true,has_lid=true:
+            facing=west,mount=chains,has_lid=true:
               appearance: west_chains_lid
-            facing=north,has_base=true,has_chains=true,has_lid=true:
-              appearance: north_base_lid
-            facing=south,has_base=true,has_chains=true,has_lid=true:
-              appearance: south_base_lid
-            facing=east,has_base=true,has_chains=true,has_lid=true:
-              appearance: east_base_lid
-            facing=west,has_base=true,has_chains=true,has_lid=true:
-              appearance: west_base_lid
 
 config_factory#stockpot_displays:
   instances:

@@ -28,8 +28,10 @@ public final class TeaTrayBehavior extends BukkitBlockBehavior {
     private final Key item;
     private final int capacity;
     private final boolean empty;
+    private final TeaTrayRules.Layout layout;
     private TeaTrayBehavior(BlockDefinition block, Key item, int capacity, boolean empty) {
         super(block); this.item = item; this.capacity = capacity; this.empty = empty;
+        layout = TeaTrayRules.layout(empty, block.hasProperty("cups"), block.hasProperty("cup_count"), block.hasProperty("tea_count"));
         new TeaTrayRules.Cups(1, empty ? 0 : 1, capacity);
         if (empty && capacity != 4) throw new IllegalArgumentException("Empty cup trays require capacity four");
     }
@@ -38,24 +40,30 @@ public final class TeaTrayBehavior extends BukkitBlockBehavior {
         var pos = context.getClickedPos(); return new Location((World) context.getLevel().platformWorld(), pos.x(), pos.y(), pos.z());
     }
     private TeaTrayRules.Cups cups(ImmutableBlockState state) {
-        if (empty) {
-            return new TeaTrayRules.Cups(state.get(state.<Integer>getProperty("cup_count")), 0, capacity);
-        }
-        String encoded = state.get(state.<String>getProperty("cups"));
-        int sep = encoded == null ? -1 : encoded.indexOf('_');
-        if (sep <= 0 || sep >= encoded.length() - 1) {
-            throw new IllegalArgumentException("Malformed teacup cups property: " + encoded);
-        }
-        int cupCount = Integer.parseInt(encoded.substring(0, sep));
-        int teaCount = Integer.parseInt(encoded.substring(sep + 1));
-        return new TeaTrayRules.Cups(cupCount, teaCount, capacity);
+        return switch (layout) {
+            case EMPTY -> new TeaTrayRules.Cups(state.get(state.<Integer>getProperty("cup_count")), 0, capacity);
+            case SPLIT -> TeaTrayRules.filled(state.get(state.<Integer>getProperty("cup_count")),
+                    state.get(state.<Integer>getProperty("tea_count")), capacity);
+            case PACKED -> TeaTrayRules.packed(state.get(state.<String>getProperty("cups")), capacity);
+        };
     }
+    // Pouring into an empty stack or taking the last tea changes the target definition.
     private static ImmutableBlockState counts(ImmutableBlockState state, TeaTrayRules.Cups cups, Direction facing) {
+        TeaTrayBehavior target = from(state);
+        if (target == null || target.empty != (cups.tea() == 0) || target.capacity != cups.capacity())
+            throw new IllegalArgumentException("Mismatched tea tray definition");
         state = state.with(state.<Direction>getProperty("facing"), facing);
-        if (cups.tea() == 0) {
-            return state.with(state.<Integer>getProperty("cup_count"), cups.cups());
-        }
-        return state.with(state.<String>getProperty("cups"), cups.cups() + "_" + cups.tea());
+        return switch (target.layout) {
+            case EMPTY -> state.with(state.<Integer>getProperty("cup_count"), cups.cups());
+            case SPLIT -> state.with(state.<Integer>getProperty("cup_count"), cups.cups())
+                    .with(state.<Integer>getProperty("tea_count"), cups.tea());
+            case PACKED -> state.with(state.<String>getProperty("cups"), cups.cups() + "_" + cups.tea());
+        };
+    }
+    static ImmutableBlockState initialCounts(ImmutableBlockState state, boolean empty) {
+        TeaTrayBehavior target = from(state);
+        if (target == null || target.empty != empty) throw new IllegalArgumentException("Mismatched tea tray item");
+        return counts(state, new TeaTrayRules.Cups(1, empty ? 0 : 1, target.capacity), facing(state));
     }
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
         return counts(state, new TeaTrayRules.Cups(1, empty ? 0 : 1, capacity), context.getHorizontalDirection().opposite());

@@ -3,9 +3,9 @@ templates:
   kaleidoscopecookery:appearance/teapot:
     $$>=1.21.9:
       state: oxidized_copper_lantern
+      transparent: true
     $$<1.21.9:
       state: minecraft:barrier
-    transparent: true
     entity_renderer:
       item: "${item}"
       yaw: ${yaw}
@@ -66,40 +66,23 @@ items:
           - type: kaleidoscopecookery:teapot
         states:
           properties:
-            facing:
-              type: 4-direction
-              default: north
-            has_base:
-              type: boolean
-              default: false
-            has_chains:
-              type: boolean
-              default: false
+            mount:
+              type: string
+              values:
+                - none
+                - north_base
+                - south_base
+                - east_base
+                - west_base
+                - chains
+              default: none
           appearances:
-            north:
+            none:
               $$>=1.21.9:
                 state: oxidized_copper_lantern
+                transparent: true
               $$<1.21.9:
                 state: minecraft:barrier
-              transparent: true
-            south:
-              $$>=1.21.9:
-                state: oxidized_copper_lantern
-              $$<1.21.9:
-                state: minecraft:barrier
-              transparent: true
-            east:
-              $$>=1.21.9:
-                state: oxidized_copper_lantern
-              $$<1.21.9:
-                state: minecraft:barrier
-              transparent: true
-            west:
-              $$>=1.21.9:
-                state: oxidized_copper_lantern
-              $$<1.21.9:
-                state: minecraft:barrier
-              transparent: true
             north_base:
               template: kaleidoscopecookery:appearance/teapot
               arguments:
@@ -120,59 +103,24 @@ items:
               arguments:
                 item: show:teapot_base
                 yaw: 90
-            north_chains:
-              template: kaleidoscopecookery:appearance/teapot
-              arguments:
-                item: show:teapot_stick
-                yaw: 180
-            south_chains:
+            chains:
               template: kaleidoscopecookery:appearance/teapot
               arguments:
                 item: show:teapot_stick
                 yaw: 0
-            east_chains:
-              template: kaleidoscopecookery:appearance/teapot
-              arguments:
-                item: show:teapot_stick
-                yaw: -90
-            west_chains:
-              template: kaleidoscopecookery:appearance/teapot
-              arguments:
-                item: show:teapot_stick
-                yaw: 90
           variants:
-            facing=north,has_base=false,has_chains=false:
-              appearance: north
-            facing=south,has_base=false,has_chains=false:
-              appearance: south
-            facing=east,has_base=false,has_chains=false:
-              appearance: east
-            facing=west,has_base=false,has_chains=false:
-              appearance: west
-            facing=north,has_base=true,has_chains=false:
+            mount=none:
+              appearance: none
+            mount=north_base:
               appearance: north_base
-            facing=south,has_base=true,has_chains=false:
+            mount=south_base:
               appearance: south_base
-            facing=east,has_base=true,has_chains=false:
+            mount=east_base:
               appearance: east_base
-            facing=west,has_base=true,has_chains=false:
+            mount=west_base:
               appearance: west_base
-            facing=north,has_base=false,has_chains=true:
-              appearance: north_chains
-            facing=south,has_base=false,has_chains=true:
-              appearance: south_chains
-            facing=east,has_base=false,has_chains=true:
-              appearance: east_chains
-            facing=west,has_base=false,has_chains=true:
-              appearance: west_chains
-            facing=north,has_base=true,has_chains=true:
-              appearance: north_base
-            facing=south,has_base=true,has_chains=true:
-              appearance: south_base
-            facing=east,has_base=true,has_chains=true:
-              appearance: east_base
-            facing=west,has_base=true,has_chains=true:
-              appearance: west_base
+            mount=chains:
+              appearance: chains
 
   #茶杯垫
   kaleidoscopecookery:teacup_coaster:

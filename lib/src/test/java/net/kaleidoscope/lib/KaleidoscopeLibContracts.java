@@ -87,12 +87,46 @@ public final class KaleidoscopeLibContracts {
         try {
             verifyReturnMigrationAndBatch(root);
             verifyReturnRetryAndRecovery(root);
+            verifyConcurrentReturns(root);
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
                     Files.deleteIfExists(path);
                 }
             }
+        }
+    }
+
+    private static void verifyConcurrentReturns(Path root) throws Exception {
+        Path file = root.resolve("concurrent");
+        UUID owner = UUID.randomUUID(), other = UUID.randomUUID();
+        UUID retained = UUID.randomUUID();
+        try (ItemReturnLedger ledger = new ItemReturnLedger(file);
+             var workers = java.util.concurrent.Executors.newFixedThreadPool(3)) {
+            ledger.remember(retained, other, new byte[]{9});
+            for (int i = 0; i < 24; i++) {
+                UUID ticket = UUID.randomUUID();
+                ledger.rememberAsync(ticket, owner, new byte[]{1});
+                var batch = ledger.entriesSnapshot(owner);
+                var start = new java.util.concurrent.CyclicBarrier(3);
+                var flush = workers.submit(() -> { start.await(); ledger.flushSync(); return true; });
+                var claim = workers.submit(() -> { start.await(); return ledger.acknowledgeAllAsync(batch); });
+                var sync = workers.submit(() -> { start.await(); ledger.remember(retained, other, new byte[]{9}); return true; });
+                for (var action : List.of(flush, claim, sync)) {
+                    assertTrue(action.get(10, java.util.concurrent.TimeUnit.SECONDS), "overlapping return operations complete");
+                }
+                // Inspect disk immediately, without another flush that could mask a stale manifest.
+                ItemReturnLedger recovered = new ItemReturnLedger(file);
+                assertTrue(!recovered.hasPending(owner), "committed return cannot replay after restart");
+                assertEquals(retained, recovered.first(other).ticket(), "unrelated return survives concurrent claim");
+                assertTrue(!ledger.acknowledgeAllAsync(batch), "stale async claim rejected");
+            }
+        }
+        Path legacy = root.resolve("legacy-async");
+        Files.writeString(legacy, "v1\n" + retained + "|" + owner + "|AQ==\n");
+        try (ItemReturnLedger ledger = new ItemReturnLedger(legacy)) {
+            assertTrue(ledger.acknowledgeAllAsync(ledger.entries(owner)), "v1 requires a durable acknowledgement");
+            assertEquals("v2\n", Files.readString(legacy), "no replay of already delivered v1 items");
         }
     }
 
@@ -856,7 +890,7 @@ public final class KaleidoscopeLibContracts {
     }
 
     private static void verifyPhase1ASharedUtilities() throws IOException {
-        assertTrue(KaleidoscopeLibVersion.API_LEVEL >= 2, "KaleidoscopeLibVersion API_LEVEL >= 2");
+        assertTrue(KaleidoscopeLibVersion.API_LEVEL >= 3, "KaleidoscopeLibVersion API_LEVEL >= 3");
         assertEquals(120, SourceFoodEffectProfiles.qualityDuration(100, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT quality 0 scales 1.2x");
         assertEquals(0, SourceFoodEffectProfiles.qualityDuration(100, 0.5, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT probabilistic returns 0");
         assertEquals(0, SourceFoodEffectProfiles.qualityDuration(-1, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT infinite returns 0");

@@ -21,20 +21,24 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 
 /**
  * Shared capability handshake and custom-payload transport for enhanced clients across MC 1.21.1-26.3.
- * Sends a 0-byte offer on {@code ict_kaleidoscope:client_enhanced/v1} and marks players as enhanced
- * upon receiving a 0-byte client ACK.
+ * A zero-byte no-HUD capability precedes the original offer. Clients answer with exactly one empty
+ * ACK (original = enabled, no-HUD = disabled), and may update it without repeating other callbacks.
  */
 public final class ClientEnhancedHandshake implements Listener, PluginMessageListener {
     public static final String NAMESPACE = "ict_kaleidoscope";
     public static final String HANDSHAKE_PATH = "client_enhanced/v1";
     public static final String HANDSHAKE_CHANNEL = NAMESPACE + ":" + HANDSHAKE_PATH;
+    public static final String NO_HUD_PATH = "client_enhanced_no_hud/v1";
+    public static final String NO_HUD_CHANNEL = NAMESPACE + ":" + NO_HUD_PATH;
     public static final String EFFECT_SYNC_PATH = "effect_sync/v1";
     public static final String BLOCK_HUD_PATH = "block_hud/v1";
 
@@ -44,7 +48,17 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
     private record CallbackEntry(Plugin owner, Consumer<Player> callback) { }
 
     private final Map<String, Object> channelIds = new ConcurrentHashMap<>();
-    private final Map<UUID, Player> offered = new ConcurrentHashMap<>();
+    private static final class Offer {
+        final Player player;
+        Boolean requested;
+        boolean queued;
+
+        Offer(Player player) {
+            this.player = player;
+        }
+    }
+
+    private final Map<UUID, Offer> offered = new ConcurrentHashMap<>();
     private final Map<UUID, Player> enhanced = new ConcurrentHashMap<>();
     private final CopyOnWriteArrayList<CallbackEntry> callbacks = new CopyOnWriteArrayList<>();
     private volatile Plugin owner;
@@ -70,6 +84,7 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
         }
         this.owner = plugin;
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, HANDSHAKE_CHANNEL, this);
+        plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, NO_HUD_CHANNEL, this);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         BlockHudService.instance().ensureStarted(plugin);
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -91,6 +106,10 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
         HandlerList.unregisterAll(this);
         try {
             plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, HANDSHAKE_CHANNEL, this);
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, NO_HUD_CHANNEL, this);
         } catch (RuntimeException ignored) {
         }
         BlockHudService.instance().stop(plugin);
@@ -153,7 +172,8 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
         if (activeOwner == null || !activeOwner.isEnabled() || player == null || !player.isOnline()) {
             return;
         }
-        this.offered.put(player.getUniqueId(), player);
+        this.offered.put(player.getUniqueId(), new Offer(player));
+        sendPayload(player, NO_HUD_PATH, EMPTY);
         sendPayload(player, HANDSHAKE_PATH, EMPTY);
     }
 
@@ -166,38 +186,66 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
-        this.offered.remove(id, player);
+        Offer offer = this.offered.get(id);
+        if (offer != null && offer.player == player) this.offered.remove(id, offer);
         this.enhanced.remove(id, player);
         BlockHudService.instance().onPlayerQuit(player);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRespawn(PlayerRespawnEvent event) {
+        BlockHudService.instance().invalidate(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        BlockHudService.instance().invalidate(event.getPlayer());
+    }
+
+    static Boolean blockHudPreference(String channel, byte[] data) {
+        if (data == null || data.length != 0) return null;
+        if (HANDSHAKE_CHANNEL.equals(channel)) return true;
+        if (NO_HUD_CHANNEL.equals(channel)) return false;
+        return null;
     }
 
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] data) {
         Plugin activeOwner = this.owner;
-        if (activeOwner == null || !activeOwner.isEnabled() || !HANDSHAKE_CHANNEL.equals(channel)
-                || data == null || data.length != 0 || this.offered.get(player.getUniqueId()) != player) {
-            return;
+        Boolean enabled = blockHudPreference(channel, data);
+        if (activeOwner == null || !activeOwner.isEnabled() || player == null || enabled == null) return;
+        Offer offer = this.offered.get(player.getUniqueId());
+        if (offer == null || offer.player != player) return;
+        synchronized (offer) {
+            if (Objects.equals(offer.requested, enabled)) return;
+            offer.requested = enabled;
+            if (offer.queued) return;
+            offer.queued = true;
+            if (!SafeScheduler.runEntity(activeOwner, player, () -> activate(activeOwner, offer))) {
+                offer.queued = false;
+                offer.requested = null;
+            }
         }
-        SafeScheduler.runEntity(activeOwner, player, () -> activate(activeOwner, player));
     }
 
-    private void activate(Plugin activeOwner, Player player) {
-        if (this.owner != activeOwner || !activeOwner.isEnabled() || !player.isOnline()) {
-            return;
-        }
+    private void activate(Plugin activeOwner, Offer offer) {
+        Player player = offer.player;
         UUID id = player.getUniqueId();
-        if (this.offered.get(id) != player) {
-            return;
+        boolean enabled;
+        synchronized (offer) {
+            offer.queued = false;
+            enabled = offer.requested;
         }
-        if (this.enhanced.put(id, player) == player) {
-            return;
-        }
+        if (this.owner != activeOwner || !activeOwner.isEnabled() || !player.isOnline() || this.offered.get(id) != offer) return;
+        boolean first = this.enhanced.put(id, player) != player;
+        if (enabled) BlockHudService.instance().onPlayerEnhanced(player);
+        else BlockHudService.instance().disable(player);
+        if (!first) return;
         try {
             EffectService.instance().refreshHud(player);
         } catch (RuntimeException | LinkageError error) {
             activeOwner.getLogger().log(Level.WARNING, "Failed to sync effects after enhanced client handshake", error);
         }
-        BlockHudService.instance().onPlayerEnhanced(player);
         for (CallbackEntry entry : this.callbacks) {
             if (!entry.owner().isEnabled()) {
                 continue;

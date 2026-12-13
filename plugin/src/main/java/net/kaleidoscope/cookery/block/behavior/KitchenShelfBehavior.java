@@ -39,6 +39,9 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Kitchen shelf block behavior:
@@ -54,9 +57,19 @@ public final class KitchenShelfBehavior extends BukkitBlockBehavior implements E
     private static final int DISPENSE_DELAY_TICKS = 4;
     private static final int MAX_CONNECTED_SHELVES = 64;
 
+    private static final long PENDING_TTL_NANOS = 5_000_000_000L;
+    private static final int PENDING_PRUNE_THRESHOLD = 64;
+
+    private record PosKey(UUID worldId, int x, int y, int z) {
+        static PosKey of(UUID worldId, BlockPos pos) {
+            return new PosKey(worldId, pos.x(), pos.y(), pos.z());
+        }
+    }
+
+    private final Map<PosKey, Long> pendingSneakPlaced = new ConcurrentHashMap<>();
+
     private int controllerId;
     private Property<Direction> facingProperty;
-    private Property<Boolean> sneakPlacedProperty;
     private Property<String> partProperty;
 
     private KitchenShelfBehavior(BlockDefinition blockDefinition) {
@@ -67,12 +80,44 @@ public final class KitchenShelfBehavior extends BukkitBlockBehavior implements E
         return this.facingProperty;
     }
 
-    public Property<Boolean> sneakPlacedProperty() {
-        return this.sneakPlacedProperty;
-    }
-
     public Property<String> partProperty() {
         return this.partProperty;
+    }
+
+    public boolean consumePendingSneakPlaced(UUID worldId, BlockPos pos) {
+        Long ts = this.pendingSneakPlaced.remove(PosKey.of(worldId, pos));
+        return ts != null && (System.nanoTime() - ts) <= PENDING_TTL_NANOS;
+    }
+
+    private void recordPendingSneakPlaced(UUID worldId, BlockPos pos, boolean sneakPlaced) {
+        PosKey key = PosKey.of(worldId, pos);
+        if (!sneakPlaced) {
+            this.pendingSneakPlaced.remove(key);
+            return;
+        }
+        long now = System.nanoTime();
+        if (this.pendingSneakPlaced.size() >= PENDING_PRUNE_THRESHOLD) {
+            this.pendingSneakPlaced.entrySet().removeIf(e -> (now - e.getValue()) > PENDING_TTL_NANOS);
+        }
+        this.pendingSneakPlaced.put(key, now);
+    }
+
+    private boolean isSneakPlaced(World world, BlockPos pos) {
+        Long pending = this.pendingSneakPlaced.get(PosKey.of(world.getUID(), pos));
+        if (pending != null && (System.nanoTime() - pending) <= PENDING_TTL_NANOS) {
+            return true;
+        }
+        if (!world.isChunkLoaded(pos.x() >> 4, pos.z() >> 4)
+                || !Bukkit.isOwnedByCurrentRegion(world, pos.x() >> 4, pos.z() >> 4)) {
+            return false;
+        }
+        CEWorld ceWorld = BukkitAdaptor.adapt(world).storageWorld();
+        BlockEntity be = ceWorld.getBlockEntityAtIfLoaded(pos);
+        if (be == null) {
+            return false;
+        }
+        KitchenShelfController controller = be.controller.get(KitchenShelfController.class, this.controllerId);
+        return controller != null && controller.isSneakPlaced();
     }
 
     public int controllerId() {
@@ -127,14 +172,14 @@ public final class KitchenShelfBehavior extends BukkitBlockBehavior implements E
         if (neighbor == null || neighbor.isEmpty() || neighbor.owner().value() != this.blockDefinition) {
             return false;
         }
-        if (Boolean.TRUE.equals(neighbor.get(this.sneakPlacedProperty))) {
+        if (isSneakPlaced(world, pos)) {
             return false;
         }
         return facing == neighbor.get(this.facingProperty);
     }
 
     private ImmutableBlockState updatePart(World world, BlockPos pos, ImmutableBlockState state) {
-        if (Boolean.TRUE.equals(state.get(this.sneakPlacedProperty))) {
+        if (isSneakPlaced(world, pos)) {
             return state.with(this.partProperty, "single");
         }
         Direction facing = state.get(this.facingProperty);
@@ -167,7 +212,7 @@ public final class KitchenShelfBehavior extends BukkitBlockBehavior implements E
                 world.getBlockAt(origin.x(), origin.y(), origin.z()));
         if (originState == null || originState.isEmpty()
                 || originState.owner().value() != this.blockDefinition
-                || Boolean.TRUE.equals(originState.get(this.sneakPlacedProperty))) {
+                || isSneakPlaced(world, origin)) {
             return List.of(origin);
         }
         Direction facing = originState.get(this.facingProperty);
@@ -195,12 +240,16 @@ public final class KitchenShelfBehavior extends BukkitBlockBehavior implements E
     public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
         Direction facing = context.getHorizontalDirection().opposite();
         boolean sneakPlaced = context.getPlayer() != null && context.getPlayer().isSecondaryUseActive();
+        World world = (World) context.getLevel().platformWorld();
+        BlockPos pos = context.getClickedPos();
+        recordPendingSneakPlaced(world.getUID(), pos, sneakPlaced);
         ImmutableBlockState placed = state
                 .with(this.facingProperty, facing)
-                .with(this.sneakPlacedProperty, sneakPlaced)
                 .with(this.partProperty, "single");
-        World world = (World) context.getLevel().platformWorld();
-        return updatePart(world, context.getClickedPos(), placed);
+        if (sneakPlaced) {
+            return placed;
+        }
+        return updatePart(world, pos, placed);
     }
 
     @Override
@@ -334,7 +383,6 @@ public final class KitchenShelfBehavior extends BukkitBlockBehavior implements E
         public KitchenShelfBehavior create(BlockDefinition block, ConfigSection section) {
             KitchenShelfBehavior behavior = new KitchenShelfBehavior(block);
             behavior.facingProperty = BlockBehaviorFactory.getProperty(section.path(), block, "facing", Direction.class);
-            behavior.sneakPlacedProperty = BlockBehaviorFactory.getProperty(section.path(), block, "sneak_placed", Boolean.class);
             behavior.partProperty = BlockBehaviorFactory.getProperty(section.path(), block, "part", String.class);
             return behavior;
         }

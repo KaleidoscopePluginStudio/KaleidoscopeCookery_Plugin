@@ -61,6 +61,7 @@ public final class KitchenShelfController extends BlockEntityController {
     private static final String K_ITEM = "item";
     private static final String K_COUNT = "count";
     private static final String K_WAS_POWERED = "was_powered";
+    private static final String K_SNEAK_PLACED = "sneak_placed";
 
     private static final Comparator<BlockPos> BLOCK_POS_ORDER = Comparator
             .comparingInt(BlockPos::y)
@@ -73,12 +74,28 @@ public final class KitchenShelfController extends BlockEntityController {
     private Item storedItem = Item.empty();
     private int storedCount = 0;
     private boolean wasPowered = false;
+    private boolean sneakPlaced = false;
     private int dispenseDelay = -1;
 
     public KitchenShelfController(BlockEntity blockEntity, KitchenShelfBehavior behavior) {
         super(blockEntity);
         this.behavior = behavior;
         this.element = new KitchenShelfElement(this);
+    }
+
+    @Override
+    public void onLoad() {
+        if (super.blockEntity.world != null) {
+            World world = (World) super.blockEntity.world.world().platformWorld();
+            if (this.behavior.consumePendingSneakPlaced(world.getUID(), super.blockEntity.pos)) {
+                this.sneakPlaced = true;
+                markChanged();
+            }
+        }
+    }
+
+    public boolean isSneakPlaced() {
+        return this.sneakPlaced;
     }
 
     @Override
@@ -406,6 +423,9 @@ public final class KitchenShelfController extends BlockEntityController {
         BlockEntityNbt.putItem(data, K_ITEM, this.storedCount > 0 ? this.storedItem.copyWithCount(1) : Item.empty());
         data.putInt(K_COUNT, this.storedCount);
         data.putBoolean(K_WAS_POWERED, this.wasPowered);
+        if (this.sneakPlaced) {
+            data.putBoolean(K_SNEAK_PLACED, true);
+        }
         tag.put(DATA_KEY, data);
     }
 
@@ -414,6 +434,7 @@ public final class KitchenShelfController extends BlockEntityController {
         this.storedItem = Item.empty();
         this.storedCount = 0;
         this.wasPowered = false;
+        this.sneakPlaced = false;
         this.dispenseDelay = -1;
         CompoundTag data = tag.getCompound(DATA_KEY);
         if (data != null) {
@@ -425,6 +446,7 @@ public final class KitchenShelfController extends BlockEntityController {
                 this.storedCount = count;
             }
             this.wasPowered = data.getBoolean(K_WAS_POWERED, false);
+            this.sneakPlaced = data.getBoolean(K_SNEAK_PLACED, false);
         }
         this.element.refresh();
     }

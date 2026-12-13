@@ -19,7 +19,6 @@ import net.kaleidoscope.lib.compat.RegistryCompat;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -318,30 +317,25 @@ public abstract class LivingEffects implements Listener {
             service.register(this.plugin, definition, this);
         }
         this.plugin.getServer().getPluginManager().registerEvents(this, this.plugin);
+        // Do not defer online player restoration by an extra global tick for batching.
         for (Player player : Bukkit.getOnlinePlayers()) {
             SafeScheduler.runEntity(this.plugin, player, () -> restore(player));
         }
-        for (World world : Bukkit.getWorlds()) {
-            for (Chunk chunk : world.getLoadedChunks()) {
-                int x = chunk.getX();
-                int z = chunk.getZ();
-                SafeScheduler.runRegion(this.plugin, world, x, z, () -> {
-                    if (!world.isChunkLoaded(x, z)) {
-                        return;
-                    }
-                    for (Entity entity : world.getChunkAt(x, z).getEntities()) {
-                        if (entity instanceof LivingEntity living && !(living instanceof Player)
-                                && Bukkit.isOwnedByCurrentRegion(living)) {
-                            if (needsEntityLoadedCallback(living)) {
-                                loaded(living);
-                            }
-                            if (hasSavedEffects(living)) {
-                                restore(living);
-                            }
-                        }
-                    }
-                });
+        EffectStartup.enqueue(this);
+    }
+
+    final void startupEntity(LivingEntity living) {
+        if (inactive() || !Bukkit.isOwnedByCurrentRegion(living) || !living.isValid()) {
+            return;
+        }
+        if (needsEntityLoadedCallback(living)) {
+            loaded(living);
+            if (inactive() || !Bukkit.isOwnedByCurrentRegion(living) || !living.isValid()) {
+                return;
             }
+        }
+        if (hasSavedEffects(living)) {
+            restore(living);
         }
     }
 
@@ -685,28 +679,17 @@ public abstract class LivingEffects implements Listener {
     @EventHandler
     public void added(EntityAddToWorldEvent event) {
         if (event.getEntity() instanceof LivingEntity living && !(living instanceof Player)) {
-            boolean needsLoaded = needsEntityLoadedCallback(living);
-            boolean owned = Bukkit.isOwnedByCurrentRegion(living);
-            if (owned) {
-                if (hasSavedEffects(living)) {
-                    restore(living);
-                }
-                if (needsLoaded) {
-                    loaded(living);
-                }
+            if (!Bukkit.isOwnedByCurrentRegion(living)) {
+                // PDC and subclass checks also belong on the entity owner.
+                SafeScheduler.runEntity(this.plugin, living, () -> startupEntity(living));
                 return;
             }
-            if (!needsLoaded && !hasSavedEffects(living)) {
-                return;
+            if (hasSavedEffects(living)) {
+                restore(living);
             }
-            SafeScheduler.runEntity(this.plugin, living, () -> {
-                if (needsLoaded) {
-                    loaded(living);
-                }
-                if (hasSavedEffects(living)) {
-                    restore(living);
-                }
-            });
+            if (needsEntityLoadedCallback(living)) {
+                loaded(living);
+            }
         }
     }
 
@@ -891,6 +874,7 @@ public abstract class LivingEffects implements Listener {
             retiring = new ArrayList<>(this.sessions.values());
             this.sessions.clear();
         }
+        EffectStartup.remove(this);
         HandlerList.unregisterAll(this);
         this.invalidReported.clear();
         this.hud.close();

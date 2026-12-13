@@ -26,9 +26,6 @@ blocks:
         facing:
           type: 4-direction
           default: north
-        sneak_placed:
-          type: boolean
-          default: false
         part:
           type: string
           values:
@@ -40,164 +37,116 @@ blocks:
       appearances:
         single_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/single
             yaw: 180
         single_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/single
             yaw: 270
         single_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/single
             yaw: 0
         single_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/single
             yaw: 90
         left_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/left
             yaw: 180
         left_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/left
             yaw: 270
         left_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/left
             yaw: 0
         left_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/left
             yaw: 90
         middle_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/middle
             yaw: 180
         middle_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/middle
             yaw: 270
         middle_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/middle
             yaw: 0
         middle_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/middle
             yaw: 90
         right_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/right
             yaw: 180
         right_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/right
             yaw: 270
         right_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/right
             yaw: 0
         right_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/kitchen_shelf/right
             yaw: 90
       variants:
-        facing=north,part=single,sneak_placed=false:
+        facing=north,part=single:
           appearance: single_north
-        facing=north,part=single,sneak_placed=true:
-          appearance: single_north
-        facing=east,part=single,sneak_placed=false:
+        facing=east,part=single:
           appearance: single_east
-        facing=east,part=single,sneak_placed=true:
-          appearance: single_east
-        facing=south,part=single,sneak_placed=false:
+        facing=south,part=single:
           appearance: single_south
-        facing=south,part=single,sneak_placed=true:
-          appearance: single_south
-        facing=west,part=single,sneak_placed=false:
+        facing=west,part=single:
           appearance: single_west
-        facing=west,part=single,sneak_placed=true:
-          appearance: single_west
-        facing=north,part=left,sneak_placed=false:
+        facing=north,part=left:
           appearance: left_north
-        facing=north,part=left,sneak_placed=true:
-          appearance: left_north
-        facing=east,part=left,sneak_placed=false:
+        facing=east,part=left:
           appearance: left_east
-        facing=east,part=left,sneak_placed=true:
-          appearance: left_east
-        facing=south,part=left,sneak_placed=false:
+        facing=south,part=left:
           appearance: left_south
-        facing=south,part=left,sneak_placed=true:
-          appearance: left_south
-        facing=west,part=left,sneak_placed=false:
+        facing=west,part=left:
           appearance: left_west
-        facing=west,part=left,sneak_placed=true:
-          appearance: left_west
-        facing=north,part=middle,sneak_placed=false:
+        facing=north,part=middle:
           appearance: middle_north
-        facing=north,part=middle,sneak_placed=true:
-          appearance: middle_north
-        facing=east,part=middle,sneak_placed=false:
+        facing=east,part=middle:
           appearance: middle_east
-        facing=east,part=middle,sneak_placed=true:
-          appearance: middle_east
-        facing=south,part=middle,sneak_placed=false:
+        facing=south,part=middle:
           appearance: middle_south
-        facing=south,part=middle,sneak_placed=true:
-          appearance: middle_south
-        facing=west,part=middle,sneak_placed=false:
+        facing=west,part=middle:
           appearance: middle_west
-        facing=west,part=middle,sneak_placed=true:
-          appearance: middle_west
-        facing=north,part=right,sneak_placed=false:
+        facing=north,part=right:
           appearance: right_north
-        facing=north,part=right,sneak_placed=true:
-          appearance: right_north
-        facing=east,part=right,sneak_placed=false:
+        facing=east,part=right:
           appearance: right_east
-        facing=east,part=right,sneak_placed=true:
-          appearance: right_east
-        facing=south,part=right,sneak_placed=false:
+        facing=south,part=right:
           appearance: right_south
-        facing=south,part=right,sneak_placed=true:
-          appearance: right_south
-        facing=west,part=right,sneak_placed=false:
-          appearance: right_west
-        facing=west,part=right,sneak_placed=true:
+        facing=west,part=right:
           appearance: right_west
     loot:
       template: default:loot_table/self

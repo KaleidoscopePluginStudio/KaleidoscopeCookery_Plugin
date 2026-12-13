@@ -1,6 +1,7 @@
 package ict.minesunshineone.cookery.teabanner;
 
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.item.behavior.BlockItemBehavior;
@@ -30,6 +31,7 @@ import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
 import net.momirealms.craftengine.libraries.antigrieflib.Flag;
 import net.momirealms.craftengine.proxy.minecraft.world.level.BlockGetterProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.BlocksProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.SupportTypeProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.state.BlockBehaviourProxy;
@@ -44,63 +46,127 @@ import org.bukkit.SoundCategory;
 import org.bukkit.inventory.EquipmentSlot;
 
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Stateful original Tea Banner; only the outline is solid to ray tests. */
 public final class TeaBannerBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape {
     public static final Key TYPE = Key.of("kaleidoscopecookery:tea_banner");
     private static final Key LOOT = Key.of("kaleidoscopecookery:tea_banner_state");
+    private static final long PENDING_TTL_NANOS = 5_000_000_000L;
+    private static final int PENDING_PRUNE_THRESHOLD = 64;
+
+    private record PosKey(UUID worldId, int x, int y, int z) {
+        static PosKey of(UUID worldId, BlockPos pos) { return new PosKey(worldId, pos.x(), pos.y(), pos.z()); }
+    }
+    private record PendingFacing(Direction facing, long nanos) { }
+
+    private final Map<PosKey, PendingFacing> pendingFacing = new ConcurrentHashMap<>();
     private final Object floor = box(4,0,4,12,16,12), longX = box(0,7,4,16,15,12), longZ = box(4,7,0,12,15,16);
     private final Object empty = box(0,0,0,0,0,0);
+    private int controllerId;
 
     public TeaBannerBehavior(BlockDefinition block) { super(block); }
     private static Object box(int x,int y,int z,int a,int b,int c) {
         return ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(x/16d,y/16d,z/16d,a/16d,b/16d,c/16d));
     }
     static boolean wall(ImmutableBlockState state) { return state.get(state.<Boolean>getProperty("wall")); }
-    static Direction facing(ImmutableBlockState state) { return state.get(state.<Direction>getProperty("facing")); }
-    private static Direction support(ImmutableBlockState state) { return wall(state) ? facing(state).opposite() : Direction.DOWN; }
-    private Object outline(Object raw) {
-        var state = BlockStateUtils.getOptionalCustomBlockState(raw).orElse(null);
-        return state == null || !wall(state) ? floor : facing(state).axis()==Direction.Axis.X ? longX : longZ;
+    private static Direction support(boolean wall, Direction facing) { return wall ? facing.opposite() : Direction.DOWN; }
+
+    Direction consumePendingFacing(UUID worldId, BlockPos pos) {
+        var entry = pendingFacing.remove(PosKey.of(worldId, pos));
+        return entry != null && (System.nanoTime() - entry.nanos()) <= PENDING_TTL_NANOS ? entry.facing() : null;
     }
-    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object ctx) { return outline(state); }
+
+    private void recordPendingFacing(UUID worldId, BlockPos pos, Direction facing) {
+        long now = System.nanoTime();
+        if (pendingFacing.size() >= PENDING_PRUNE_THRESHOLD) {
+            pendingFacing.entrySet().removeIf(e -> (now - e.getValue().nanos()) > PENDING_TTL_NANOS);
+        }
+        pendingFacing.put(PosKey.of(worldId, pos), new PendingFacing(facing, now));
+    }
+
+    private Direction facingAt(Object level, BlockPos pos) {
+        if (level != null && LevelProxy.CLASS.isInstance(level)) {
+            org.bukkit.World bukkitWorld = LevelProxy.INSTANCE.getWorld(level);
+            if (bukkitWorld != null) {
+                if (Bukkit.isOwnedByCurrentRegion(bukkitWorld, pos.x() >> 4, pos.z() >> 4)) {
+                    var ceWorld = BukkitAdaptor.adapt(bukkitWorld);
+                    if (ceWorld != null) {
+                        var entity = ceWorld.storageWorld().getBlockEntityAtIfLoaded(pos);
+                        if (entity != null) {
+                            var ctrl = entity.controller.get(TeaBannerController.class, controllerId);
+                            if (ctrl != null) return ctrl.facing();
+                        }
+                    }
+                }
+                var pending = pendingFacing.get(PosKey.of(bukkitWorld.getUID(), pos));
+                if (pending != null && (System.nanoTime() - pending.nanos()) <= PENDING_TTL_NANOS) {
+                    return pending.facing();
+                }
+            }
+        }
+        return Direction.NORTH;
+    }
+
+    private Object outline(Object raw, Object world, Object pos) {
+        var state = BlockStateUtils.getOptionalCustomBlockState(raw).orElse(null);
+        if (state == null || !wall(state)) return floor;
+        Direction facing = pos == null ? Direction.NORTH : facingAt(world, LocationUtils.fromBlockPos(pos));
+        return facing.axis()==Direction.Axis.X ? longX : longZ;
+    }
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object ctx) { return outline(state, world, pos); }
     @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object ctx) { return empty; }
     @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return empty; }
 
-    private static boolean supported(ImmutableBlockState state, Object level, BlockPos p) {
-        Direction towardSupport = support(state);
+    private static boolean supported(boolean wall, Direction facing, Object level, BlockPos p) {
+        Direction towardSupport = support(wall, facing);
         Object pos = LocationUtils.toBlockPos(p.relative(towardSupport));
         Object below = BlockGetterProxy.INSTANCE.getBlockState(level, pos);
         return BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isFaceSturdy(below,level,pos,DirectionUtils.toNMSDirection(towardSupport.opposite()),SupportTypeProxy.FULL);
     }
     @Override public boolean canSurvive(Object block, Object[] args) {
         var state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);
-        return state != null && supported(state,args[1],LocationUtils.fromBlockPos(args[2]));
+        if (state == null) return false;
+        BlockPos pos = LocationUtils.fromBlockPos(args[2]);
+        boolean isWall = wall(state);
+        Direction facing = isWall ? facingAt(args[1], pos) : Direction.NORTH;
+        return supported(isWall, facing, args[1], pos);
     }
     @Override public Object updateShape(Object block, Object[] args) {
         var state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);
-        if (state == null || support(state) != DirectionUtils.fromNMSDirection(args[updateShape$direction])) return args[0];
-        return supported(state,args[updateShape$level],LocationUtils.fromBlockPos(args[updateShape$blockPos])) ? args[0] : BlocksProxy.AIR$defaultState;
+        if (state == null) return args[0];
+        BlockPos pos = LocationUtils.fromBlockPos(args[updateShape$blockPos]);
+        boolean isWall = wall(state);
+        Direction facing = isWall ? facingAt(args[updateShape$level], pos) : Direction.NORTH;
+        if (support(isWall, facing) != DirectionUtils.fromNMSDirection(args[updateShape$direction])) return args[0];
+        return supported(isWall, facing, args[updateShape$level], pos) ? args[0] : BlocksProxy.AIR$defaultState;
     }
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
         // FaceAttachedHorizontalDirectionalBlock first tests support in nearest-look order. Reject a winning ceiling.
+        Object level = context.getLevel().minecraftWorld();
+        BlockPos pos = context.getClickedPos();
         for (var looking : context.getNearestLookingDirections()) {
             if (looking == Direction.UP) {
-                var above = LocationUtils.toBlockPos(context.getClickedPos().relative(Direction.UP));
-                Object level = context.getLevel().minecraftWorld();
+                var above = LocationUtils.toBlockPos(pos.relative(Direction.UP));
                 if (BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isFaceSturdy(BlockGetterProxy.INSTANCE.getBlockState(level,above),level,above,DirectionUtils.toNMSDirection(Direction.DOWN),SupportTypeProxy.FULL))
                     return null;
                 continue;
             }
             boolean vertical = looking==Direction.DOWN;
-            var next=state.with(state.<Boolean>getProperty("wall"),!vertical)
-                    .with(state.<Direction>getProperty("facing"),vertical ? context.getHorizontalDirection() : looking.opposite());
-            if (supported(next,context.getLevel().minecraftWorld(),context.getClickedPos())) return next;
+            boolean isWall = !vertical;
+            Direction facing = vertical ? context.getHorizontalDirection() : looking.opposite();
+            if (supported(isWall, facing, level, pos)) {
+                org.bukkit.World bukkitWorld = (org.bukkit.World) context.getLevel().platformWorld();
+                recordPendingFacing(bukkitWorld.getUID(), pos, facing);
+                return state.with(state.<Boolean>getProperty("wall"), isWall);
+            }
         }
         return null;
     }
-    @Override public void initControllerId(int id) { }
-    @Override public BlockEntityController createBlockEntityController(BlockEntity entity) { return new TeaBannerController(entity); }
+    @Override public void initControllerId(int id) { this.controllerId = id; }
+    @Override public BlockEntityController createBlockEntityController(BlockEntity entity) { return new TeaBannerController(entity, this); }
     private static TeaBannerController controller(World world, BlockPos pos) {
         var location = new Location((org.bukkit.World)world.platformWorld(),pos.x(),pos.y(),pos.z());
         if (!Bukkit.isOwnedByCurrentRegion(location)) return null;

@@ -9,9 +9,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Runtime ABI version contract and CraftEngine capacity checks shared across all Kaleidoscope plugins.
  */
 public final class KaleidoscopeLibVersion {
-    public static final int API_LEVEL = 2;
+    public static final int API_LEVEL = 3;
     public static final String VERSION = "26.12.9";
-    public static final int RECOMMENDED_SERVER_SIDE_BLOCKS = 12_000;
+    public static final int RECOMMENDED_SERVER_SIDE_BLOCKS = 16_000;
 
     private static final AtomicBoolean WARNED_BLOCK_CAPACITY = new AtomicBoolean();
 
@@ -64,7 +64,7 @@ public final class KaleidoscopeLibVersion {
         } catch (LinkageError | RuntimeException unavailable) {
             return;
         }
-        if (configured <= 0 || configured >= recommendedMinimum) {
+        if (configured >= recommendedMinimum) {
             return;
         }
         if (WARNED_BLOCK_CAPACITY.compareAndSet(false, true)) {

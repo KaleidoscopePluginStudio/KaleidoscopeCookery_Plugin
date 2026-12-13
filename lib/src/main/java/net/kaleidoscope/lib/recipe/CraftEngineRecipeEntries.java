@@ -2,6 +2,7 @@ package net.kaleidoscope.lib.recipe;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,15 +44,9 @@ public final class CraftEngineRecipeEntries {
         if (ingredient == null) {
             return List.of();
         }
-        List<String> ids = new ArrayList<>();
-        for (UniqueKey uniqueKey : ingredient.items()) {
-            String key = uniqueKey.key().asString();
-            if (!ids.contains(key)) {
-                ids.add(key);
-            }
-        }
-        ids.sort(String::compareTo);
-        return ids;
+        var distinct = new HashSet<String>();
+        for (UniqueKey uniqueKey : ingredient.items()) distinct.add(uniqueKey.key().asString());
+        return distinct.stream().sorted().toList();
     }
 
     public static int clampCount(int count) {

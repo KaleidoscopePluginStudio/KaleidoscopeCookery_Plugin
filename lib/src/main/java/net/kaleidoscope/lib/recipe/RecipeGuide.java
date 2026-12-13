@@ -1,7 +1,6 @@
 package net.kaleidoscope.lib.recipe;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import org.bukkit.Bukkit;
@@ -47,9 +46,9 @@ public final class RecipeGuide implements AutoCloseable {
         if (!Bukkit.isOwnedByCurrentRegion(player)) {
             throw new IllegalStateException("Recipe guide requires the player's region");
         }
-        List<Entry> sorted = source.stream().sorted(Comparator.comparing(Entry::id)).toList();
-        List<RecipeEntry> converted = new ArrayList<>(sorted.size());
-        for (Entry entry : sorted) {
+        // RecipeHub sorts after filtering.
+        List<RecipeEntry> converted = new ArrayList<>(source.size());
+        for (Entry entry : source) {
             converted.add(RecipeEntry.fromGuideEntry(entry));
         }
         String title = converted.isEmpty() ? "暂无可浏览的专用配方" : "加工配方";

@@ -42,7 +42,7 @@ public final class LongBenchBehavior extends BukkitBlockBehavior implements Enti
     @Override public BlockEntityController createBlockEntityController(BlockEntity entity) { return new LongBenchController(entity, this); }
 
     private static boolean axisX(ImmutableBlockState state) {
-        return state.get(state.<Direction>getProperty("facing")).axis() == Direction.Axis.Z;
+        return "x".equals(state.get(state.<String>getProperty("bench_axis")));
     }
 
     static int position(boolean negative, boolean positive) {
@@ -65,8 +65,8 @@ public final class LongBenchBehavior extends BukkitBlockBehavior implements Enti
     }
 
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
-        Direction facing = context.getHorizontalDirection().axis() == Direction.Axis.Z ? Direction.SOUTH : Direction.EAST;
-        state = state.with(state.<Direction>getProperty("facing"), facing).with(state.<Integer>getProperty("position"),0);
+        String benchAxis = context.getHorizontalDirection().axis() == Direction.Axis.Z ? "x" : "z";
+        state = state.with(state.<String>getProperty("bench_axis"), benchAxis).with(state.<Integer>getProperty("position"),0);
         var p = context.getClickedPos();
         var next = connected(new Location((World) context.getLevel().platformWorld(),p.x(),p.y(),p.z()), state);
         return next == null ? state : next;

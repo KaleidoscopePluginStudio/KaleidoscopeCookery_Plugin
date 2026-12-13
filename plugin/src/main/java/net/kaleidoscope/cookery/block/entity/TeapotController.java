@@ -65,6 +65,7 @@ public final class TeapotController extends BlockEntityController {
     private static final String K_PLAN = "cooking_plan";
     private static final String K_BLOCKED = "completion_blocked";
     private static final String K_SOURCE_CADENCE = "source_cadence";
+    private static final String K_FACING = "facing";
     private static final int INGREDIENT_TIME = 200;
     private static final int CHECK_INTERVAL = 23;
     // 热源判定要读相邻方块状态 缓存周期
@@ -92,6 +93,7 @@ public final class TeapotController extends BlockEntityController {
     private final int vanillaPositionHash;
 
     private int status = PUT_INGREDIENT;
+    private Direction facing = Direction.NORTH;
     private Key fluid;
     private Item input = Item.empty();
     private Item result = Item.empty();
@@ -133,10 +135,24 @@ public final class TeapotController extends BlockEntityController {
         return blockEntity.world;
     }
 
+    @Override
+    public void onLoad() {
+        if (blockEntity.world != null) {
+            World world = (World) blockEntity.world.world().platformWorld();
+            Direction pending = behavior.consumePendingFacing(world.getUID(), blockEntity.pos);
+            if (pending != null && pending.axis().isHorizontal()) {
+                this.facing = pending;
+                markChanged();
+            }
+        }
+    }
+
+    public Direction facing() {
+        return this.facing;
+    }
+
     public float facingYaw() {
-        var facingProperty = behavior.getFacingProperty();
-        Direction d = BlockStates.value(blockEntity.blockState, facingProperty, facingProperty.defaultValue());
-        return switch (d) {
+        return switch (this.facing) {
             case SOUTH -> 0f;
             case EAST -> 90f;
             case WEST -> -90f;
@@ -671,6 +687,7 @@ public final class TeapotController extends BlockEntityController {
         BlockEntityNbt.putItem(data, K_RESULT, result);
         data.putInt(K_SERVINGS, servings);
         data.putInt(K_FIXED_SERVINGS, fixedServings);
+        data.putString(K_FACING, facing.name());
         tag.put(DATA_KEY, data);
     }
 
@@ -678,9 +695,20 @@ public final class TeapotController extends BlockEntityController {
     public void loadCustomData(CompoundTag tag) {
         progressDirty = false;
         heatCacheInitialized = false;
+        facing = Direction.NORTH;
         CompoundTag data = tag.getCompound(DATA_KEY);
         if (data == null) {
             return;
+        }
+        String facingStr = data.getString(K_FACING);
+        if (facingStr != null && !facingStr.isEmpty()) {
+            try {
+                Direction parsed = Direction.valueOf(facingStr);
+                if (parsed.axis().isHorizontal()) {
+                    facing = parsed;
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
         }
         status = data.getInt(K_STATUS, PUT_INGREDIENT);
         currentTick = data.getInt(K_CURRENT_TICK, -1);

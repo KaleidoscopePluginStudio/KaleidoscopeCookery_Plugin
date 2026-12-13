@@ -3,10 +3,10 @@ package ict.minesunshineone.cookery.effect;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.kaleidoscope.lib.effect.EffectEntities;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Phantom;
 import org.bukkit.util.BoundingBox;
@@ -29,9 +29,9 @@ public final class SulfurRepulsion implements AutoCloseable {
     }
 
     public void loaded(LivingEntity actor) {
-        if (actor instanceof Phantom phantom && Bukkit.isOwnedByCurrentRegion(phantom)) {
+        if (!this.closed && actor instanceof Phantom phantom && Bukkit.isOwnedByCurrentRegion(phantom)) {
             LivingEntity target = phantom.getTarget();
-            this.update(phantom, target == null ? null : target.getUniqueId());
+            this.update(phantom, target != null && Bukkit.isOwnedByCurrentRegion(target) ? target.getUniqueId() : null);
         }
     }
 
@@ -39,13 +39,9 @@ public final class SulfurRepulsion implements AutoCloseable {
         if (this.closed || !Bukkit.isOwnedByCurrentRegion(holder) || !holder.isValid()) {
             return;
         }
-        for (Entity nearby : holder.getNearbyEntities(16.0, 24.0, 16.0)) {
-            if (nearby instanceof Phantom phantom && Bukkit.isOwnedByCurrentRegion(phantom) && phantom.isValid()) {
-                LivingEntity target = phantom.getTarget();
-                if (target != null) {
-                    this.update(phantom, target.getUniqueId());
-                }
-            }
+        BoundingBox area = holder.getBoundingBox().expand(16.0, 24.0, 16.0);
+        for (Phantom phantom : EffectEntities.nearbyOwned(holder, area, Phantom.class)) {
+            loaded(phantom);
         }
     }
 
@@ -100,7 +96,7 @@ public final class SulfurRepulsion implements AutoCloseable {
             }
             LivingEntity target = phantom.getTarget();
             if (target != holder) {
-                this.update(phantom, target == null ? null : target.getUniqueId());
+                this.update(phantom, target != null && Bukkit.isOwnedByCurrentRegion(target) ? target.getUniqueId() : null);
                 continue;
             }
             if (phantom.getWorld() == holder.getWorld() && phantom.getBoundingBox().overlaps(bounds)) {

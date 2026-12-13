@@ -57,6 +57,7 @@ import net.kaleidoscope.lib.util.CeYaml;
 import net.kaleidoscope.lib.util.DeferredItemReturns;
 import net.kaleidoscope.lib.util.OwnedEntityCleanup;
 import net.kaleidoscope.lib.world.TreasureTargetRegistry;
+import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -225,6 +226,28 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         return 1;
     }
 
+    /** Non-optional block paths in this addon's namespace; checked after every CE load. */
+    protected List<String> requiredBlockPaths() {
+        return List.of();
+    }
+
+    private void verifyBlockRegistry() {
+        List<String> paths = requiredBlockPaths();
+        if (paths.isEmpty()) return;
+        var loaded = CraftEngineBlocks.loadedBlocks();
+        List<String> missing = new ArrayList<>();
+        for (String path : paths) {
+            String id = namespace() + ":" + path;
+            if (!loaded.containsKey(Key.of(id))) missing.add(id);
+        }
+        if (missing.isEmpty()) {
+            getLogger().info("CraftEngine 关键方块注册自检通过：" + paths.size() + "/" + paths.size());
+        } else {
+            getLogger().severe("CraftEngine 关键方块未注册：" + String.join(", ", missing)
+                    + "。请检查资源包冲突、解析错误及 block.serverside-blocks 容量。");
+        }
+    }
+
     protected boolean useManagedContentInstaller() {
         return false;
     }
@@ -356,6 +379,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     @Override
     public void onLoad() {
+        KaleidoscopeLibVersion.requireApiLevel(this, requiredLibApiLevel());
         EffectHudAssets.install(this);
         try (InputStream profile = getResource("dolls.yml")) {
             this.hasDollProfile = profile != null;
@@ -433,6 +457,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             @EventHandler(priority = EventPriority.MONITOR)
             public void reload(CraftEngineReloadEvent event) {
                 AddonPlugin.this.contentGeneration++;
+                AddonPlugin.this.verifyBlockRegistry();
                 GuiIcons.clearNameCache();
             }
         }, this);
@@ -506,6 +531,11 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             failure = closeQuietly(this.managedResources.get(i), failure);
         }
         this.managedResources.clear();
+        try {
+            net.kaleidoscope.lib.scheduler.ClientTickService.unregisterAll(this);
+        } catch (RuntimeException error) {
+            failure = recordFailure(failure, error);
+        }
         NativeShapeUnload unloadHook;
         synchronized (this.shapeRestores) {
             unloadHook = this.shapeUnload;

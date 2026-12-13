@@ -3,9 +3,9 @@ templates:
   kaleidoscopecookery:appearance/oil_pot:
     $$>=1.21.9:
       state: oxidized_copper_lantern
+      transparent: true
     $$<1.21.9:
       state: minecraft:barrier
-    transparent: true
     entity_renderer:
       item: "show:${item}"
       yaw: ${yaw}

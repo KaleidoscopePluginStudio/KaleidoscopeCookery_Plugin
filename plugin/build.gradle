@@ -304,7 +304,12 @@ def millstoneOutputContract = tasks.register('millstoneOutputContract', JavaExec
     classpath = sourceSets.millstoneContract.runtimeClasspath
     mainClass.set('net.kaleidoscope.cookery.block.entity.MillstoneOutputContract')
 }
-tasks.named('check') { dependsOn(millstoneOutputContract) }
+def millstoneRecipeMenuContract = tasks.register('millstoneRecipeMenuContract', JavaExec) {
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
+    classpath = sourceSets.millstoneContract.runtimeClasspath
+    mainClass.set('net.kaleidoscope.cookery.ui.MillstoneRecipeMenuContract')
+}
+tasks.named('check') { dependsOn(millstoneOutputContract, millstoneRecipeMenuContract) }
 
 sourceSets.create('choppingContract') {
     compileClasspath = sourceSets.main.output

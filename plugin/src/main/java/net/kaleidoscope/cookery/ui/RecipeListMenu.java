@@ -13,7 +13,6 @@ import net.kaleidoscope.cookery.recipe.ChoppingBoardRecipe;
 import net.kaleidoscope.cookery.recipe.TeapotRecipe;
 import net.kaleidoscope.cookery.recipe.edit.ChoppingRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.TeapotRecipeDraft;
-import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.edit.AccurateRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.FlexRecipeDraft;
 import net.kaleidoscope.lib.recipe.RecipeHub;
@@ -39,7 +38,8 @@ public final class RecipeListMenu {
     }
 
     public static void open(org.bukkit.entity.Player bukkitPlayer, ApplianceType cook, boolean editable, Runnable back) {
-        if (RecipeMenuHooks.instance().dispatchList(bukkitPlayer, cook, editable)) {
+        if (!RecipeMenus.canOpenList(bukkitPlayer, editable)
+                || RecipeMenuHooks.instance().dispatchList(bukkitPlayer, cook, editable)) {
             return;
         }
         Player viewer = RecipeMenus.adapt(bukkitPlayer);
@@ -47,22 +47,8 @@ public final class RecipeListMenu {
             return;
         }
         Runnable backAction = back != null ? back : () -> RecipeMenus.openHome(bukkitPlayer, editable);
-        // 配方记录本身是轻量 record 快照整表不贵 真正贵的是每条建一个图标物品
-        List<AccurateFoodRecipe> accurate = editable
-                ? FoodRecipeRegistry.instance().menuAccurateRecipes(cook)
-                : FoodRecipeRegistry.instance().accurateRecipes(cook);
-        List<FlexFoodRecipe> flex = editable
-                ? FoodRecipeRegistry.instance().menuFlexRecipes(cook)
-                : FoodRecipeRegistry.instance().flexRecipes(cook);
-        List<ExactFoodRecipe> exact = FoodRecipeRegistry.instance().menuExactRecipes(cook);
-        // 砧板与茶壶各有自己的配方表 不走 accurate/flex 那两条
-        List<ChoppingBoardRecipe> chopping = cook == ApplianceType.CHOPPING_BOARD
-                ? (editable ? FoodRecipeRegistry.instance().menuChoppingRecipes()
-                : FoodRecipeRegistry.instance().choppingRecipes()) : List.of();
-        List<TeapotRecipe> teapot = cook == ApplianceType.TEAPOT
-                ? (editable ? FoodRecipeRegistry.instance().menuTeapotRecipes()
-                : FoodRecipeRegistry.instance().teapotRecipes()) : List.of();
-        int total = accurate.size() + exact.size() + flex.size() + chopping.size() + teapot.size();
+        ApplianceRecipes recipes = ApplianceRecipes.get(cook, editable);
+        int total = recipes.size();
 
         GuiLayout layout = new GuiLayout(
                 "#########",
@@ -82,11 +68,13 @@ public final class RecipeListMenu {
         layout.addIngredient('N', Ingredient.simple(editable
                 ? MenuIcons.button(MenuIcons.icon(MenuButton.CREATE, viewer,
                         MenuIcons.text("新建食谱", NamedTextColor.GREEN)),
-                () -> RecipeMenus.startCreate(bukkitPlayer, cook))
+                () -> {
+                    if (RecipeMenus.canOpenList(bukkitPlayer, true)) RecipeMenus.startCreate(bukkitPlayer, cook);
+                })
                 : MenuIcons.filler(viewer)));
 
         LazyPagedGui gui = new LazyPagedGui(layout, RecipeMenus.inventoryGuard(), total,
-                (from, count) -> loadPage(bukkitPlayer, viewer, accurate, exact, flex, chopping, teapot, from, count, editable, backAction));
+                (from, count) -> loadPage(bukkitPlayer, viewer, recipes, from, count, editable, backAction));
         gui.title(RecipeMenuStyle.instance().title(
                         editable ? MenuScreen.LIST_EDIT : MenuScreen.LIST_BROWSE,
                         "appliance", MenuIcons.displayName(cook), "count", String.valueOf(total)))
@@ -96,51 +84,53 @@ public final class RecipeListMenu {
 
     // 全局序号先落在精准段 再落在模糊段 翻页只会命中其中一段的一小片
     private static List<ItemWithAction> loadPage(org.bukkit.entity.Player bukkitPlayer, Player viewer,
-                                                 List<AccurateFoodRecipe> accurate, List<ExactFoodRecipe> exact, List<FlexFoodRecipe> flex,
-                                                 List<ChoppingBoardRecipe> chopping, List<TeapotRecipe> teapot,
-                                                 int from, int count, boolean editable, Runnable back) {
+                                                 ApplianceRecipes recipes, int from, int count,
+                                                 boolean editable, Runnable back) {
+        if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return List.of();
         List<ItemWithAction> page = new ArrayList<>(count);
         for (int i = from; i < from + count; i++) {
             int idx = i;
-            if (idx < accurate.size()) {
-                page.add(accurateEntry(bukkitPlayer, viewer, accurate.get(idx), editable, back));
+            if (idx < recipes.accurate().size()) {
+                page.add(accurateEntry(bukkitPlayer, viewer, recipes.accurate().get(idx), recipes, editable, back));
                 continue;
             }
-            idx -= accurate.size();
-            if (idx < exact.size()) {
-                page.add(exactEntry(bukkitPlayer, viewer, exact.get(idx), editable, back));
+            idx -= recipes.accurate().size();
+            if (idx < recipes.exact().size()) {
+                page.add(exactEntry(bukkitPlayer, viewer, recipes.exact().get(idx), recipes, editable, back));
                 continue;
             }
-            idx -= exact.size();
-            if (idx < flex.size()) {
-                page.add(flexEntry(bukkitPlayer, viewer, flex.get(idx), editable, back));
+            idx -= recipes.exact().size();
+            if (idx < recipes.flex().size()) {
+                page.add(flexEntry(bukkitPlayer, viewer, recipes.flex().get(idx), recipes, editable, back));
                 continue;
             }
-            idx -= flex.size();
-            if (idx < chopping.size()) {
-                page.add(choppingEntry(bukkitPlayer, viewer, chopping.get(idx), editable, back));
+            idx -= recipes.flex().size();
+            if (idx < recipes.chopping().size()) {
+                page.add(choppingEntry(bukkitPlayer, viewer, recipes.chopping().get(idx), recipes, editable, back));
                 continue;
             }
-            page.add(teapotEntry(bukkitPlayer, viewer, teapot.get(idx - chopping.size()), editable, back));
+            page.add(teapotEntry(bukkitPlayer, viewer, recipes.teapot().get(idx - recipes.chopping().size()), recipes, editable, back));
         }
         return page;
     }
 
     private static ItemWithAction exactEntry(org.bukkit.entity.Player bukkitPlayer, Player viewer,
-                                           ExactFoodRecipe recipe, boolean editable, Runnable back) {
+                                           ExactFoodRecipe recipe, ApplianceRecipes recipes, boolean editable, Runnable back) {
         Item icon = MenuIcons.nativePreview(recipe.result(), viewer); icon.count(recipe.resultCount());
         return new ItemWithAction(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
             RecipeDetailMenu.openExact(bukkitPlayer, recipe, () -> open(bukkitPlayer, recipe.cook(), editable, back));
         });
     }
 
     private static ItemWithAction choppingEntry(org.bukkit.entity.Player bukkitPlayer, Player viewer,
-                                                ChoppingBoardRecipe recipe, boolean editable, Runnable back) {
+                                                ChoppingBoardRecipe recipe, ApplianceRecipes recipes, boolean editable, Runnable back) {
         Key icon = recipe.results().isEmpty() ? recipe.input() : recipe.results().get(0).key();
         Item item = MenuIcons.nativePreview(icon, viewer);
         return new ItemWithAction(item, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
             if (editable) {
                 ChoppingEditMenu.open(bukkitPlayer, ChoppingRecipeDraft.editing(recipe));
             } else {
@@ -151,11 +141,12 @@ public final class RecipeListMenu {
     }
 
     private static ItemWithAction teapotEntry(org.bukkit.entity.Player bukkitPlayer, Player viewer,
-                                              TeapotRecipe recipe, boolean editable, Runnable back) {
+                                              TeapotRecipe recipe, ApplianceRecipes recipes, boolean editable, Runnable back) {
         Item item = MenuIcons.teapotYield(MenuIcons.nativePreview(recipe.result(), viewer),
                 recipe.resultCount(), recipe.fixedServings());
         return new ItemWithAction(item, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
             if (editable) {
                 TeapotEditMenu.open(bukkitPlayer, TeapotRecipeDraft.editing(recipe));
             } else {
@@ -166,10 +157,11 @@ public final class RecipeListMenu {
     }
 
     private static ItemWithAction accurateEntry(org.bukkit.entity.Player bukkitPlayer, Player viewer,
-                                                AccurateFoodRecipe recipe, boolean editable, Runnable back) {
+                                                AccurateFoodRecipe recipe, ApplianceRecipes recipes, boolean editable, Runnable back) {
         Item icon = MenuIcons.nativePreview(recipe.primaryResult(), viewer);
         return new ItemWithAction(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
             if (editable) {
                 AccurateEditMenu.open(bukkitPlayer, AccurateRecipeDraft.editing(recipe));
             } else {
@@ -180,10 +172,11 @@ public final class RecipeListMenu {
     }
 
     private static ItemWithAction flexEntry(org.bukkit.entity.Player bukkitPlayer, Player viewer,
-                                            FlexFoodRecipe recipe, boolean editable, Runnable back) {
+                                            FlexFoodRecipe recipe, ApplianceRecipes recipes, boolean editable, Runnable back) {
         Item icon = MenuIcons.nativePreview(recipe.result(), viewer);
         return new ItemWithAction(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
             if (editable) {
                 FlexEditMenu.open(bukkitPlayer, FlexRecipeDraft.editing(recipe));
             } else {

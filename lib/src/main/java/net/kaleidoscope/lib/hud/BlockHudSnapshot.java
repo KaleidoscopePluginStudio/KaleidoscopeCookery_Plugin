@@ -46,6 +46,7 @@ public record BlockHudSnapshot(
     public static final int VERSION = 1;
     public static final int DEFAULT_ACCENT = 0xFFD4A75A;
     public static final int DEFAULT_LINE_COLOR = 0xFFE0E0E0;
+    public static final int MAX_PAYLOAD_BYTES = 131_072;
     public static final int MAX_ITEMS = 64;
     public static final int MAX_BARS = 16;
     public static final int MAX_LINES = 32;
@@ -111,12 +112,14 @@ public record BlockHudSnapshot(
             }
 
             int customModelData = 0;
+            boolean hasCustomModelData = false;
             boolean glint = false;
             int tintColor = -1;
             ItemMeta meta = stack.hasItemMeta() ? stack.getItemMeta() : null;
             if (meta != null) {
                 if (meta.hasCustomModelData()) {
                     customModelData = meta.getCustomModelData();
+                    hasCustomModelData = true;
                 }
                 glint = meta.hasEnchants()
                         || (meta.hasEnchantmentGlintOverride() && meta.getEnchantmentGlintOverride());
@@ -128,6 +131,15 @@ public record BlockHudSnapshot(
                     if (color != null) {
                         tintColor = 0xFF000000 | (color.asRGB() & 0xFFFFFF);
                     }
+                }
+            }
+            if (!hasCustomModelData && wrapped != null) {
+                try {
+                    Optional<Integer> resolved = ClientItemModels.resolveCustomModelData(wrapped);
+                    if (resolved.isPresent()) {
+                        customModelData = resolved.get();
+                    }
+                } catch (RuntimeException | LinkageError ignored) {
                 }
             }
             if (tintColor == -1) {
@@ -242,6 +254,7 @@ public record BlockHudSnapshot(
         if (payload == null || payload.length == 0) {
             return null;
         }
+        if (payload.length > MAX_PAYLOAD_BYTES) throw new IllegalArgumentException("Oversized block HUD payload");
         ByteBuffer buf = ByteBuffer.wrap(payload);
         int version = WireCodec.readU8(buf);
         if (version != VERSION) {
@@ -301,6 +314,7 @@ public record BlockHudSnapshot(
             lines.add(new LineEntry(text, color));
         }
 
+        if (buf.hasRemaining()) throw new IllegalArgumentException("Trailing block HUD bytes");
         return new BlockHudSnapshot(title, accentColor, subtitle, items, bars, lines, bottomCounter);
     }
 

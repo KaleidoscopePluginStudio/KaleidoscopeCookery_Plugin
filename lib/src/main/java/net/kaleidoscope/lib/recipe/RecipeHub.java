@@ -2,13 +2,16 @@ package net.kaleidoscope.lib.recipe;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.kaleidoscope.lib.ui.GuiIcons;
@@ -62,6 +65,20 @@ public final class RecipeHub {
         style = Objects.requireNonNull(theme);
     }
 
+    /** Opt in only when the supplier depends solely on reloadable resources, not on the viewer. */
+    public static Supplier<List<RecipeEntry>> indexed(Supplier<List<RecipeEntry>> source) {
+        return indexed(() -> null, source);
+    }
+
+    /** The revision must change on every edit outside resource reloads (e.g. a published immutable list). */
+    public static Supplier<List<RecipeEntry>> indexed(Supplier<?> revision, Supplier<List<RecipeEntry>> source) {
+        return new RecipeIndex(revision, source);
+    }
+
+    public static void invalidateRecipes() {
+        RecipeIndex.invalidate();
+    }
+
     public record Station(
             String id,
             String title,
@@ -108,16 +125,13 @@ public final class RecipeHub {
                                              RecipeBook book, String stationKey) {
             Objects.requireNonNull(book, "book");
             Objects.requireNonNull(stationKey, "stationKey");
-            return new Station(id, title, iconKey, description, () -> {
-                List<StationRecipe> all = book.all();
-                List<RecipeEntry> entries = new ArrayList<>();
-                for (StationRecipe recipe : all) {
-                    if (stationKey.equals(recipe.station())) {
-                        entries.add(RecipeEntry.fromStationRecipe(recipe));
-                    }
-                }
-                return entries;
-            }, null);
+            return new Station(id, title, iconKey, description, indexed(() -> book.forStation(stationKey), () ->
+                    book.forStation(stationKey).stream().map(RecipeEntry::fromStationRecipe).toList()), null);
+        }
+
+        // Unversioned third-party suppliers deliberately stay live, even if they reuse a mutable list.
+        private RecipeIndex.View view() {
+            return recipes instanceof RecipeIndex index ? index.view() : null;
         }
 
         public List<RecipeEntry> snapshot() {
@@ -171,14 +185,22 @@ public final class RecipeHub {
     }
 
     // Only the standalone compatibility entrypoints have no registration.
-    private record IndexedRecipe(AddonEntry addon, String stationTitle, RecipeEntry entry) {
+    private record IndexedRecipe(AddonEntry addon, String stationTitle, RecipeEntry entry, RecipeIndex.View view) {
         String addonTitle() {
             return addon == null ? "" : addon.title();
         }
 
         boolean visibleTo(org.bukkit.entity.Player player) {
-            return addon == null || canBrowse(player, addon);
+            return addon == null || (canBrowse(player, addon) && (view == null || view.isCurrent()));
         }
+    }
+
+    // Never retain grants between the scheduled open, a page load and an individual click.
+    private static Predicate<IndexedRecipe> visibilityFor(org.bukkit.entity.Player player) {
+        var allowed = new IdentityHashMap<AddonEntry, Boolean>();
+        var current = new IdentityHashMap<RecipeIndex.View, Boolean>();
+        return item -> item.addon() == null || (allowed.computeIfAbsent(item.addon(), addon -> canBrowse(player, addon))
+                && (item.view() == null || current.computeIfAbsent(item.view(), RecipeIndex.View::isCurrent)));
     }
 
     private static final RecipeHub INSTANCE = new RecipeHub();
@@ -196,6 +218,7 @@ public final class RecipeHub {
         synchronized (INSTANCE.addons) {
             INSTANCE.addons.removeIf(existing -> existing.id().equals(entry.id()));
             INSTANCE.addons.add(entry);
+            invalidateRecipes();
         }
     }
 
@@ -210,7 +233,7 @@ public final class RecipeHub {
             }
         }
         synchronized (INSTANCE.addons) {
-            INSTANCE.addons.removeIf(entry -> entry.owner() == owner);
+            if (INSTANCE.addons.removeIf(entry -> entry.owner() == owner)) invalidateRecipes();
         }
     }
 
@@ -219,12 +242,13 @@ public final class RecipeHub {
             return;
         }
         synchronized (INSTANCE.addons) {
-            INSTANCE.addons.removeIf(entry -> entry.id().equals(addonId));
+            if (INSTANCE.addons.removeIf(entry -> entry.id().equals(addonId))) invalidateRecipes();
         }
     }
 
     public static void clearForTest() {
         INSTANCE.addons.clear();
+        invalidateRecipes();
     }
 
     private static boolean isActive(AddonEntry entry) {
@@ -354,17 +378,16 @@ public final class RecipeHub {
         MenuTasks.runFor(bukkitPlayer, () -> {
             List<IndexedRecipe> indexed = new ArrayList<>(entries.size());
             for (RecipeEntry entry : entries) {
-                indexed.add(new IndexedRecipe(null, title, entry));
+                indexed.add(new IndexedRecipe(null, title, entry, null));
             }
-            indexed.sort(Comparator.comparing(item -> item.entry().id()));
-            openRecipeListSync(bukkitPlayer, null, title, indexed, "", false, back);
+            openRecipeListSync(bukkitPlayer, null, title, () -> indexed, "", false, back);
         });
     }
 
     public static void openRecipeDetail(org.bukkit.entity.Player bukkitPlayer, String stationTitle,
                                         RecipeEntry entry, Runnable back) {
         MenuTasks.runFor(bukkitPlayer, () ->
-                openDetailSync(bukkitPlayer, new IndexedRecipe(null, stationTitle, entry), back));
+                openDetailSync(bukkitPlayer, new IndexedRecipe(null, stationTitle, entry, null), back));
     }
 
     public static void openGlobalSearch(org.bukkit.entity.Player bukkitPlayer, Runnable back) {
@@ -383,15 +406,16 @@ public final class RecipeHub {
         if (player == null || itemId == null || itemId.isBlank() || mode == null) {
             return false;
         }
-        String normalized = itemId.trim();
+        String normalized = itemId.trim().toLowerCase(Locale.ROOT);
         for (AddonEntry addon : INSTANCE.addons) {
-            if (addon.stations().isEmpty() || !isActive(addon) || !hasBrowsePermission(player, addon)) {
-                continue;
-            }
+            if (!canBrowse(player, addon)) continue;
             for (Station station : addon.stations()) {
-                for (RecipeEntry entry : station.snapshot()) {
-                    if (matchesItem(entry, normalized, mode)) {
-                        return true;
+                RecipeIndex.View view = station.view();
+                if (view != null) {
+                    if (!view.lookup(normalized, mode).isEmpty() && canBrowse(player, addon)) return true;
+                } else {
+                    for (RecipeEntry entry : station.snapshot()) {
+                        if (matchesItem(entry, normalized, mode) && canBrowse(player, addon)) return true;
                     }
                 }
             }
@@ -404,7 +428,9 @@ public final class RecipeHub {
         if (bukkitPlayer == null || itemId == null || itemId.isBlank() || mode == null) {
             return false;
         }
-        List<IndexedRecipe> matches = collectMatchingRecipes(bukkitPlayer, itemId.trim(), mode);
+        String target = itemId.trim().toLowerCase(Locale.ROOT);
+        Supplier<List<IndexedRecipe>> source = () -> collectRecipes(bukkitPlayer, null, null, target, mode);
+        List<IndexedRecipe> matches = source.get();
         if (matches.isEmpty()) {
             return false;
         }
@@ -413,7 +439,7 @@ public final class RecipeHub {
                 openDetailSync(bukkitPlayer, matches.get(0), back);
             } else {
                 String heading = mode == LookupMode.RESULT ? "配方查询" : "用途查询";
-                openRecipeListSync(bukkitPlayer, null, heading, matches, "", true, back);
+                openRecipeListSync(bukkitPlayer, null, heading, source, "", true, back, 1, matches);
             }
         });
         return true;
@@ -421,7 +447,7 @@ public final class RecipeHub {
 
     private static void openGlobalSearchSync(org.bukkit.entity.Player bukkitPlayer, Runnable back) {
         promptSearch(bukkitPlayer, null, "", query -> openRecipeListSync(
-                bukkitPlayer, null, GLOBAL_SEARCH_TITLE, collectAllRecipes(bukkitPlayer, null),
+                bukkitPlayer, null, GLOBAL_SEARCH_TITLE, () -> collectRecipes(bukkitPlayer, null, null, null, null),
                 query, true, back), back);
     }
 
@@ -545,22 +571,21 @@ public final class RecipeHub {
             station.onOpenCustom().accept(bukkitPlayer, back);
             return;
         }
-        List<IndexedRecipe> indexed = collectRecipes(bukkitPlayer, addon, List.of(station));
-        indexed.sort(Comparator.comparing(item -> item.entry().id()));
-        openRecipeListSync(bukkitPlayer, addon, station.title(), indexed, "", false, back);
+        openRecipeListSync(bukkitPlayer, addon, station.title(),
+                () -> collectRecipes(bukkitPlayer, addon, station, null, null), "", false, back);
     }
 
     // ==================== L2: Lazy-Paged Searchable Recipe List ====================
 
     private static void openRecipeListSync(org.bukkit.entity.Player bukkitPlayer, AddonEntry scope, String title,
-                                           List<IndexedRecipe> source, String query,
+                                           Supplier<List<IndexedRecipe>> source, String query,
                                            boolean showStationTag, Runnable back) {
-        openRecipeListSync(bukkitPlayer, scope, title, source, query, showStationTag, back, 1);
+        openRecipeListSync(bukkitPlayer, scope, title, source, query, showStationTag, back, 1, null);
     }
 
     private static void openRecipeListSync(org.bukkit.entity.Player bukkitPlayer, AddonEntry scope, String title,
-                                           List<IndexedRecipe> source, String query, boolean showStationTag,
-                                           Runnable back, int pageNumber) {
+                                           Supplier<List<IndexedRecipe>> source, String query, boolean showStationTag,
+                                           Runnable back, int pageNumber, List<IndexedRecipe> initial) {
         if (scope != null && !canBrowse(bukkitPlayer, scope)) {
             return;
         }
@@ -568,17 +593,12 @@ public final class RecipeHub {
         if (viewer == null) {
             return;
         }
-        List<IndexedRecipe> visible = source;
-        if (scope == null) {
-            // Global results can span registrations. Check each once per open, never across callbacks.
-            var allowed = new IdentityHashMap<AddonEntry, Boolean>();
-            visible = source.stream()
-                    .filter(item -> item.addon() == null
-                            || allowed.computeIfAbsent(item.addon(), addon -> canBrowse(bukkitPlayer, addon)))
-                    .toList();
-        }
+        // Search changes and back navigation must re-read revisions and permissions, not a prior player's list.
         String normalizedQuery = query == null ? "" : query.trim();
-        List<IndexedRecipe> filtered = normalizedQuery.isEmpty() ? visible : filterRecipes(visible, normalizedQuery);
+        List<IndexedRecipe> candidates = initial == null ? source.get() : initial;
+        if (initial != null) candidates.removeIf(visibilityFor(bukkitPlayer).negate());
+        List<IndexedRecipe> filtered = normalizedQuery.isEmpty() ? candidates : filterRecipes(candidates, normalizedQuery);
+        filtered.sort(Comparator.comparing(item -> item.entry().id()));
         Consumer<String> reopen = next ->
                 openRecipeListSync(bukkitPlayer, scope, title, source, next, showStationTag, back);
         Runnable returnToList = () -> reopen.accept(normalizedQuery);
@@ -611,9 +631,10 @@ public final class RecipeHub {
 
         LazyPagedGui gui = new LazyPagedGui(layout, GuiIcons.inventoryGuard(), filtered.size(), (from, count) -> {
             List<ItemWithAction> page = new ArrayList<>(count);
+            Predicate<IndexedRecipe> visible = visibilityFor(bukkitPlayer);
             for (int i = from; i < from + count; i++) {
                 IndexedRecipe indexed = filtered.get(i);
-                if (!indexed.visibleTo(bukkitPlayer)) {
+                if (!visible.test(indexed)) {
                     page.add(ItemWithAction.EMPTY);
                     continue;
                 }
@@ -632,7 +653,7 @@ public final class RecipeHub {
                     click.cancel();
                     int pageNumberAtClick = element.gui().currentPage();
                     openDetailSync(bukkitPlayer, indexed, () -> openRecipeListSync(bukkitPlayer, scope, title,
-                            source, normalizedQuery, showStationTag, back, pageNumberAtClick));
+                            source, normalizedQuery, showStationTag, back, pageNumberAtClick, null));
                 }));
             }
             return page;
@@ -905,43 +926,25 @@ public final class RecipeHub {
         }
     }
 
-    private static List<IndexedRecipe> collectAllRecipes(org.bukkit.entity.Player player, String excludeAddonId) {
+    private static List<IndexedRecipe> collectRecipes(org.bukkit.entity.Player player, AddonEntry scope,
+                                                       Station only, String target, LookupMode mode) {
         List<IndexedRecipe> out = new ArrayList<>();
-        visibleAddons(player, excludeAddonId).forEach(addon -> out.addAll(collectRecipes(player, addon, addon.stations())));
-        out.sort(Comparator.comparing(item -> item.entry().id()));
-        return out;
-    }
-
-    private static List<IndexedRecipe> collectRecipes(org.bukkit.entity.Player player, AddonEntry addon,
-                                                       List<Station> stations) {
-        List<IndexedRecipe> out = new ArrayList<>();
-        for (Station station : stations) {
-            if (!canBrowse(player, addon)) {
-                break;
-            }
-            for (RecipeEntry entry : station.snapshot()) {
-                out.add(new IndexedRecipe(addon, station.title(), entry));
-            }
-        }
-        return out;
-    }
-
-    private static List<IndexedRecipe> collectMatchingRecipes(org.bukkit.entity.Player player, String itemId,
-                                                              LookupMode mode) {
-        List<IndexedRecipe> out = new ArrayList<>();
-        visibleAddons(player, null).forEach(addon -> {
-            for (Station station : addon.stations()) {
-                if (!canBrowse(player, addon)) {
-                    break;
-                }
-                for (RecipeEntry entry : station.snapshot()) {
-                    if (matchesItem(entry, itemId, mode)) {
-                        out.add(new IndexedRecipe(addon, station.title(), entry));
+        for (AddonEntry addon : scope == null ? INSTANCE.addons : List.of(scope)) {
+            if (!canBrowse(player, addon)) continue;
+            int first = out.size();
+            for (Station station : only == null ? addon.stations() : List.of(only)) {
+                if (findAddon(addon.id()) != addon) break;
+                RecipeIndex.View view = station.view();
+                List<RecipeEntry> entries = view == null ? station.snapshot()
+                        : target == null ? view.entries : view.lookup(target, mode);
+                for (RecipeEntry entry : entries) {
+                    if (target == null || view != null || matchesItem(entry, target, mode)) {
+                        out.add(new IndexedRecipe(addon, station.title(), entry, view));
                     }
                 }
             }
-        });
-        out.sort(Comparator.comparing(item -> item.entry().id()));
+            if (out.size() > first && !canBrowse(player, addon)) out.subList(first, out.size()).clear();
+        }
         return out;
     }
 
@@ -989,21 +992,22 @@ public final class RecipeHub {
         if (query == null || query.isBlank()) {
             return true;
         }
-        return matchesQuery(new IndexedRecipe(null, "", entry), query.trim().toLowerCase(Locale.ROOT));
+        return matchesQuery(new IndexedRecipe(null, "", entry, null), query.trim().toLowerCase(Locale.ROOT), new HashMap<>());
     }
 
     static List<IndexedRecipe> filterRecipes(List<IndexedRecipe> source, String query) {
         String needle = query.toLowerCase(Locale.ROOT);
+        Map<String, Boolean> names = new HashMap<>();
         List<IndexedRecipe> matches = new ArrayList<>();
         for (IndexedRecipe item : source) {
-            if (matchesQuery(item, needle)) {
+            if (matchesQuery(item, needle, names)) {
                 matches.add(item);
             }
         }
         return matches;
     }
 
-    private static boolean matchesQuery(IndexedRecipe indexed, String needle) {
+    private static boolean matchesQuery(IndexedRecipe indexed, String needle, Map<String, Boolean> names) {
         RecipeEntry entry = indexed.entry();
         if (contains(entry.id(), needle)
                 || contains(indexed.addonTitle(), needle)
@@ -1015,7 +1019,7 @@ public final class RecipeHub {
             return true;
         }
         for (String choice : result.choices()) {
-            if (contains(choice, needle) || containsItemName(choice, needle)) {
+            if (contains(choice, needle) || names.computeIfAbsent(choice, id -> containsItemName(id, needle))) {
                 return true;
             }
         }
@@ -1034,7 +1038,7 @@ public final class RecipeHub {
                 return true;
             }
             for (String choice : input.choices()) {
-                if (contains(choice, needle) || containsItemName(choice, needle)) {
+                if (contains(choice, needle) || names.computeIfAbsent(choice, id -> containsItemName(id, needle))) {
                     return true;
                 }
             }
@@ -1050,12 +1054,12 @@ public final class RecipeHub {
             }
         }
         for (String carrier : entry.carriers()) {
-            if (contains(carrier, needle) || containsItemName(carrier, needle)) {
+            if (contains(carrier, needle) || names.computeIfAbsent(carrier, id -> containsItemName(id, needle))) {
                 return true;
             }
         }
         for (RecipeEntry.ByproductSlot byproduct : entry.byproducts()) {
-            if (contains(byproduct.itemId(), needle) || containsItemName(byproduct.itemId(), needle)) {
+            if (contains(byproduct.itemId(), needle) || names.computeIfAbsent(byproduct.itemId(), id -> containsItemName(id, needle))) {
                 return true;
             }
         }

@@ -31,241 +31,201 @@ blocks:
       appearances:
         1_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
             yaw: 180
         1_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
             yaw: 270
         1_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
             yaw: 0
         1_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
             yaw: 90
         2_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_1
             yaw: 180
         2_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_1
             yaw: 270
         2_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_1
             yaw: 0
         2_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_1
             yaw: 90
         2_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
             yaw: 180
         2_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
             yaw: 270
         2_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
             yaw: 0
         2_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
             yaw: 90
         3_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_1
             yaw: 180
         3_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_1
             yaw: 270
         3_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_1
             yaw: 0
         3_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_1
             yaw: 90
         3_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_2
             yaw: 180
         3_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_2
             yaw: 270
         3_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_2
             yaw: 0
         3_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_2
             yaw: 90
         3_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
             yaw: 180
         3_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
             yaw: 270
         3_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
             yaw: 0
         3_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
             yaw: 90
         4_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_1
             yaw: 180
         4_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_1
             yaw: 270
         4_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_1
             yaw: 0
         4_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_1
             yaw: 90
         4_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_2
             yaw: 180
         4_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_2
             yaw: 270
         4_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_2
             yaw: 0
         4_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_2
             yaw: 90
         4_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_3
             yaw: 180
         4_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_3
             yaw: 270
         4_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_3
             yaw: 0
         4_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_3
             yaw: 90
         4_4_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_4
             yaw: 180
         4_4_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_4
             yaw: 270
         4_4_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_4
             yaw: 0
         4_4_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_4
             yaw: 90
@@ -356,8 +316,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '1'
+                cups: "1_1"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -368,8 +327,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '2'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -380,44 +338,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:barley_tea
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '1'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:barley_tea
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:barley_tea
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -428,8 +349,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '2'
+                cups: "2_2"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -440,32 +360,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:barley_tea
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:barley_tea
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -476,8 +371,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -488,8 +382,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -500,8 +393,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -512,8 +404,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '3'
+                cups: "3_3"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -524,20 +415,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:barley_tea
-              functions:
-                - type: set_count
-                  count: 3
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -548,8 +426,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -560,8 +437,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -572,8 +448,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -584,8 +459,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -596,8 +470,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -608,8 +481,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '4'
+                cups: "4_4"
           entries:
             - type: item
               item: kaleidoscopecookery:barley_tea
@@ -648,241 +520,201 @@ blocks:
       appearances:
         1_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
             yaw: 180
         1_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
             yaw: 270
         1_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
             yaw: 0
         1_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
             yaw: 90
         2_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_1
             yaw: 180
         2_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_1
             yaw: 270
         2_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_1
             yaw: 0
         2_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_1
             yaw: 90
         2_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
             yaw: 180
         2_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
             yaw: 270
         2_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
             yaw: 0
         2_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
             yaw: 90
         3_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_1
             yaw: 180
         3_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_1
             yaw: 270
         3_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_1
             yaw: 0
         3_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_1
             yaw: 90
         3_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_2
             yaw: 180
         3_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_2
             yaw: 270
         3_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_2
             yaw: 0
         3_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_2
             yaw: 90
         3_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
             yaw: 180
         3_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
             yaw: 270
         3_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
             yaw: 0
         3_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
             yaw: 90
         4_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_1
             yaw: 180
         4_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_1
             yaw: 270
         4_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_1
             yaw: 0
         4_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_1
             yaw: 90
         4_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_2
             yaw: 180
         4_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_2
             yaw: 270
         4_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_2
             yaw: 0
         4_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_2
             yaw: 90
         4_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_3
             yaw: 180
         4_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_3
             yaw: 270
         4_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_3
             yaw: 0
         4_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_3
             yaw: 90
         4_4_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_4
             yaw: 180
         4_4_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_4
             yaw: 270
         4_4_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_4
             yaw: 0
         4_4_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_4
             yaw: 90
@@ -973,8 +805,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '1'
+                cups: "1_1"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -985,8 +816,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '2'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -997,44 +827,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:biluochun
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '1'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:biluochun
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:biluochun
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1045,8 +838,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '2'
+                cups: "2_2"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -1057,32 +849,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:biluochun
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:biluochun
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -1093,8 +860,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1105,8 +871,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -1117,8 +882,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1129,8 +893,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '3'
+                cups: "3_3"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -1141,20 +904,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:biluochun
-              functions:
-                - type: set_count
-                  count: 3
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -1165,8 +915,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1177,8 +926,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -1189,8 +937,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1201,8 +948,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -1213,8 +959,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1225,8 +970,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '4'
+                cups: "4_4"
           entries:
             - type: item
               item: kaleidoscopecookery:biluochun
@@ -1265,241 +1009,201 @@ blocks:
       appearances:
         1_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
             yaw: 180
         1_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
             yaw: 270
         1_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
             yaw: 0
         1_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
             yaw: 90
         2_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_1
             yaw: 180
         2_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_1
             yaw: 270
         2_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_1
             yaw: 0
         2_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_1
             yaw: 90
         2_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
             yaw: 180
         2_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
             yaw: 270
         2_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
             yaw: 0
         2_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
             yaw: 90
         3_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_1
             yaw: 180
         3_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_1
             yaw: 270
         3_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_1
             yaw: 0
         3_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_1
             yaw: 90
         3_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_2
             yaw: 180
         3_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_2
             yaw: 270
         3_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_2
             yaw: 0
         3_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_2
             yaw: 90
         3_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
             yaw: 180
         3_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
             yaw: 270
         3_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
             yaw: 0
         3_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
             yaw: 90
         4_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_1
             yaw: 180
         4_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_1
             yaw: 270
         4_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_1
             yaw: 0
         4_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_1
             yaw: 90
         4_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_2
             yaw: 180
         4_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_2
             yaw: 270
         4_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_2
             yaw: 0
         4_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_2
             yaw: 90
         4_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_3
             yaw: 180
         4_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_3
             yaw: 270
         4_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_3
             yaw: 0
         4_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_3
             yaw: 90
         4_4_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_4
             yaw: 180
         4_4_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_4
             yaw: 270
         4_4_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_4
             yaw: 0
         4_4_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_4
             yaw: 90
@@ -1590,8 +1294,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '1'
+                cups: "1_1"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1602,8 +1305,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '2'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1614,44 +1316,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:flower_tea
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '1'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:flower_tea
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:flower_tea
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1662,8 +1327,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '2'
+                cups: "2_2"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1674,32 +1338,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:flower_tea
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:flower_tea
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1710,8 +1349,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1722,8 +1360,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1734,8 +1371,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1746,8 +1382,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '3'
+                cups: "3_3"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1758,20 +1393,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:flower_tea
-              functions:
-                - type: set_count
-                  count: 3
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1782,8 +1404,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1794,8 +1415,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1806,8 +1426,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1818,8 +1437,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1830,8 +1448,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -1842,8 +1459,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '4'
+                cups: "4_4"
           entries:
             - type: item
               item: kaleidoscopecookery:flower_tea
@@ -1882,241 +1498,201 @@ blocks:
       appearances:
         1_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/1_1
             yaw: 180
         1_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/1_1
             yaw: 270
         1_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/1_1
             yaw: 0
         1_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/1_1
             yaw: 90
         2_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_1
             yaw: 180
         2_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_1
             yaw: 270
         2_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_1
             yaw: 0
         2_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_1
             yaw: 90
         2_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_2
             yaw: 180
         2_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_2
             yaw: 270
         2_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_2
             yaw: 0
         2_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_2
             yaw: 90
         3_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_1
             yaw: 180
         3_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_1
             yaw: 270
         3_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_1
             yaw: 0
         3_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_1
             yaw: 90
         3_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_2
             yaw: 180
         3_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_2
             yaw: 270
         3_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_2
             yaw: 0
         3_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_2
             yaw: 90
         3_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_3
             yaw: 180
         3_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_3
             yaw: 270
         3_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_3
             yaw: 0
         3_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_3
             yaw: 90
         4_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_1
             yaw: 180
         4_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_1
             yaw: 270
         4_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_1
             yaw: 0
         4_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_1
             yaw: 90
         4_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_2
             yaw: 180
         4_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_2
             yaw: 270
         4_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_2
             yaw: 0
         4_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_2
             yaw: 90
         4_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_3
             yaw: 180
         4_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_3
             yaw: 270
         4_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_3
             yaw: 0
         4_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_3
             yaw: 90
         4_4_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_4
             yaw: 180
         4_4_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_4
             yaw: 270
         4_4_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_4
             yaw: 0
         4_4_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_4
             yaw: 90
@@ -2207,8 +1783,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '1'
+                cups: "1_1"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2219,8 +1794,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '2'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2231,44 +1805,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:oolong
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '1'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:oolong
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:oolong
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2279,8 +1816,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '2'
+                cups: "2_2"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2291,32 +1827,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:oolong
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:oolong
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2327,8 +1838,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2339,8 +1849,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2351,8 +1860,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2363,8 +1871,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '3'
+                cups: "3_3"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2375,20 +1882,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:oolong
-              functions:
-                - type: set_count
-                  count: 3
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2399,8 +1893,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2411,8 +1904,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2423,8 +1915,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2435,8 +1926,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2447,8 +1937,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2459,8 +1948,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '4'
+                cups: "4_4"
           entries:
             - type: item
               item: kaleidoscopecookery:oolong
@@ -2499,241 +1987,201 @@ blocks:
       appearances:
         1_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
             yaw: 180
         1_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
             yaw: 270
         1_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
             yaw: 0
         1_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
             yaw: 90
         2_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_1
             yaw: 180
         2_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_1
             yaw: 270
         2_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_1
             yaw: 0
         2_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_1
             yaw: 90
         2_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
             yaw: 180
         2_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
             yaw: 270
         2_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
             yaw: 0
         2_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
             yaw: 90
         3_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_1
             yaw: 180
         3_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_1
             yaw: 270
         3_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_1
             yaw: 0
         3_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_1
             yaw: 90
         3_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_2
             yaw: 180
         3_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_2
             yaw: 270
         3_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_2
             yaw: 0
         3_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_2
             yaw: 90
         3_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
             yaw: 180
         3_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
             yaw: 270
         3_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
             yaw: 0
         3_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
             yaw: 90
         4_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_1
             yaw: 180
         4_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_1
             yaw: 270
         4_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_1
             yaw: 0
         4_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_1
             yaw: 90
         4_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_2
             yaw: 180
         4_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_2
             yaw: 270
         4_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_2
             yaw: 0
         4_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_2
             yaw: 90
         4_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_3
             yaw: 180
         4_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_3
             yaw: 270
         4_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_3
             yaw: 0
         4_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_3
             yaw: 90
         4_4_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_4
             yaw: 180
         4_4_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_4
             yaw: 270
         4_4_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_4
             yaw: 0
         4_4_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_4
             yaw: 90
@@ -2824,8 +2272,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '1'
+                cups: "1_1"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -2836,8 +2283,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '2'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -2848,44 +2294,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:sakura_fubuki
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '1'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:sakura_fubuki
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:sakura_fubuki
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2896,8 +2305,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '2'
+                cups: "2_2"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -2908,32 +2316,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:sakura_fubuki
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:sakura_fubuki
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -2944,8 +2327,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2956,8 +2338,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -2968,8 +2349,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -2980,8 +2360,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '3'
+                cups: "3_3"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -2992,20 +2371,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:sakura_fubuki
-              functions:
-                - type: set_count
-                  count: 3
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -3016,8 +2382,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3028,8 +2393,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -3040,8 +2404,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3052,8 +2415,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -3064,8 +2426,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3076,8 +2437,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '4'
+                cups: "4_4"
           entries:
             - type: item
               item: kaleidoscopecookery:sakura_fubuki
@@ -3116,241 +2476,201 @@ blocks:
       appearances:
         1_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
             yaw: 180
         1_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
             yaw: 270
         1_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
             yaw: 0
         1_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
             yaw: 90
         2_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_1
             yaw: 180
         2_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_1
             yaw: 270
         2_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_1
             yaw: 0
         2_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_1
             yaw: 90
         2_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
             yaw: 180
         2_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
             yaw: 270
         2_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
             yaw: 0
         2_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
             yaw: 90
         3_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_1
             yaw: 180
         3_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_1
             yaw: 270
         3_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_1
             yaw: 0
         3_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_1
             yaw: 90
         3_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_2
             yaw: 180
         3_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_2
             yaw: 270
         3_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_2
             yaw: 0
         3_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_2
             yaw: 90
         3_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
             yaw: 180
         3_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
             yaw: 270
         3_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
             yaw: 0
         3_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
             yaw: 90
         4_1_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_1
             yaw: 180
         4_1_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_1
             yaw: 270
         4_1_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_1
             yaw: 0
         4_1_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_1
             yaw: 90
         4_2_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_2
             yaw: 180
         4_2_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_2
             yaw: 270
         4_2_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_2
             yaw: 0
         4_2_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_2
             yaw: 90
         4_3_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_3
             yaw: 180
         4_3_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_3
             yaw: 270
         4_3_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_3
             yaw: 0
         4_3_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_3
             yaw: 90
         4_4_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_4
             yaw: 180
         4_4_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_4
             yaw: 270
         4_4_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_4
             yaw: 0
         4_4_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_4
             yaw: 90
@@ -3441,8 +2761,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '1'
+                cups: "1_1"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3453,8 +2772,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '2'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3465,44 +2783,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '1'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:tieguanyin
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '1'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:tieguanyin
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:tieguanyin
-              functions:
-                - type: set_count
-                  count: 1
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '1'
+                cups: "2_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3513,8 +2794,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '2'
+                cups: "2_2"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3525,32 +2805,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '2'
-                tea_count: '3'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:tieguanyin
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '2'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:tieguanyin
-              functions:
-                - type: set_count
-                  count: 2
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3561,8 +2816,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '1'
+                cups: "3_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3573,8 +2827,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3585,8 +2838,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '2'
+                cups: "3_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3597,8 +2849,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '3'
+                cups: "3_3"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3609,20 +2860,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '3'
-                tea_count: '4'
-          entries:
-            - type: item
-              item: kaleidoscopecookery:tieguanyin
-              functions:
-                - type: set_count
-                  count: 3
-        - rolls: 1
-          conditions:
-            - type: match_block_property
-              properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3633,8 +2871,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '1'
+                cups: "4_1"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3645,8 +2882,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3657,8 +2893,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '2'
+                cups: "4_2"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3669,8 +2904,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3681,8 +2915,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '3'
+                cups: "4_3"
           entries:
             - type: item
               item: kaleidoscopecookery:empty_cup
@@ -3693,8 +2926,7 @@ blocks:
           conditions:
             - type: match_block_property
               properties:
-                cup_count: '4'
-                tea_count: '4'
+                cups: "4_4"
           entries:
             - type: item
               item: kaleidoscopecookery:tieguanyin
@@ -3734,97 +2966,81 @@ blocks:
       appearances:
         1_0_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/1_0
             yaw: 180
         1_0_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/1_0
             yaw: 270
         1_0_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/1_0
             yaw: 0
         1_0_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/1_0
             yaw: 90
         2_0_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/2_0
             yaw: 180
         2_0_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/2_0
             yaw: 270
         2_0_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/2_0
             yaw: 0
         2_0_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/2_0
             yaw: 90
         3_0_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/3_0
             yaw: 180
         3_0_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/3_0
             yaw: 270
         3_0_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/3_0
             yaw: 0
         3_0_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/3_0
             yaw: 90
         4_0_north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/4_0
             yaw: 180
         4_0_east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/4_0
             yaw: 270
         4_0_south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/4_0
             yaw: 0
         4_0_west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/tea_tray/empty_cup_stack/4_0
             yaw: 90

@@ -33,16 +33,19 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
     private final LoadingStage stage;
     private final Map<Key, StationRecipe> pending = new LinkedHashMap<>();
     private boolean failed;
-    private volatile Snapshot snapshot = new Snapshot(List.of(), List.of(), Map.of(), Map.of());
+    private volatile Snapshot snapshot = new Snapshot(List.of(), List.of(), Map.of(), Map.of(), Map.of());
 
     private record Snapshot(List<StationRecipe> sources, List<StationRecipe> all,
                             Map<String, Map<Integer, List<StationRecipe>>> byStation,
-                            Map<String, Set<String>> accepted) {
+                            Map<String, Set<String>> accepted,
+                            Map<String, List<StationRecipe>> inSourceOrder) {
         static Snapshot build(List<StationRecipe> sources) {
             List<StationRecipe> recipes = resolve(sources);
             Map<String, Map<Integer, List<StationRecipe>>> buckets = new HashMap<>();
             Map<String, Set<String>> accepted = new HashMap<>();
+            Map<String, List<StationRecipe>> ordered = new HashMap<>();
             for (StationRecipe recipe : recipes) {
+                ordered.computeIfAbsent(recipe.station(), ignored -> new ArrayList<>()).add(recipe);
                 buckets.computeIfAbsent(recipe.station(), ignored -> new HashMap<>())
                         .computeIfAbsent(recipe.ingredients().size(), ignored -> new ArrayList<>()).add(recipe);
                 Set<String> items = accepted.computeIfAbsent(recipe.station(), ignored -> new HashSet<>());
@@ -57,7 +60,8 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
                 return Map.copyOf(sizes);
             });
             accepted.replaceAll((station, items) -> Set.copyOf(items));
-            return new Snapshot(sources, recipes, Map.copyOf(buckets), Map.copyOf(accepted));
+            ordered.replaceAll((station, entries) -> List.copyOf(entries));
+            return new Snapshot(sources, recipes, Map.copyOf(buckets), Map.copyOf(accepted), Map.copyOf(ordered));
         }
     }
 
@@ -163,6 +167,10 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
 
     public List<StationRecipe> all() {
         return this.snapshot.all();
+    }
+
+    public List<StationRecipe> forStation(String station) {
+        return this.snapshot.inSourceOrder().getOrDefault(station, List.of());
     }
 
     public StationRecipe match(String station, List<String> items) {

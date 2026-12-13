@@ -1,7 +1,7 @@
 templates:
   #果篮外观
   kaleidoscopecookery:appearance/fruit_basket:
-    state: "soul_campfire[lit=false, signal_fire=true, facing=${facing}]"
+    state: "soul_campfire[lit=false, signal_fire=true, facing=east]"
     transparent: true
     entity_renderer:
       item: show:fruit_basket
@@ -32,22 +32,18 @@ items:
             facing=north:
               template: kaleidoscopecookery:appearance/fruit_basket
               arguments:
-                facing: north
                 rotation: 0
             facing=south:
               template: kaleidoscopecookery:appearance/fruit_basket
               arguments:
-                facing: south
                 rotation: 180
             facing=east:
               template: kaleidoscopecookery:appearance/fruit_basket
               arguments:
-                facing: east
                 rotation: 90
             facing=west:
               template: kaleidoscopecookery:appearance/fruit_basket
               arguments:
-                facing: west
                 rotation: 270
           variants:
             facing=north:

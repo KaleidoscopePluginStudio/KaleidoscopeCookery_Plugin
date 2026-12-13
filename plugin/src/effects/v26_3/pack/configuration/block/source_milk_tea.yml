@@ -24,25 +24,21 @@ blocks:
       appearances:
         east:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/source_milk/clay_pot_milk_tea
             yaw: 270
         north:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/source_milk/clay_pot_milk_tea
             yaw: 180
         south:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/source_milk/clay_pot_milk_tea
             yaw: 0
         west:
           state: minecraft:barrier
-          transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/source_milk/clay_pot_milk_tea
             yaw: 90

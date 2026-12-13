@@ -3,6 +3,27 @@ package ict.minesunshineone.cookery.teacup;
 /** Source cup/tea accounting. Empty trays retain the kitchen's four-cup capacity. */
 public final class TeaTrayRules {
     private TeaTrayRules() { }
+    /** Describes the active definition, not the schema that was on disk before CE loaded it. */
+    enum Layout { EMPTY, SPLIT, PACKED }
+
+    static Layout layout(boolean empty, boolean packed, boolean cupCount, boolean teaCount) {
+        if (empty && !packed && cupCount && !teaCount) return Layout.EMPTY;
+        if (!empty && packed && !cupCount && !teaCount) return Layout.PACKED;
+        if (!empty && !packed && cupCount && teaCount) return Layout.SPLIT;
+        throw new IllegalArgumentException("Missing or ambiguous tea tray properties");
+    }
+
+    static Cups filled(int cups, int tea, int capacity) {
+        if (tea == 0) throw new IllegalArgumentException("Filled tea tray without tea");
+        return new Cups(cups, tea, capacity);
+    }
+
+    static Cups packed(String value, int capacity) {
+        if (value == null || value.length() != 3 || value.charAt(1) != '_')
+            throw new IllegalArgumentException("Malformed teacup cups property: " + value);
+        return filled(value.charAt(0) - '0', value.charAt(2) - '0', capacity);
+    }
+
     public record Cups(int cups, int tea, int capacity) {
         public Cups {
             if (capacity != 4 && capacity != 6 || cups < 1 || cups > capacity || tea < 0 || tea > cups || tea == 0 && capacity != 4)

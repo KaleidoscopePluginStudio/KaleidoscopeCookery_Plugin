@@ -24,7 +24,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 /**
- * Returns food containers on the next owner-region tick with zero region-thread disk I/O,
+ * Returns food containers on the next owner-region tick without I/O for fresh, unpersisted tickets,
  * coalescing durable crash-recovery persistence asynchronously via {@link ItemReturnLedger}
  * and synchronously flushing on {@link #close()} / plugin disable.
  */
@@ -151,7 +151,11 @@ public final class DeferredItemReturns implements Listener, AutoCloseable {
             set.remove(this);
             return set.isEmpty() ? null : set;
         });
-        flushSync();
+        try {
+            this.ledger.close();
+        } catch (IOException failure) {
+            this.plugin.getLogger().log(Level.SEVERE, "Failed to close deferred item return ledger", failure);
+        }
     }
 
     public static void close(Plugin owner) {
