@@ -1,0 +1,40 @@
+{
+  "textures": {
+    "0": "kaleidoscopecookery:item/source_stockpot/sugar_syrup_finished",
+    "particle": "kaleidoscopecookery:item/source_stockpot/sugar_syrup_finished"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        9.998,
+        0,
+        9.998
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

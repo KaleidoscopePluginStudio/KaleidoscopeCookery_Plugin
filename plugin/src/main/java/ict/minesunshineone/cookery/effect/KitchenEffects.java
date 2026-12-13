@@ -7,6 +7,7 @@ import net.kaleidoscope.lib.combat.RangedActors;
 import net.kaleidoscope.lib.compat.InputCompat;
 import net.kaleidoscope.lib.effect.EffectCategory;
 import net.kaleidoscope.lib.effect.LivingEffects;
+import net.kaleidoscope.lib.effect.TrackedLivingEffect;
 import net.kaleidoscope.lib.plugin.LegacyMigrationRegistry;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import org.bukkit.Bukkit;
@@ -55,6 +56,7 @@ public final class KitchenEffects extends LivingEffects {
     private final ProjectileDodge dodge;
     private final AutoCloseable coldClient;
     private final AutoCloseable coldTracked;
+    private final TrackedLivingEffect flatulenceTracked;
     private final Set<UUID> coldUsers = ConcurrentHashMap.newKeySet();
     private boolean tundraHookActive;
     private AutoCloseable sneakListener;
@@ -73,6 +75,7 @@ public final class KitchenEffects extends LivingEffects {
         this.sulfur = new SulfurRepulsion(compat);
         this.coldClient = compat.startTundraSnow(plugin);
         this.coldTracked = compat.startTundraTracked(plugin);
+        this.flatulenceTracked = new TrackedLivingEffect(plugin, "flatulence_self/v1");
     }
 
     @Override
@@ -112,6 +115,7 @@ public final class KitchenEffects extends LivingEffects {
         }
         syncTundraActive();
         this.compat.tundraTrackedUpdate(this.coldTracked, actor, cold);
+        this.flatulenceTracked.update(actor, this.has(actor, FLATULENCE));
         if (actor instanceof Player player) {
             this.compat.tundraSnowUpdate(this.coldClient, player, cold);
         }
@@ -141,6 +145,7 @@ public final class KitchenEffects extends LivingEffects {
         this.coldUsers.remove(actor.getUniqueId());
         syncTundraActive();
         this.compat.tundraTrackedDeparted(this.coldTracked, actor);
+        this.flatulenceTracked.departed(actor);
         this.satiatedUsers.remove(actor.getUniqueId());
         syncSatiatedActive();
         this.sulfurUsers.remove(actor.getUniqueId());
@@ -159,6 +164,7 @@ public final class KitchenEffects extends LivingEffects {
     @Override
     public void start() {
         super.start();
+        this.flatulenceTracked.start();
         Bukkit.getPluginManager().registerEvents(this.vitality, this.plugin);
         this.sneakListener = InputCompat.onSneakPress(this.plugin, player -> {
             if (this.has(player.getUniqueId(), FLATULENCE)
@@ -319,6 +325,7 @@ public final class KitchenEffects extends LivingEffects {
                 this.sneakListener,
                 this.coldClient,
                 this.coldTracked,
+                this.flatulenceTracked,
                 this.vitality::close,
                 this.smelting,
                 this.satiated,

@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 
 // 带预设选项的 dialog（委托 kaleidoscope-lib DialogChoicePrompt）
+@Deprecated(forRemoval = true)
 public final class DialogChoicePrompt {
     private DialogChoicePrompt() { }
 

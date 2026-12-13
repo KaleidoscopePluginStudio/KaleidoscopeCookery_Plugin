@@ -122,13 +122,14 @@ public final class LunchBagEating {
         int level = Math.min(bukkitPlayer.getFoodLevel() + nutrition, MAX_FOOD_LEVEL);
         bukkitPlayer.setFoodLevel(level);
         bukkitPlayer.setSaturation(Math.min(bukkitPlayer.getSaturation() + saturation, level));
-        applyConsumeEffects(bukkitPlayer, food);
+        applyConsumeEffects(bukkitPlayer, food, properties);
     }
 
     // 1.21.2 起进食附带的效果从 food.effects 移到了 consumable.on_consume_effects
-    // 当前仅支持 apply_effects，其他原版消费效果不在支持范围内
-    private static void applyConsumeEffects(org.bukkit.entity.Player bukkitPlayer, Item food) {
+    // 1.21.1 无 consumable 组件时回退解析 minecraft:food.effects 数组
+    private static void applyConsumeEffects(org.bukkit.entity.Player bukkitPlayer, Item food, JsonObject foodProperties) {
         if (CONSUMABLE_COMPONENT == null) {
+            applyLegacyFoodEffects(bukkitPlayer, foodProperties);
             return;
         }
         if (!(food.getComponentAsJson(CONSUMABLE_COMPONENT) instanceof JsonObject consumable)) {
@@ -151,6 +152,25 @@ public final class LunchBagEating {
             }
             if (effectEntry.get("effects") instanceof JsonArray effects) {
                 effects.forEach(e -> applySingleEffect(bukkitPlayer, e));
+            }
+        }
+    }
+
+    private static void applyLegacyFoodEffects(org.bukkit.entity.Player bukkitPlayer, JsonObject foodProperties) {
+        if (foodProperties == null || !(foodProperties.get("effects") instanceof JsonArray entries)) {
+            return;
+        }
+        for (JsonElement entry : entries) {
+            if (!(entry instanceof JsonObject effectEntry)) {
+                continue;
+            }
+            float probability = effectEntry.has("probability") ? effectEntry.get("probability").getAsFloat() : 1f;
+            if (probability < 1f && ThreadLocalRandom.current().nextFloat() >= probability) {
+                continue;
+            }
+            JsonElement effect = effectEntry.get("effect");
+            if (effect != null) {
+                applySingleEffect(bukkitPlayer, effect);
             }
         }
     }

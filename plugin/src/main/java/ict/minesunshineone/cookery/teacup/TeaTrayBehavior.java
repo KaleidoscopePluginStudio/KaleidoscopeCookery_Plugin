@@ -38,12 +38,24 @@ public final class TeaTrayBehavior extends BukkitBlockBehavior {
         var pos = context.getClickedPos(); return new Location((World) context.getLevel().platformWorld(), pos.x(), pos.y(), pos.z());
     }
     private TeaTrayRules.Cups cups(ImmutableBlockState state) {
-        return new TeaTrayRules.Cups(state.get(state.<Integer>getProperty("cup_count")), empty ? 0 : state.get(state.<Integer>getProperty("tea_count")), capacity);
+        if (empty) {
+            return new TeaTrayRules.Cups(state.get(state.<Integer>getProperty("cup_count")), 0, capacity);
+        }
+        String encoded = state.get(state.<String>getProperty("cups"));
+        int sep = encoded == null ? -1 : encoded.indexOf('_');
+        if (sep <= 0 || sep >= encoded.length() - 1) {
+            throw new IllegalArgumentException("Malformed teacup cups property: " + encoded);
+        }
+        int cupCount = Integer.parseInt(encoded.substring(0, sep));
+        int teaCount = Integer.parseInt(encoded.substring(sep + 1));
+        return new TeaTrayRules.Cups(cupCount, teaCount, capacity);
     }
     private static ImmutableBlockState counts(ImmutableBlockState state, TeaTrayRules.Cups cups, Direction facing) {
-        state = state.with(state.<Integer>getProperty("cup_count"), cups.cups()).with(state.<Direction>getProperty("facing"), facing);
-        if (cups.tea() > 0) state = state.with(state.<Integer>getProperty("tea_count"), cups.tea());
-        return state;
+        state = state.with(state.<Direction>getProperty("facing"), facing);
+        if (cups.tea() == 0) {
+            return state.with(state.<Integer>getProperty("cup_count"), cups.cups());
+        }
+        return state.with(state.<String>getProperty("cups"), cups.cups() + "_" + cups.tea());
     }
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
         return counts(state, new TeaTrayRules.Cups(1, empty ? 0 : 1, capacity), context.getHorizontalDirection().opposite());

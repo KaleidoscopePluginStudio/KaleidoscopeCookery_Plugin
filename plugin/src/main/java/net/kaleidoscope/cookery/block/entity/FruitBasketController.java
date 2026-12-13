@@ -37,6 +37,7 @@ import java.util.function.Consumer;
 // 果篮方块实体 8 槽存物 放/取/破坏
 public final class FruitBasketController extends BlockEntityController {
     private static final int SLOTS = 8;
+    public static final int SLOT_COUNT = SLOTS;
     private static final String DATA_KEY = "kaleidoscopecookery:fruit_basket";
     private static final String K_DATA_VERSION = "data_version";
     private static final String K_ITEMS = "items";
@@ -72,6 +73,10 @@ public final class FruitBasketController extends BlockEntityController {
     @Override
     public void gatherElements(Consumer<BlockEntityElement> consumer) {
         consumer.accept(this.element);
+    }
+
+    public Item[] items() {
+        return this.items;
     }
 
     Item[] slotItems() {
@@ -211,6 +216,95 @@ public final class FruitBasketController extends BlockEntityController {
             }
         }
         return Item.empty();
+    }
+
+    /** Returns total number of slots in this fruit basket. */
+    public int slotCount() {
+        return SLOTS;
+    }
+
+    /** Returns whether all slots in this basket are empty. */
+    public boolean isEmpty() {
+        for (Item item : this.items) {
+            if (!item.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Returns whether every slot is non-empty and at max stack size. */
+    public boolean isFull() {
+        for (Item item : this.items) {
+            if (item.isEmpty() || item.count() < item.maxStackSize()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Returns a defensive copy of the item in {@code slot}, or {@link Item#empty()} if out of bounds/empty. */
+    public Item getSlot(int slot) {
+        if (slot < 0 || slot >= SLOTS || this.items[slot].isEmpty()) {
+            return Item.empty();
+        }
+        return this.items[slot].copy();
+    }
+
+    /** Returns an immutable snapshot of defensive copies of all 8 slots. */
+    public List<Item> snapshotSlots() {
+        List<Item> out = new ArrayList<>(SLOTS);
+        for (Item item : this.items) {
+            out.add(item.isEmpty() ? Item.empty() : item.copy());
+        }
+        return List.copyOf(out);
+    }
+
+    /** Inserts as many items as fit (merging similar stacks first, then empty slots) and refreshes displays. */
+    public int insertItem(Item item) {
+        if (!isOwnedByRegion() || ItemUtils.isEmpty(item)) {
+            return 0;
+        }
+        return putOn(item);
+    }
+
+    /** Extracts up to {@code maxAmount} items from {@code slot} and refreshes displays. */
+    public Item extractSlot(int slot, int maxAmount) {
+        if (!isOwnedByRegion() || slot < 0 || slot >= SLOTS || maxAmount <= 0 || this.items[slot].isEmpty()) {
+            return Item.empty();
+        }
+        Item current = this.items[slot];
+        int take = Math.min(maxAmount, current.count());
+        Item taken = current.copyWithCount(take);
+        int remaining = current.count() - take;
+        this.items[slot] = remaining <= 0 ? Item.empty() : current.copyWithCount(remaining);
+        refresh();
+        return taken;
+    }
+
+    /** Replaces the contents of {@code slot} with a copy of {@code item} (or empty) and refreshes displays. */
+    public boolean setSlot(int slot, Item item) {
+        if (!isOwnedByRegion() || slot < 0 || slot >= SLOTS) {
+            return false;
+        }
+        this.items[slot] = ItemUtils.isEmpty(item) ? Item.empty() : item.copy();
+        refresh();
+        return true;
+    }
+
+    /** Refreshes displayed items and marks this block entity dirty on the owning region thread. */
+    public void refreshDisplay() {
+        if (isOwnedByRegion()) {
+            refresh();
+        }
+    }
+
+    private boolean isOwnedByRegion() {
+        if (!super.blockEntity.isValid() || super.blockEntity.world == null) {
+            return false;
+        }
+        World world = (World) super.blockEntity.world.world().platformWorld();
+        return org.bukkit.Bukkit.isOwnedByCurrentRegion(world, super.blockEntity.pos.x() >> 4, super.blockEntity.pos.z() >> 4);
     }
 
     private void refresh() {

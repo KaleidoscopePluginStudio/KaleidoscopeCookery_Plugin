@@ -8,6 +8,7 @@ import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.util.Key;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -101,6 +102,7 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
     // 缓存的果篮中心 start 后不变
     private Location targetCenter;
     private boolean lying;
+    private boolean teleporting;
     private int safetyCooldown;
     private double lastHealth;
     private int regenCooldown;
@@ -194,11 +196,15 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
         this.targetCenter = center(target);
         cat.getPathfinder().moveTo(targetCenter, SPEED);
         lying = false;
+        teleporting = false;
     }
 
     @Override
     public void tick() {
         if (target == null) {
+            return;
+        }
+        if (teleporting) {
             return;
         }
         if (lying) {
@@ -215,7 +221,11 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
             // 果篮被破坏或 reload 重建期间不是果篮了就起身
             if (--safetyCooldown <= 0) {
                 safetyCooldown = SAFETY_INTERVAL;
-                if (!isFruitBasket(target.getBlock())) {
+                World targetWorld = target.getWorld();
+                if (targetWorld == null
+                        || !Bukkit.isOwnedByCurrentRegion(target)
+                        || !targetWorld.isChunkLoaded(target.getBlockX() >> 4, target.getBlockZ() >> 4)
+                        || !isFruitBasket(target.getBlock())) {
                     getUpSafely();
                 }
             }
@@ -227,23 +237,37 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
         double dz = catLoc.getZ() - targetCenter.getZ();
         if (dx * dx + dz * dz <= ARRIVE_DIST_SQ) {
             cat.getPathfinder().stopPathfinding();
-            Location on = new Location(target.getWorld(),
-                    target.getBlockX() + 0.5, target.getBlockY() + BASKET_TOP, target.getBlockZ() + 0.5,
+            Location expectedTarget = this.target;
+            Location on = new Location(expectedTarget.getWorld(),
+                    expectedTarget.getBlockX() + 0.5, expectedTarget.getBlockY() + BASKET_TOP, expectedTarget.getBlockZ() + 0.5,
                     catLoc.getYaw(), 0f);
-            // 趴下姿态必须等传送落地再设 否则 folia 下猫会在旧位置就进入趴下状态
+            teleporting = true;
+            // 趴下姿态与状态提交必须等传送落地再设 否则 Folia 下跨 Region 传送未完成时就会进入 lying 引发跨 Region 方块读
             FoliaUtil.teleportThen(cat, on, () -> {
+                teleporting = false;
+                if (this.target != expectedTarget || cat.isDead() || !cat.isValid()) {
+                    return;
+                }
                 cat.setSitting(false);
                 cat.setLyingDown(true);
                 // 趴在果篮上静音 屏蔽睡觉呼噜声
                 cat.setSilent(true);
                 // 不可被推挤 避免漂离果篮后一直占着认领
                 cat.setCollidable(false);
+                lying = true;
+                applyRegen();
+                lastHealth = cat.getHealth();
+                safetyCooldown = SAFETY_INTERVAL;
+                regenCooldown = REGEN_DURATION;
+            }, () -> {
+                teleporting = false;
+                if (this.target == expectedTarget) {
+                    releaseOwnClaim();
+                    this.target = null;
+                    this.targetCenter = null;
+                    this.lying = false;
+                }
             });
-            lying = true;
-            applyRegen();
-            lastHealth = cat.getHealth();
-            safetyCooldown = SAFETY_INTERVAL;
-            regenCooldown = REGEN_DURATION;
         } else {
             cat.getPathfinder().moveTo(targetCenter, SPEED);
         }
@@ -264,6 +288,7 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
         target = null;
         targetCenter = null;
         lying = false;
+        teleporting = false;
     }
 
     // 趴上果篮给一分钟生命恢复 不显示粒子
@@ -309,6 +334,7 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
         target = null;
         targetCenter = null;
         lying = false;
+        teleporting = false;
     }
 
     @Override

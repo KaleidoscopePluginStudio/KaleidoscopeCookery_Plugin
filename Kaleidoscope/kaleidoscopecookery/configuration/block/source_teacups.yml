@@ -24,16 +24,10 @@ blocks:
         facing:
           type: 4-direction
           default: south
-        cup_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
-        tea_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
+        cups:
+          type: string
+          default: "1_1"
+          values: ["1_1", "2_1", "2_2", "3_1", "3_2", "3_3", "4_1", "4_2", "4_3", "4_4"]
       appearances:
         1_1_north:
           state: minecraft:barrier
@@ -54,78 +48,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
             yaw: 0
         1_1_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 90
-        1_2_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 180
-        1_2_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 270
-        1_2_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 0
-        1_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 90
-        1_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 180
-        1_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 270
-        1_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 0
-        1_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 90
-        1_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 180
-        1_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 270
-        1_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/1_1
-            yaw: 0
-        1_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -174,54 +96,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
             yaw: 0
         2_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
-            yaw: 90
-        2_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
-            yaw: 180
-        2_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
-            yaw: 270
-        2_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
-            yaw: 0
-        2_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
-            yaw: 90
-        2_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
-            yaw: 180
-        2_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
-            yaw: 270
-        2_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/2_2
-            yaw: 0
-        2_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -294,30 +168,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
             yaw: 0
         3_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
-            yaw: 90
-        3_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
-            yaw: 180
-        3_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
-            yaw: 270
-        3_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/barley_tea/3_3
-            yaw: 0
-        3_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -420,133 +270,85 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/barley_tea/4_4
             yaw: 90
       variants:
-        cup_count=1,facing=north,tea_count=1:
+        cups=1_1,facing=north:
           appearance: 1_1_north
-        cup_count=1,facing=east,tea_count=1:
+        cups=1_1,facing=east:
           appearance: 1_1_east
-        cup_count=1,facing=south,tea_count=1:
+        cups=1_1,facing=south:
           appearance: 1_1_south
-        cup_count=1,facing=west,tea_count=1:
+        cups=1_1,facing=west:
           appearance: 1_1_west
-        cup_count=1,facing=north,tea_count=2:
-          appearance: 1_2_north
-        cup_count=1,facing=east,tea_count=2:
-          appearance: 1_2_east
-        cup_count=1,facing=south,tea_count=2:
-          appearance: 1_2_south
-        cup_count=1,facing=west,tea_count=2:
-          appearance: 1_2_west
-        cup_count=1,facing=north,tea_count=3:
-          appearance: 1_3_north
-        cup_count=1,facing=east,tea_count=3:
-          appearance: 1_3_east
-        cup_count=1,facing=south,tea_count=3:
-          appearance: 1_3_south
-        cup_count=1,facing=west,tea_count=3:
-          appearance: 1_3_west
-        cup_count=1,facing=north,tea_count=4:
-          appearance: 1_4_north
-        cup_count=1,facing=east,tea_count=4:
-          appearance: 1_4_east
-        cup_count=1,facing=south,tea_count=4:
-          appearance: 1_4_south
-        cup_count=1,facing=west,tea_count=4:
-          appearance: 1_4_west
-        cup_count=2,facing=north,tea_count=1:
+        cups=2_1,facing=north:
           appearance: 2_1_north
-        cup_count=2,facing=east,tea_count=1:
+        cups=2_1,facing=east:
           appearance: 2_1_east
-        cup_count=2,facing=south,tea_count=1:
+        cups=2_1,facing=south:
           appearance: 2_1_south
-        cup_count=2,facing=west,tea_count=1:
+        cups=2_1,facing=west:
           appearance: 2_1_west
-        cup_count=2,facing=north,tea_count=2:
+        cups=2_2,facing=north:
           appearance: 2_2_north
-        cup_count=2,facing=east,tea_count=2:
+        cups=2_2,facing=east:
           appearance: 2_2_east
-        cup_count=2,facing=south,tea_count=2:
+        cups=2_2,facing=south:
           appearance: 2_2_south
-        cup_count=2,facing=west,tea_count=2:
+        cups=2_2,facing=west:
           appearance: 2_2_west
-        cup_count=2,facing=north,tea_count=3:
-          appearance: 2_3_north
-        cup_count=2,facing=east,tea_count=3:
-          appearance: 2_3_east
-        cup_count=2,facing=south,tea_count=3:
-          appearance: 2_3_south
-        cup_count=2,facing=west,tea_count=3:
-          appearance: 2_3_west
-        cup_count=2,facing=north,tea_count=4:
-          appearance: 2_4_north
-        cup_count=2,facing=east,tea_count=4:
-          appearance: 2_4_east
-        cup_count=2,facing=south,tea_count=4:
-          appearance: 2_4_south
-        cup_count=2,facing=west,tea_count=4:
-          appearance: 2_4_west
-        cup_count=3,facing=north,tea_count=1:
+        cups=3_1,facing=north:
           appearance: 3_1_north
-        cup_count=3,facing=east,tea_count=1:
+        cups=3_1,facing=east:
           appearance: 3_1_east
-        cup_count=3,facing=south,tea_count=1:
+        cups=3_1,facing=south:
           appearance: 3_1_south
-        cup_count=3,facing=west,tea_count=1:
+        cups=3_1,facing=west:
           appearance: 3_1_west
-        cup_count=3,facing=north,tea_count=2:
+        cups=3_2,facing=north:
           appearance: 3_2_north
-        cup_count=3,facing=east,tea_count=2:
+        cups=3_2,facing=east:
           appearance: 3_2_east
-        cup_count=3,facing=south,tea_count=2:
+        cups=3_2,facing=south:
           appearance: 3_2_south
-        cup_count=3,facing=west,tea_count=2:
+        cups=3_2,facing=west:
           appearance: 3_2_west
-        cup_count=3,facing=north,tea_count=3:
+        cups=3_3,facing=north:
           appearance: 3_3_north
-        cup_count=3,facing=east,tea_count=3:
+        cups=3_3,facing=east:
           appearance: 3_3_east
-        cup_count=3,facing=south,tea_count=3:
+        cups=3_3,facing=south:
           appearance: 3_3_south
-        cup_count=3,facing=west,tea_count=3:
+        cups=3_3,facing=west:
           appearance: 3_3_west
-        cup_count=3,facing=north,tea_count=4:
-          appearance: 3_4_north
-        cup_count=3,facing=east,tea_count=4:
-          appearance: 3_4_east
-        cup_count=3,facing=south,tea_count=4:
-          appearance: 3_4_south
-        cup_count=3,facing=west,tea_count=4:
-          appearance: 3_4_west
-        cup_count=4,facing=north,tea_count=1:
+        cups=4_1,facing=north:
           appearance: 4_1_north
-        cup_count=4,facing=east,tea_count=1:
+        cups=4_1,facing=east:
           appearance: 4_1_east
-        cup_count=4,facing=south,tea_count=1:
+        cups=4_1,facing=south:
           appearance: 4_1_south
-        cup_count=4,facing=west,tea_count=1:
+        cups=4_1,facing=west:
           appearance: 4_1_west
-        cup_count=4,facing=north,tea_count=2:
+        cups=4_2,facing=north:
           appearance: 4_2_north
-        cup_count=4,facing=east,tea_count=2:
+        cups=4_2,facing=east:
           appearance: 4_2_east
-        cup_count=4,facing=south,tea_count=2:
+        cups=4_2,facing=south:
           appearance: 4_2_south
-        cup_count=4,facing=west,tea_count=2:
+        cups=4_2,facing=west:
           appearance: 4_2_west
-        cup_count=4,facing=north,tea_count=3:
+        cups=4_3,facing=north:
           appearance: 4_3_north
-        cup_count=4,facing=east,tea_count=3:
+        cups=4_3,facing=east:
           appearance: 4_3_east
-        cup_count=4,facing=south,tea_count=3:
+        cups=4_3,facing=south:
           appearance: 4_3_south
-        cup_count=4,facing=west,tea_count=3:
+        cups=4_3,facing=west:
           appearance: 4_3_west
-        cup_count=4,facing=north,tea_count=4:
+        cups=4_4,facing=north:
           appearance: 4_4_north
-        cup_count=4,facing=east,tea_count=4:
+        cups=4_4,facing=east:
           appearance: 4_4_east
-        cup_count=4,facing=south,tea_count=4:
+        cups=4_4,facing=south:
           appearance: 4_4_south
-        cup_count=4,facing=west,tea_count=4:
+        cups=4_4,facing=west:
           appearance: 4_4_west
     loot:
       pools:
@@ -839,16 +641,10 @@ blocks:
         facing:
           type: 4-direction
           default: south
-        cup_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
-        tea_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
+        cups:
+          type: string
+          default: "1_1"
+          values: ["1_1", "2_1", "2_2", "3_1", "3_2", "3_3", "4_1", "4_2", "4_3", "4_4"]
       appearances:
         1_1_north:
           state: minecraft:barrier
@@ -869,78 +665,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
             yaw: 0
         1_1_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 90
-        1_2_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 180
-        1_2_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 270
-        1_2_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 0
-        1_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 90
-        1_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 180
-        1_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 270
-        1_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 0
-        1_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 90
-        1_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 180
-        1_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 270
-        1_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/1_1
-            yaw: 0
-        1_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -989,54 +713,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
             yaw: 0
         2_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
-            yaw: 90
-        2_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
-            yaw: 180
-        2_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
-            yaw: 270
-        2_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
-            yaw: 0
-        2_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
-            yaw: 90
-        2_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
-            yaw: 180
-        2_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
-            yaw: 270
-        2_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/2_2
-            yaw: 0
-        2_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -1109,30 +785,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
             yaw: 0
         3_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
-            yaw: 90
-        3_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
-            yaw: 180
-        3_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
-            yaw: 270
-        3_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/biluochun/3_3
-            yaw: 0
-        3_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -1235,133 +887,85 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/biluochun/4_4
             yaw: 90
       variants:
-        cup_count=1,facing=north,tea_count=1:
+        cups=1_1,facing=north:
           appearance: 1_1_north
-        cup_count=1,facing=east,tea_count=1:
+        cups=1_1,facing=east:
           appearance: 1_1_east
-        cup_count=1,facing=south,tea_count=1:
+        cups=1_1,facing=south:
           appearance: 1_1_south
-        cup_count=1,facing=west,tea_count=1:
+        cups=1_1,facing=west:
           appearance: 1_1_west
-        cup_count=1,facing=north,tea_count=2:
-          appearance: 1_2_north
-        cup_count=1,facing=east,tea_count=2:
-          appearance: 1_2_east
-        cup_count=1,facing=south,tea_count=2:
-          appearance: 1_2_south
-        cup_count=1,facing=west,tea_count=2:
-          appearance: 1_2_west
-        cup_count=1,facing=north,tea_count=3:
-          appearance: 1_3_north
-        cup_count=1,facing=east,tea_count=3:
-          appearance: 1_3_east
-        cup_count=1,facing=south,tea_count=3:
-          appearance: 1_3_south
-        cup_count=1,facing=west,tea_count=3:
-          appearance: 1_3_west
-        cup_count=1,facing=north,tea_count=4:
-          appearance: 1_4_north
-        cup_count=1,facing=east,tea_count=4:
-          appearance: 1_4_east
-        cup_count=1,facing=south,tea_count=4:
-          appearance: 1_4_south
-        cup_count=1,facing=west,tea_count=4:
-          appearance: 1_4_west
-        cup_count=2,facing=north,tea_count=1:
+        cups=2_1,facing=north:
           appearance: 2_1_north
-        cup_count=2,facing=east,tea_count=1:
+        cups=2_1,facing=east:
           appearance: 2_1_east
-        cup_count=2,facing=south,tea_count=1:
+        cups=2_1,facing=south:
           appearance: 2_1_south
-        cup_count=2,facing=west,tea_count=1:
+        cups=2_1,facing=west:
           appearance: 2_1_west
-        cup_count=2,facing=north,tea_count=2:
+        cups=2_2,facing=north:
           appearance: 2_2_north
-        cup_count=2,facing=east,tea_count=2:
+        cups=2_2,facing=east:
           appearance: 2_2_east
-        cup_count=2,facing=south,tea_count=2:
+        cups=2_2,facing=south:
           appearance: 2_2_south
-        cup_count=2,facing=west,tea_count=2:
+        cups=2_2,facing=west:
           appearance: 2_2_west
-        cup_count=2,facing=north,tea_count=3:
-          appearance: 2_3_north
-        cup_count=2,facing=east,tea_count=3:
-          appearance: 2_3_east
-        cup_count=2,facing=south,tea_count=3:
-          appearance: 2_3_south
-        cup_count=2,facing=west,tea_count=3:
-          appearance: 2_3_west
-        cup_count=2,facing=north,tea_count=4:
-          appearance: 2_4_north
-        cup_count=2,facing=east,tea_count=4:
-          appearance: 2_4_east
-        cup_count=2,facing=south,tea_count=4:
-          appearance: 2_4_south
-        cup_count=2,facing=west,tea_count=4:
-          appearance: 2_4_west
-        cup_count=3,facing=north,tea_count=1:
+        cups=3_1,facing=north:
           appearance: 3_1_north
-        cup_count=3,facing=east,tea_count=1:
+        cups=3_1,facing=east:
           appearance: 3_1_east
-        cup_count=3,facing=south,tea_count=1:
+        cups=3_1,facing=south:
           appearance: 3_1_south
-        cup_count=3,facing=west,tea_count=1:
+        cups=3_1,facing=west:
           appearance: 3_1_west
-        cup_count=3,facing=north,tea_count=2:
+        cups=3_2,facing=north:
           appearance: 3_2_north
-        cup_count=3,facing=east,tea_count=2:
+        cups=3_2,facing=east:
           appearance: 3_2_east
-        cup_count=3,facing=south,tea_count=2:
+        cups=3_2,facing=south:
           appearance: 3_2_south
-        cup_count=3,facing=west,tea_count=2:
+        cups=3_2,facing=west:
           appearance: 3_2_west
-        cup_count=3,facing=north,tea_count=3:
+        cups=3_3,facing=north:
           appearance: 3_3_north
-        cup_count=3,facing=east,tea_count=3:
+        cups=3_3,facing=east:
           appearance: 3_3_east
-        cup_count=3,facing=south,tea_count=3:
+        cups=3_3,facing=south:
           appearance: 3_3_south
-        cup_count=3,facing=west,tea_count=3:
+        cups=3_3,facing=west:
           appearance: 3_3_west
-        cup_count=3,facing=north,tea_count=4:
-          appearance: 3_4_north
-        cup_count=3,facing=east,tea_count=4:
-          appearance: 3_4_east
-        cup_count=3,facing=south,tea_count=4:
-          appearance: 3_4_south
-        cup_count=3,facing=west,tea_count=4:
-          appearance: 3_4_west
-        cup_count=4,facing=north,tea_count=1:
+        cups=4_1,facing=north:
           appearance: 4_1_north
-        cup_count=4,facing=east,tea_count=1:
+        cups=4_1,facing=east:
           appearance: 4_1_east
-        cup_count=4,facing=south,tea_count=1:
+        cups=4_1,facing=south:
           appearance: 4_1_south
-        cup_count=4,facing=west,tea_count=1:
+        cups=4_1,facing=west:
           appearance: 4_1_west
-        cup_count=4,facing=north,tea_count=2:
+        cups=4_2,facing=north:
           appearance: 4_2_north
-        cup_count=4,facing=east,tea_count=2:
+        cups=4_2,facing=east:
           appearance: 4_2_east
-        cup_count=4,facing=south,tea_count=2:
+        cups=4_2,facing=south:
           appearance: 4_2_south
-        cup_count=4,facing=west,tea_count=2:
+        cups=4_2,facing=west:
           appearance: 4_2_west
-        cup_count=4,facing=north,tea_count=3:
+        cups=4_3,facing=north:
           appearance: 4_3_north
-        cup_count=4,facing=east,tea_count=3:
+        cups=4_3,facing=east:
           appearance: 4_3_east
-        cup_count=4,facing=south,tea_count=3:
+        cups=4_3,facing=south:
           appearance: 4_3_south
-        cup_count=4,facing=west,tea_count=3:
+        cups=4_3,facing=west:
           appearance: 4_3_west
-        cup_count=4,facing=north,tea_count=4:
+        cups=4_4,facing=north:
           appearance: 4_4_north
-        cup_count=4,facing=east,tea_count=4:
+        cups=4_4,facing=east:
           appearance: 4_4_east
-        cup_count=4,facing=south,tea_count=4:
+        cups=4_4,facing=south:
           appearance: 4_4_south
-        cup_count=4,facing=west,tea_count=4:
+        cups=4_4,facing=west:
           appearance: 4_4_west
     loot:
       pools:
@@ -1654,16 +1258,10 @@ blocks:
         facing:
           type: 4-direction
           default: south
-        cup_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
-        tea_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
+        cups:
+          type: string
+          default: "1_1"
+          values: ["1_1", "2_1", "2_2", "3_1", "3_2", "3_3", "4_1", "4_2", "4_3", "4_4"]
       appearances:
         1_1_north:
           state: minecraft:barrier
@@ -1684,78 +1282,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
             yaw: 0
         1_1_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 90
-        1_2_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 180
-        1_2_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 270
-        1_2_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 0
-        1_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 90
-        1_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 180
-        1_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 270
-        1_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 0
-        1_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 90
-        1_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 180
-        1_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 270
-        1_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/1_1
-            yaw: 0
-        1_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -1804,54 +1330,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
             yaw: 0
         2_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
-            yaw: 90
-        2_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
-            yaw: 180
-        2_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
-            yaw: 270
-        2_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
-            yaw: 0
-        2_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
-            yaw: 90
-        2_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
-            yaw: 180
-        2_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
-            yaw: 270
-        2_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/2_2
-            yaw: 0
-        2_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -1924,30 +1402,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
             yaw: 0
         3_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
-            yaw: 90
-        3_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
-            yaw: 180
-        3_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
-            yaw: 270
-        3_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/flower_tea/3_3
-            yaw: 0
-        3_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -2050,133 +1504,85 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/flower_tea/4_4
             yaw: 90
       variants:
-        cup_count=1,facing=north,tea_count=1:
+        cups=1_1,facing=north:
           appearance: 1_1_north
-        cup_count=1,facing=east,tea_count=1:
+        cups=1_1,facing=east:
           appearance: 1_1_east
-        cup_count=1,facing=south,tea_count=1:
+        cups=1_1,facing=south:
           appearance: 1_1_south
-        cup_count=1,facing=west,tea_count=1:
+        cups=1_1,facing=west:
           appearance: 1_1_west
-        cup_count=1,facing=north,tea_count=2:
-          appearance: 1_2_north
-        cup_count=1,facing=east,tea_count=2:
-          appearance: 1_2_east
-        cup_count=1,facing=south,tea_count=2:
-          appearance: 1_2_south
-        cup_count=1,facing=west,tea_count=2:
-          appearance: 1_2_west
-        cup_count=1,facing=north,tea_count=3:
-          appearance: 1_3_north
-        cup_count=1,facing=east,tea_count=3:
-          appearance: 1_3_east
-        cup_count=1,facing=south,tea_count=3:
-          appearance: 1_3_south
-        cup_count=1,facing=west,tea_count=3:
-          appearance: 1_3_west
-        cup_count=1,facing=north,tea_count=4:
-          appearance: 1_4_north
-        cup_count=1,facing=east,tea_count=4:
-          appearance: 1_4_east
-        cup_count=1,facing=south,tea_count=4:
-          appearance: 1_4_south
-        cup_count=1,facing=west,tea_count=4:
-          appearance: 1_4_west
-        cup_count=2,facing=north,tea_count=1:
+        cups=2_1,facing=north:
           appearance: 2_1_north
-        cup_count=2,facing=east,tea_count=1:
+        cups=2_1,facing=east:
           appearance: 2_1_east
-        cup_count=2,facing=south,tea_count=1:
+        cups=2_1,facing=south:
           appearance: 2_1_south
-        cup_count=2,facing=west,tea_count=1:
+        cups=2_1,facing=west:
           appearance: 2_1_west
-        cup_count=2,facing=north,tea_count=2:
+        cups=2_2,facing=north:
           appearance: 2_2_north
-        cup_count=2,facing=east,tea_count=2:
+        cups=2_2,facing=east:
           appearance: 2_2_east
-        cup_count=2,facing=south,tea_count=2:
+        cups=2_2,facing=south:
           appearance: 2_2_south
-        cup_count=2,facing=west,tea_count=2:
+        cups=2_2,facing=west:
           appearance: 2_2_west
-        cup_count=2,facing=north,tea_count=3:
-          appearance: 2_3_north
-        cup_count=2,facing=east,tea_count=3:
-          appearance: 2_3_east
-        cup_count=2,facing=south,tea_count=3:
-          appearance: 2_3_south
-        cup_count=2,facing=west,tea_count=3:
-          appearance: 2_3_west
-        cup_count=2,facing=north,tea_count=4:
-          appearance: 2_4_north
-        cup_count=2,facing=east,tea_count=4:
-          appearance: 2_4_east
-        cup_count=2,facing=south,tea_count=4:
-          appearance: 2_4_south
-        cup_count=2,facing=west,tea_count=4:
-          appearance: 2_4_west
-        cup_count=3,facing=north,tea_count=1:
+        cups=3_1,facing=north:
           appearance: 3_1_north
-        cup_count=3,facing=east,tea_count=1:
+        cups=3_1,facing=east:
           appearance: 3_1_east
-        cup_count=3,facing=south,tea_count=1:
+        cups=3_1,facing=south:
           appearance: 3_1_south
-        cup_count=3,facing=west,tea_count=1:
+        cups=3_1,facing=west:
           appearance: 3_1_west
-        cup_count=3,facing=north,tea_count=2:
+        cups=3_2,facing=north:
           appearance: 3_2_north
-        cup_count=3,facing=east,tea_count=2:
+        cups=3_2,facing=east:
           appearance: 3_2_east
-        cup_count=3,facing=south,tea_count=2:
+        cups=3_2,facing=south:
           appearance: 3_2_south
-        cup_count=3,facing=west,tea_count=2:
+        cups=3_2,facing=west:
           appearance: 3_2_west
-        cup_count=3,facing=north,tea_count=3:
+        cups=3_3,facing=north:
           appearance: 3_3_north
-        cup_count=3,facing=east,tea_count=3:
+        cups=3_3,facing=east:
           appearance: 3_3_east
-        cup_count=3,facing=south,tea_count=3:
+        cups=3_3,facing=south:
           appearance: 3_3_south
-        cup_count=3,facing=west,tea_count=3:
+        cups=3_3,facing=west:
           appearance: 3_3_west
-        cup_count=3,facing=north,tea_count=4:
-          appearance: 3_4_north
-        cup_count=3,facing=east,tea_count=4:
-          appearance: 3_4_east
-        cup_count=3,facing=south,tea_count=4:
-          appearance: 3_4_south
-        cup_count=3,facing=west,tea_count=4:
-          appearance: 3_4_west
-        cup_count=4,facing=north,tea_count=1:
+        cups=4_1,facing=north:
           appearance: 4_1_north
-        cup_count=4,facing=east,tea_count=1:
+        cups=4_1,facing=east:
           appearance: 4_1_east
-        cup_count=4,facing=south,tea_count=1:
+        cups=4_1,facing=south:
           appearance: 4_1_south
-        cup_count=4,facing=west,tea_count=1:
+        cups=4_1,facing=west:
           appearance: 4_1_west
-        cup_count=4,facing=north,tea_count=2:
+        cups=4_2,facing=north:
           appearance: 4_2_north
-        cup_count=4,facing=east,tea_count=2:
+        cups=4_2,facing=east:
           appearance: 4_2_east
-        cup_count=4,facing=south,tea_count=2:
+        cups=4_2,facing=south:
           appearance: 4_2_south
-        cup_count=4,facing=west,tea_count=2:
+        cups=4_2,facing=west:
           appearance: 4_2_west
-        cup_count=4,facing=north,tea_count=3:
+        cups=4_3,facing=north:
           appearance: 4_3_north
-        cup_count=4,facing=east,tea_count=3:
+        cups=4_3,facing=east:
           appearance: 4_3_east
-        cup_count=4,facing=south,tea_count=3:
+        cups=4_3,facing=south:
           appearance: 4_3_south
-        cup_count=4,facing=west,tea_count=3:
+        cups=4_3,facing=west:
           appearance: 4_3_west
-        cup_count=4,facing=north,tea_count=4:
+        cups=4_4,facing=north:
           appearance: 4_4_north
-        cup_count=4,facing=east,tea_count=4:
+        cups=4_4,facing=east:
           appearance: 4_4_east
-        cup_count=4,facing=south,tea_count=4:
+        cups=4_4,facing=south:
           appearance: 4_4_south
-        cup_count=4,facing=west,tea_count=4:
+        cups=4_4,facing=west:
           appearance: 4_4_west
     loot:
       pools:
@@ -2469,16 +1875,10 @@ blocks:
         facing:
           type: 4-direction
           default: south
-        cup_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
-        tea_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
+        cups:
+          type: string
+          default: "1_1"
+          values: ["1_1", "2_1", "2_2", "3_1", "3_2", "3_3", "4_1", "4_2", "4_3", "4_4"]
       appearances:
         1_1_north:
           state: minecraft:barrier
@@ -2499,78 +1899,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/oolong/1_1
             yaw: 0
         1_1_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 90
-        1_2_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 180
-        1_2_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 270
-        1_2_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 0
-        1_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 90
-        1_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 180
-        1_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 270
-        1_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 0
-        1_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 90
-        1_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 180
-        1_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 270
-        1_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/1_1
-            yaw: 0
-        1_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -2619,54 +1947,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/oolong/2_2
             yaw: 0
         2_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/2_2
-            yaw: 90
-        2_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/2_2
-            yaw: 180
-        2_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/2_2
-            yaw: 270
-        2_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/2_2
-            yaw: 0
-        2_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/2_2
-            yaw: 90
-        2_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/2_2
-            yaw: 180
-        2_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/2_2
-            yaw: 270
-        2_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/2_2
-            yaw: 0
-        2_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -2739,30 +2019,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/oolong/3_3
             yaw: 0
         3_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/3_3
-            yaw: 90
-        3_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/3_3
-            yaw: 180
-        3_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/3_3
-            yaw: 270
-        3_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/oolong/3_3
-            yaw: 0
-        3_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -2865,133 +2121,85 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/oolong/4_4
             yaw: 90
       variants:
-        cup_count=1,facing=north,tea_count=1:
+        cups=1_1,facing=north:
           appearance: 1_1_north
-        cup_count=1,facing=east,tea_count=1:
+        cups=1_1,facing=east:
           appearance: 1_1_east
-        cup_count=1,facing=south,tea_count=1:
+        cups=1_1,facing=south:
           appearance: 1_1_south
-        cup_count=1,facing=west,tea_count=1:
+        cups=1_1,facing=west:
           appearance: 1_1_west
-        cup_count=1,facing=north,tea_count=2:
-          appearance: 1_2_north
-        cup_count=1,facing=east,tea_count=2:
-          appearance: 1_2_east
-        cup_count=1,facing=south,tea_count=2:
-          appearance: 1_2_south
-        cup_count=1,facing=west,tea_count=2:
-          appearance: 1_2_west
-        cup_count=1,facing=north,tea_count=3:
-          appearance: 1_3_north
-        cup_count=1,facing=east,tea_count=3:
-          appearance: 1_3_east
-        cup_count=1,facing=south,tea_count=3:
-          appearance: 1_3_south
-        cup_count=1,facing=west,tea_count=3:
-          appearance: 1_3_west
-        cup_count=1,facing=north,tea_count=4:
-          appearance: 1_4_north
-        cup_count=1,facing=east,tea_count=4:
-          appearance: 1_4_east
-        cup_count=1,facing=south,tea_count=4:
-          appearance: 1_4_south
-        cup_count=1,facing=west,tea_count=4:
-          appearance: 1_4_west
-        cup_count=2,facing=north,tea_count=1:
+        cups=2_1,facing=north:
           appearance: 2_1_north
-        cup_count=2,facing=east,tea_count=1:
+        cups=2_1,facing=east:
           appearance: 2_1_east
-        cup_count=2,facing=south,tea_count=1:
+        cups=2_1,facing=south:
           appearance: 2_1_south
-        cup_count=2,facing=west,tea_count=1:
+        cups=2_1,facing=west:
           appearance: 2_1_west
-        cup_count=2,facing=north,tea_count=2:
+        cups=2_2,facing=north:
           appearance: 2_2_north
-        cup_count=2,facing=east,tea_count=2:
+        cups=2_2,facing=east:
           appearance: 2_2_east
-        cup_count=2,facing=south,tea_count=2:
+        cups=2_2,facing=south:
           appearance: 2_2_south
-        cup_count=2,facing=west,tea_count=2:
+        cups=2_2,facing=west:
           appearance: 2_2_west
-        cup_count=2,facing=north,tea_count=3:
-          appearance: 2_3_north
-        cup_count=2,facing=east,tea_count=3:
-          appearance: 2_3_east
-        cup_count=2,facing=south,tea_count=3:
-          appearance: 2_3_south
-        cup_count=2,facing=west,tea_count=3:
-          appearance: 2_3_west
-        cup_count=2,facing=north,tea_count=4:
-          appearance: 2_4_north
-        cup_count=2,facing=east,tea_count=4:
-          appearance: 2_4_east
-        cup_count=2,facing=south,tea_count=4:
-          appearance: 2_4_south
-        cup_count=2,facing=west,tea_count=4:
-          appearance: 2_4_west
-        cup_count=3,facing=north,tea_count=1:
+        cups=3_1,facing=north:
           appearance: 3_1_north
-        cup_count=3,facing=east,tea_count=1:
+        cups=3_1,facing=east:
           appearance: 3_1_east
-        cup_count=3,facing=south,tea_count=1:
+        cups=3_1,facing=south:
           appearance: 3_1_south
-        cup_count=3,facing=west,tea_count=1:
+        cups=3_1,facing=west:
           appearance: 3_1_west
-        cup_count=3,facing=north,tea_count=2:
+        cups=3_2,facing=north:
           appearance: 3_2_north
-        cup_count=3,facing=east,tea_count=2:
+        cups=3_2,facing=east:
           appearance: 3_2_east
-        cup_count=3,facing=south,tea_count=2:
+        cups=3_2,facing=south:
           appearance: 3_2_south
-        cup_count=3,facing=west,tea_count=2:
+        cups=3_2,facing=west:
           appearance: 3_2_west
-        cup_count=3,facing=north,tea_count=3:
+        cups=3_3,facing=north:
           appearance: 3_3_north
-        cup_count=3,facing=east,tea_count=3:
+        cups=3_3,facing=east:
           appearance: 3_3_east
-        cup_count=3,facing=south,tea_count=3:
+        cups=3_3,facing=south:
           appearance: 3_3_south
-        cup_count=3,facing=west,tea_count=3:
+        cups=3_3,facing=west:
           appearance: 3_3_west
-        cup_count=3,facing=north,tea_count=4:
-          appearance: 3_4_north
-        cup_count=3,facing=east,tea_count=4:
-          appearance: 3_4_east
-        cup_count=3,facing=south,tea_count=4:
-          appearance: 3_4_south
-        cup_count=3,facing=west,tea_count=4:
-          appearance: 3_4_west
-        cup_count=4,facing=north,tea_count=1:
+        cups=4_1,facing=north:
           appearance: 4_1_north
-        cup_count=4,facing=east,tea_count=1:
+        cups=4_1,facing=east:
           appearance: 4_1_east
-        cup_count=4,facing=south,tea_count=1:
+        cups=4_1,facing=south:
           appearance: 4_1_south
-        cup_count=4,facing=west,tea_count=1:
+        cups=4_1,facing=west:
           appearance: 4_1_west
-        cup_count=4,facing=north,tea_count=2:
+        cups=4_2,facing=north:
           appearance: 4_2_north
-        cup_count=4,facing=east,tea_count=2:
+        cups=4_2,facing=east:
           appearance: 4_2_east
-        cup_count=4,facing=south,tea_count=2:
+        cups=4_2,facing=south:
           appearance: 4_2_south
-        cup_count=4,facing=west,tea_count=2:
+        cups=4_2,facing=west:
           appearance: 4_2_west
-        cup_count=4,facing=north,tea_count=3:
+        cups=4_3,facing=north:
           appearance: 4_3_north
-        cup_count=4,facing=east,tea_count=3:
+        cups=4_3,facing=east:
           appearance: 4_3_east
-        cup_count=4,facing=south,tea_count=3:
+        cups=4_3,facing=south:
           appearance: 4_3_south
-        cup_count=4,facing=west,tea_count=3:
+        cups=4_3,facing=west:
           appearance: 4_3_west
-        cup_count=4,facing=north,tea_count=4:
+        cups=4_4,facing=north:
           appearance: 4_4_north
-        cup_count=4,facing=east,tea_count=4:
+        cups=4_4,facing=east:
           appearance: 4_4_east
-        cup_count=4,facing=south,tea_count=4:
+        cups=4_4,facing=south:
           appearance: 4_4_south
-        cup_count=4,facing=west,tea_count=4:
+        cups=4_4,facing=west:
           appearance: 4_4_west
     loot:
       pools:
@@ -3284,16 +2492,10 @@ blocks:
         facing:
           type: 4-direction
           default: south
-        cup_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
-        tea_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
+        cups:
+          type: string
+          default: "1_1"
+          values: ["1_1", "2_1", "2_2", "3_1", "3_2", "3_3", "4_1", "4_2", "4_3", "4_4"]
       appearances:
         1_1_north:
           state: minecraft:barrier
@@ -3314,78 +2516,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
             yaw: 0
         1_1_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 90
-        1_2_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 180
-        1_2_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 270
-        1_2_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 0
-        1_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 90
-        1_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 180
-        1_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 270
-        1_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 0
-        1_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 90
-        1_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 180
-        1_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 270
-        1_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/1_1
-            yaw: 0
-        1_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -3434,54 +2564,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
             yaw: 0
         2_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
-            yaw: 90
-        2_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
-            yaw: 180
-        2_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
-            yaw: 270
-        2_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
-            yaw: 0
-        2_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
-            yaw: 90
-        2_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
-            yaw: 180
-        2_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
-            yaw: 270
-        2_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/2_2
-            yaw: 0
-        2_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -3554,30 +2636,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
             yaw: 0
         3_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
-            yaw: 90
-        3_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
-            yaw: 180
-        3_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
-            yaw: 270
-        3_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/3_3
-            yaw: 0
-        3_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -3680,133 +2738,85 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/sakura_fubuki/4_4
             yaw: 90
       variants:
-        cup_count=1,facing=north,tea_count=1:
+        cups=1_1,facing=north:
           appearance: 1_1_north
-        cup_count=1,facing=east,tea_count=1:
+        cups=1_1,facing=east:
           appearance: 1_1_east
-        cup_count=1,facing=south,tea_count=1:
+        cups=1_1,facing=south:
           appearance: 1_1_south
-        cup_count=1,facing=west,tea_count=1:
+        cups=1_1,facing=west:
           appearance: 1_1_west
-        cup_count=1,facing=north,tea_count=2:
-          appearance: 1_2_north
-        cup_count=1,facing=east,tea_count=2:
-          appearance: 1_2_east
-        cup_count=1,facing=south,tea_count=2:
-          appearance: 1_2_south
-        cup_count=1,facing=west,tea_count=2:
-          appearance: 1_2_west
-        cup_count=1,facing=north,tea_count=3:
-          appearance: 1_3_north
-        cup_count=1,facing=east,tea_count=3:
-          appearance: 1_3_east
-        cup_count=1,facing=south,tea_count=3:
-          appearance: 1_3_south
-        cup_count=1,facing=west,tea_count=3:
-          appearance: 1_3_west
-        cup_count=1,facing=north,tea_count=4:
-          appearance: 1_4_north
-        cup_count=1,facing=east,tea_count=4:
-          appearance: 1_4_east
-        cup_count=1,facing=south,tea_count=4:
-          appearance: 1_4_south
-        cup_count=1,facing=west,tea_count=4:
-          appearance: 1_4_west
-        cup_count=2,facing=north,tea_count=1:
+        cups=2_1,facing=north:
           appearance: 2_1_north
-        cup_count=2,facing=east,tea_count=1:
+        cups=2_1,facing=east:
           appearance: 2_1_east
-        cup_count=2,facing=south,tea_count=1:
+        cups=2_1,facing=south:
           appearance: 2_1_south
-        cup_count=2,facing=west,tea_count=1:
+        cups=2_1,facing=west:
           appearance: 2_1_west
-        cup_count=2,facing=north,tea_count=2:
+        cups=2_2,facing=north:
           appearance: 2_2_north
-        cup_count=2,facing=east,tea_count=2:
+        cups=2_2,facing=east:
           appearance: 2_2_east
-        cup_count=2,facing=south,tea_count=2:
+        cups=2_2,facing=south:
           appearance: 2_2_south
-        cup_count=2,facing=west,tea_count=2:
+        cups=2_2,facing=west:
           appearance: 2_2_west
-        cup_count=2,facing=north,tea_count=3:
-          appearance: 2_3_north
-        cup_count=2,facing=east,tea_count=3:
-          appearance: 2_3_east
-        cup_count=2,facing=south,tea_count=3:
-          appearance: 2_3_south
-        cup_count=2,facing=west,tea_count=3:
-          appearance: 2_3_west
-        cup_count=2,facing=north,tea_count=4:
-          appearance: 2_4_north
-        cup_count=2,facing=east,tea_count=4:
-          appearance: 2_4_east
-        cup_count=2,facing=south,tea_count=4:
-          appearance: 2_4_south
-        cup_count=2,facing=west,tea_count=4:
-          appearance: 2_4_west
-        cup_count=3,facing=north,tea_count=1:
+        cups=3_1,facing=north:
           appearance: 3_1_north
-        cup_count=3,facing=east,tea_count=1:
+        cups=3_1,facing=east:
           appearance: 3_1_east
-        cup_count=3,facing=south,tea_count=1:
+        cups=3_1,facing=south:
           appearance: 3_1_south
-        cup_count=3,facing=west,tea_count=1:
+        cups=3_1,facing=west:
           appearance: 3_1_west
-        cup_count=3,facing=north,tea_count=2:
+        cups=3_2,facing=north:
           appearance: 3_2_north
-        cup_count=3,facing=east,tea_count=2:
+        cups=3_2,facing=east:
           appearance: 3_2_east
-        cup_count=3,facing=south,tea_count=2:
+        cups=3_2,facing=south:
           appearance: 3_2_south
-        cup_count=3,facing=west,tea_count=2:
+        cups=3_2,facing=west:
           appearance: 3_2_west
-        cup_count=3,facing=north,tea_count=3:
+        cups=3_3,facing=north:
           appearance: 3_3_north
-        cup_count=3,facing=east,tea_count=3:
+        cups=3_3,facing=east:
           appearance: 3_3_east
-        cup_count=3,facing=south,tea_count=3:
+        cups=3_3,facing=south:
           appearance: 3_3_south
-        cup_count=3,facing=west,tea_count=3:
+        cups=3_3,facing=west:
           appearance: 3_3_west
-        cup_count=3,facing=north,tea_count=4:
-          appearance: 3_4_north
-        cup_count=3,facing=east,tea_count=4:
-          appearance: 3_4_east
-        cup_count=3,facing=south,tea_count=4:
-          appearance: 3_4_south
-        cup_count=3,facing=west,tea_count=4:
-          appearance: 3_4_west
-        cup_count=4,facing=north,tea_count=1:
+        cups=4_1,facing=north:
           appearance: 4_1_north
-        cup_count=4,facing=east,tea_count=1:
+        cups=4_1,facing=east:
           appearance: 4_1_east
-        cup_count=4,facing=south,tea_count=1:
+        cups=4_1,facing=south:
           appearance: 4_1_south
-        cup_count=4,facing=west,tea_count=1:
+        cups=4_1,facing=west:
           appearance: 4_1_west
-        cup_count=4,facing=north,tea_count=2:
+        cups=4_2,facing=north:
           appearance: 4_2_north
-        cup_count=4,facing=east,tea_count=2:
+        cups=4_2,facing=east:
           appearance: 4_2_east
-        cup_count=4,facing=south,tea_count=2:
+        cups=4_2,facing=south:
           appearance: 4_2_south
-        cup_count=4,facing=west,tea_count=2:
+        cups=4_2,facing=west:
           appearance: 4_2_west
-        cup_count=4,facing=north,tea_count=3:
+        cups=4_3,facing=north:
           appearance: 4_3_north
-        cup_count=4,facing=east,tea_count=3:
+        cups=4_3,facing=east:
           appearance: 4_3_east
-        cup_count=4,facing=south,tea_count=3:
+        cups=4_3,facing=south:
           appearance: 4_3_south
-        cup_count=4,facing=west,tea_count=3:
+        cups=4_3,facing=west:
           appearance: 4_3_west
-        cup_count=4,facing=north,tea_count=4:
+        cups=4_4,facing=north:
           appearance: 4_4_north
-        cup_count=4,facing=east,tea_count=4:
+        cups=4_4,facing=east:
           appearance: 4_4_east
-        cup_count=4,facing=south,tea_count=4:
+        cups=4_4,facing=south:
           appearance: 4_4_south
-        cup_count=4,facing=west,tea_count=4:
+        cups=4_4,facing=west:
           appearance: 4_4_west
     loot:
       pools:
@@ -4099,16 +3109,10 @@ blocks:
         facing:
           type: 4-direction
           default: south
-        cup_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
-        tea_count:
-          type: int
-          min: 1
-          max: 4
-          default: 1
+        cups:
+          type: string
+          default: "1_1"
+          values: ["1_1", "2_1", "2_2", "3_1", "3_2", "3_3", "4_1", "4_2", "4_3", "4_4"]
       appearances:
         1_1_north:
           state: minecraft:barrier
@@ -4129,78 +3133,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
             yaw: 0
         1_1_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 90
-        1_2_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 180
-        1_2_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 270
-        1_2_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 0
-        1_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 90
-        1_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 180
-        1_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 270
-        1_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 0
-        1_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 90
-        1_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 180
-        1_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 270
-        1_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/1_1
-            yaw: 0
-        1_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -4249,54 +3181,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
             yaw: 0
         2_2_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
-            yaw: 90
-        2_3_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
-            yaw: 180
-        2_3_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
-            yaw: 270
-        2_3_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
-            yaw: 0
-        2_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
-            yaw: 90
-        2_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
-            yaw: 180
-        2_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
-            yaw: 270
-        2_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/2_2
-            yaw: 0
-        2_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -4369,30 +3253,6 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
             yaw: 0
         3_3_west:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
-            yaw: 90
-        3_4_north:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
-            yaw: 180
-        3_4_east:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
-            yaw: 270
-        3_4_south:
-          state: minecraft:barrier
-          transparent: true
-          entity_renderer:
-            item: show:kaleidoscopecookery/tea_tray/tieguanyin/3_3
-            yaw: 0
-        3_4_west:
           state: minecraft:barrier
           transparent: true
           entity_renderer:
@@ -4495,133 +3355,85 @@ blocks:
             item: show:kaleidoscopecookery/tea_tray/tieguanyin/4_4
             yaw: 90
       variants:
-        cup_count=1,facing=north,tea_count=1:
+        cups=1_1,facing=north:
           appearance: 1_1_north
-        cup_count=1,facing=east,tea_count=1:
+        cups=1_1,facing=east:
           appearance: 1_1_east
-        cup_count=1,facing=south,tea_count=1:
+        cups=1_1,facing=south:
           appearance: 1_1_south
-        cup_count=1,facing=west,tea_count=1:
+        cups=1_1,facing=west:
           appearance: 1_1_west
-        cup_count=1,facing=north,tea_count=2:
-          appearance: 1_2_north
-        cup_count=1,facing=east,tea_count=2:
-          appearance: 1_2_east
-        cup_count=1,facing=south,tea_count=2:
-          appearance: 1_2_south
-        cup_count=1,facing=west,tea_count=2:
-          appearance: 1_2_west
-        cup_count=1,facing=north,tea_count=3:
-          appearance: 1_3_north
-        cup_count=1,facing=east,tea_count=3:
-          appearance: 1_3_east
-        cup_count=1,facing=south,tea_count=3:
-          appearance: 1_3_south
-        cup_count=1,facing=west,tea_count=3:
-          appearance: 1_3_west
-        cup_count=1,facing=north,tea_count=4:
-          appearance: 1_4_north
-        cup_count=1,facing=east,tea_count=4:
-          appearance: 1_4_east
-        cup_count=1,facing=south,tea_count=4:
-          appearance: 1_4_south
-        cup_count=1,facing=west,tea_count=4:
-          appearance: 1_4_west
-        cup_count=2,facing=north,tea_count=1:
+        cups=2_1,facing=north:
           appearance: 2_1_north
-        cup_count=2,facing=east,tea_count=1:
+        cups=2_1,facing=east:
           appearance: 2_1_east
-        cup_count=2,facing=south,tea_count=1:
+        cups=2_1,facing=south:
           appearance: 2_1_south
-        cup_count=2,facing=west,tea_count=1:
+        cups=2_1,facing=west:
           appearance: 2_1_west
-        cup_count=2,facing=north,tea_count=2:
+        cups=2_2,facing=north:
           appearance: 2_2_north
-        cup_count=2,facing=east,tea_count=2:
+        cups=2_2,facing=east:
           appearance: 2_2_east
-        cup_count=2,facing=south,tea_count=2:
+        cups=2_2,facing=south:
           appearance: 2_2_south
-        cup_count=2,facing=west,tea_count=2:
+        cups=2_2,facing=west:
           appearance: 2_2_west
-        cup_count=2,facing=north,tea_count=3:
-          appearance: 2_3_north
-        cup_count=2,facing=east,tea_count=3:
-          appearance: 2_3_east
-        cup_count=2,facing=south,tea_count=3:
-          appearance: 2_3_south
-        cup_count=2,facing=west,tea_count=3:
-          appearance: 2_3_west
-        cup_count=2,facing=north,tea_count=4:
-          appearance: 2_4_north
-        cup_count=2,facing=east,tea_count=4:
-          appearance: 2_4_east
-        cup_count=2,facing=south,tea_count=4:
-          appearance: 2_4_south
-        cup_count=2,facing=west,tea_count=4:
-          appearance: 2_4_west
-        cup_count=3,facing=north,tea_count=1:
+        cups=3_1,facing=north:
           appearance: 3_1_north
-        cup_count=3,facing=east,tea_count=1:
+        cups=3_1,facing=east:
           appearance: 3_1_east
-        cup_count=3,facing=south,tea_count=1:
+        cups=3_1,facing=south:
           appearance: 3_1_south
-        cup_count=3,facing=west,tea_count=1:
+        cups=3_1,facing=west:
           appearance: 3_1_west
-        cup_count=3,facing=north,tea_count=2:
+        cups=3_2,facing=north:
           appearance: 3_2_north
-        cup_count=3,facing=east,tea_count=2:
+        cups=3_2,facing=east:
           appearance: 3_2_east
-        cup_count=3,facing=south,tea_count=2:
+        cups=3_2,facing=south:
           appearance: 3_2_south
-        cup_count=3,facing=west,tea_count=2:
+        cups=3_2,facing=west:
           appearance: 3_2_west
-        cup_count=3,facing=north,tea_count=3:
+        cups=3_3,facing=north:
           appearance: 3_3_north
-        cup_count=3,facing=east,tea_count=3:
+        cups=3_3,facing=east:
           appearance: 3_3_east
-        cup_count=3,facing=south,tea_count=3:
+        cups=3_3,facing=south:
           appearance: 3_3_south
-        cup_count=3,facing=west,tea_count=3:
+        cups=3_3,facing=west:
           appearance: 3_3_west
-        cup_count=3,facing=north,tea_count=4:
-          appearance: 3_4_north
-        cup_count=3,facing=east,tea_count=4:
-          appearance: 3_4_east
-        cup_count=3,facing=south,tea_count=4:
-          appearance: 3_4_south
-        cup_count=3,facing=west,tea_count=4:
-          appearance: 3_4_west
-        cup_count=4,facing=north,tea_count=1:
+        cups=4_1,facing=north:
           appearance: 4_1_north
-        cup_count=4,facing=east,tea_count=1:
+        cups=4_1,facing=east:
           appearance: 4_1_east
-        cup_count=4,facing=south,tea_count=1:
+        cups=4_1,facing=south:
           appearance: 4_1_south
-        cup_count=4,facing=west,tea_count=1:
+        cups=4_1,facing=west:
           appearance: 4_1_west
-        cup_count=4,facing=north,tea_count=2:
+        cups=4_2,facing=north:
           appearance: 4_2_north
-        cup_count=4,facing=east,tea_count=2:
+        cups=4_2,facing=east:
           appearance: 4_2_east
-        cup_count=4,facing=south,tea_count=2:
+        cups=4_2,facing=south:
           appearance: 4_2_south
-        cup_count=4,facing=west,tea_count=2:
+        cups=4_2,facing=west:
           appearance: 4_2_west
-        cup_count=4,facing=north,tea_count=3:
+        cups=4_3,facing=north:
           appearance: 4_3_north
-        cup_count=4,facing=east,tea_count=3:
+        cups=4_3,facing=east:
           appearance: 4_3_east
-        cup_count=4,facing=south,tea_count=3:
+        cups=4_3,facing=south:
           appearance: 4_3_south
-        cup_count=4,facing=west,tea_count=3:
+        cups=4_3,facing=west:
           appearance: 4_3_west
-        cup_count=4,facing=north,tea_count=4:
+        cups=4_4,facing=north:
           appearance: 4_4_north
-        cup_count=4,facing=east,tea_count=4:
+        cups=4_4,facing=east:
           appearance: 4_4_east
-        cup_count=4,facing=south,tea_count=4:
+        cups=4_4,facing=south:
           appearance: 4_4_south
-        cup_count=4,facing=west,tea_count=4:
+        cups=4_4,facing=west:
           appearance: 4_4_west
     loot:
       pools:

@@ -1136,3 +1136,17 @@ kaleidoscopecookery:source_food_effects:
     quality: false
     effects: []
     clear_harmful: true
+  kaleidoscopecookery:caterpillar_skewer:
+    quality: false
+    effects:
+      - id: minecraft:nausea
+        duration: 300
+        amplifier: 0
+        probability: 1.0
+  kaleidoscopecookery:candied_glow_berry_skewer:
+    quality: false
+    effects:
+      - id: minecraft:night_vision
+        duration: 400
+        amplifier: 0
+        probability: 1.0

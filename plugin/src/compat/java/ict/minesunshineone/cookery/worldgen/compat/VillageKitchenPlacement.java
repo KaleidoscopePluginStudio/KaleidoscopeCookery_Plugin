@@ -6,7 +6,6 @@ import ict.minesunshineone.cookery.worldgen.VillageKitchenStates;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.MapCodec;
-import net.kaleidoscope.lib.hook.BridgeBytecode;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -14,9 +13,8 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
+import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.WorldGenRegion;
@@ -44,19 +42,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.material.FluidState;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.plugin.injector.WorldStorageInjector;
-import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.AsmVisitorWrapper;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.ClassWriter;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.MethodVisitor;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Opcodes;
 import net.momirealms.craftengine.libraries.bytebuddy.jar.asm.Type;
-import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.*;
 
@@ -91,7 +81,7 @@ public final class VillageKitchenPlacement implements AutoCloseable {
     private final VillageKitchenStates states;
     private final Map<String, Map<Cell, Integer>> layouts;
     private final Field callback;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private boolean closed;
 
     private static Field findElementTemplate() {
@@ -124,7 +114,7 @@ public final class VillageKitchenPlacement implements AutoCloseable {
 
             ClassLoader server = SinglePoolElement.class.getClassLoader();
             synchronized (server) {
-                Class<?> bridge = link(server);
+                Class<?> bridge = NativeHookInstaller.injectClass(server, VillageKitchenNativePhase.class);
                 this.callback = bridge.getField("append");
                 if (this.callback.get(null) != null) {
                     throw new IllegalStateException("Village kitchen placement is already bound");
@@ -135,7 +125,7 @@ public final class VillageKitchenPlacement implements AutoCloseable {
                 MethodHandle liquidHandle = MethodHandles.publicLookup().unreflect(placeLiquid).asType(MethodType.methodType(boolean.class,
                         Object.class, Object.class, Object.class, Object.class, Object.class));
                 bridge.getField("nativePlaceLiquid").set(null, liquidHandle);
-                this.transformer = this.weave(poolPlace, templatePlace, placeLiquid);
+                this.hook = this.weave(poolPlace, templatePlace, placeLiquid);
                 this.callback.set(null, (BiFunction<Object, Object, Object[]>) this::append);
             }
         } catch (ReflectiveOperationException error) {
@@ -163,52 +153,21 @@ public final class VillageKitchenPlacement implements AutoCloseable {
         return Map.copyOf(layouts);
     }
 
-    private static Class<?> link(ClassLoader server) throws ClassNotFoundException {
-        String name = VillageKitchenNativePhase.class.getName();
-        try {
-            return Class.forName(name, false, server);
-        } catch (ClassNotFoundException absent) {
-            var bytes = BridgeBytecode.locator(VillageKitchenPlacement.class.getClassLoader());
-            return new ByteBuddy().redefine(TypePool.Default.of(bytes).describe(name).resolve(), bytes)
-                    .make().load(server, ClassLoadingStrategy.Default.INJECTION).getLoaded();
-        }
-    }
-
-    private ResettableClassFileTransformer weave(Method poolPlace, Method templatePlace, Method placeLiquid) {
-        AtomicReference<Throwable> error = new AtomicReference<>();
-        Set<String> applied = ConcurrentHashMap.newKeySet();
-        Set<String> targets = Set.of(POOL, TEMPLATE);
-        ClassLoader serverLoader = SinglePoolElement.class.getClassLoader();
+    private NativeHookInstaller.InstalledHook weave(Method poolPlace, Method templatePlace, Method placeLiquid) {
         var poolSignature = named("place").and(takesArguments(poolPlace.getParameterTypes())).and(returns(boolean.class));
         var templateSignature = named("placeInWorld").and(takesArguments(templatePlace.getParameterTypes())).and(returns(boolean.class));
         String placeDescriptor = Type.getMethodDescriptor(templatePlace);
         String liquidDescriptor = Type.getMethodDescriptor(placeLiquid);
-        ResettableClassFileTransformer handle = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable failure) {
-                        if (targets.contains(name) && loader == serverLoader) {
-                            error.compareAndSet(null, failure);
-                        }
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType bytes) {
-                        if (targets.contains(type.getName()) && loader == serverLoader) {
-                            applied.add(type.getName());
-                        }
-                    }
-                }).type(namedOneOf(POOL, TEMPLATE)).transform((builder, type, loader, module, domain) -> {
+        return NativeHookInstaller.retransform(
+                this.agent,
+                "Native kitchen placement",
+                Set.of(POOL, TEMPLATE),
+                (builder, type, loader, module, domain) -> {
                     AsmVisitorWrapper.ForDeclaredMethods methods = new AsmVisitorWrapper.ForDeclaredMethods().writerFlags(ClassWriter.COMPUTE_MAXS);
                     return builder.visit(type.getName().equals(POOL)
                             ? methods.method(poolSignature, (t, m, base, ctx, types, w, r) -> wrap(base, placeDescriptor))
                             : methods.method(templateSignature, (t, m, base, ctx, types, w, r) -> maskLiquidCalls(base, liquidDescriptor)));
-                }).installOn(this.agent);
-        if (!applied.containsAll(targets) || error.get() != null) {
-            handle.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            throw new IllegalStateException("Native kitchen placement hook incomplete", error.get());
-        }
-        return handle;
+                });
     }
 
     private static MethodVisitor wrap(MethodVisitor downstream, String placeDescriptor) {
@@ -415,9 +374,7 @@ public final class VillageKitchenPlacement implements AutoCloseable {
                 throw new IllegalStateException("Cannot detach village placement callback", error);
             }
             this.closed = true;
-            if (!this.transformer.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-                throw new IllegalStateException("Native kitchen placement reset rejected");
-            }
+            this.hook.close();
         }
     }
 }

@@ -30,7 +30,15 @@ public final class WideSourceDishBehavior extends SourceDishBehavior implements 
         Location other = WideDishStructure.other(at, state);
         return super.canBreak(context, at, state) && InteractGuard.canBreak(context.getPlayer(), context.getLevel(), other.getBlockX(), other.getBlockY(), other.getBlockZ());
     }
-    @Override protected boolean change(Location at, ImmutableBlockState old, ImmutableBlockState next) { return WideDishStructure.change(at, old, next); }
+    @Override protected boolean change(Location at, ImmutableBlockState old, ImmutableBlockState next) {
+        int quality = SourceDishController.qualityAt(at);
+        if (!WideDishStructure.change(at, old, next)) {
+            return false;
+        }
+        SourceDishController.writeQuality(at, quality);
+        SourceDishController.writeQuality(WideDishStructure.other(at, next), quality);
+        return true;
+    }
     @Override protected boolean remove(Location at, ImmutableBlockState old) { return WideDishStructure.change(at, old, null); }
     @Override public InteractionResult useWithoutItem(UseOnContext context, ImmutableBlockState state) {
         var pos = context.getClickedPos(); Location at = new Location((org.bukkit.World) context.getLevel().platformWorld(), pos.x(), pos.y(), pos.z());

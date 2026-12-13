@@ -14,6 +14,7 @@ import java.util.function.Function;
  */
 public final class FeatureDecorationBridge {
     public static volatile Object[][] providers = new Object[0][];
+    public static volatile Object[][] stageCallbacks = new Object[0][];
     public static volatile Method featuresMethod;
     public static Runnable restore;
     private static final Object UNPINNED = new Object();
@@ -136,12 +137,25 @@ public final class FeatureDecorationBridge {
     public static void decorate(Object level, Object origin, List<?> features, Object random, Object placer,
                                 long seed, int stage, Set<?> biomes) {
         ArrayDeque<Object[]> stack = CONTEXT.get();
-        if (stack == null || stack.isEmpty()) {
+        Object[] frame = (stack == null || stack.isEmpty()) ? null : stack.getLast();
+        boolean captured = frame != null && Boolean.TRUE.equals(frame[1]);
+        Object[][] callbacks = stageCallbacks;
+        if (callbacks.length > 0) {
+            Object[] payload = null;
+            for (Object[] entry : callbacks) {
+                if (((Integer) entry[1]).intValue() == stage) {
+                    if (payload == null) {
+                        payload = new Object[] {level, origin, features, random, placer, seed, stage, captured};
+                    }
+                    ((Consumer<Object[]>) entry[2]).accept(payload);
+                }
+            }
+        }
+        if (frame == null || !captured) {
             return;
         }
-        Object[] frame = stack.getLast();
         List<Object[]> plans = (List<Object[]>) frame[3];
-        if (plans == null || !Boolean.TRUE.equals(frame[1])) {
+        if (plans == null) {
             return;
         }
         for (Object[] plan : plans) {

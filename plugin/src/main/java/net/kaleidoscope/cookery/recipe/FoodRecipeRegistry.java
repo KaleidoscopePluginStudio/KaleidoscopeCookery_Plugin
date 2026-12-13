@@ -138,7 +138,7 @@ public final class FoodRecipeRegistry {
             for (FlexFoodRecipe recipe : carrierRecipes == null ? flexRecipes : carrierRecipes) {
                 if (recipe.carrier() != null) carrierMap.putIfAbsent(recipe.result(), recipe.carrier());
             }
-            for (ExactFoodRecipe recipe : exactRecipes) if (recipe.carrier() != null) carrierMap.putIfAbsent(recipe.result(), recipe.carrier());
+            for (ExactFoodRecipe recipe : exactRecipes) if (!recipe.syrup() && recipe.carrier() != null) carrierMap.putIfAbsent(recipe.result(), recipe.carrier());
             carrierMap.putAll(configuredCarriers); carriers = Map.copyOf(carrierMap);
             groups = matchingGroups;
             Map<FlexFoodRecipe, FlexMatcher.Ideal> ideals = new IdentityHashMap<>();
@@ -398,6 +398,7 @@ public final class FoodRecipeRegistry {
     private static CookingPlan stockVisuals(State view, ApplianceType type, CookingPlan plan) {
         if (type != ApplianceType.STOCKPOT) return plan;
         StockpotVisuals visuals = plan.recipeId() == null ? null : view.stockVisuals.get(plan.recipeId());
+        if (visuals == null && plan.syrup()) visuals = view.stockVisuals.get(StockpotVisuals.SYRUP_DEFAULT_ID);
         return plan.withStockpotVisuals(visuals == null ? view.stockVisuals.get(StockpotVisuals.DEFAULT_ID) : visuals);
     }
     void registerConfiguredCarrier(Key item, Key carrier) { atomicUpdate(() -> state().configuredCarriers.put(item, carrier)); }
@@ -473,6 +474,43 @@ public final class FoodRecipeRegistry {
 
     public List<ExactFoodRecipe> exactRecipes(ApplianceType type) {
         return state().exactRecipes.stream().filter(recipe -> recipe.cook() == type).toList();
+    }
+
+    /** Deduplicates syrup recipes sharing (result, carrier, liquids) so /kcfood shows one representative entry per skewer. */
+    public List<ExactFoodRecipe> menuExactRecipes(ApplianceType type) {
+        List<ExactFoodRecipe> all = exactRecipes(type);
+        if (type != ApplianceType.STOCKPOT) return all;
+        record SyrupGroup(Key result, Key carrier, List<Key> liquids) {}
+        Map<SyrupGroup, ExactFoodRecipe> syrupBest = new LinkedHashMap<>();
+        List<ExactFoodRecipe> out = new ArrayList<>(all.size());
+        for (ExactFoodRecipe recipe : all) {
+            if (!recipe.syrup()) {
+                out.add(recipe);
+                continue;
+            }
+            SyrupGroup key = new SyrupGroup(recipe.result(), recipe.carrier(), recipe.liquids());
+            ExactFoodRecipe prev = syrupBest.get(key);
+            if (prev == null || recipe.ingredients().size() < prev.ingredients().size()) {
+                syrupBest.put(key, recipe);
+            }
+        }
+        out.addAll(syrupBest.values());
+        return List.copyOf(out);
+    }
+
+    /** Finds a syrup stockpot recipe whose soup base and carrier match the finished pot and held item. */
+    public Optional<ExactFoodRecipe> findSyrupRecipe(Key soupBase, Key carrier) {
+        if (carrier == null) return Optional.empty();
+        Key normalizedCarrier = CookeryExtensionRegistry.instance().normalizeIngredient(carrier);
+        State view = state();
+        for (ExactFoodRecipe recipe : view.exactRecipes) {
+            if (recipe.cook() != ApplianceType.STOCKPOT || !recipe.syrup()) continue;
+            if (!recipe.liquids().isEmpty() && !recipe.liquids().contains(soupBase)) continue;
+            if (recipe.carrier() != null && (recipe.carrier().equals(carrier) || recipe.carrier().equals(normalizedCarrier))) {
+                return Optional.of(recipe);
+            }
+        }
+        return Optional.empty();
     }
 
     public void clearExact(ApplianceType type) {

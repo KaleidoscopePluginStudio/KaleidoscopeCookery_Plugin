@@ -69,6 +69,7 @@ public final class RecipeDetailMenu {
                 "烹饪时间：" + (recipe.cook() == ApplianceType.STOCKPOT && recipe.cookingTime() == 0
                         ? "厨具默认" : recipe.cookingTime() / 20d + " 秒")));
         if (recipe.cook() == ApplianceType.POT) details.add(MenuIcons.gray("翻炒次数：" + recipe.stirFryCount()));
+        if (recipe.syrup()) details.add(MenuIcons.gray("糖浆锅：按投入份数决定蘸取次数（1~9 次）"));
         if (recipe.distinctInputs()) details.addAll(MenuIcons.lore("同种食材数量可变，不能加入其他种类", "品质由配比与世界中的固定标准决定"));
         layout.addIngredient('H', MenuIcons.button(MenuIcons.icon(MenuButton.MODE, viewer,
                 MenuIcons.text("加工信息", NamedTextColor.GOLD), details), () -> {}));

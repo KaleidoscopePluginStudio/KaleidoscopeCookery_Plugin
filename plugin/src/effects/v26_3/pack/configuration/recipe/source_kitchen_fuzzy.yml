@@ -491,4 +491,4 @@ item_tags:
   c:foods/raw_chicken: ["craftengine:kaleidoscope_grilling:chicken_skin", "craftengine:kaleidoscope_grilling:chicken_wing"]
   c:raw_fishes: ["minecraft:tropical_fish"]
   c:foods/cooked_rice: ["craftengine:kaleidoscopecookery:cooked_rice", "craftengine:farmersdelight:cooked_rice"]
-  kaleidoscopecookery:caterpillars: ["craftengine:kaleidoscope_end:end_caterpillar"]
+  kaleidoscopecookery:caterpillars: ["craftengine:kaleidoscopecookery:caterpillar"]

@@ -549,7 +549,7 @@ public final class FoodRecipeManager {
                 if(choices.isEmpty())return;groups.add(Set.copyOf(choices));
             }
             Key carrier=Key.of(section.getString("carrier","minecraft:air"));if(!carrier.equals(AIR)&&net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(carrier)))return;
-            var recipe=new ExactFoodRecipe(id,result,cook,groups,section.getStringList("liquid").stream().map(Key::of).toList(),carrier.equals(AIR)?null:carrier,section.getInt("count",1),RecipeProcessingFields.optionalPositive(section,"cooking_time"),RecipeProcessingFields.optionalPositive(section,"stir_fry_count"),false,parseCarrierTag(section));
+            var recipe=new ExactFoodRecipe(id,result,cook,groups,section.getStringList("liquid").stream().map(Key::of).toList(),carrier.equals(AIR)?null:carrier,section.getInt("count",1),RecipeProcessingFields.optionalPositive(section,"cooking_time"),RecipeProcessingFields.optionalPositive(section,"stir_fry_count"),false,parseCarrierTag(section),cook==ApplianceType.STOCKPOT&&section.getBoolean("syrup",false));
             FoodRecipeRegistry.instance().configurationUpdate(()->FoodRecipeRegistry.instance().registerExact(recipe));count++;
         }
 
@@ -662,7 +662,8 @@ public final class FoodRecipeManager {
                     cook == ApplianceType.STOCKPOT ? section.getStringList("liquid").stream().map(Key::of).toList() : List.of(),
                     carrier.equals(AIR) ? null : carrier, section.getInt("count", 1),
                     RecipeProcessingFields.optionalPositive(section, "cooking_time", "cooking-time"),
-                    RecipeProcessingFields.optionalPositive(section, "stir_fry_count", "stir-fry-count"), distinctInputs, parseCarrierTag(section));
+                    RecipeProcessingFields.optionalPositive(section, "stir_fry_count", "stir-fry-count"), distinctInputs, parseCarrierTag(section),
+                    cook == ApplianceType.STOCKPOT && section.getBoolean("syrup", false));
     }
 
     static final class PotFlexFoodsParser extends CookeryIdParser {

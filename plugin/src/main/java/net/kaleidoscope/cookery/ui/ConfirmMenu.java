@@ -4,6 +4,7 @@ import java.util.List;
 import net.kaleidoscope.cookery.api.ui.MenuButton;
 
 // 删除这类不可逆操作的二次确认（委托 kaleidoscope-lib ConfirmMenu，并沿用 RecipeMenuStyle 图标配置）
+@Deprecated(forRemoval = true)
 public final class ConfirmMenu {
     private ConfirmMenu() { }
 

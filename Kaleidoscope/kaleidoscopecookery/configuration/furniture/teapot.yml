@@ -4,7 +4,7 @@ templates:
     $$>=1.21.9:
       state: oxidized_copper_lantern
     $$<1.21.9:
-      state: lantern
+      state: minecraft:barrier
     transparent: true
     entity_renderer:
       item: "${item}"
@@ -80,25 +80,25 @@ items:
               $$>=1.21.9:
                 state: oxidized_copper_lantern
               $$<1.21.9:
-                state: lantern
+                state: minecraft:barrier
               transparent: true
             south:
               $$>=1.21.9:
                 state: oxidized_copper_lantern
               $$<1.21.9:
-                state: lantern
+                state: minecraft:barrier
               transparent: true
             east:
               $$>=1.21.9:
                 state: oxidized_copper_lantern
               $$<1.21.9:
-                state: lantern
+                state: minecraft:barrier
               transparent: true
             west:
               $$>=1.21.9:
                 state: oxidized_copper_lantern
               $$<1.21.9:
-                state: lantern
+                state: minecraft:barrier
               transparent: true
             north_base:
               template: kaleidoscopecookery:appearance/teapot

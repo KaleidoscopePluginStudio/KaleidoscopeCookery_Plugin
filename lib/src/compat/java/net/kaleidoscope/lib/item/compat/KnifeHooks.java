@@ -4,19 +4,11 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -44,8 +36,7 @@ public final class KnifeHooks implements AutoCloseable {
 
     private final String hookKey;
     private final ClassLoader serverLoader;
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final Listener fallbackListener;
     private boolean closed;
 
@@ -67,41 +58,24 @@ public final class KnifeHooks implements AutoCloseable {
         if (hasIsSweepAttack) {
             this.serverLoader = playerClass.getClassLoader();
             NativeHookInstaller.bind(this.serverLoader, hookKey, noSweepPredicate);
-            this.instrumentation = NativeHookInstaller.instrumentation();
-            AtomicReference<Throwable> failure = new AtomicReference<>();
-            AtomicInteger applied = new AtomicInteger();
-            this.transformer = new AgentBuilder.Default()
-                    .disableClassFormatChanges()
-                    .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                    .with(new AgentBuilder.Listener.Adapter() {
-                        @Override
-                        public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                            failure.compareAndSet(null, error);
-                        }
-
-                        @Override
-                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module,
-                                                     boolean loaded, DynamicType dynamic) {
-                            applied.incrementAndGet();
-                        }
-                    })
-                    .type(named("net.minecraft.world.entity.player.Player"))
-                    .transform((builder, type, loader, module, domain) -> builder.visit(
-                            Advice.withCustomMapping().bind(HookKey.class, hookKey).to(SweepAdvice.class)
-                                    .on(named("isSweepAttack")
-                                            .and(takesArguments(boolean.class, boolean.class, boolean.class))
-                                            .and(returns(boolean.class)))))
-                    .installOn(this.instrumentation);
-            if (failure.get() != null || applied.get() == 0) {
-                this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+            try {
+                this.hook = NativeHookInstaller.retransform(
+                        "Native knife sweep",
+                        named("net.minecraft.world.entity.player.Player"),
+                        1,
+                        (builder, type, loader, module, domain) -> builder.visit(
+                                Advice.withCustomMapping().bind(HookKey.class, hookKey).to(SweepAdvice.class)
+                                        .on(named("isSweepAttack")
+                                                .and(takesArguments(boolean.class, boolean.class, boolean.class))
+                                                .and(returns(boolean.class)))));
+            } catch (RuntimeException | Error error) {
                 NativeHookInstaller.unbind(this.serverLoader, hookKey);
-                throw new IllegalStateException("Native knife hook was not installed", failure.get());
+                throw error;
             }
             this.fallbackListener = null;
         } else {
             this.serverLoader = null;
-            this.instrumentation = null;
-            this.transformer = null;
+            this.hook = null;
             this.fallbackListener = new Listener() {
                 @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
                 public void onSweepDamage(EntityDamageByEntityEvent event) {
@@ -128,9 +102,8 @@ public final class KnifeHooks implements AutoCloseable {
         if (this.serverLoader != null) {
             NativeHookInstaller.unbind(this.serverLoader, this.hookKey);
         }
-        if (this.transformer != null
-                && !this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Native knife hook reset rejected");
+        if (this.hook != null) {
+            this.hook.close();
         }
     }
 

@@ -1,0 +1,2842 @@
+# Source: KaleidoscopeCookery 1.7.0 placed candied skewer blocks.
+blocks:
+  kaleidoscopecookery:candied_apple_skewer_upright:
+    settings:
+      item: kaleidoscopecookery:candied_apple_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_apple_skewer
+      max_count: 5
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 5
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_4
+            yaw: 90
+        5_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_5
+            yaw: 180
+        5_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_5
+            yaw: 270
+        5_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_5
+            yaw: 0
+        5_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_5
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+        count=5,facing=north:
+          appearance: 5_north
+        count=5,facing=east:
+          appearance: 5_east
+        count=5,facing=south:
+          appearance: 5_south
+        count=5,facing=west:
+          appearance: 5_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_apple_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_apple_skewer_side:
+    settings:
+      item: kaleidoscopecookery:candied_apple_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_apple_skewer
+      max_count: 4
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 4
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_4
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_apple_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_sweet_berry_skewer_upright:
+    settings:
+      item: kaleidoscopecookery:candied_sweet_berry_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_sweet_berry_skewer
+      max_count: 12
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 12
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_4
+            yaw: 90
+        5_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_5
+            yaw: 180
+        5_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_5
+            yaw: 270
+        5_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_5
+            yaw: 0
+        5_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_5
+            yaw: 90
+        6_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_6
+            yaw: 180
+        6_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_6
+            yaw: 270
+        6_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_6
+            yaw: 0
+        6_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_6
+            yaw: 90
+        7_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_7
+            yaw: 180
+        7_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_7
+            yaw: 270
+        7_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_7
+            yaw: 0
+        7_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_7
+            yaw: 90
+        8_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_8
+            yaw: 180
+        8_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_8
+            yaw: 270
+        8_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_8
+            yaw: 0
+        8_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_8
+            yaw: 90
+        9_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_9
+            yaw: 180
+        9_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_9
+            yaw: 270
+        9_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_9
+            yaw: 0
+        9_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_9
+            yaw: 90
+        10_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_10
+            yaw: 180
+        10_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_10
+            yaw: 270
+        10_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_10
+            yaw: 0
+        10_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_10
+            yaw: 90
+        11_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_11
+            yaw: 180
+        11_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_11
+            yaw: 270
+        11_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_11
+            yaw: 0
+        11_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_11
+            yaw: 90
+        12_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_12
+            yaw: 180
+        12_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_12
+            yaw: 270
+        12_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_12
+            yaw: 0
+        12_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_12
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+        count=5,facing=north:
+          appearance: 5_north
+        count=5,facing=east:
+          appearance: 5_east
+        count=5,facing=south:
+          appearance: 5_south
+        count=5,facing=west:
+          appearance: 5_west
+        count=6,facing=north:
+          appearance: 6_north
+        count=6,facing=east:
+          appearance: 6_east
+        count=6,facing=south:
+          appearance: 6_south
+        count=6,facing=west:
+          appearance: 6_west
+        count=7,facing=north:
+          appearance: 7_north
+        count=7,facing=east:
+          appearance: 7_east
+        count=7,facing=south:
+          appearance: 7_south
+        count=7,facing=west:
+          appearance: 7_west
+        count=8,facing=north:
+          appearance: 8_north
+        count=8,facing=east:
+          appearance: 8_east
+        count=8,facing=south:
+          appearance: 8_south
+        count=8,facing=west:
+          appearance: 8_west
+        count=9,facing=north:
+          appearance: 9_north
+        count=9,facing=east:
+          appearance: 9_east
+        count=9,facing=south:
+          appearance: 9_south
+        count=9,facing=west:
+          appearance: 9_west
+        count=10,facing=north:
+          appearance: 10_north
+        count=10,facing=east:
+          appearance: 10_east
+        count=10,facing=south:
+          appearance: 10_south
+        count=10,facing=west:
+          appearance: 10_west
+        count=11,facing=north:
+          appearance: 11_north
+        count=11,facing=east:
+          appearance: 11_east
+        count=11,facing=south:
+          appearance: 11_south
+        count=11,facing=west:
+          appearance: 11_west
+        count=12,facing=north:
+          appearance: 12_north
+        count=12,facing=east:
+          appearance: 12_east
+        count=12,facing=south:
+          appearance: 12_south
+        count=12,facing=west:
+          appearance: 12_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_sweet_berry_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_sweet_berry_skewer_side:
+    settings:
+      item: kaleidoscopecookery:candied_sweet_berry_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_sweet_berry_skewer
+      max_count: 5
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 5
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_4
+            yaw: 90
+        5_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_5
+            yaw: 180
+        5_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_5
+            yaw: 270
+        5_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_5
+            yaw: 0
+        5_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_5
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+        count=5,facing=north:
+          appearance: 5_north
+        count=5,facing=east:
+          appearance: 5_east
+        count=5,facing=south:
+          appearance: 5_south
+        count=5,facing=west:
+          appearance: 5_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_sweet_berry_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_glow_berry_skewer_upright:
+    settings:
+      item: kaleidoscopecookery:candied_glow_berry_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      block_light: 0
+      luminance: 8
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_glow_berry_skewer
+      max_count: 12
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 12
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_4
+            yaw: 90
+        5_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_5
+            yaw: 180
+        5_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_5
+            yaw: 270
+        5_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_5
+            yaw: 0
+        5_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_5
+            yaw: 90
+        6_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_6
+            yaw: 180
+        6_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_6
+            yaw: 270
+        6_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_6
+            yaw: 0
+        6_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_6
+            yaw: 90
+        7_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_7
+            yaw: 180
+        7_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_7
+            yaw: 270
+        7_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_7
+            yaw: 0
+        7_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_7
+            yaw: 90
+        8_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_8
+            yaw: 180
+        8_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_8
+            yaw: 270
+        8_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_8
+            yaw: 0
+        8_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_8
+            yaw: 90
+        9_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_9
+            yaw: 180
+        9_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_9
+            yaw: 270
+        9_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_9
+            yaw: 0
+        9_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_9
+            yaw: 90
+        10_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_10
+            yaw: 180
+        10_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_10
+            yaw: 270
+        10_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_10
+            yaw: 0
+        10_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_10
+            yaw: 90
+        11_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_11
+            yaw: 180
+        11_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_11
+            yaw: 270
+        11_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_11
+            yaw: 0
+        11_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_11
+            yaw: 90
+        12_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_12
+            yaw: 180
+        12_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_12
+            yaw: 270
+        12_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_12
+            yaw: 0
+        12_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_12
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+        count=5,facing=north:
+          appearance: 5_north
+        count=5,facing=east:
+          appearance: 5_east
+        count=5,facing=south:
+          appearance: 5_south
+        count=5,facing=west:
+          appearance: 5_west
+        count=6,facing=north:
+          appearance: 6_north
+        count=6,facing=east:
+          appearance: 6_east
+        count=6,facing=south:
+          appearance: 6_south
+        count=6,facing=west:
+          appearance: 6_west
+        count=7,facing=north:
+          appearance: 7_north
+        count=7,facing=east:
+          appearance: 7_east
+        count=7,facing=south:
+          appearance: 7_south
+        count=7,facing=west:
+          appearance: 7_west
+        count=8,facing=north:
+          appearance: 8_north
+        count=8,facing=east:
+          appearance: 8_east
+        count=8,facing=south:
+          appearance: 8_south
+        count=8,facing=west:
+          appearance: 8_west
+        count=9,facing=north:
+          appearance: 9_north
+        count=9,facing=east:
+          appearance: 9_east
+        count=9,facing=south:
+          appearance: 9_south
+        count=9,facing=west:
+          appearance: 9_west
+        count=10,facing=north:
+          appearance: 10_north
+        count=10,facing=east:
+          appearance: 10_east
+        count=10,facing=south:
+          appearance: 10_south
+        count=10,facing=west:
+          appearance: 10_west
+        count=11,facing=north:
+          appearance: 11_north
+        count=11,facing=east:
+          appearance: 11_east
+        count=11,facing=south:
+          appearance: 11_south
+        count=11,facing=west:
+          appearance: 11_west
+        count=12,facing=north:
+          appearance: 12_north
+        count=12,facing=east:
+          appearance: 12_east
+        count=12,facing=south:
+          appearance: 12_south
+        count=12,facing=west:
+          appearance: 12_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_glow_berry_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_glow_berry_skewer_side:
+    settings:
+      item: kaleidoscopecookery:candied_glow_berry_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      block_light: 0
+      luminance: 8
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_glow_berry_skewer
+      max_count: 5
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 5
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_4
+            yaw: 90
+        5_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_5
+            yaw: 180
+        5_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_5
+            yaw: 270
+        5_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_5
+            yaw: 0
+        5_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_5
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+        count=5,facing=north:
+          appearance: 5_north
+        count=5,facing=east:
+          appearance: 5_east
+        count=5,facing=south:
+          appearance: 5_south
+        count=5,facing=west:
+          appearance: 5_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_glow_berry_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_chorus_fruit_skewer_upright:
+    settings:
+      item: kaleidoscopecookery:candied_chorus_fruit_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_chorus_fruit_skewer
+      max_count: 5
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 5
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_4
+            yaw: 90
+        5_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_5
+            yaw: 180
+        5_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_5
+            yaw: 270
+        5_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_5
+            yaw: 0
+        5_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_5
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+        count=5,facing=north:
+          appearance: 5_north
+        count=5,facing=east:
+          appearance: 5_east
+        count=5,facing=south:
+          appearance: 5_south
+        count=5,facing=west:
+          appearance: 5_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_chorus_fruit_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_chorus_fruit_skewer_side:
+    settings:
+      item: kaleidoscopecookery:candied_chorus_fruit_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_chorus_fruit_skewer
+      max_count: 4
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 4
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_4
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_chorus_fruit_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_caterpillar_skewer_upright:
+    settings:
+      item: kaleidoscopecookery:candied_caterpillar_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_caterpillar_skewer
+      max_count: 12
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 12
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_4
+            yaw: 90
+        5_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_5
+            yaw: 180
+        5_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_5
+            yaw: 270
+        5_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_5
+            yaw: 0
+        5_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_5
+            yaw: 90
+        6_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_6
+            yaw: 180
+        6_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_6
+            yaw: 270
+        6_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_6
+            yaw: 0
+        6_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_6
+            yaw: 90
+        7_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_7
+            yaw: 180
+        7_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_7
+            yaw: 270
+        7_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_7
+            yaw: 0
+        7_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_7
+            yaw: 90
+        8_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_8
+            yaw: 180
+        8_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_8
+            yaw: 270
+        8_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_8
+            yaw: 0
+        8_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_8
+            yaw: 90
+        9_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_9
+            yaw: 180
+        9_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_9
+            yaw: 270
+        9_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_9
+            yaw: 0
+        9_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_9
+            yaw: 90
+        10_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_10
+            yaw: 180
+        10_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_10
+            yaw: 270
+        10_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_10
+            yaw: 0
+        10_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_10
+            yaw: 90
+        11_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_11
+            yaw: 180
+        11_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_11
+            yaw: 270
+        11_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_11
+            yaw: 0
+        11_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_11
+            yaw: 90
+        12_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_12
+            yaw: 180
+        12_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_12
+            yaw: 270
+        12_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_12
+            yaw: 0
+        12_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_12
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+        count=5,facing=north:
+          appearance: 5_north
+        count=5,facing=east:
+          appearance: 5_east
+        count=5,facing=south:
+          appearance: 5_south
+        count=5,facing=west:
+          appearance: 5_west
+        count=6,facing=north:
+          appearance: 6_north
+        count=6,facing=east:
+          appearance: 6_east
+        count=6,facing=south:
+          appearance: 6_south
+        count=6,facing=west:
+          appearance: 6_west
+        count=7,facing=north:
+          appearance: 7_north
+        count=7,facing=east:
+          appearance: 7_east
+        count=7,facing=south:
+          appearance: 7_south
+        count=7,facing=west:
+          appearance: 7_west
+        count=8,facing=north:
+          appearance: 8_north
+        count=8,facing=east:
+          appearance: 8_east
+        count=8,facing=south:
+          appearance: 8_south
+        count=8,facing=west:
+          appearance: 8_west
+        count=9,facing=north:
+          appearance: 9_north
+        count=9,facing=east:
+          appearance: 9_east
+        count=9,facing=south:
+          appearance: 9_south
+        count=9,facing=west:
+          appearance: 9_west
+        count=10,facing=north:
+          appearance: 10_north
+        count=10,facing=east:
+          appearance: 10_east
+        count=10,facing=south:
+          appearance: 10_south
+        count=10,facing=west:
+          appearance: 10_west
+        count=11,facing=north:
+          appearance: 11_north
+        count=11,facing=east:
+          appearance: 11_east
+        count=11,facing=south:
+          appearance: 11_south
+        count=11,facing=west:
+          appearance: 11_west
+        count=12,facing=north:
+          appearance: 12_north
+        count=12,facing=east:
+          appearance: 12_east
+        count=12,facing=south:
+          appearance: 12_south
+        count=12,facing=west:
+          appearance: 12_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_caterpillar_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+  kaleidoscopecookery:candied_caterpillar_skewer_side:
+    settings:
+      item: kaleidoscopecookery:candied_caterpillar_skewer
+      hardness: 0
+      resistance: 0
+      map_color: wood
+      push_reaction: destroy
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+      is_redstone_conductor: false
+      sounds:
+        break: minecraft:block.wood.break
+        step: minecraft:block.wood.step
+        place: minecraft:block.wood.place
+        hit: minecraft:block.wood.hit
+        fall: minecraft:block.wood.fall
+    behavior:
+      type: kaleidoscopecookery:candied_skewer_block
+      item: kaleidoscopecookery:candied_caterpillar_skewer
+      max_count: 5
+      count_property: count
+    states:
+      properties:
+        facing:
+          type: 4-direction
+          default: north
+        count:
+          type: int
+          min: 1
+          max: 5
+          default: 1
+      appearances:
+        1_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_1
+            yaw: 180
+        1_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_1
+            yaw: 270
+        1_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_1
+            yaw: 0
+        1_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_1
+            yaw: 90
+        2_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_2
+            yaw: 180
+        2_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_2
+            yaw: 270
+        2_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_2
+            yaw: 0
+        2_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_2
+            yaw: 90
+        3_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_3
+            yaw: 180
+        3_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_3
+            yaw: 270
+        3_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_3
+            yaw: 0
+        3_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_3
+            yaw: 90
+        4_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_4
+            yaw: 180
+        4_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_4
+            yaw: 270
+        4_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_4
+            yaw: 0
+        4_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_4
+            yaw: 90
+        5_north:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_5
+            yaw: 180
+        5_east:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_5
+            yaw: 270
+        5_south:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_5
+            yaw: 0
+        5_west:
+          state: "minecraft:sugar_cane[age=13]"
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_5
+            yaw: 90
+      variants:
+        count=1,facing=north:
+          appearance: 1_north
+        count=1,facing=east:
+          appearance: 1_east
+        count=1,facing=south:
+          appearance: 1_south
+        count=1,facing=west:
+          appearance: 1_west
+        count=2,facing=north:
+          appearance: 2_north
+        count=2,facing=east:
+          appearance: 2_east
+        count=2,facing=south:
+          appearance: 2_south
+        count=2,facing=west:
+          appearance: 2_west
+        count=3,facing=north:
+          appearance: 3_north
+        count=3,facing=east:
+          appearance: 3_east
+        count=3,facing=south:
+          appearance: 3_south
+        count=3,facing=west:
+          appearance: 3_west
+        count=4,facing=north:
+          appearance: 4_north
+        count=4,facing=east:
+          appearance: 4_east
+        count=4,facing=south:
+          appearance: 4_south
+        count=4,facing=west:
+          appearance: 4_west
+        count=5,facing=north:
+          appearance: 5_north
+        count=5,facing=east:
+          appearance: 5_east
+        count=5,facing=south:
+          appearance: 5_south
+        count=5,facing=west:
+          appearance: 5_west
+    loot:
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:candied_caterpillar_skewer
+              functions:
+                - type: kaleidoscopecookery:candied_skewer_drop
+items:
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_1
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_2
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_3
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_4
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_5
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/side_1
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/side_2
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/side_3
+  show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/side_4
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_1
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_2
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_3
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_4
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_5
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_6:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_6
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_7:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_7
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_8:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_8
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_9:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_9
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_10:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_10
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_11:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_11
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_12:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_12
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_1
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_2
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_3
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_4
+  show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_5
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_1
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_2
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_3
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_4
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_5
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_6:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_6
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_7:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_7
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_8:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_8
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_9:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_9
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_10:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_10
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_11:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_11
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_12:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_12
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_1
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_2
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_3
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_4
+  show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_5
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_1
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_2
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_3
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_4
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_5
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/side_1
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/side_2
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/side_3
+  show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/side_4
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_1
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_2
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_3
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_4
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_5
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_6:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_6
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_7:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_7
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_8:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_8
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_9:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_9
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_10:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_10
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_11:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_11
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_12:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_12
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_1
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_2
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_3
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_4
+  show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_5

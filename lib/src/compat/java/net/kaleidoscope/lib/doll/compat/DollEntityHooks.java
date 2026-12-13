@@ -1,12 +1,10 @@
 package net.kaleidoscope.lib.doll.compat;
 
-import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -15,16 +13,11 @@ import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
 import net.minecraft.world.entity.Interaction;
 import net.momirealms.craftengine.core.util.VersionHelper;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.bytecode.assign.Assigner;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
-import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.namedOneOf;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
 /**
@@ -111,8 +104,7 @@ public final class DollEntityHooks implements AutoCloseable {
     };
 
     private static ClassLoader sharedServerLoader;
-    private static Instrumentation sharedAgent;
-    private static ResettableClassFileTransformer sharedTransformer;
+    private static NativeHookInstaller.InstalledHook sharedHook;
     private static boolean slotActive;
 
     private final Entry entry;
@@ -129,7 +121,7 @@ public final class DollEntityHooks implements AutoCloseable {
         this.entry = new Entry(prefix, tickCallback, ownsCallback, poseCallback, attachmentCallback, hurtCallback, pickCallback);
         synchronized (SHARED_LOCK) {
             ENTRIES.add(this.entry);
-            if (sharedTransformer == null) {
+            if (sharedHook == null) {
                 try {
                     installSharedLocked();
                 } catch (RuntimeException | Error error) {
@@ -185,65 +177,48 @@ public final class DollEntityHooks implements AutoCloseable {
         boolean modernHurt = VersionHelper.isOrAbove1_21_2;
         ClassLoader loader = entityClass.getClassLoader();
         bindShared(loader);
-        Instrumentation agent = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        Set<String> applied = ConcurrentHashMap.newKeySet();
         Set<String> targets = Set.of("net.minecraft.world.entity.Entity", "net.minecraft.world.entity.Interaction");
-        ResettableClassFileTransformer transformer = new AgentBuilder.Default()
-                .disableClassFormatChanges()
-                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader classLoader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader classLoader, JavaModule module,
-                                                 boolean loaded, DynamicType dynamic) {
-                        applied.add(type.getName());
-                    }
-                })
-                .type(namedOneOf(targets.toArray(String[]::new)))
-                .transform((builder, type, classLoader, module, domain) -> {
-                    if (type.getName().endsWith(".Interaction")) {
-                        DynamicType.Builder<?> out = builder
-                                .visit(Advice.to(Tick.class).on(named("tick").and(takesArguments(0))))
-                                .visit(Advice.to(Positive.class).on(named("canBeHitByProjectile").and(takesArguments(0))))
-                                .visit(Advice.to(IgnoreTriggers.class).on(named("isIgnoringBlockTriggers").and(takesArguments(0))))
-                                .visit(Advice.to(Movement.class).on(named("getPistonPushReaction").and(takesArguments(0))))
-                                .visit(Advice.to(Attack.class).on(named("skipAttackInteraction").and(takesArguments(1))));
-                        if (modernHurt) {
-                            out = out.visit(Advice.to(HurtModern.class).on(named("hurtServer").and(takesArguments(3))));
+        NativeHookInstaller.InstalledHook installed;
+        try {
+            installed = NativeHookInstaller.retransform(
+                    "Native entity-doll",
+                    targets,
+                    (builder, type, classLoader, module, domain) -> {
+                        if (type.getName().endsWith(".Interaction")) {
+                            DynamicType.Builder<?> out = builder
+                                    .visit(Advice.to(Tick.class).on(named("tick").and(takesArguments(0))))
+                                    .visit(Advice.to(Positive.class).on(named("canBeHitByProjectile").and(takesArguments(0))))
+                                    .visit(Advice.to(IgnoreTriggers.class).on(named("isIgnoringBlockTriggers").and(takesArguments(0))))
+                                    .visit(Advice.to(Movement.class).on(named("getPistonPushReaction").and(takesArguments(0))))
+                                    .visit(Advice.to(Attack.class).on(named("skipAttackInteraction").and(takesArguments(1))));
+                            if (modernHurt) {
+                                out = out.visit(Advice.to(HurtModern.class).on(named("hurtServer").and(takesArguments(3))));
+                            }
+                            return out;
                         }
-                        return out;
-                    }
-                    DynamicType.Builder<?> out = builder;
-                    if (!modernHurt) {
-                        out = out.visit(Advice.to(HurtLegacy.class).on(named("hurt").and(takesArguments(2))));
-                    }
-                    if (hasMoonriseCollide) {
-                        out = out.visit(Advice.to(Positive.class)
-                                .on(named("moonrise$isHardColliding").or(named("canBeCollidedWith"))));
-                    } else {
-                        out = out.visit(Advice.to(Positive.class).on(named("canBeCollidedWith")));
-                    }
-                    return out
-                            .visit(Advice.to(Movement.class).on(named("getMovementEmission").and(takesArguments(0))))
-                            .visit(Advice.to(Tick.class).on(named("inactiveTick").and(takesArguments(0))))
-                            .visit(Advice.to(Ride.class).on(named("rideTick").and(takesArguments(0))))
-                            .visit(Advice.to(Attachment.class).on(named("getPassengerAttachmentPoint").and(takesArguments(3))))
-                            .visit(Advice.to(Pick.class).on(named("getPickResult").and(takesArguments(0))));
-                })
-                .installOn(agent);
-        if (failure.get() != null || !applied.containsAll(targets)) {
-            transformer.reset(agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+                        DynamicType.Builder<?> out = builder;
+                        if (!modernHurt) {
+                            out = out.visit(Advice.to(HurtLegacy.class).on(named("hurt").and(takesArguments(2))));
+                        }
+                        if (hasMoonriseCollide) {
+                            out = out.visit(Advice.to(Positive.class)
+                                    .on(named("moonrise$isHardColliding").or(named("canBeCollidedWith"))));
+                        } else {
+                            out = out.visit(Advice.to(Positive.class).on(named("canBeCollidedWith")));
+                        }
+                        return out
+                                .visit(Advice.to(Movement.class).on(named("getMovementEmission").and(takesArguments(0))))
+                                .visit(Advice.to(Tick.class).on(named("inactiveTick").and(takesArguments(0))))
+                                .visit(Advice.to(Ride.class).on(named("rideTick").and(takesArguments(0))))
+                                .visit(Advice.to(Attachment.class).on(named("getPassengerAttachmentPoint").and(takesArguments(3))))
+                                .visit(Advice.to(Pick.class).on(named("getPickResult").and(takesArguments(0))));
+                    });
+        } catch (RuntimeException | Error error) {
             unbindShared(loader);
-            throw new IllegalStateException("Native entity-doll hooks not installed", failure.get());
+            throw error;
         }
         sharedServerLoader = loader;
-        sharedAgent = agent;
-        sharedTransformer = transformer;
+        sharedHook = installed;
         boolean needed = !ACTIVE_ACTORS.isEmpty();
         slotActive = needed;
         NativeHookInstaller.setSlotActive(loader, NativeHookRegistry.SLOT_DOLL, needed);
@@ -285,19 +260,15 @@ public final class DollEntityHooks implements AutoCloseable {
             }
             this.closed = true;
             ENTRIES.remove(this.entry);
-            if (ENTRIES.isEmpty() && sharedTransformer != null) {
+            if (ENTRIES.isEmpty() && sharedHook != null) {
                 ClassLoader loader = sharedServerLoader;
-                Instrumentation agent = sharedAgent;
-                ResettableClassFileTransformer transformer = sharedTransformer;
+                NativeHookInstaller.InstalledHook hook = sharedHook;
                 sharedServerLoader = null;
-                sharedAgent = null;
-                sharedTransformer = null;
+                sharedHook = null;
                 slotActive = false;
                 ACTIVE_ACTORS.clear();
                 unbindShared(loader);
-                if (!transformer.reset(agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-                    throw new IllegalStateException("Native entity-doll hook reset rejected");
-                }
+                hook.close();
             }
         }
     }

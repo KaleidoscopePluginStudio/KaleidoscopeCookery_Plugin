@@ -84,6 +84,10 @@ public final class ItemIcons {
             }
             Map<String, String> entries = new TreeMap<>();
             collectPackTextures(packRoot, entries);
+            Path effectsPack = CookeryPackRoot.installationRoot(resourcesRoot, true);
+            if (Files.isDirectory(effectsPack) && !effectsPack.equals(packRoot)) {
+                collectPackTextures(effectsPack, entries);
+            }
             collectVanillaIds(packRoot, entries);
             writeConfig(packRoot, entries);
             int loaded = loadExistingConfig(generatedFile);

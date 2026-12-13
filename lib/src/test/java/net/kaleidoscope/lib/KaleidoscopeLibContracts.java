@@ -22,6 +22,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 import net.kaleidoscope.lib.block.DisplayTickSampling;
+import net.kaleidoscope.lib.block.GridMultiBlockStructure;
 import net.kaleidoscope.lib.combat.DamageArmorHooks;
 import net.kaleidoscope.lib.compat.DatapackVersioner;
 import net.kaleidoscope.lib.consumption.ConsumptionService;
@@ -32,13 +33,18 @@ import net.kaleidoscope.lib.effect.EffectDefinition;
 import net.kaleidoscope.lib.effect.EffectHud;
 import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.effect.HotFoodRules;
+import net.kaleidoscope.lib.effect.SourceFoodEffectProfiles;
 import net.kyori.adventure.text.TranslatableComponent;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
+import net.kaleidoscope.lib.hud.BlockHudSnapshot;
+import net.kaleidoscope.lib.hud.EffectSyncWire;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.item.KnifeRepairRules;
 import net.kaleidoscope.lib.item.PlacementTooltips;
 import net.kaleidoscope.lib.plugin.ContentInstaller;
+import net.kaleidoscope.lib.plugin.KaleidoscopeLibVersion;
 import net.kaleidoscope.lib.recipe.CraftEngineBrowserBridge;
+import net.kaleidoscope.lib.recipe.CraftEngineRecipeEntries;
 import net.kaleidoscope.lib.recipe.RecipeEntry;
 import net.kaleidoscope.lib.recipe.RecipeHub;
 import org.bukkit.event.inventory.ClickType;
@@ -71,6 +77,8 @@ public final class KaleidoscopeLibContracts {
         verifyRecipeHubContracts();
         verifyPaginationAndPlacementTooltips();
         verifyPureRules();
+        verifyEnhancedHudWire();
+        verifyPhase1ASharedUtilities();
         System.out.println("KaleidoscopeLibContracts: ALL PASSED");
     }
 
@@ -810,6 +818,87 @@ public final class KaleidoscopeLibContracts {
             assertTrue(stream != null && stream.readAllBytes().length > 32, "transparent_boss_bar.png bundled");
         } catch (IOException error) {
             throw new AssertionError("Failed reading bundled transparent_boss_bar.png", error);
+        }
+    }
+
+    private static void verifyEnhancedHudWire() {
+        EffectSyncWire.EffectEntry beneficial = new EffectSyncWire.EffectEntry(
+                "kaleidoscopecookery:tundra_strider", 1, 1234,
+                EffectSyncWire.CATEGORY_BENEFICIAL, 0xA1F8FC,
+                EffectSyncWire.translationKey("kaleidoscopecookery:tundra_strider"));
+        EffectSyncWire.EffectEntry harmful = new EffectSyncWire.EffectEntry(
+                "kaleidoscope_grilling:heavy_metal_poisoning", 0, 600,
+                EffectSyncWire.CATEGORY_HARMFUL, 0x4F555D,
+                EffectSyncWire.translationKey("kaleidoscope_grilling:heavy_metal_poisoning"));
+        byte[] encodedEffects = EffectSyncWire.encode("kaleidoscopecookery", List.of(beneficial, harmful));
+        EffectSyncWire.Packet decodedEffects = EffectSyncWire.decode(encodedEffects);
+        assertEquals("kaleidoscopecookery", decodedEffects.sourceKey(), "effect_sync sourceKey");
+        assertEquals(List.of(beneficial, harmful), decodedEffects.effects(), "effect_sync entries round-trip");
+        assertEquals(null, EffectSyncWire.decode(new byte[0]), "effect_sync empty payload decodes null");
+        EffectSyncWire.Packet emptySource = EffectSyncWire.decode(EffectSyncWire.encode("kaleidoscopecookery", List.of()));
+        assertEquals(0, emptySource.effects().size(), "effect_sync zero-entry clear");
+
+        BlockHudSnapshot snapshot = BlockHudSnapshot.builder(BlockHudSnapshot.tr("block.kaleidoscope_cookery.kitchen_shelf", "厨架"))
+                .accentColor(0xFFD4A75A)
+                .subtitle("2 层")
+                .item(new BlockHudSnapshot.ItemEntry(
+                        "minecraft:grass_block", "", 0, -1, false, 129,
+                        BlockHudSnapshot.tr("block.minecraft.grass_block"), false))
+                .item(BlockHudSnapshot.ItemEntry.sprite("kaleidoscope_tavern:gui/rhombus", 0xFFFF6B35, 1, true))
+                .bar("容量", 129f / 256f, 0xFFD4A75A, "129 / 256")
+                .line("按住潜行可批量取出", 0xFFCCCCCC)
+                .bottomCounter("129 / 256")
+                .build();
+        byte[] encodedHud = snapshot.encode();
+        BlockHudSnapshot decodedHud = BlockHudSnapshot.decode(encodedHud);
+        assertEquals(snapshot, decodedHud, "block_hud snapshot round-trip");
+        assertEquals(null, BlockHudSnapshot.decode(new byte[0]), "block_hud empty payload decodes null");
+    }
+
+    private static void verifyPhase1ASharedUtilities() throws IOException {
+        assertTrue(KaleidoscopeLibVersion.API_LEVEL >= 2, "KaleidoscopeLibVersion API_LEVEL >= 2");
+        assertEquals(120, SourceFoodEffectProfiles.qualityDuration(100, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT quality 0 scales 1.2x");
+        assertEquals(0, SourceFoodEffectProfiles.qualityDuration(100, 0.5, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT probabilistic returns 0");
+        assertEquals(0, SourceFoodEffectProfiles.qualityDuration(-1, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT infinite returns 0");
+        assertEquals(-1, SourceFoodEffectProfiles.qualityDuration(-1, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.SCALE_FINITE), "SCALE_FINITE keeps infinite");
+        assertEquals(120, SourceFoodEffectProfiles.qualityDuration(100, 0.5, 0, SourceFoodEffectProfiles.QualityDurationPolicy.SCALE_FINITE), "SCALE_FINITE scales probabilistic");
+        assertTrue(Arrays.equals(new int[] {0, 0}, GridMultiBlockStructure.offset2x2("north", "right_bottom")), "2x2 north right_bottom");
+        assertTrue(Arrays.equals(new int[] {-1, 0}, GridMultiBlockStructure.offset2x2("north", "left_bottom")), "2x2 north left_bottom");
+        assertTrue(Arrays.equals(new int[] {0, -1}, GridMultiBlockStructure.offset2x2("north", "right_top")), "2x2 north right_top");
+        assertTrue(Arrays.equals(new int[] {-1, -1}, GridMultiBlockStructure.offset2x2("north", "left_top")), "2x2 north left_top");
+        assertEquals("IV", CraftEngineRecipeEntries.roman(4), "roman numeral 4");
+        assertEquals("5 秒", CraftEngineRecipeEntries.formatSeconds(100), "formatSeconds whole");
+        assertEquals("apple", CraftEngineRecipeEntries.stripNamespace("minecraft:apple"), "stripNamespace");
+        assertEquals(64, CraftEngineRecipeEntries.clampCount(99), "clampCount upper");
+
+        // Async coalescing ledger fast path: rememberAsync + immediate acknowledgeAllAsync creates zero files!
+        Path tempDir = Files.createTempDirectory("item-return-async-test-");
+        try {
+            Path file = tempDir.resolve("returns");
+            ItemReturnLedger ledger = new ItemReturnLedger(file);
+            UUID ticket = UUID.randomUUID();
+            UUID player = UUID.randomUUID();
+            ledger.rememberAsync(ticket, player, new byte[] {1, 2, 3});
+            List<ItemReturnLedger.Entry> pending = ledger.entriesSnapshot(player);
+            assertEquals(1, pending.size(), "async remember visible immediately in memory");
+            assertTrue(Files.notExists(file), "async remember does not block writing synchronously");
+            assertTrue(ledger.acknowledgeAllAsync(pending), "async acknowledge succeeds in memory");
+            ledger.flushSync();
+            assertTrue(Files.notExists(file), "claimed-before-flush writes zero files to disk");
+
+            // Pending item flushed synchronously on shutdown survives restart
+            UUID persistedTicket = UUID.randomUUID();
+            ledger.rememberAsync(persistedTicket, player, new byte[] {4, 5, 6});
+            ledger.flushSync();
+            assertTrue(Files.exists(file), "flushSync persists unclaimed async ticket");
+            ItemReturnLedger reloaded = new ItemReturnLedger(file);
+            assertEquals(persistedTicket, reloaded.first(player).ticket(), "flushed async ticket survives restart");
+        } finally {
+            try (var paths = Files.walk(tempDir)) {
+                for (Path p : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(p);
+                }
+            }
         }
     }
 

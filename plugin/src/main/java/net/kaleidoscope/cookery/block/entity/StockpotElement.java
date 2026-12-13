@@ -234,13 +234,16 @@ public final class StockpotElement implements BlockEntityElement {
         return Map.copyOf(types);
     }
 
+    private static final System.Logger LOGGER = System.getLogger(StockpotElement.class.getName());
+
     private static Object getEntityTypeByKey(String key) {
         try {
             return RegistryUtils.getRegistryValue(
                     BuiltInRegistriesProxy.ENTITY_TYPE,
                     KeyUtils.toIdentifier(Key.of(key))
             );
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            LOGGER.log(System.Logger.Level.WARNING, "Failed to resolve stockpot fish entity type: " + key, e);
             return null;
         }
     }
@@ -261,30 +264,40 @@ public final class StockpotElement implements BlockEntityElement {
         forceShow(player);
     }
 
+    public void prepareSoupBaseChange() {
+        StockpotController.RenderTracker tracker = controller.renderTracker();
+        if (!controller.soupBaseId().equals(tracker.soupBaseId())) {
+            refreshLiquidAndFishPackets();
+        }
+    }
+
     public void forceShow(Player player) {
         List<Item> ingredients = controller.ingredients();
         long time = System.currentTimeMillis();
+        List<Object> packets = new ArrayList<>(ingredients.size() * 2 + 5);
 
         for (int i = 0; i < StockpotController.MAX_INGREDIENTS; i++) {
             if (display.spawn(i) != null && i < ingredients.size()) {
                 int itemHash = ingredients.get(i).minecraftItem().hashCode();
                 Object metaPacket = ingredientPackets(ingredients.get(i), false, ingredientAnimY(itemHash, time)).meta(display.id(i));
-                player.sendPackets(List.of(display.spawn(i), metaPacket), false);
+                packets.add(display.spawn(i));
+                packets.add(metaPacket);
             }
         }
 
         if (liquidSpawnPacket != null) {
             Object liquidMeta = createLiquidMetaPacket(player);
             if (liquidMeta != null) {
-                player.sendPackets(List.of(liquidSpawnPacket, liquidMeta), false);
+                packets.add(liquidSpawnPacket);
+                packets.add(liquidMeta);
             }
         }
 
         if (fishSpawnPacket != null) {
-            List<Object> packets = new ArrayList<>();
             sendFishPackets(player, packets);
-            if (!packets.isEmpty()) player.sendPackets(packets, false);
         }
+
+        PacketBundles.send(player, packets);
     }
 
     @Override
@@ -341,8 +354,6 @@ public final class StockpotElement implements BlockEntityElement {
                 a.add(fishEntityId);
             });
             packets.add(ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(toRemove));
-
-            refreshLiquidAndFishPackets();
 
             if (liquidSpawnPacket != null) {
                 Object liquidMeta = createLiquidMetaPacket(player);

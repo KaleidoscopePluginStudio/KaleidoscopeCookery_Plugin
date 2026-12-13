@@ -111,6 +111,11 @@ public class ChoppingBoardController extends BlockEntityController {
         return currentStage;
     }
 
+    public int workRequired() {
+        CookingPlan plan = cookingPlan;
+        return plan != null && plan.valid() && plan.matched() ? Math.max(1, plan.workRequired()) : 0;
+    }
+
     // 当前阶段的展示模型 无料或配方没给模型时返回 null
     // 返回 null 不代表不显示 调用方会退回展示放上去的物品本身
     public String currentStageModel() {

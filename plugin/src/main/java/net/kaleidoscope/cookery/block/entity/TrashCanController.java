@@ -7,17 +7,9 @@ import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.block.entity.render.Particles;
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
-import net.kaleidoscope.lib.compat.NmsCompat;
+import net.kaleidoscope.lib.effect.TrackedLivingEffect;
 
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelInboundHandlerAdapter;
-import io.netty.channel.ChannelOutboundHandlerAdapter;
-import io.netty.channel.ChannelPromise;
-import io.netty.channel.ChannelPipeline;
-import com.mojang.datafixers.util.Pair;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
-import net.momirealms.craftengine.bukkit.plugin.network.BukkitNetworkManager;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.entity.furniture.Furniture;
@@ -34,10 +26,6 @@ import net.momirealms.craftengine.core.plugin.config.Config;
 import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.core.world.WorldPosition;
 import net.momirealms.craftengine.core.world.context.InteractEntityContext;
-import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundContainerSetContentPacketProxy;
-import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundContainerSetSlotPacketProxy;
-import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundSetEquipmentPacketProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.entity.EquipmentSlotProxy;
 import net.momirealms.craftengine.libraries.nbt.CompoundTag;
 import net.momirealms.craftengine.libraries.nbt.ListTag;
 import net.momirealms.craftengine.libraries.nbt.Tag;
@@ -79,6 +67,33 @@ public class TrashCanController extends FurnitureController {
             new NamespacedKey(KaleidoscopeCookeryPlugin.instance(), "trashcan_restore_gamemode");
 
     private static final Map<BlockKey, TrashCanController> BY_BLOCK = new ConcurrentHashMap<>();
+    private static volatile TrackedLivingEffect seatTracker;
+
+    public static void startSeatTracking(org.bukkit.plugin.java.JavaPlugin plugin) {
+        stopSeatTracking();
+        TrackedLivingEffect tracker = new TrackedLivingEffect(plugin, "trash_can_seat/v1");
+        tracker.start();
+        seatTracker = tracker;
+    }
+
+    public static void stopSeatTracking() {
+        TrackedLivingEffect tracker = seatTracker;
+        seatTracker = null;
+        if (tracker != null) {
+            tracker.close();
+        }
+    }
+
+    public static void departed(org.bukkit.entity.Player player) {
+        TrackedLivingEffect tracker = seatTracker;
+        if (tracker != null && player != null) {
+            tracker.departed(player);
+        }
+    }
+
+    public static TrashCanController at(World world, int x, int y, int z) {
+        return world == null ? null : BY_BLOCK.get(new BlockKey(world.getUID(), x, y, z));
+    }
 
     public static boolean hasAny() {
         return !BY_BLOCK.isEmpty();
@@ -87,15 +102,9 @@ public class TrashCanController extends FurnitureController {
     private record BlockKey(UUID world, int x, int y, int z) {}
     private static final Map<UUID, TrashCanController> BY_OCCUPANT = new ConcurrentHashMap<>();
 
-    private static final String TELEPORT_BLOCKER = "kaleidoscopecookery_trashcan_spectate";
-
     private static final double CAMERA_EYE_Y = 0.9;
     private static final float VIEW_PITCH = 0f;
 
-    // 玩家自己的背包容器 id 恒为 0 头盔在该容器的第 5 槽
-    private static final int PLAYER_INVENTORY_CONTAINER_ID = 0;
-    private static final int HELMET_SLOT = 5;
-    private static final String HELMET_REWRITER = "kaleidoscopecookery_trashcan_helmet";
     // 重发间隔 客户端预测性挪走假头盔后最多这么久遮罩就回来
     private static final int HELMET_RESEND_INTERVAL = 10;
 
@@ -342,6 +351,10 @@ public class TrashCanController extends FurnitureController {
         int gen = ++this.occupancyId;
         this.occupantId = player.getUniqueId();
         BY_OCCUPANT.put(occupantId, this);
+        TrackedLivingEffect tracker = seatTracker;
+        if (tracker != null) {
+            tracker.update(player, true);
+        }
 
         ItemDisplay display = world.spawn(camLoc, ItemDisplay.class, d -> {
             d.setPersistent(false);
@@ -352,10 +365,10 @@ public class TrashCanController extends FurnitureController {
         player.setGameMode(GameMode.SPECTATOR);
         // 旁观下客户端点背包不发包给服务端 服务端不知道也就不发纠正包
         // 这种纯客户端的错位只能靠定时重发盖回去
-        addHelmetRewriter(player);
+        TrashCanPacketInterceptor.addHelmetRewriter(player, helmetStack());
         scheduleHelmetResend(gen, player);
         Entity cam = this.camera;
-        addTeleportBlocker(player);
+        TrashCanPacketInterceptor.addTeleportBlocker(player);
         FoliaUtil.runLater(() -> {
             if (occupied && player.isOnline() && cam.isValid()) {
                 player.setSpectatorTarget(cam);
@@ -393,7 +406,7 @@ public class TrashCanController extends FurnitureController {
     // 只发包不写真实装备栏 写真的会被 /hat 带走 且崩溃时跟着背包落盘
     // 南瓜遮罩由客户端读自己背包的头盔槽渲染 必须发容器槽位包 装备包另发一份让旁人可见
     private void scheduleHelmetResend(int gen, org.bukkit.entity.Player player) {
-        sendFakeHelmet(player, helmetStack());
+        TrashCanPacketInterceptor.sendFakeHelmet(player, helmetStack());
         FoliaUtil.runLater(
                 () -> occupancyTick(gen, player), null, HELMET_RESEND_INTERVAL, player);
     }
@@ -408,7 +421,7 @@ public class TrashCanController extends FurnitureController {
             exit();
             return;
         }
-        sendFakeHelmet(player, helmetStack());
+        TrashCanPacketInterceptor.sendFakeHelmet(player, helmetStack());
         FoliaUtil.runLater(
                 () -> occupancyTick(gen, player), null, HELMET_RESEND_INTERVAL, player);
     }
@@ -418,171 +431,6 @@ public class TrashCanController extends FurnitureController {
         return cam != null && cam.isValid()
                 && player.getGameMode() == GameMode.SPECTATOR
                 && player.getSpectatorTarget() == cam;
-    }
-
-    private static void sendFakeHelmet(org.bukkit.entity.Player player, ItemStack helmet) {
-        Object nmsHelmet = ItemStackUtils.unwrap(helmet);
-        Player cePlayer = BukkitAdaptor.adapt(player);
-        cePlayer.sendPacket(ClientboundContainerSetSlotPacketProxy.INSTANCE.newInstance(
-                PLAYER_INVENTORY_CONTAINER_ID, 0, HELMET_SLOT, nmsHelmet), false);
-        cePlayer.sendPacket(ClientboundSetEquipmentPacketProxy.INSTANCE.newInstance(
-                player.getEntityId(), List.of(new Pair<>(EquipmentSlotProxy.HEAD, nmsHelmet))), false);
-    }
-
-    // 还原成玩家真实装备栏里的头盔 假包发的东西没有真实状态 重发真实值即可
-    private static void clearFakeHelmet(org.bukkit.entity.Player player) {
-        sendFakeHelmet(player, player.getInventory().getHelmet());
-    }
-
-
-    // 旁观传送(teleport_to_entity)不触发 PlayerTeleportEvent 在玩家管线上挂一道 netty 拦截 直接丢弃该包 进桶挂上 退出摘掉
-    private void addTeleportBlocker(org.bukkit.entity.Player player) {
-        Channel channel = BukkitNetworkManager.instance().getChannel(player);
-        if (channel == null) {
-            return;
-        }
-        runOnChannel(channel, () -> {
-            ChannelPipeline pipeline = channel.pipeline();
-            if (pipeline.get(TELEPORT_BLOCKER) != null || pipeline.get("packet_handler") == null) {
-                return;
-            }
-            pipeline.addBefore("packet_handler", TELEPORT_BLOCKER, new SpectateTeleportBlocker());
-        });
-    }
-
-    private void removeTeleportBlocker(org.bukkit.entity.Player player) {
-        Channel channel = BukkitNetworkManager.instance().getChannel(player);
-        if (channel == null) {
-            return;
-        }
-        runOnChannel(channel, () -> {
-            ChannelPipeline pipeline = channel.pipeline();
-            if (pipeline.get(TELEPORT_BLOCKER) != null) {
-                pipeline.remove(TELEPORT_BLOCKER);
-            }
-        });
-    }
-
-    private static void runOnChannel(Channel channel, Runnable task) {
-        if (channel.eventLoop().inEventLoop()) {
-            task.run();
-        } else {
-            channel.eventLoop().execute(task);
-        }
-    }
-
-    // 包发出前就替换成假头盔
-    private void addHelmetRewriter(org.bukkit.entity.Player player) {
-        Channel channel = BukkitNetworkManager.instance().getChannel(player);
-        if (channel == null) {
-            return;
-        }
-        ChannelPipeline pipeline = channel.pipeline();
-        if (pipeline.get(HELMET_REWRITER) != null) {
-            return;
-        }
-        if (pipeline.get("packet_handler") == null) {
-            return;
-        }
-        pipeline.addBefore("packet_handler", HELMET_REWRITER,
-                new FakeHelmetRewriter(player.getEntityId(), ItemStackUtils.unwrap(helmetStack())));
-    }
-
-    private void removeHelmetRewriter(org.bukkit.entity.Player player) {
-        Channel channel = BukkitNetworkManager.instance().getChannel(player);
-        if (channel == null) {
-            return;
-        }
-        ChannelPipeline pipeline = channel.pipeline();
-        if (pipeline.get(HELMET_REWRITER) != null) {
-            pipeline.remove(HELMET_REWRITER);
-        }
-    }
-
-    private static final class FakeHelmetRewriter extends ChannelOutboundHandlerAdapter {
-        private final int playerEntityId;
-        // 占用期间头盔恒定 构造时算一次 别在每个出站包上重建物品
-        private final Object fakeHelmet;
-
-        private FakeHelmetRewriter(int playerEntityId, Object fakeHelmet) {
-            this.playerEntityId = playerEntityId;
-            this.fakeHelmet = fakeHelmet;
-        }
-
-        @Override
-        public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
-            Object rewritten;
-            try {
-                rewritten = rewrite(msg);
-            } catch (Throwable t) {
-                rewritten = msg;
-            }
-            super.write(ctx, rewritten, promise);
-        }
-
-        private Object rewrite(Object msg) {
-            if (ClientboundContainerSetSlotPacketProxy.CLASS.isInstance(msg)) {
-                return rewriteSlot(msg);
-            }
-            // 玩家点背包时服务端一次性下发整个容器 不走单槽包 漏了这类就会被真实头盔覆盖
-            if (ClientboundContainerSetContentPacketProxy.CLASS.isInstance(msg)) {
-                return rewriteContent(msg);
-            }
-            if (ClientboundSetEquipmentPacketProxy.CLASS.isInstance(msg)) {
-                return rewriteEquipment(msg);
-            }
-            return msg;
-        }
-
-        private Object rewriteContent(Object msg) {
-            ClientboundContainerSetContentPacketProxy proxy = ClientboundContainerSetContentPacketProxy.INSTANCE;
-            int container = proxy.getContainerId(msg);
-            List<Object> items = proxy.getItems(msg);
-            if (container != PLAYER_INVENTORY_CONTAINER_ID || items.size() <= HELMET_SLOT) {
-                return msg;
-            }
-            List<Object> copy = new ArrayList<>(items);
-            copy.set(HELMET_SLOT, fakeHelmet);
-            return proxy.newInstance(container, proxy.getStateId(msg), copy, proxy.getCarriedItem(msg));
-        }
-
-        // 玩家自己的背包容器 只改头盔那一槽 其余原样放行
-        private Object rewriteSlot(Object msg) {
-            ClientboundContainerSetSlotPacketProxy proxy = ClientboundContainerSetSlotPacketProxy.INSTANCE;
-            int container = proxy.getContainerId(msg);
-            int slot = proxy.getSlot(msg);
-            if (container != PLAYER_INVENTORY_CONTAINER_ID || slot != HELMET_SLOT) {
-                return msg;
-            }
-            return proxy.newInstance(PLAYER_INVENTORY_CONTAINER_ID, proxy.getStateId(msg), HELMET_SLOT, fakeHelmet);
-        }
-
-        // 只改这个玩家自己的头部装备 别动其他实体
-        private Object rewriteEquipment(Object msg) {
-            ClientboundSetEquipmentPacketProxy proxy = ClientboundSetEquipmentPacketProxy.INSTANCE;
-            if (proxy.getEntityId(msg) != playerEntityId) {
-                return msg;
-            }
-            List<Pair<Object, Object>> slots = new ArrayList<>(proxy.getSlots(msg));
-            boolean changed = false;
-            for (int i = 0; i < slots.size(); i++) {
-                if (slots.get(i).getFirst() == EquipmentSlotProxy.HEAD) {
-                    slots.set(i, new Pair<>(EquipmentSlotProxy.HEAD, fakeHelmet));
-                    changed = true;
-                }
-            }
-            return changed ? proxy.newInstance(playerEntityId, slots) : msg;
-        }
-    }
-
-    private static final class SpectateTeleportBlocker extends ChannelInboundHandlerAdapter {
-        @Override
-        public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-            if (NmsCompat.isSpectatePacket(msg)) {
-                return;
-            }
-            super.channelRead(ctx, msg);
-        }
     }
 
     // 占用待机 盖子定格微抬 眼睛冒出 然后开始微动循环
@@ -666,11 +514,15 @@ public class TrashCanController extends FurnitureController {
             BY_OCCUPANT.remove(id);
             org.bukkit.entity.Player bp = Bukkit.getPlayer(id);
             if (bp != null) {
-                removeTeleportBlocker(bp);
+                TrackedLivingEffect tracker = seatTracker;
+                if (tracker != null) {
+                    tracker.update(bp, false);
+                }
+                TrashCanPacketInterceptor.removeTeleportBlocker(bp);
                 bp.setSpectatorTarget(null);
                 // 必须先摘改写器 否则还原包会被自己改写回假头盔
-                removeHelmetRewriter(bp);
-                clearFakeHelmet(bp);
+                TrashCanPacketInterceptor.removeHelmetRewriter(bp);
+                TrashCanPacketInterceptor.clearFakeHelmet(bp);
                 GameMode restoreMode = previousGameMode;
                 // 传送落地后再切回游戏模式 否则旁观切生存与传送竞态 玩家会卡进方块
                 // 传送被拒时不执行 PDC 标记保留 下次登录由 restoreIfCrashed 兜底
@@ -752,10 +604,14 @@ public class TrashCanController extends FurnitureController {
         this.occupied = false;
         this.occupancyId++;
         this.occupantId = null;
-        removeTeleportBlocker(player);
+        TrackedLivingEffect tracker = seatTracker;
+        if (tracker != null) {
+            tracker.update(player, false);
+        }
+        TrashCanPacketInterceptor.removeTeleportBlocker(player);
         player.setSpectatorTarget(null);
-        removeHelmetRewriter(player);
-        clearFakeHelmet(player);
+        TrashCanPacketInterceptor.removeHelmetRewriter(player);
+        TrashCanPacketInterceptor.clearFakeHelmet(player);
         if (camera != null) {
             if (camera.isValid()) {
                 camera.remove();

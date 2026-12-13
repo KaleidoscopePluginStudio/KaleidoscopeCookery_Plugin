@@ -19,6 +19,8 @@ import net.kaleidoscope.cookery.block.behavior.TeacupCoasterBehavior;
 import net.kaleidoscope.cookery.block.behavior.RiceCropBehavior;
 import net.kaleidoscope.cookery.block.behavior.CropHarvestBehavior;
 import net.kaleidoscope.cookery.block.behavior.TableBehavior;
+import net.kaleidoscope.cookery.block.behavior.CandiedSkewerBlockBehavior;
+import net.kaleidoscope.cookery.block.behavior.KitchenShelfBehavior;
 
 // 方块行为注册
 public final class BlockBehaviors {
@@ -47,6 +49,8 @@ public final class BlockBehaviors {
     public static BlockBehaviorType<RiceCropBehavior> RICE_CROP;
     public static BlockBehaviorType<CropHarvestBehavior> CROP_HARVEST;
     public static BlockBehaviorType<TableBehavior> TABLE;
+    public static BlockBehaviorType<CandiedSkewerBlockBehavior> CANDIED_SKEWER_BLOCK;
+    public static BlockBehaviorType<KitchenShelfBehavior> KITCHEN_SHELF;
 
     private BlockBehaviors() {}
 
@@ -171,6 +175,19 @@ public final class BlockBehaviors {
             TABLE = RegistryUtils.registerBlockBehavior(
                     Key.of("kaleidoscopecookery:table"),
                     TableBehavior.FACTORY
+            );
+        }
+        CandiedSkewerBlockBehavior.registerLoot();
+        if (CANDIED_SKEWER_BLOCK == null) {
+            CANDIED_SKEWER_BLOCK = RegistryUtils.registerBlockBehavior(
+                    CandiedSkewerBlockBehavior.TYPE,
+                    CandiedSkewerBlockBehavior.FACTORY
+            );
+        }
+        if (KITCHEN_SHELF == null) {
+            KITCHEN_SHELF = RegistryUtils.registerBlockBehavior(
+                    KitchenShelfBehavior.TYPE,
+                    KitchenShelfBehavior.FACTORY
             );
         }
     }

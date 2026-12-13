@@ -1,4 +1,9 @@
 sounds:
+  kaleidoscopecookery:block.kitchen_shelf:
+    attenuation_distance: 16
+    subtitle: subtitles.kaleidoscopecookery.block.kitchen_shelf
+    sounds:
+      - name: kaleidoscope_cookery:block/kitchen_shelf
   kaleidoscopecookery:entity.fart:
     attenuation_distance: 16
     subtitle: subtitles.kaleidoscopecookery.entity.fart

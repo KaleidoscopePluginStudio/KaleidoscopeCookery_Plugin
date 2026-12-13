@@ -148,6 +148,38 @@ public final class TeapotController extends BlockEntityController {
         return status;
     }
 
+    public Key fluid() {
+        return fluid;
+    }
+
+    public Item input() {
+        return input;
+    }
+
+    public Item result() {
+        return result;
+    }
+
+    public int servings() {
+        return servings;
+    }
+
+    public int maxServings() {
+        return fixedServings > 0 ? fixedServings : TeapotBar.CELLS;
+    }
+
+    public int currentTick() {
+        return currentTick;
+    }
+
+    public int workRequired() {
+        return cookingPlan != null && cookingPlan.valid() ? Math.max(1, cookingPlan.workRequired()) : 0;
+    }
+
+    public boolean isHeated() {
+        return heatedCache || heated();
+    }
+
     // 满液体桶倒入
     public boolean addFluidBucket(Player player, InteractionHand hand, Item bucket, Key fluidType) {
         if (status != PUT_INGREDIENT || fluid != null) {
@@ -409,11 +441,17 @@ public final class TeapotController extends BlockEntityController {
             return;
         }
         boilFlip = !boilFlip;
+        List<Player> viewers = TrackedPlayers.snapshotInRange(blockEntity, behavior.animChunkRadius);
+        if (viewers.isEmpty()) {
+            return;
+        }
         // 两个包合批发送 快照也只取一次 别每个包各算一遍收件人
         Object bundle = PacketBundles.of(List.of(
                 element.lidBounceMeta(boilFlip ? LID_RISE : 0f, ANIM_INTERVAL),
                 element.bodyBounceMeta(boilFlip ? 0f : BODY_RISE, ANIM_INTERVAL)));
-        broadcast(bundle);
+        for (Player p : viewers) {
+            p.sendPacket(bundle, false);
+        }
     }
 
     private void broadcast(Object packet) {

@@ -374,6 +374,29 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         if (controller.stage() != StockpotStage.FINISHED || state.get(hasLidProperty)) {
             return InteractionResult.PASS;
         }
+        if (controller.syrupUses() > 0) {
+            Item preview = itemInHand.isEmpty() ? Item.empty() : controller.peekSyrupResult(itemInHand.id());
+            if (preview.isEmpty()) {
+                player.sendActionBar(Localization.component(MessageKeys.STOCKPOT_NEED_FRUIT_SKEWER));
+                return InteractionResult.SUCCESS_AND_CANCEL;
+            }
+            ItemStack dish = ItemStackUtils.getBukkitStack(preview.minecraftItem());
+            Location loc = new Location((org.bukkit.World) world.world().platformWorld(), pos.x, pos.y, pos.z);
+            StockpotExtractDishEvent event = new StockpotExtractDishEvent(
+                    (org.bukkit.entity.Player) player.platformPlayer(), loc, dish);
+            if (EventUtils.fireAndCheckCancel(event)) {
+                return InteractionResult.SUCCESS_AND_CANCEL;
+            }
+            if (controller.takeOutSyrupResult(itemInHand.id()).isEmpty()) {
+                return InteractionResult.SUCCESS_AND_CANCEL;
+            }
+            Item finalResult = BukkitItemManager.instance().wrap(event.dish());
+            InventoryUtils.shrinkHeld(player, itemInHand, 1);
+            InventoryUtils.giveOrHold(player, hand, finalResult);
+            world.world().playBlockSound(Vec3d.atCenterOf(pos), SOUND_EXTRACT_SOUP, 0.8f, 1.0f);
+            player.swingHand(hand);
+            return InteractionResult.SUCCESS_AND_CANCEL;
+        }
         // 盛装容器由配方的 carrier 决定 carrier 为空表示空手就能盛
         Key carrier = controller.resultCarrier();
         boolean holding = carrier == null ? itemInHand.isEmpty() : ItemMatch.is(itemInHand, carrier);

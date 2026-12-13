@@ -160,15 +160,11 @@ public final class MillstoneElement implements FurnitureElement {
 
     public void spawnGrindSlot(int slot, Item item) {
         buildGrindSlotPackets(slot, item);
-        for (Player p : controller.furniture().getTrackedBy()) {
-            sendGrindSlot(p, slot);
-        }
+        TrackedPlayers.forEach(controller.furniture().getTrackedBy(), p -> sendGrindSlot(p, slot));
     }
 
     public void removeGrindSlot(int slot) {
-        for (Player p : controller.furniture().getTrackedBy()) {
-            grindDisplay.removeSlot(p, slot);
-        }
+        TrackedPlayers.forEach(controller.furniture().getTrackedBy(), p -> grindDisplay.removeSlot(p, slot));
         grindDisplay.clear(slot);
         grindRot[slot] = null;
     }
@@ -185,13 +181,14 @@ public final class MillstoneElement implements FurnitureElement {
                 continue;
             }
             buildGrindSlotPackets(i, displayed);
-            for (Player p : controller.furniture().getTrackedBy()) {
+            final int slot = i;
+            TrackedPlayers.forEach(controller.furniture().getTrackedBy(), p -> {
                 if (spawned) {
-                    p.sendPacket(grindDisplay.meta(i), false);
+                    p.sendPacket(grindDisplay.meta(slot), false);
                 } else {
-                    sendGrindSlot(p, i);
+                    sendGrindSlot(p, slot);
                 }
-            }
+            });
         }
     }
 

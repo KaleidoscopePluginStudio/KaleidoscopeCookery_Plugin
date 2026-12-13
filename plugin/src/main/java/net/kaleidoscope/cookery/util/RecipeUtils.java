@@ -60,6 +60,35 @@ public final class RecipeUtils {
         return meta != null && meta.getPersistentDataContainer().has(HAS_RECIPE_KEY, PersistentDataType.BYTE);
     }
 
+    /** Reads up to 9 recorded ingredient item keys from a recipe item, or an empty list if none. */
+    public static List<Key> readIngredients(ItemStack stack) {
+        if (stack == null) {
+            return List.of();
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null || !meta.getPersistentDataContainer().has(HAS_RECIPE_KEY, PersistentDataType.BYTE)) {
+            return List.of();
+        }
+        String ingStr = meta.getPersistentDataContainer().get(RECIPE_INGREDIENTS_KEY, PersistentDataType.STRING);
+        if (ingStr == null || ingStr.isEmpty()) {
+            return List.of();
+        }
+        List<Key> result = new ArrayList<>();
+        for (String segment : ingStr.split(",", MAX_AUTO_FILL_INGREDIENTS + 1)) {
+            if (result.size() >= MAX_AUTO_FILL_INGREDIENTS) {
+                break;
+            }
+            if (segment.isBlank()) {
+                continue;
+            }
+            try {
+                result.add(Key.of(segment));
+            } catch (Exception ignored) {
+            }
+        }
+        return List.copyOf(result);
+    }
+
     // 按厨具中的最大容量限长 具体厨具仍会在 addIngredient 中执行自己的上限
     private static final int MAX_AUTO_FILL_INGREDIENTS = 9;
 

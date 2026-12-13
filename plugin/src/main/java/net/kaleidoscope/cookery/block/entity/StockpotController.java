@@ -71,6 +71,7 @@ public class StockpotController extends BlockEntityController {
     private static final String K_CURRENT_TICK = "current_tick";
     private static final String K_TAKEOUT_COUNT = "takeout_count";
     private static final String K_FINISHED_MAX = "finished_max";
+    private static final String K_SYRUP_USES = "syrup_uses";
     private static final String K_LAST_COOKED = "last_cooked";
     private static final String K_SEED = "seed";
     private static final String K_SOUP_BASE_ID = "soup_base_id";
@@ -89,6 +90,7 @@ public class StockpotController extends BlockEntityController {
     private int dirtyTick;
     private int takeoutCount = 0;
     private int finishedMax = 0;
+    private int syrupUses = 0;
     private boolean heatedCache = false;
     private boolean heatCacheInitialized;
     private final List<Item> ingredients = new ArrayList<>();
@@ -159,17 +161,22 @@ public class StockpotController extends BlockEntityController {
     }
 
     public void refreshDynamicElement(BiConsumer<StockpotElement, Player> consumer) {
+        this.element.prepareSoupBaseChange();
         TrackedPlayers.forEach(super.blockEntity, player -> consumer.accept(this.element, player));
     }
 
     // 连续动画只发视距内玩家 远处不渲染插值
     public void refreshAnimation(int interpDuration) {
+        List<Player> viewers = TrackedPlayers.snapshotInRange(super.blockEntity, behavior.animChunkRadius);
+        if (viewers.isEmpty()) {
+            return;
+        }
         Object bundle = this.element.buildAnimationBundle(interpDuration);
         if (bundle == null) {
             return;
         }
         animationRunning = true;
-        for (Player player : TrackedPlayers.snapshotInRange(super.blockEntity, behavior.animChunkRadius)) {
+        for (Player player : viewers) {
             player.sendPacket(bundle, false);
         }
     }
@@ -299,10 +306,18 @@ public class StockpotController extends BlockEntityController {
                 FoodRecipeResult fr = res.get();
                 this.result = fr.item().copyWithCount(1);
                 this.resultCarrier = fr.carrier();
-                servings = Math.max(1, fr.count());
+                if (cookingPlan.syrup()) {
+                    int uses = Math.max(1, Math.min(ids.size(), MAX_INGREDIENTS));
+                    this.syrupUses = uses;
+                    servings = uses;
+                } else {
+                    this.syrupUses = 0;
+                    servings = Math.max(1, fr.count());
+                }
             } else {
                 this.result = InventoryUtils.createOrEmpty(behavior.failedResultItem).copyWithCount(1);
                 this.resultCarrier = this.result.isEmpty() ? null : behavior.failedResultCarrier;
+                this.syrupUses = 0;
                 servings = 1;
             }
             stage = StockpotStage.FINISHED;
@@ -567,6 +582,38 @@ public class StockpotController extends BlockEntityController {
         return CookeryExtensionRegistry.instance().transformStockpotServedItem(this, result.copyWithCount(1));
     }
 
+    public Item peekSyrupResult(Key carrier) {
+        if (stage != StockpotStage.FINISHED || hasLid() || syrupUses <= 0 || takeoutCount <= 0 || carrier == null) {
+            return Item.empty();
+        }
+        var recipe = FoodRecipeRegistry.instance().findSyrupRecipe(this.soupBaseId, carrier);
+        if (recipe.isEmpty()) {
+            return Item.empty();
+        }
+        Item output = InventoryUtils.createOrEmpty(recipe.get().result());
+        if (ItemUtils.isEmpty(output)) {
+            return Item.empty();
+        }
+        return CookeryExtensionRegistry.instance().transformStockpotServedItem(this, output.copyWithCount(1));
+    }
+
+    public Item takeOutSyrupResult(Key carrier) {
+        Item toReturn = peekSyrupResult(carrier);
+        if (toReturn.isEmpty()) {
+            return Item.empty();
+        }
+        syrupUses--;
+        takeoutCount--;
+        if (syrupUses <= 0 || takeoutCount <= 0) {
+            resetStockpot();
+        } else {
+            this.refreshRendering();
+            refreshDynamicElement(StockpotElement::refreshLiquidLevel);
+            super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
+        }
+        return toReturn;
+    }
+
     public Item takeOutResult() {
         if (stage != StockpotStage.FINISHED) return Item.empty();
         if (hasLid()) return Item.empty();
@@ -596,6 +643,8 @@ public class StockpotController extends BlockEntityController {
         this.completionBlocked = false;
         this.progressDirty = false;
         this.takeoutCount = 0;
+        this.finishedMax = 0;
+        this.syrupUses = 0;
         this.soupBaseId = ItemKeys.WATER;
         this.seed = System.currentTimeMillis();
         this.renderTracker.reset();
@@ -671,6 +720,7 @@ public class StockpotController extends BlockEntityController {
         data.putBoolean(K_BLOCKED, completionBlocked);
         data.putInt(K_TAKEOUT_COUNT, this.takeoutCount);
         data.putInt(K_FINISHED_MAX, this.finishedMax);
+        data.putInt(K_SYRUP_USES, this.syrupUses);
         if (!this.lastCookedIngredients.isEmpty()) {
             data.putString(K_LAST_COOKED, this.lastCookedIngredients.stream()
                     .map(Key::asString).collect(Collectors.joining(",")));
@@ -725,6 +775,7 @@ public class StockpotController extends BlockEntityController {
         this.completionBlocked = data.getBoolean(K_BLOCKED, false);
         this.takeoutCount = data.getInt(K_TAKEOUT_COUNT, 0);
         this.finishedMax = data.getInt(K_FINISHED_MAX, this.takeoutCount);
+        this.syrupUses = data.getInt(K_SYRUP_USES, 0);
         this.lastCookedIngredients.clear();
         String lc = data.getString(K_LAST_COOKED, "");
         if (!lc.isEmpty()) for (String s : lc.split(",")) if (!s.isEmpty()) this.lastCookedIngredients.add(Key.of(s));
@@ -765,6 +816,10 @@ public class StockpotController extends BlockEntityController {
         return finishedMax;
     }
 
+    public int syrupUses() {
+        return syrupUses;
+    }
+
     public List<Key> lastCookedIngredients() {
         return lastCookedIngredientsView;
     }
@@ -779,6 +834,14 @@ public class StockpotController extends BlockEntityController {
 
     public Item lidItem() {
         return lidItem;
+    }
+
+    public boolean isHeated() {
+        return heatedCache || hasHeatSource();
+    }
+
+    public int workRequired() {
+        return cookingPlan != null && cookingPlan.valid() ? Math.max(1, cookingPlan.workRequired()) : 0;
     }
 
     public long seed() {

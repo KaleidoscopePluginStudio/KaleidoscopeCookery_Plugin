@@ -86,16 +86,28 @@ public final class FoliaUtil {
     // 依赖新位置的后续设置必须走 after folia 下 teleportAsync 是异步的
     // 写在调用点后面会在落地前就执行 after 跑在目标 region 线程 传送被拒则不执行
     public static void teleportThen(Entity entity, Location location, Runnable after) {
+        teleportThen(entity, location, after, null);
+    }
+
+    public static void teleportThen(Entity entity, Location location, Runnable after, Runnable onFailed) {
         if (FOLIA) {
-            entity.teleportAsync(location).thenAccept(success -> {
-                if (success && after != null) {
-                    after.run();
+            entity.teleportAsync(location).whenComplete((success, error) -> {
+                if (error == null && Boolean.TRUE.equals(success)) {
+                    if (after != null) {
+                        after.run();
+                    }
+                } else if (onFailed != null) {
+                    runEntity(entity, onFailed, onFailed);
                 }
             });
             return;
         }
-        if (entity.teleport(location) && after != null) {
-            after.run();
+        if (entity.teleport(location)) {
+            if (after != null) {
+                after.run();
+            }
+        } else if (onFailed != null) {
+            onFailed.run();
         }
     }
 

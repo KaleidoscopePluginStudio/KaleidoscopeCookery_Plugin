@@ -5,6 +5,7 @@ import java.nio.file.LinkOption;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.logging.Level;
+import net.kaleidoscope.lib.compat.DatapackVersioner;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Java 21 lifecycle entry points for the optional native village runtime. */
@@ -25,7 +26,9 @@ final class VillageKitchenLifecycle {
                 && Files.notExists(root.resolve("contract.json"), LinkOption.NOFOLLOW_LINKS)
                 && Files.notExists(root.resolve("source-profile.json"), LinkOption.NOFOLLOW_LINKS)) return;
         try {
-            if (!owner.getServer().getMinecraftVersion().equals("26.3")) throw new IllegalStateException("Native village kitchens require Minecraft 26.3");
+            if (DatapackVersioner.parseMcVersion(owner.getServer().getMinecraftVersion()) < 260300) {
+                throw new IllegalStateException("Native village kitchens require Minecraft 26.3+");
+            }
             AutoCloseable runtime = (AutoCloseable) Class.forName("ict.minesunshineone.cookery.worldgen.compat.VillageKitchenRuntime", true, owner.getClass().getClassLoader())
                     .getConstructor(JavaPlugin.class).newInstance(owner);
             STARTED.put(owner, new Boot(runtime, null));

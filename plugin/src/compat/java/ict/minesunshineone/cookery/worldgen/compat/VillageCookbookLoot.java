@@ -4,17 +4,16 @@ import ict.minesunshineone.cookery.worldgen.VillageCookbookItem;
 import ict.minesunshineone.cookery.worldgen.VillageCookbookSelector;
 import ict.minesunshineone.cookery.worldgen.VillageKitchenStates;
 
-import net.kaleidoscope.lib.hook.BridgeBytecode;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import net.kaleidoscope.cookery.item.ItemKeys;
+import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootPool;
@@ -24,15 +23,7 @@ import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
-import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
-import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.*;
 
@@ -48,7 +39,7 @@ public final class VillageCookbookLoot implements AutoCloseable {
 
     private final Instrumentation agent;
     private final Field callback;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final VillageCookbookSelector selector;
     private boolean closed;
 
@@ -74,11 +65,11 @@ public final class VillageCookbookLoot implements AutoCloseable {
             requirePinnedShape(ordinaryTable);
             ClassLoader serverLoader = LootTable.class.getClassLoader();
             synchronized (serverLoader) {
-                this.callback = link(serverLoader).getField("binding");
+                this.callback = NativeHookInstaller.injectClass(serverLoader, VillageCookbookLootBridge.class).getField("binding");
                 if (this.callback.get(null) != null) {
                     throw new IllegalStateException("Village cookbook loot is already bound");
                 }
-                this.transformer = this.weave();
+                this.hook = this.weave();
                 this.callback.set(null, new Object[]{ordinaryTable, (BiFunction<Object, Consumer<Object>, Consumer<Object>>) this::receiver});
             }
         } catch (ReflectiveOperationException error) {
@@ -130,44 +121,13 @@ public final class VillageCookbookLoot implements AutoCloseable {
         return ItemStackUtils.unwrap(recorded);
     }
 
-    private static Class<?> link(ClassLoader server) throws ClassNotFoundException {
-        String name = VillageCookbookLootBridge.class.getName();
-        try {
-            return Class.forName(name, false, server);
-        } catch (ClassNotFoundException absent) {
-            var bytes = BridgeBytecode.locator(VillageCookbookLoot.class.getClassLoader());
-            return new ByteBuddy().redefine(TypePool.Default.of(bytes).describe(name).resolve(), bytes)
-                    .make().load(server, ClassLoadingStrategy.Default.INJECTION).getLoaded();
-        }
-    }
-
-    private ResettableClassFileTransformer weave() {
-        Class<?> target = LootTable.class;
-        AtomicBoolean applied = new AtomicBoolean();
-        AtomicReference<Throwable> error = new AtomicReference<>();
+    private NativeHookInstaller.InstalledHook weave() {
         var signature = named("getRandomItemsRaw").and(takesArguments(LootContext.class, Consumer.class)).and(returns(void.class));
-        ResettableClassFileTransformer handle = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable failure) {
-                        if (name.equals(target.getName()) && loader == target.getClassLoader()) {
-                            error.compareAndSet(null, failure);
-                        }
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType bytes) {
-                        if (type.getName().equals(target.getName()) && loader == target.getClassLoader()) {
-                            applied.set(true);
-                        }
-                    }
-                }).type(named(target.getName())).transform((builder, type, loader, module, domain) -> builder.visit(Advice.to(Cookbook.class).on(signature)))
-                .installOn(this.agent);
-        if (!applied.get() || error.get() != null) {
-            handle.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            throw new IllegalStateException("Native village cookbook hook incomplete", error.get());
-        }
-        return handle;
+        return NativeHookInstaller.retransform(
+                this.agent,
+                "Native village cookbook",
+                Set.of(LootTable.class.getName()),
+                (builder, type, loader, module, domain) -> builder.visit(Advice.to(Cookbook.class).on(signature)));
     }
 
     public static final class Cookbook {
@@ -190,9 +150,7 @@ public final class VillageCookbookLoot implements AutoCloseable {
                 throw new IllegalStateException("Cannot detach village cookbook loot", error);
             }
             this.closed = true;
-            if (!this.transformer.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-                throw new IllegalStateException("Native village cookbook reset rejected");
-            }
+            this.hook.close();
         }
     }
 }

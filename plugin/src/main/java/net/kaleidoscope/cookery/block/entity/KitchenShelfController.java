@@ -1,0 +1,431 @@
+package net.kaleidoscope.cookery.block.entity;
+
+import net.kaleidoscope.cookery.block.behavior.KitchenShelfBehavior;
+import net.kaleidoscope.cookery.block.entity.render.Particles;
+import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
+import net.kaleidoscope.cookery.util.BlockEntityNbt;
+import net.kaleidoscope.cookery.util.BlockStates;
+import net.kaleidoscope.cookery.util.DropUtils;
+import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
+import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
+import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
+import net.momirealms.craftengine.core.block.ImmutableBlockState;
+import net.momirealms.craftengine.core.block.entity.BlockEntity;
+import net.momirealms.craftengine.core.block.entity.BlockEntityController;
+import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
+import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.entity.player.InteractionHand;
+import net.momirealms.craftengine.core.entity.player.Player;
+import net.momirealms.craftengine.core.item.Item;
+import net.momirealms.craftengine.core.sound.SoundSource;
+import net.momirealms.craftengine.core.util.Direction;
+import net.momirealms.craftengine.core.util.ItemUtils;
+import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.util.VersionHelper;
+import net.momirealms.craftengine.core.world.BlockPos;
+import net.momirealms.craftengine.core.world.CEWorld;
+import net.momirealms.craftengine.core.world.Vec3d;
+import net.momirealms.craftengine.libraries.nbt.CompoundTag;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Vector;
+
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/**
+ * Kitchen shelf block entity controller:
+ * - Single-type storage up to 256 items with full component/NBT preservation.
+ * - Auto-restocks up to 16 items every 83 ticks (coordinate-staggered) from non-front adjacent vanilla containers.
+ * - Redstone rising edge dispenses 1 item from every connected shelf simultaneously after a 4-tick delay.
+ * - Recipe dispensing pops 1 of each required ingredient across connected shelves.
+ */
+public final class KitchenShelfController extends BlockEntityController {
+    public static final int CAPACITY = 256;
+    private static final int RESTOCK_INTERVAL = 83;
+    private static final int RESTOCK_MAX_PER_CYCLE = 16;
+    private static final Key SOUND_DISPENSE = Key.of("kaleidoscopecookery:block.kitchen_shelf");
+
+    private static final String DATA_KEY = "kaleidoscopecookery:kitchen_shelf";
+    private static final String K_DATA_VERSION = "data_version";
+    private static final String K_ITEM = "item";
+    private static final String K_COUNT = "count";
+    private static final String K_WAS_POWERED = "was_powered";
+
+    private static final Comparator<BlockPos> BLOCK_POS_ORDER = Comparator
+            .comparingInt(BlockPos::y)
+            .thenComparingInt(BlockPos::z)
+            .thenComparingInt(BlockPos::x);
+
+    private final KitchenShelfBehavior behavior;
+    private final KitchenShelfElement element;
+
+    private Item storedItem = Item.empty();
+    private int storedCount = 0;
+    private boolean wasPowered = false;
+    private int dispenseDelay = -1;
+
+    public KitchenShelfController(BlockEntity blockEntity, KitchenShelfBehavior behavior) {
+        super(blockEntity);
+        this.behavior = behavior;
+        this.element = new KitchenShelfElement(this);
+    }
+
+    @Override
+    public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(
+            CEWorld world, ImmutableBlockState blockState) {
+        return createTickerHelper((w, pos, state, controller) -> this.tick());
+    }
+
+    @Override
+    public boolean hasElement() {
+        return true;
+    }
+
+    @Override
+    public void gatherElements(Consumer<BlockEntityElement> consumer) {
+        consumer.accept(this.element);
+    }
+
+    public BlockPos pos() {
+        return super.blockEntity.pos;
+    }
+
+    public Direction facing() {
+        return BlockStates.value(super.blockEntity.blockState, this.behavior.facingProperty(), Direction.NORTH);
+    }
+
+    public Item storedItem() {
+        return this.storedCount > 0 ? this.storedItem.copyWithCount(1) : Item.empty();
+    }
+
+    public int storedCount() {
+        return this.storedCount;
+    }
+
+    public boolean updatePower(boolean powered) {
+        if (powered == this.wasPowered) {
+            return false;
+        }
+        this.wasPowered = powered;
+        markChanged();
+        return powered;
+    }
+
+    public void scheduleDispense(int delayTicks) {
+        this.dispenseDelay = Math.max(1, delayTicks);
+    }
+
+    public boolean interact(Player player, boolean all) {
+        Item held = player.getItemInHand(InteractionHand.MAIN_HAND);
+        if (held.isEmpty()) {
+            if (this.storedCount <= 0 || this.storedItem.isEmpty()) {
+                return false;
+            }
+            int amount = all ? this.storedCount : 1;
+            Item prototype = this.storedItem.copyWithCount(1);
+            this.storedCount -= amount;
+            if (this.storedCount <= 0) {
+                this.storedCount = 0;
+                this.storedItem = Item.empty();
+            }
+            refresh();
+            dropToFront(prototype, amount);
+            return true;
+        }
+
+        if (this.storedCount > 0 && !this.storedItem.isSimilar(held)) {
+            return false;
+        }
+        int room = CAPACITY - this.storedCount;
+        if (room <= 0) {
+            return false;
+        }
+        int amount = all ? Math.min(held.count(), room) : 1;
+        if (amount <= 0) {
+            return false;
+        }
+        if (this.storedCount == 0) {
+            this.storedItem = held.copyWithCount(1);
+        }
+        this.storedCount += amount;
+        if (!player.canInstabuild()) {
+            InventoryUtils.shrinkHeld(player, held, amount);
+        }
+        refresh();
+        return true;
+    }
+
+    public void dispense() {
+        if (this.storedCount <= 0 || this.storedItem.isEmpty()) {
+            return;
+        }
+        Item one = this.storedItem.copyWithCount(1);
+        this.storedCount--;
+        if (this.storedCount <= 0) {
+            this.storedCount = 0;
+            this.storedItem = Item.empty();
+        }
+        refresh();
+        dispenseStack(one);
+    }
+
+    public boolean dispenseMatching(List<Key> ingredients) {
+        if (super.blockEntity.world == null || ingredients.isEmpty()) {
+            return false;
+        }
+        World world = (World) super.blockEntity.world.world().platformWorld();
+        Set<Key> needed = new LinkedHashSet<>();
+        for (Key key : ingredients) {
+            if (key != null) {
+                needed.add(key);
+            }
+        }
+        if (needed.isEmpty()) {
+            return false;
+        }
+        List<BlockPos> connected = this.behavior.getConnectedShelves(world, super.blockEntity.pos);
+        boolean dispensed = false;
+        for (Key key : needed) {
+            for (BlockPos shelfPos : connected) {
+                BlockEntity be = super.blockEntity.world.getBlockEntityAtIfLoaded(shelfPos);
+                if (be == null) {
+                    continue;
+                }
+                KitchenShelfController shelf = be.controller.get(KitchenShelfController.class, this.behavior.controllerId());
+                if (shelf != null && shelf.storedCount > 0 && shelf.storedItem.id().equals(key)) {
+                    shelf.dispense();
+                    dispensed = true;
+                    break;
+                }
+            }
+        }
+        return dispensed;
+    }
+
+    private void tick() {
+        if (super.blockEntity.world == null) {
+            return;
+        }
+        World world = (World) super.blockEntity.world.world().platformWorld();
+        BlockPos pos = super.blockEntity.pos;
+        if (!Bukkit.isOwnedByCurrentRegion(world, pos.x() >> 4, pos.z() >> 4)) {
+            return;
+        }
+
+        if (this.dispenseDelay > 0) {
+            this.dispenseDelay--;
+            if (this.dispenseDelay == 0) {
+                this.dispenseDelay = -1;
+                executeGroupDispense(world, pos);
+            }
+        }
+
+        long offsetTime = world.getGameTime() + posHash(pos);
+        if (Math.floorMod(offsetTime, RESTOCK_INTERVAL) == 0 && this.storedCount < CAPACITY) {
+            restock(world, pos);
+        }
+    }
+
+    private static int posHash(BlockPos pos) {
+        return (pos.y() + pos.z() * 31) * 31 + pos.x();
+    }
+
+    private void executeGroupDispense(World world, BlockPos pos) {
+        List<BlockPos> group = this.behavior.getConnectedShelves(world, pos);
+        BlockPos leader = null;
+        for (BlockPos candidate : group) {
+            if (KitchenShelfBehavior.isPowered(world, candidate)) {
+                if (leader == null || BLOCK_POS_ORDER.compare(candidate, leader) < 0) {
+                    leader = candidate;
+                }
+            }
+        }
+        if (pos.equals(leader)) {
+            for (BlockPos shelfPos : group) {
+                BlockEntity be = super.blockEntity.world.getBlockEntityAtIfLoaded(shelfPos);
+                if (be == null) {
+                    continue;
+                }
+                KitchenShelfController shelf = be.controller.get(KitchenShelfController.class, this.behavior.controllerId());
+                if (shelf != null) {
+                    shelf.dispense();
+                }
+            }
+        }
+    }
+
+    private void restock(World world, BlockPos pos) {
+        Direction front = facing();
+        int budget = Math.min(RESTOCK_MAX_PER_CYCLE, CAPACITY - this.storedCount);
+        if (budget <= 0) {
+            return;
+        }
+        int pulled = 0;
+        for (Direction dir : Direction.values()) {
+            if (dir == front) {
+                continue;
+            }
+            BlockPos neighborPos = pos.relative(dir);
+            if (!world.isChunkLoaded(neighborPos.x() >> 4, neighborPos.z() >> 4)
+                    || !Bukkit.isOwnedByCurrentRegion(world, neighborPos.x() >> 4, neighborPos.z() >> 4)) {
+                continue;
+            }
+            Block neighborBlock = world.getBlockAt(neighborPos.x(), neighborPos.y(), neighborPos.z());
+            ImmutableBlockState custom = CraftEngineBlocks.getCustomBlockState(neighborBlock);
+            if (custom != null && !custom.isEmpty() && custom.owner().value().id().equals(KitchenShelfBehavior.TYPE)) {
+                continue;
+            }
+            if (!(neighborBlock.getState(false) instanceof InventoryHolder holder)) {
+                continue;
+            }
+            Inventory inv = holder.getInventory();
+            int size = inv.getSize();
+            for (int slot = 0; slot < size && budget > 0; slot++) {
+                ItemStack candidate = inv.getItem(slot);
+                if (candidate == null || candidate.getType().isAir() || candidate.getAmount() <= 0) {
+                    continue;
+                }
+                Item wrapped = BukkitItemManager.instance().wrap(candidate);
+                if (ItemUtils.isEmpty(wrapped)) {
+                    continue;
+                }
+                if (this.storedCount > 0 && !this.storedItem.isSimilar(wrapped)) {
+                    continue;
+                }
+                int take = Math.min(budget, candidate.getAmount());
+                if (take <= 0) {
+                    continue;
+                }
+                if (this.storedCount == 0) {
+                    this.storedItem = wrapped.copyWithCount(1);
+                }
+                this.storedCount += take;
+                pulled += take;
+                budget -= take;
+                int remaining = candidate.getAmount() - take;
+                if (remaining <= 0) {
+                    inv.setItem(slot, null);
+                } else {
+                    candidate.setAmount(remaining);
+                    inv.setItem(slot, candidate);
+                }
+            }
+            if (budget <= 0 || this.storedCount >= CAPACITY) {
+                break;
+            }
+        }
+        if (pulled > 0) {
+            refresh();
+        }
+    }
+
+    private void dispenseStack(Item stack) {
+        if (super.blockEntity.world == null || ItemUtils.isEmpty(stack)) {
+            return;
+        }
+        World world = (World) super.blockEntity.world.world().platformWorld();
+        BlockPos pos = super.blockEntity.pos;
+        Direction front = facing();
+        double x = pos.x() + 0.5 + front.stepX() * 0.65;
+        double y = pos.y() + 0.45;
+        double z = pos.z() + 0.5 + front.stepZ() * 0.65;
+        Location spawnLoc = new Location(world, x, y, z);
+        ItemStack bukkitStack = ItemStackUtils.getBukkitStack(stack);
+        org.bukkit.entity.Item entity = world.dropItem(spawnLoc, bukkitStack);
+        entity.setVelocity(new Vector(front.stepX() * 0.2, 0.15, front.stepZ() * 0.2));
+        super.blockEntity.world.world().playSound(
+                Vec3d.atCenterOf(pos), SOUND_DISPENSE, 1.0f, 1.0f, SoundSource.BLOCK);
+        Particles.emit(super.blockEntity.world, Particle.CLOUD, x, y, z, 6, 0.12, 0.08, 0.12, 0.01, null);
+    }
+
+    private void dropToFront(Item prototype, int totalCount) {
+        if (super.blockEntity.world == null || ItemUtils.isEmpty(prototype) || totalCount <= 0) {
+            return;
+        }
+        World world = (World) super.blockEntity.world.world().platformWorld();
+        BlockPos pos = super.blockEntity.pos;
+        Direction front = facing();
+        double x = pos.x() + 0.5 + front.stepX() * 0.65;
+        double y = pos.y() + 0.45;
+        double z = pos.z() + 0.5 + front.stepZ() * 0.65;
+        Location spawnLoc = new Location(world, x, y, z);
+        int maxStack = Math.max(1, prototype.maxStackSize());
+        int remaining = totalCount;
+        while (remaining > 0) {
+            int count = Math.min(remaining, maxStack);
+            ItemStack bukkitStack = ItemStackUtils.getBukkitStack(prototype.copyWithCount(count));
+            org.bukkit.entity.Item entity = world.dropItem(spawnLoc, bukkitStack);
+            entity.setVelocity(new Vector(front.stepX() * 0.2, 0.15, front.stepZ() * 0.2));
+            remaining -= count;
+        }
+    }
+
+    public void refresh() {
+        this.element.refresh();
+        TrackedPlayers.forEach(super.blockEntity, this.element::update);
+        markChanged();
+    }
+
+    private void markChanged() {
+        if (super.blockEntity.world != null) {
+            super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
+        }
+    }
+
+    @Override
+    public void onRemove() {
+        if (this.storedCount > 0 && !this.storedItem.isEmpty()) {
+            int maxStack = Math.max(1, this.storedItem.maxStackSize());
+            int remaining = this.storedCount;
+            while (remaining > 0) {
+                int dropCount = Math.min(remaining, maxStack);
+                DropUtils.dropOnRemove(super.blockEntity, this.storedItem.copyWithCount(dropCount));
+                remaining -= dropCount;
+            }
+            this.storedCount = 0;
+            this.storedItem = Item.empty();
+        }
+        super.onRemove();
+    }
+
+    @Override
+    public void saveCustomData(CompoundTag tag) {
+        CompoundTag data = new CompoundTag();
+        data.putInt(K_DATA_VERSION, VersionHelper.WORLD_VERSION);
+        BlockEntityNbt.putItem(data, K_ITEM, this.storedCount > 0 ? this.storedItem.copyWithCount(1) : Item.empty());
+        data.putInt(K_COUNT, this.storedCount);
+        data.putBoolean(K_WAS_POWERED, this.wasPowered);
+        tag.put(DATA_KEY, data);
+    }
+
+    @Override
+    public void loadCustomData(CompoundTag tag) {
+        this.storedItem = Item.empty();
+        this.storedCount = 0;
+        this.wasPowered = false;
+        this.dispenseDelay = -1;
+        CompoundTag data = tag.getCompound(DATA_KEY);
+        if (data != null) {
+            int version = BlockEntityNbt.dataVersion(data);
+            Item loaded = BlockEntityNbt.getItem(data, K_ITEM, version);
+            int count = Math.max(0, Math.min(CAPACITY, data.getInt(K_COUNT, 0)));
+            if (!ItemUtils.isEmpty(loaded) && count > 0) {
+                this.storedItem = loaded.copyWithCount(1);
+                this.storedCount = count;
+            }
+            this.wasPowered = data.getBoolean(K_WAS_POWERED, false);
+        }
+        this.element.refresh();
+    }
+}

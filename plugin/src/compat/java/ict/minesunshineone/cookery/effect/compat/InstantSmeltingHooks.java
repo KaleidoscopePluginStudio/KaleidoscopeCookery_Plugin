@@ -1,12 +1,10 @@
 package ict.minesunshineone.cookery.effect.compat;
 
-import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Set;
 import java.util.function.Function;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.minecraft.core.BlockPos;
@@ -20,18 +18,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
 import net.momirealms.craftengine.libraries.bytebuddy.ClassFileVersion;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.MemberSubstitution;
 import net.momirealms.craftengine.libraries.bytebuddy.description.modifier.FieldManifestation;
 import net.momirealms.craftengine.libraries.bytebuddy.description.modifier.Ownership;
 import net.momirealms.craftengine.libraries.bytebuddy.description.modifier.Visibility;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
 import net.momirealms.craftengine.libraries.bytebuddy.implementation.MethodCall;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.isDeclaredBy;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
@@ -39,8 +32,7 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 
 /** Only real dropResources calls are redirected; probes ItemInstance (26.3+) vs ItemStack (1.21.1-26.2) dynamically. */
 public final class InstantSmeltingHooks implements AutoCloseable {
-    private final Instrumentation instrumentation;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
     private final Field callback;
     private final Function<Object[], List<?>> handler;
 
@@ -66,34 +58,13 @@ public final class InstantSmeltingHooks implements AutoCloseable {
             this.callback = bridge.getField("callback");
             this.callback.set(null, null);
             Method replacement = bridge.getMethod("drops", original.getParameterTypes());
-            this.instrumentation = NativeHookInstaller.instrumentation();
-            AtomicReference<Throwable> failure = new AtomicReference<>();
-            AtomicBoolean changed = new AtomicBoolean();
-            String blockName = Block.class.getName();
             int dropArgCount = dropResources.getParameterCount();
-            this.transformer = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                    .with(new AgentBuilder.Listener.Adapter() {
-                        @Override
-                        public void onError(String type, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                            if (type.equals(blockName)) {
-                                failure.compareAndSet(null, error);
-                            }
-                        }
-
-                        @Override
-                        public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
-                            if (type.getName().equals(blockName)) {
-                                changed.set(true);
-                            }
-                        }
-                    }).type(named(blockName)).transform((builder, type, loader, module, domain) -> builder.visit(MemberSubstitution.strict()
+            this.hook = NativeHookInstaller.retransform(
+                    "Native non-player smelting",
+                    Set.of(Block.class.getName()),
+                    (builder, type, loader, module, domain) -> builder.visit(MemberSubstitution.strict()
                             .method(named("getDrops").and(isDeclaredBy(Block.class)).and(takesArguments(original.getParameterTypes())))
-                            .replaceWith(replacement).on(named("dropResources").and(takesArguments(dropArgCount)))))
-                    .installOn(this.instrumentation);
-            if (failure.get() != null || !changed.get()) {
-                this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-                throw new IllegalStateException("Native non-player smelting hook incomplete", failure.get());
-            }
+                            .replaceWith(replacement).on(named("dropResources").and(takesArguments(dropArgCount)))));
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot bind native non-player smelting drops", error);
         }
@@ -131,9 +102,7 @@ public final class InstantSmeltingHooks implements AutoCloseable {
     @Override
     public void close() {
         this.active(false);
-        if (!this.transformer.reset(this.instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Native smelting reset rejected");
-        }
+        this.hook.close();
     }
 
     public static final class DropsAdvice {

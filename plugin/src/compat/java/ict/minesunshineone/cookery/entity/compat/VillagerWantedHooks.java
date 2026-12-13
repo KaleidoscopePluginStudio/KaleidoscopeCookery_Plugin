@@ -1,10 +1,7 @@
 package ict.minesunshineone.cookery.entity.compat;
 
-import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
@@ -13,12 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.util.Key;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
-import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableClassFileTransformer;
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
-import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
 
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
@@ -32,8 +24,7 @@ public final class VillagerWantedHooks implements AutoCloseable {
 
     private final ClassLoader serverLoader;
     private final Predicate<Object> callback;
-    private final Instrumentation agent;
-    private final ResettableClassFileTransformer transformer;
+    private final NativeHookInstaller.InstalledHook hook;
 
     public VillagerWantedHooks() {
         Class<?> villagerClass = resolveVillagerClass();
@@ -43,28 +34,15 @@ public final class VillagerWantedHooks implements AutoCloseable {
         int argCount = targetMethod.getParameterCount();
         Class<?> adviceClass = argCount == 2 ? WantedTwoArg.class : WantedOneArg.class;
         NativeHookInstaller.bind(this.serverLoader, HOOK_KEY, this.callback);
-        this.agent = NativeHookInstaller.instrumentation();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        AtomicBoolean applied = new AtomicBoolean();
-        String targetName = villagerClass.getName();
-        this.transformer = new AgentBuilder.Default().disableClassFormatChanges().with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
-                .with(new AgentBuilder.Listener.Adapter() {
-                    @Override
-                    public void onError(String name, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
-                    }
-
-                    @Override
-                    public void onTransformation(TypeDescription type, ClassLoader loader, JavaModule module, boolean loaded, DynamicType dynamic) {
-                        applied.set(true);
-                    }
-                }).type(named(targetName)).transform((builder, type, loader, module, domain) ->
-                        builder.visit(Advice.to(adviceClass).on(named("wantsToPickUp").and(takesArguments(argCount)))))
-                .installOn(this.agent);
-        if (failure.get() != null || !applied.get()) {
+        try {
+            this.hook = NativeHookInstaller.retransform(
+                    "Villager source pickup",
+                    Set.of(villagerClass.getName()),
+                    (builder, type, loader, module, domain) ->
+                            builder.visit(Advice.to(adviceClass).on(named("wantsToPickUp").and(takesArguments(argCount)))));
+        } catch (Throwable error) {
             NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
-            this.transformer.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
-            throw new IllegalStateException("Villager source pickup hook failed", failure.get());
+            throw error;
         }
     }
 
@@ -100,9 +78,7 @@ public final class VillagerWantedHooks implements AutoCloseable {
     @Override
     public void close() {
         NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
-        if (!this.transformer.reset(this.agent, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
-            throw new IllegalStateException("Villager pickup hook reset rejected");
-        }
+        this.hook.close();
     }
 
     public static final class WantedTwoArg {

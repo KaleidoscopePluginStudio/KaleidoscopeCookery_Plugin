@@ -179,11 +179,18 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
         return player != null && player.getGameMode() == GameMode.CREATIVE;
     }
 
+    private static volatile boolean warnedHangChains;
+
     private boolean canHangChains(Object level, Object abovePos, Object aboveState) {
         try {
             return BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isFaceSturdy(
                     aboveState, level, abovePos, DirectionProxy.DOWN, SupportTypeProxy.CENTER);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            if (!warnedHangChains) {
+                warnedHangChains = true;
+                System.getLogger(TeapotBehavior.class.getName()).log(
+                        System.Logger.Level.WARNING, "Failed to evaluate TeapotBehavior.canHangChains", e);
+            }
             return false;
         }
     }

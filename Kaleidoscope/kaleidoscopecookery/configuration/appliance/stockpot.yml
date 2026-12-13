@@ -240,6 +240,14 @@ items:
               appearance: east_chains_lid
             facing=west,has_base=false,has_chains=true,has_lid=true:
               appearance: west_chains_lid
+            facing=north,has_base=true,has_chains=true,has_lid=true:
+              appearance: north_base_lid
+            facing=south,has_base=true,has_chains=true,has_lid=true:
+              appearance: south_base_lid
+            facing=east,has_base=true,has_chains=true,has_lid=true:
+              appearance: east_base_lid
+            facing=west,has_base=true,has_chains=true,has_lid=true:
+              appearance: west_base_lid
 
 config_factory#stockpot_displays:
   instances:

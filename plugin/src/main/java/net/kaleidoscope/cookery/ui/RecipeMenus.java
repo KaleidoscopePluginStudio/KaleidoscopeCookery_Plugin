@@ -128,7 +128,7 @@ public final class RecipeMenus {
             }
             out.add(builder.build());
         }
-        for (ExactFoodRecipe recipe : registry.exactRecipes(cook)) {
+        for (ExactFoodRecipe recipe : registry.menuExactRecipes(cook)) {
             RecipeEntry.Builder builder = RecipeEntry.builder(
                     recipe.id().asString(), recipe.result().asString(), recipe.resultCount());
             int limit = Math.min(recipe.ingredients().size(), RecipeEntry.MAX_INPUTS);
@@ -283,7 +283,12 @@ public final class RecipeMenus {
 
     private static GuiElement applianceButton(
             org.bukkit.entity.Player bukkitPlayer, Player viewer, ApplianceType cook, boolean editable) {
-        int count = FoodRecipeRegistry.instance().recipeCount(cook);
+        FoodRecipeRegistry registry = FoodRecipeRegistry.instance();
+        int count = registry.accurateRecipeCount(cook)
+                + registry.menuExactRecipes(cook).size()
+                + registry.flexRecipeCount(cook)
+                + (cook == ApplianceType.CHOPPING_BOARD ? registry.choppingRecipeCount() : 0)
+                + (cook == ApplianceType.TEAPOT ? registry.teapotRecipeCount() : 0);
         return MenuIcons.button(
                 MenuIcons.icon(MenuIcons.iconOf(cook), viewer,
                         MenuIcons.text(MenuIcons.displayName(cook), NamedTextColor.GOLD),

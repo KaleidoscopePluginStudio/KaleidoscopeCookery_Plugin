@@ -30,6 +30,14 @@ public class EnamelBasinController extends BlockEntityController {
         return oilCount;
     }
 
+    public int maxOil() {
+        return this.behavior.maxOil;
+    }
+
+    public net.momirealms.craftengine.core.util.Key oilItem() {
+        return this.behavior.oilItem;
+    }
+
     public boolean isClosed() {
         return closed;
     }

@@ -9,16 +9,23 @@ import java.lang.reflect.InvocationTargetException;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import net.kaleidoscope.lib.compat.DatapackVersioner;
+import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Paper PluginBootstrap for registering embedded datapacks with automatic multi-version
  * {@link DatapackVersioner} normalization across MC 1.21.1-26.3.
  */
 public class SourceDataBootstrap implements PluginBootstrap {
+    private static final Map<String, List<Path>> PENDING_MANUAL_DATAPACKS = new ConcurrentHashMap<>();
+
     @Override
     public void bootstrap(BootstrapContext context) {
         register(context, "source-data.zip", "source_data");
@@ -31,6 +38,38 @@ public class SourceDataBootstrap implements PluginBootstrap {
         } catch (NoSuchFieldException legacy) {
             return false;
         }
+    }
+
+    public static List<Path> pendingManualDatapacks(String pluginName) {
+        if (pluginName == null) {
+            return List.of();
+        }
+        List<Path> list = PENDING_MANUAL_DATAPACKS.get(pluginName.toLowerCase(Locale.ROOT));
+        return list == null ? List.of() : List.copyOf(list);
+    }
+
+    public static void warnPendingManualDatapacks(JavaPlugin plugin) {
+        if (plugin == null || supportsDiscovery()) {
+            return;
+        }
+        List<Path> pending = pendingManualDatapacks(plugin.getName());
+        if (pending.isEmpty()) {
+            return;
+        }
+        StringBuilder paths = new StringBuilder();
+        for (Path path : pending) {
+            if (!paths.isEmpty()) {
+                paths.append(", ");
+            }
+            paths.append(path.toAbsolutePath().normalize());
+        }
+        plugin.getLogger().warning(
+                "========================================================================\n"
+                        + "[MC 1.21.1-1.21.3 手动数据包提示] 当前服务端不支持 Paper DATAPACK_DISCOVERY。\n"
+                        + "若未手动安装内嵌数据包，本插件的自定义附魔/成就/伤害类型/原版标签/世界生成将不会生效！\n"
+                        + "请将以下已适配当前版本的压缩包复制到主世界 <world>/datapacks/ 目录后重启服务器：\n"
+                        + "  -> " + paths + "\n"
+                        + "========================================================================");
     }
 
     public static void register(BootstrapContext context, String resource, String suffix) {
@@ -49,11 +88,15 @@ public class SourceDataBootstrap implements PluginBootstrap {
         } catch (IOException error) {
             throw new IllegalStateException("Cannot prepare native datapack " + resource, error);
         }
+        String pluginKey = context.getConfiguration().getName().toLowerCase(Locale.ROOT);
         if (!supportsDiscovery()) {
-            context.getLogger().warn("No DATAPACK_DISCOVERY on this server. Install {} in the world's datapacks directory and restart to enable its contents.", target);
+            PENDING_MANUAL_DATAPACKS.computeIfAbsent(pluginKey, ignored -> new CopyOnWriteArrayList<>()).add(target);
+            context.getLogger().warn(
+                    "Paper 1.21.1-1.21.3 lacks DATAPACK_DISCOVERY. Copy {} into <world>/datapacks/ and restart the server so native enchantments/tags/advancements/worldgen take effect.",
+                    target.toAbsolutePath().normalize());
             return;
         }
-        String name = context.getConfiguration().getName().toLowerCase(Locale.ROOT) + "_" + suffix;
+        String name = pluginKey + "_" + suffix;
         try {
             Class<?> compat = Class.forName("net.kaleidoscope.lib.compat.DatapackBootstrapCompat");
             Method registerDiscovery = compat.getMethod("registerDiscovery", BootstrapContext.class, Path.class, String.class);

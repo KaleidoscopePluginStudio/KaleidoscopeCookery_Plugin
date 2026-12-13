@@ -7,6 +7,7 @@ import java.util.Objects;
 /** Display item keys are captured with the batch, independently of later recipe reloads. */
 public record StockpotVisuals(Key cooking, Key finished) {
     public static final Key DEFAULT_ID = Key.of("kaleidoscopecookery:stockpot/default");
+    public static final Key SYRUP_DEFAULT_ID = Key.of("kaleidoscopecookery:stockpot/sugar_syrup");
 
     public StockpotVisuals {
         Objects.requireNonNull(cooking);

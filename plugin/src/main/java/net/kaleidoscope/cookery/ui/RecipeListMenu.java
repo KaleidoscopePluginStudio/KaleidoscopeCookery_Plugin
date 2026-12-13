@@ -54,7 +54,7 @@ public final class RecipeListMenu {
         List<FlexFoodRecipe> flex = editable
                 ? FoodRecipeRegistry.instance().menuFlexRecipes(cook)
                 : FoodRecipeRegistry.instance().flexRecipes(cook);
-        List<ExactFoodRecipe> exact = FoodRecipeRegistry.instance().exactRecipes(cook);
+        List<ExactFoodRecipe> exact = FoodRecipeRegistry.instance().menuExactRecipes(cook);
         // 砧板与茶壶各有自己的配方表 不走 accurate/flex 那两条
         List<ChoppingBoardRecipe> chopping = cook == ApplianceType.CHOPPING_BOARD
                 ? (editable ? FoodRecipeRegistry.instance().menuChoppingRecipes()

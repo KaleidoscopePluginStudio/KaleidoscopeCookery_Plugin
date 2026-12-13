@@ -13,6 +13,7 @@ import java.util.function.IntConsumer;
 import net.momirealms.craftengine.bukkit.entity.data.DisplayData;
 import net.momirealms.craftengine.bukkit.util.EntityUtils;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
+import net.momirealms.craftengine.core.entity.culling.ViewRangeCullable;
 import net.momirealms.craftengine.core.entity.furniture.element.FurnitureElement;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -27,9 +28,70 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Packet-based ItemDisplay slot renderer supporting dynamic growth and anchor relocation.
+ * Packet-based ItemDisplay slot renderer supporting dynamic growth, anchor relocation,
+ * client frustum culling bounds (Width/Height), and CraftEngine ViewRangeCullable.
  */
-public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElement {
+public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElement, ViewRangeCullable {
+    public static final float DEFAULT_WIDTH = 1.2f;
+    public static final float DEFAULT_HEIGHT = 1.2f;
+    public static final float CONTAINER_VIEW_RANGE = 0.5f;
+
+    public static final class Builder {
+        private final Plugin owner;
+        private final BlockPos pos;
+        private final int size;
+        private int interpolationTicks = 3;
+        private float viewRange = 1.0f;
+        private float width = DEFAULT_WIDTH;
+        private float height = DEFAULT_HEIGHT;
+
+        private Builder(Plugin owner, BlockPos pos, int size) {
+            this.owner = owner;
+            this.pos = pos;
+            this.size = size;
+        }
+
+        public Builder interpolationTicks(int ticks) {
+            this.interpolationTicks = ticks;
+            return this;
+        }
+
+        public Builder viewRange(float range) {
+            this.viewRange = range;
+            return this;
+        }
+
+        public Builder cullingBounds(float width, float height) {
+            this.width = width;
+            this.height = height;
+            return this;
+        }
+
+        public Builder containerDefaults() {
+            this.viewRange = CONTAINER_VIEW_RANGE;
+            this.width = DEFAULT_WIDTH;
+            this.height = DEFAULT_HEIGHT;
+            return this;
+        }
+
+        public ItemDisplaySlots build() {
+            return new ItemDisplaySlots(
+                    this.owner, this.pos, this.size, this.interpolationTicks, this.viewRange, this.width, this.height);
+        }
+    }
+
+    public static Builder builder(Plugin owner, BlockPos pos, int size) {
+        return new Builder(owner, pos, size);
+    }
+
+    public static ItemDisplaySlots forContainer(Plugin owner, BlockPos pos, int size) {
+        return new ItemDisplaySlots(owner, pos, size, 3, CONTAINER_VIEW_RANGE, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+    }
+
+    public static ItemDisplaySlots forContainer(Plugin owner, BlockPos pos, int size, int interpolationTicks) {
+        return new ItemDisplaySlots(owner, pos, size, interpolationTicks, CONTAINER_VIEW_RANGE, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+    }
+
     public record Appearance(Item item, Vector3f scale, Quaternionf rotation, byte context, int brightness) {
         public Appearance {
             scale = new Vector3f(scale);
@@ -70,36 +132,107 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     private DisplayCapacity.State capacity;
     private volatile boolean active;
     private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
+    private final Set<UUID> culledViewers = ConcurrentHashMap.newKeySet();
     private volatile Slot[] frame;
     private final int interpolationTicks;
     private final float viewRange;
+    private final float width;
+    private final float height;
 
     public ItemDisplaySlots(Plugin owner, BlockPos pos, int size) {
-        this(owner, pos, size, 3, 1.0f);
+        this(owner, pos, size, 3, 1.0f, DEFAULT_WIDTH, DEFAULT_HEIGHT);
     }
 
     public ItemDisplaySlots(Plugin owner, BlockPos pos, int size, int interpolationTicks) {
-        this(owner, pos, size, interpolationTicks, 1.0f);
+        this(owner, pos, size, interpolationTicks, 1.0f, DEFAULT_WIDTH, DEFAULT_HEIGHT);
     }
 
     public ItemDisplaySlots(Plugin owner, BlockPos pos, int size, float viewRange) {
-        this(owner, pos, size, 3, viewRange);
+        this(owner, pos, size, 3, viewRange, DEFAULT_WIDTH, DEFAULT_HEIGHT);
     }
 
     public ItemDisplaySlots(Plugin owner, BlockPos pos, int size, int interpolationTicks, float viewRange) {
+        this(owner, pos, size, interpolationTicks, viewRange, DEFAULT_WIDTH, DEFAULT_HEIGHT);
+    }
+
+    public ItemDisplaySlots(Plugin owner, BlockPos pos, int size, int interpolationTicks,
+                            float viewRange, float width, float height) {
         if (interpolationTicks < 0 || interpolationTicks > 60) {
             throw new IllegalArgumentException("Invalid display interpolation duration");
         }
         if (!Float.isFinite(viewRange) || viewRange <= 0.0f || viewRange > 16.0f) {
             throw new IllegalArgumentException("Invalid display view range");
         }
+        if (!Float.isFinite(width) || width < 0.0f || width > 64.0f
+                || !Float.isFinite(height) || height < 0.0f || height > 64.0f) {
+            throw new IllegalArgumentException("Invalid display culling bounds");
+        }
         this.viewRange = viewRange;
+        this.width = width;
+        this.height = height;
         this.interpolationTicks = interpolationTicks;
         this.owner = owner;
         this.pos = pos;
         this.capacity = DisplayCapacity.grow(null, size, EntityUtils.ENTITY_COUNTER::incrementAndGet, ItemDisplaySlots::removal);
         this.frame = new Slot[size];
         activate();
+    }
+
+    public float viewRange() {
+        return this.viewRange;
+    }
+
+    public float width() {
+        return this.width;
+    }
+
+    public float height() {
+        return this.height;
+    }
+
+    @Override
+    public void setCulled(Player player, boolean culled) {
+        if (player == null) {
+            return;
+        }
+        UUID id = player.uuid();
+        if (culled) {
+            this.culledViewers.add(id);
+        } else {
+            this.culledViewers.remove(id);
+        }
+        List<Object> packets;
+        synchronized (this) {
+            Viewer viewer = this.viewers.get(id);
+            if (viewer == null || viewer.player() != player) {
+                return;
+            }
+            Slot[] current = this.frame;
+            float range = culled ? 0.0f : effectiveViewRange(player);
+            packets = new ArrayList<>();
+            for (int i = 0; i < current.length; i++) {
+                if (current[i] != null && viewer.frames()[i] != 0L) {
+                    packets.add(viewRangePacket(this.capacity.ids()[i], range));
+                }
+            }
+        }
+        if (!packets.isEmpty()) {
+            player.sendPackets(packets, false);
+        }
+    }
+
+    private float effectiveViewRange(Player player) {
+        double multiplier = player.displayEntityViewDistance();
+        if (!Double.isFinite(multiplier) || multiplier <= 0.0) {
+            return this.viewRange;
+        }
+        return (float) (this.viewRange * multiplier);
+    }
+
+    private static Object viewRangePacket(int entityId, float range) {
+        List<Object> data = new ArrayList<>(1);
+        DisplayData.ViewRange.addEntityData(range, data, true);
+        return ClientboundSetEntityDataPacketProxy.INSTANCE.newInstance(entityId, data);
     }
 
     @Override
@@ -183,6 +316,14 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
             Appearance appearance = draw.appearance();
             if (this.viewRange != 1.0f) {
                 DisplayData.ItemDisplayData.ViewRange.addEntityData(this.viewRange, data);
+            }
+            if (this.width > 0.0f && this.height > 0.0f) {
+                Vector3f t = draw.translation();
+                Vector3f s = appearance.scale();
+                float horizExtent = (Math.max(Math.abs(t.x), Math.abs(t.z)) + Math.max(Math.abs(s.x), Math.abs(s.z)) * 0.5f) * 2.0f + 0.2f;
+                float vertExtent = Math.abs(t.y) + Math.abs(s.y) + 0.5f;
+                DisplayData.ItemDisplayData.Width.addEntityData(Math.min(64.0f, Math.max(this.width, horizExtent)), data);
+                DisplayData.ItemDisplayData.Height.addEntityData(Math.min(64.0f, Math.max(this.height, vertExtent)), data);
             }
             DisplayData.ItemDisplayData.ItemStack.addEntityData(appearance.item().minecraftItem(), data);
             DisplayData.ItemDisplayData.Scale.addEntityData(appearance.scale(), data);
@@ -268,7 +409,11 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                 if (spawned) {
                     packets.add(slot.spawn());
                 }
-                appendFrame(packets, slot, spawned || viewer.appearances()[i] != slot.appearanceVersion());
+                boolean sentFull = spawned || viewer.appearances()[i] != slot.appearanceVersion();
+                appendFrame(packets, slot, sentFull);
+                if (sentFull && this.culledViewers.contains(viewer.player().uuid())) {
+                    packets.add(viewRangePacket(this.capacity.ids()[i], 0.0f));
+                }
                 viewer.frames()[i] = slot.version();
                 viewer.appearances()[i] = slot.appearanceVersion();
             }
@@ -357,6 +502,7 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     }
 
     private void forgetReverse(UUID id) {
+        this.culledViewers.remove(id);
         BY_PLAYER.computeIfPresent(id, (key, sets) -> {
             sets.remove(this);
             return sets.isEmpty() ? null : sets;
