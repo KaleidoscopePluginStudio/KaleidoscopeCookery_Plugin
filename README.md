@@ -30,7 +30,7 @@
 - **完整烹饪厨具与交互体系**：覆盖炒锅、高汤锅、蒸笼、石磨、砧板、沙威玛烤架、搪瓷盆、炉灶、茶壶、糖浆锅与厨具架，各自具备独立动画、音效与配方逻辑。
 - **丰富食材、摆盘菜肴与 12 种原生效果**：包含 100+ 食材与成品、逐口可摆放盘菜、水果串 / 糖葫芦、农作物与水田生态，以及内置 12 种原版自定义状态效果。
 - **系列核心库与开放扩展 API**：内置 `kaleidoscope-lib` 与 `KaleidoscopeCookeryAPI`，提供可取消事件、运行时标签 / 配方 / 拉磨生物注册表、PlaceholderAPI 变量与可换皮 / 可接管的 `/kcrecipe` 食谱菜单。
-- **多语言与生态兼容**：支持 5 种客户端语言（简中 / 繁中香港·台湾 / 文言 / English），内置 [AntiGriefLib](https://github.com/Xiao-MoMi/AntiGriefLib) 自动接入主流领地保护插件，并可选集成成就树系统。
+- **多语言与生态兼容**：支持 12 种客户端语言（简/繁中、文言、英、日、韩、德、法、西、意、俄），内置 [AntiGriefLib](https://github.com/Xiao-MoMi/AntiGriefLib) 自动接入主流领地保护插件，并可选集成成就树系统。
 
 ## 依赖与安装
 
@@ -44,7 +44,7 @@
 **安装方式（二选一）**：
 
 1. **完整版（推荐，开箱即用）**：从 [Releases](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases) 下载 `KaleidoscopeCookeryPlugin-<版本>.jar`（内置 CraftEngine 资源包），放入 `plugins/` 重启即可。
-2. **精简版 + 外置资源包**：下载 `-slim.jar`，并从 [`external-pack`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack) 分支获取对应版本资源包手动合入 CraftEngine 资源目录。
+2. **精简版 + 外置资源包**：从 [Releases](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases) 同时下载 `KaleidoscopeCookeryPlugin-<版本>-slim.jar` 与 **`KaleidoscopeCookeryPlugin-<版本>-resourcepack.zip`**，将 `-slim.jar` 放入 `plugins/`，并将 `*-resourcepack.zip` 解压至 `plugins/CraftEngine/resources/` 后重启（源码构建或查看未打包配置可参考 [`external-pack`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack) 分支）。
 
 > 多款森罗插件联装时，建议在 `plugins/CraftEngine/config.yml` 中将 `block.serverside-blocks` 调至 `16000` 及以上并冷启动（已有更高值请勿下调）。
 
@@ -70,11 +70,13 @@
 
 ## 进阶文档
 
-- [配置与开发手册（`docs/CONFIGURATION_GUIDE.md`）](docs/CONFIGURATION_GUIDE.md) —— 目录结构、模板与工厂、标签、行为参数、配方规则、PAPI 变量、事件与 `/kcrecipe` 菜单 API
-- [多原料精确配方（`docs/EXACT_RECIPES.md`）](docs/EXACT_RECIPES.md) —— `pot_exact_foods` / `stock_exact_foods` 与原版配方数据说明
+- [配置与开发手册（`docs/CONFIGURATION_GUIDE.md`）](docs/CONFIGURATION_GUIDE.md) —— 目录结构、方块状态契约、模板与工厂、标签、行为参数、配方规则、PAPI、`kaleidoscope-lib` 与 `/kcrecipe` 菜单 API
+- [多原料精确配方（`docs/EXACT_RECIPES.md`）](docs/EXACT_RECIPES.md) —— `pot_exact_foods` / `stock_exact_foods`、糖浆锅配方与原版配方数据说明
 - [炉灶与被动悬挂串（`docs/BLOCK_COMPAT.md`）](docs/BLOCK_COMPAT.md) —— 炉灶与 `hanging_string` 通用扩展行为说明
-- [镰刀区域安全（`docs/sickle-region-safety.md`）](docs/sickle-region-safety.md) —— Folia 区域校验与 `SickleHarvestEvent` 扩展约定
-- [客户端预测历史说明（`docs/TUNDRA_CLIENT_PREDICTION_26_3.md`）](docs/TUNDRA_CLIENT_PREDICTION_26_3.md) —— 寒带疾行旧版预测协议存档（已被统一客户端增强模组替代）
+- [原版分口盘菜与茶杯托盘（`docs/source-dishes.md`](docs/source-dishes.md) · [`docs/source-tea-trays.md`）](docs/source-tea-trays.md) —— `source_dish`（NBT 品质）、`source_teacup`（`cups` / `cup_count`）与旧档升级说明
+- [石磨出料与镰刀区域安全（`docs/MILLSTONE_OUTPUT_CONTRACT.md`](docs/MILLSTONE_OUTPUT_CONTRACT.md) · [`docs/sickle-region-safety.md`）](docs/sickle-region-safety.md) —— 石磨四格出料相位、Folia 区域校验与 `SickleHarvestEvent` 扩展约定
+- [客户端预测与细雪投影说明（`docs/TUNDRA_CLIENT_PREDICTION_26_3.md`](docs/TUNDRA_CLIENT_PREDICTION_26_3.md) · [`docs/TUNDRA_SNOW_PROJECTION_CONTRACT.md`）](docs/TUNDRA_SNOW_PROJECTION_CONTRACT.md) —— 寒带疾行旧版预测协议与纯原版细雪投影存档（客户端增强已由 `KaleidoscopeClientEnhanced_Mod` 替代）
+- [兼容迁移与实验特性（`docs/LEGACY_SICKLE_MIGRATION.md`](docs/LEGACY_SICKLE_MIGRATION.md) · [`docs/VILLAGE_KITCHENS_COLD.md`）](docs/VILLAGE_KITCHENS_COLD.md) —— 旧版镰刀延迟迁移与实验性村庄厨房冷启动说明
 
 ## 版权、许可与致谢
 

@@ -1,31 +1,37 @@
 # 📘 森罗物语 · 厨房 配置与开发手册
 
-> 返回主说明文档：[README.md](../README.md) · 相关技术文档：[多原料精确配方](EXACT_RECIPES.md) · [炉灶与悬挂串兼容](BLOCK_COMPAT.md) · [镰刀区域安全](sickle-region-safety.md)
+> 返回主说明文档：[README.md](../README.md) · 相关技术文档：[多原料精确配方](EXACT_RECIPES.md) · [炉灶与悬挂串兼容](BLOCK_COMPAT.md) · [分口盘菜](source-dishes.md) · [茶杯托盘](source-tea-trays.md) · [石磨出料契约](MILLSTONE_OUTPUT_CONTRACT.md) · [镰刀区域安全](sickle-region-safety.md)
 
 ## 基本标识与权限
 
 | 项目 | 说明 |
 | --- | --- |
 | **包名** | `net.kaleidoscope.cookery` |
-| **主类** | `net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin` |
-| **共享核心库** | `net.kaleidoscope:kaleidoscope-lib`（随主插件内置，供全部森罗系列附属插件共用） |
+| **主类** | `net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin`（Paper Bootstrap：`KitchenBootstrap`） |
+| **运行环境** | Minecraft **`1.21.1–26.3`**（Paper / Folia）、**CraftEngine `26.11`**、Java **21+**（构建使用 **JDK 25**，统一输出 Java 21 字节码） |
+| **共享核心库** | `net.kaleidoscope:kaleidoscope-lib`（API 级别 **`3`** / 版本 `26.12.12`，随主插件内置且不重定位，供全部森罗系列附属插件共用） |
+| **客户端增强** | 可选安装统一开源模组 [`KaleidoscopeClientEnhanced_Mod`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod)（MC `1.21–26.3`，整合状态效果 HUD、注视方块 HUD 卡片 `ict_kaleidoscope:block_hud/v1` 与客户端表现预测，替代旧版单一用途配套模组） |
 | **物品命名空间** | 主物品 `kaleidoscopecookery:` · 纯展示模型 `show:` |
 | **行为类型命名空间** | `kaleidoscopecookery:` |
 
 > ⚠️ 修改物品 / 行为 Key 的命名空间时，CraftEngine 端对应的资源与配置（`.yml`）必须同步修改，否则运行时找不到物品或行为。
 
-### 🧱 烹饪台一览
+### 🧱 烹饪台与核心交互方块一览
 
-| 台子 | 行为 Key | 玩法 |
+| 设备 / 方块 | 行为 Key | 玩法 |
 | --- | --- | --- |
 | 🥘 炒锅 | `kaleidoscopecookery:cooking_pot` | 倒油 → 投料 → 翻炒 → 盛出，可记录食谱 |
-| 🍲 高汤锅 | `kaleidoscopecookery:stockpot` | 加汤底 → 投料 → 盖盖炖煮 → 盛出 |
+| 🍲 高汤锅 | `kaleidoscopecookery:stockpot` | 加汤底 → 投料 → 盖盖炖煮 → 盛出，并支持 `syrup: true` 熬制糖浆裹糖串 |
 | 🫔 蒸笼 | `kaleidoscopecookery:steamer` | 放料蒸制，可叠层，失去支撑会掉落 |
 | 🪨 石磨 | `kaleidoscopecookery:millstone` | 玩家推磨 / 生物拉磨，研磨食材 |
-| 🔪 砧板 | `kaleidoscopecookery:chopping_board` | 手持菜刀逐刀切割，切满产出加权成品 |
+| 🔪 砧板 | `kaleidoscopecookery:chopping_board` | 手持菜刀逐刀切割，切满产出加权成品，支持发射器自动切配 |
 | 🍢 沙威玛烤架 | `kaleidoscopecookery:shawarma_spit` | 红石控制旋转，炭火慢烤肉类 |
 | 🫕 搪瓷盆 | `kaleidoscopecookery:cooking_enamel_basin` | 储油、加油 / 取油、厨铲沾油 |
 | 🔥 炉灶 | `kaleidoscopecookery:stove` | 打火石点火、铲子 / 降雨熄火 |
+| 🫖 茶壶 / 茶杯托盘 | `kaleidoscopecookery:teapot` / `source_teacup` | 煮茶、按份倒茶与多杯茶盘堆叠 |
+| 🗄️ 厨架 | `kaleidoscopecookery:kitchen_shelf` | 横向拼接单种 256 格存储、相邻容器自动补货、红石同步发射与手持菜谱按需全量配料发射 |
+| 🎋 竹匾 | `kaleidoscopecookery:bamboo_tray` | 四槽晾晒与发射器交互 |
+| 🍡 裹糖水果串 | `kaleidoscopecookery:candied_skewer_block` | 立式 / 侧式可堆叠摆放的糖葫芦与水果串 |
 
 ### 🛡️ 领地保护与权限
 
@@ -38,28 +44,29 @@
 - `config.yml` 中 `advancements.enabled` 控制集成开关，`advancements.disabled` 可填写需要禁用的成就节点名（例如 `dangerous_chef`）。执行 `/ce reload all` 后自动重建成就树并保留已有进度。
 - 其他插件可通过 `KaleidoscopeAdvancements.recordEvent(player, event)` 在操作成功后触发对应模组事件；成就目录位于 `src/main/resources/advancements/kaleidoscope.json`。
 
-### 📦 多包联装与资源升级提示
+### 📦 多包联装、拆包部署与资源升级提示
 
-- 多款森罗插件联装时，建议在 `plugins/CraftEngine/config.yml` 的 `block` 节设置 `serverside-blocks: 16000`（已有更高值请勿下调），停服备份后修改并冷启动。
-- 厨房基础资源提供共享原版载体的 `blockstates` 回退；屏障和光源本身不可见，不要额外添加 `transparent: true`。
-- 仅使用 `-slim.jar` 时需同步更新 [`external-pack`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack) 外置资源包；升级前请备份自定义配置，对照 `.new` 合并改动并重新生成下发资源包。
-- 范围收割作物的掉落补丁见 [docs/patches/kitchen-ripe-crop-block-loot.patch](patches/kitchen-ripe-crop-block-loot.patch)。
+- **服务端方块容量**：多款森罗插件联装时，建议在 `plugins/CraftEngine/config.yml` 的 `block` 节设置 `serverside-blocks: 16000`（`KaleidoscopeLibVersion.RECOMMENDED_SERVER_SIDE_BLOCKS`，已有更高值请勿下调），停服备份后修改并冷启动。
+- **拆包部署（`-slim.jar` + 外置资源包）**：若使用精简版，请从 GitHub Releases 同步下载 `KaleidoscopeCookeryPlugin-<版本>-slim.jar` 与 **`KaleidoscopeCookeryPlugin-<版本>-resourcepack.zip`**，将 `-slim.jar` 放入 `plugins/`，并将 `*-resourcepack.zip` 解压至 `plugins/CraftEngine/resources/`（源码构建或检索未打包配置也可参考 [`external-pack`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack) 分支）。升级前请备份自定义配置，对照 `.new` 合并改动后执行 `/ce reload all` 重新生成下发资源包。
+- **原版载体与 MC `26.3` 版本守卫**：厨房基础资源在 `configuration/crop/block_state_mappings.yml` 中提供共享原版载体的 `block_state_mappings` 回退；屏障和光源本身不可见，不要额外添加 `transparent: true`。`minecraft:cooking_fuel` 与 `minecraft:compostable` 组件自 **MC `26.3`** 起引入，自定义物品配置中务必使用 `$$>=26.3` / `$$<26.3` 进行版本条件守卫。
+- **范围收割补丁**：范围收割作物的掉落补丁见 [docs/patches/kitchen-ripe-crop-block-loot.patch](patches/kitchen-ripe-crop-block-loot.patch)。
 
 ---
 
 ## 📁 配置目录结构
 
-插件本身只有一个 `plugins/KaleidoscopeCookeryPlugin/config.yml`（控制台语言、食谱菜单外观、成就和 bStats 开关）。
-**玩法内容全部在 CraftEngine 资源包里**，资源包目录名可以自定义，但包根必须有声明固定命名空间的 `pack.yml`：
+插件本身只有一个 `plugins/KaleidoscopeCookeryPlugin/config.yml`（控制台语言 `console.language`、成就开关 `advancements`、食谱菜单外观 `recipe_menu`、bStats 开关 `metrics` 以及饱腹代偿参数 `satiated-shield`）。
+**玩法内容全部在 CraftEngine 资源包里**，仓库内主包位于 `Kaleidoscope/kaleidoscopecookery/`，部署到 `plugins/CraftEngine/resources/` 后目录名可以自定义，但包根必须有声明固定命名空间的 `pack.yml`：
 
 ```yaml
 namespace: kaleidoscopecookery
 ```
 
 ```
-Kaleidoscope/
+Kaleidoscope/kaleidoscopecookery/
 ├── pack.yml                    固定 namespace，插件依靠它定位资源包
 ├── configuration/              ← 所有 yml 配置都在这里
+│   ├── advancements.yml        成就树配置
 │   ├── template/               公共模板 改一处全体生效 先看这里
 │   │   ├── block_settings.yml    方块属性模板 硬度 抗性 挖掘工具
 │   │   ├── display_item.yml      展示物品与物品骨架模板
@@ -67,21 +74,24 @@ Kaleidoscope/
 │   │   ├── hitbox.yml            碰撞箱模板
 │   │   └── dish.yml              可摆放菜品模板
 │   ├── tag/                    标签 把"一类东西"声明一次到处引用
-│   │   ├── kitchenware.yml       物品标签 菜刀 锅铲 油壶
+│   │   ├── kitchenware.yml       物品标签 菜刀 锅铲 油壶 范围收割工具
+│   │   ├── food_groups.yml       等效食物与调味品分组
 │   │   └── blocks.yml            方块标签 水田可开垦方块
-│   ├── appliance/              八台厨具 炒锅 汤锅 蒸笼 石磨 砧板 炉灶 烤肉塔 搪瓷盆 厨具架 菜谱板
-│   ├── furniture/              家具 椅子 凳子 餐桌 茶壶 果篮 垃圾桶 稻草人
-│   ├── crop/                   作物 番茄 生菜 辣椒 水稻
-│   ├── item/                   物品 食材 熟食 厨具 护甲 悬挂串
+│   ├── appliance/              核心厨具 炒锅 汤锅 蒸笼 石磨 砧板 炉灶 烤肉塔 搪瓷盆 厨具架 菜谱板
+│   ├── block/                  可放置茶杯托盘与空杯堆叠（source_teacups.yml）
+│   ├── furniture/              家具 椅子 凳子 餐桌 茶壶/茶杯垫 果篮 垃圾桶 稻草人
+│   ├── crop/                   作物 番茄 生菜 辣椒 水稻 茶树 及原版载体 block_state_mappings.yml
+│   ├── item/                   物品 食材 熟食 茶饮 厨具 草帽/护甲 悬挂串
 │   ├── dish/                   可摆放的菜
 │   │   ├── dishes.yml            每道菜一条 口数 营养 碰撞箱 掉落
-│   │   └── dish_models.yml       每道菜每一口的展示模型
-│   ├── recipe/                 配方 合成 烧制 以及各厨具的专属配方
+│   │   ├── dish_models.yml       每道菜每一口的展示模型
+│   │   └── dish_carrier.yml      吃完退还容器表
+│   ├── recipe/                 配方 合成 烧制 锻造 以及各厨具的专属配方
 │   ├── sound/                  自定义音效
 │   ├── loot/                   生物额外掉落与草帽割草种子
-│   ├── font/                   字体图片 茶壶液体进度条
+│   ├── font/                   字体图片 茶壶液体进度条与生成物品图标
 │   ├── entity/                 生物相关 石磨拉磨生物表
-│   ├── gui/                    CraftEngine 物品浏览器的分类目录
+│   ├── gui/                    CraftEngine 物品浏览器分类目录与品质提示图标
 │   └── lang/                   12 种语言的翻译文本
 └── resourcepack/               资源包 模型 贴图 音频
     └── assets/minecraft/
@@ -89,6 +99,8 @@ Kaleidoscope/
         ├── textures/                   贴图
         └── sounds/custom/cook/         音频
 ```
+
+此外，插件启动时自动托管一份内置补充包 `kaleidoscopecookery_effects`（源码位于 `plugin/src/effects/v26_3/pack`）及厨具附魔数据包 `kaleido-kitchen-tool-enchantments.zip`（提供 `quick_knife` / `sweep` 附魔），承载 12 种内置厨房效果、糖葫芦/水果串与糖浆配方、厨架、竹匾、八仙桌、长板凳、茶旗、红灯笼、附加茶饮、砂锅奶茶与高汤锅阶段液面模型。
 
 改完任何 yml，服务器里执行 `/ce reload all` 即可生效，不用重启。
 
@@ -453,7 +465,7 @@ variants:
 
 最后在文件底部的 `config_factory#enamel_basin_displays` 里加一行 `- level: full`，展示模型就自动生成了，模型文件放 `models/block/custom/cook/block/enamel_basin/full.json`。
 
-炒锅（`has_oil`）、汤锅（`has_lid` / `has_base` / `has_chains`）也是同一套写法：**加一个视觉状态 = 属性加一档 + 外观加一条 + variants 映射加一条 + 展示模型加一行**。
+炒锅（`has_oil`）、汤锅（`has_lid` / `mount`）也是同一套写法：**加一个视觉状态 = 属性加一档 + 外观加一条 + variants 映射加一条 + 展示模型加一行**。
 
 ### 加一种木材的椅子 / 凳子 / 餐桌
 
@@ -575,15 +587,22 @@ settings:
 
 ## 🌐 多语言
 
-物品名、分类名、菜品描述全部走翻译键（`<lang:...>`），由资源包提供 5 个客户端语言：
+物品名、分类名、菜品描述全部走翻译键（`<lang:...>`），基础资源包在 `configuration/lang/` 提供 **12 种**客户端语言（与 `config.yml` 中 `console.language` 支持列表一致）：
 
-| 语言                 | locale  | 来源            |
-| -------------------- | ------- | --------------- |
-| 简体中文             | `zh_cn` | 模组原文        |
-| 繁體中文（中国香港） | `zh_hk` | 模组繁体        |
-| 繁體中文（中国臺灣） | `zh_tw` | 模组繁体        |
-| 文言                 | `lzh`   | 模组文言 + 回退 |
-| English              | `en_us` | 模组原文        |
+| 语言 | locale |
+| --- | --- |
+| 简体中文 | `zh_cn` |
+| 繁體中文（中国香港） | `zh_hk` |
+| 繁體中文（中国臺灣） | `zh_tw` |
+| 文言 | `lzh` |
+| English | `en_us` |
+| 日本語 | `ja_jp` |
+| 한국어 | `ko_kr` |
+| Deutsch | `de_de` |
+| Español | `es_es` |
+| Français | `fr_fr` |
+| Italiano | `it_it` |
+| Русский | `ru_ru` |
 
 玩家把客户端语言切到对应语言即可看到对应翻译，无需任何额外操作。
 
@@ -634,6 +653,7 @@ settings:
 | `ShawarmaExtractEvent`        | 玩家从沙威玛烤架取出成品（可改写 `product`）          | ✅                           |
 | `SteamerBreakFullEvent`       | 玩家打破装满成品的蒸笼（`products` = 即将掉落的成品） | ✅（取消则跳过成品特殊掉落） |
 | `MillstoneGrindCompleteEvent` | 石磨磨完一批产出成品（`player` 为空表示生物拉磨）     | ✅                           |
+| `SickleHarvestEvent`          | 镰刀范围收割扫过单个候选方块（详见 [镰刀区域安全](sickle-region-safety.md)） | ✅（取消后可由第三方接管并设置 `costDurability`） |
 
 ```java
 @EventHandler
@@ -733,7 +753,7 @@ recipe_menu:
 
 | 类别 | 可用名 |
 | ---- | ------ |
-| `buttons` | `filler` `invalid` `back` `previous_page` `next_page` `create` `save` `delete` `add` `count` `mode` `rotation` `liquid` `carrier_none` |
+| `buttons` | `filler` `invalid` `back` `previous_page` `next_page` `create` `save` `delete` `add` `count` `mode` `rotation` `liquid` `carrier_none` `quality_hint` |
 | `appliances` | `pot` `stockpot` `steamer` `shawarma` `millstone` `chopping_board` `teapot` |
 | `titles` | `home_browse` `home_edit` `list_browse` `list_edit` `create_pick_type` `detail_accurate` `detail_flex` `detail_chopping` `detail_teapot` `soup_base` |
 
@@ -800,22 +820,48 @@ KaleidoscopeCookeryAPI.recipeMenuHooks().provider(new RecipeMenuProvider() {
 
 外部实现如果抛异常，插件会打一条警告并**自动回落到内置菜单**，不会把玩家卡在没有界面的状态。同一时刻只能有一个 provider，重复注册会替换掉前一个；传 `null` 即撤销。
 
+### 📚 共享核心库 `kaleidoscope-lib` 与扩展 SPI
+
+`KaleidoscopeCookeryPlugin` 内置共享运行库 **`net.kaleidoscope:kaleidoscope-lib`**（不进行包名重定位），所有森罗系列附属插件在编译期以 `compileOnly` 依赖、运行期直接共享以下核心契约：
+
+| 核心类 | 包路径 | 职责与核心能力 |
+| --- | --- | --- |
+| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 3`、`VERSION = "26.12.12"`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
+| `AddonPlugin` | `net.kaleidoscope.lib.plugin` | 系列附属插件统一基类，封装托管资源包安装（`ContentInstaller`）、受管配置解析器生命周期（`ManagedConfigParser`）、Paper/Bukkit 命令注册、可选工作台/食谱书/效果配置/玩偶/菜刀/战利品装配、`ClientEnhancedHandshake` 握手及关服自动清理 |
+| `SourceFoodEffectProfiles` | `net.kaleidoscope.lib.effect` | 统一的 `<namespace>:food_effects` 配置段解析器（继承 `RetainingSectionParser`，重载失败自动保留旧快照），支持 `source_quality` 品质时长缩放（`SCALE_FINITE` / `STRICT`）、原版药水与 `EffectService` 本地优先效果分发及保鲜效果联动 |
+| `GridMultiBlockStructure` | `net.kaleidoscope.lib.block` | 共享水平多方块结构辅助（内置 2×2 餐桌 `TABLE_2X2_PARTS` 工厂），提供原子化多格破坏权限快照校验（同时拦截 `CustomBlockBreakEvent` 与 `BlockBreakEvent`）与 Folia 跨区域安全重验证 |
+| `SourceRecipeDiscovery` | `net.kaleidoscope.lib.recipe` | 统一的 CraftEngine 配方书解锁桥接，支持静态 `inputs` 与动态 `item`/`tag` + `fallback_items` 规则、按玩家 `BitSet` 缓存（退出即清理）与 CE 重载时自动重建标签索引 |
+| `CraftEngineRecipeEntries` | `net.kaleidoscope.lib.recipe` | 将 CraftEngine 的熔炉/烟熏/营火/高炉、有序/无序合成及锻造配方统一转换为 `RecipeEntry`，供 `RecipeHub` 与各附属食谱指南展示 |
+| `BlockHudProvider` | `net.kaleidoscope.lib.hud` | 面向 [`KaleidoscopeClientEnhanced_Mod`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod) 的注视方块 HUD 卡片扩展点（协议频道 `ict_kaleidoscope:block_hud/v1`，配合 `BlockHudService` / `BlockHudSnapshot` / `BlockHudAccess`）。主方块权限在玩家所属区域线程统一校验；厨房通过 `CookeryBlockHudProvider` 为炒锅、高汤锅、蒸笼、厨架、油壶、搪瓷盆、茶壶、茶杯垫、砧板、果篮、厨具架、烤肉架、竹匾、垃圾桶、石磨、菜谱板提供实时卡片 |
+
+在厨房主插件侧，**`net.kaleidoscope.cookery.api.CookeryExtensionRegistry`** 还提供面向附属插件的类型化扩展 SPI（无需字节码 Hook，插件卸载时调用 `unregisterAll(plugin)` 自动注销）：
+
+- `registerPotExtension(plugin, PotExtension)` / `registerStockpotExtension(plugin, StockpotExtension)`：挂接炒锅与高汤锅的生命周期、自定义 NBT 存取、投料/配方前拦截、成品与盛出物品转换。
+- `registerChoppingExtension(plugin, ChoppingExtension)`：定制砧板切割音效、配方转换与切割前钩子。
+- `registerIngredientAlias(plugin, alias, canonical)`：为配方匹配注册原料等价别名。
+- `registerSoilSeedOverride(plugin, seedItem, soils, alternateBlock)`：为 `kaleidoscopecookery:soil_seed` 种子行为按土壤类型重定向种植方块。
+- `registerTeapotCadencePrefix(plugin, prefix)`：为指定 ID 前缀的茶壶配方启用原版茶包熬煮节奏。
+
 ### 自定义配置段
 
-插件向 CraftEngine 注册了几个自己的配置段，可以出现在资源包的任意 yml 里：
+插件向 CraftEngine 注册了多个自定义配置段，可以出现在资源包的任意 yml 里：
 
 | 配置段 | 内容 | 现在写在哪 |
 | ------ | ---- | ---------- |
 | `item_tags` | 物品标签 | `configuration/tag/kitchenware.yml` |
 | `block_tags` | 方块标签 | `configuration/tag/blocks.yml` |
 | `millstone_animals` | 能拉磨的生物与转速 | `configuration/entity/millstone_animals.yml` |
-| `pot_food_raw` / `stock_food_raw` | 炒锅 / 高汤锅的可下锅食材白名单 | `configuration/recipe/pot.yml`、`stockpot.yml` |
+| `pot_food_raw` / `stock_food_raw` | 炒锅 / 高汤锅的可下锅食材白名单与汤底表 | `configuration/recipe/pot.yml`、`stockpot.yml` |
 | `pot_flex_foods` / `stock_flex_foods` | 炒锅 / 高汤锅的模糊配方 | `configuration/recipe/` |
-| `accurate_foods` | 蒸笼 / 石磨 / 烤肉塔的精准配方 | `configuration/recipe/accurate.yml` 等 |
-| `chopping_board_raws` | 砧板配方 | `configuration/recipe/chopping_board.yml` 等 |
-| `teapot_liquid` / `tea_cup` / `teapot_result` | 茶壶液体、杯中展示、茶配方 | `configuration/recipe/teapot.yml` |
+| `pot_exact_foods` / `stock_exact_foods` | 炒锅 / 高汤锅的固定多原料精确配方（含高汤锅 `syrup: true` 糖浆配方） | `configuration/recipe/`（详见 [EXACT_RECIPES.md](EXACT_RECIPES.md)） |
+| `stock_visuals` | 高汤锅特定配方的炖煮中 / 完成阶段液面展示模型 | 托管包 `configuration/recipe/source_stockpot_visuals.yml`、`source_sugar_syrup.yml` |
+| `source_fuzzy_foods` / `conditional_exact_foods` / `ingredient_models` | 原版风格模糊配方、条件精确配方与锅内食材展示模型映射 | 托管包 `configuration/recipe/`、`render/` |
+| `accurate_foods` | 蒸笼 / 石磨 / 烤肉塔的精准配方 | `configuration/recipe/generated_*.yml` |
+| `chopping_board_raws` | 砧板配方 | `configuration/recipe/generated_chopping_board.yml` |
+| `teapot_liquid` / `tea_cup` / `teapot_result` | 茶壶液体、杯中展示、茶配方 | `configuration/recipe/teapot.yml` 等 |
 | `dish_carrier` | 吃完退还什么容器 | `configuration/dish/dish_carrier.yml` |
 | `equivalent_foods` / `seasonings` | 等效食物表与调味品表 | `configuration/tag/food_groups.yml` |
+| `kaleidoscopecookery:source_food_effects` | 厨房食物/盘菜/茶饮的原版与自定义效果配置 | 托管包 `configuration/food/source_effects.yml` |
 
 ---
 
@@ -838,6 +884,26 @@ dish_carrier:
 键是成品 id，值是退还的物品 id，两边都支持原版与 CraftEngine 自定义物品。同一个成品在这里和模糊配方里都写了的话，**以这里为准**。
 
 > ⚠️ 自带 `use_remainder` 的原版物品（谜之炖菜等）别写进来，原版已经会退一个，写了就退两个。炒锅的失败与烧糊产物（谜之炒菜、黑暗料理）是自定义物品，没有这层，需要在这里补。
+
+---
+
+## 🧱 核心方块状态契约（v26.12.12）
+
+为大幅压缩 CraftEngine 内部方块状态占用（配合多包联装推荐 `serverside-blocks: 16000`），多个核心方块采用了精简状态属性与 BlockEntity NBT 持久化设计。自定义配置或覆写资源包时请严格遵循下表属性契约：
+
+| 方块 / 行为 | 方块状态属性 | 持久化与视觉实现要点 |
+| --- | --- | --- |
+| **可摆放盘菜** `kaleidoscopecookery:source_dish` | `facing`（4-direction）、`bites`（int）——**不再声明 `quality` 方块状态属性** | 品质（`0..4`，默认 `4`）由轻量非 tick `SourceDishController` 存入 BlockEntity NBT（`quality` 键），节省 1,744+ 内部方块状态；破坏掉落通过 `kaleidoscopecookery:source_dish_quality` 掉落函数还原品质标签；支持 `wide: true` 双格盘菜与红石比较器信号 |
+| **茶杯托盘** `kaleidoscopecookery:source_teacup` | 盛茶方块：`facing` + 压缩字符串 `cups`（`max-cups: 4` 时为 `1_1..4_4` 共 10 态；`max-cups: 6` 时支持 `1_1..6_6` 有效组合，代码亦兼容 `cup_count`+`tea_count` 拆分写法）；空杯堆 `empty_cup_stack`（`empty: true`）：`facing` + 整数 `cup_count`（`1..4`） | 盛满茶壶右键可直接向空杯或未满托盘倒茶，空手/潜行右键逐杯取回；空杯堆达到 4 杯上限，取走最后一杯有茶的杯子时自动切回 `empty_cup_stack` |
+| **蒸笼** `kaleidoscopecookery:steamer` | `type: string`（仅 `bottom` / `double`）、`has_lid`、`has_base`、`facing` | 半格蒸笼外观映射至未激活的 `sculk_sensor[power=1..15,sculk_sensor_phase=inactive,waterlogged=false]`（第 16 槽位使用 `calibrated_sculk_sensor[facing=north,power=1,sculk_sensor_phase=inactive,waterlogged=false]`），并在 `crop/block_state_mappings.yml` 统一映射至对应 `power=0` 静态状态；整格蒸笼使用 `auto_state: non_tintable_leaves` |
+| **水稻** `kaleidoscopecookery:rice_crop` | 单属性 21 态 `stage`：`down_0..down_7`、`middle_0..middle_7`、`up_hidden`、`up_4..up_7` | 下段挂载共享透明海带槽（`auto_state: kelp / kaleidoscope/hidden_kelp_wet`）实现水田含水表现，中段使用透明作物/甘蔗槽，隐藏顶段使用 `minecraft:light[level=0,waterlogged=false]`；支持周围鱼类/蝌蚪/美西螈加速生长与网格合并夜间蛙鸣 |
+| **高汤锅** `kaleidoscopecookery:stockpot` | `facing`、`has_lid`、`mount`（`none` / `base` / `chains`） | 支架与吊链合并为互斥 `mount` 属性；支持 `stock_exact_foods` 中的 `syrup: true` 熬糖浆与 `stock_visuals` 阶段展示模型 |
+| **茶壶** `kaleidoscopecookery:teapot` | 单属性 `mount`（`none` / `north_base` / `south_base` / `east_base` / `west_base` / `chains`） | MC `>=1.21.9` 使用透明 `oxidized_copper_lantern` 载体、`<1.21.9` 回退 `minecraft:barrier`；壶身与盖子动画由 BlockEntity 展示元素驱动 |
+| **长板凳** `kaleidoscopecookery:long_bench` | `bench_axis`（`x` / `z`）、`position`（`0..3`，对应 `single`/`left`/`middle`/`right`） | 共 8 态自动沿同轴拼接，配合 `seat_block` 提供坐姿交互与原生半高碰撞箱 |
+| **茶旗** `kaleidoscopecookery:tea_banner` | 仅 `wall`（boolean，`false` 落地 / `true` 挂墙） | 水平朝向 `facing`、16 色底布与 9 种旗帜图案全部存于 `TeaBannerController` BlockEntity NBT；透明藤蔓载体无实体碰撞，破坏时由 `kaleidoscopecookery:tea_banner_state` 掉落函数保留外观到物品 |
+| **厨架** `kaleidoscopecookery:kitchen_shelf` | `facing`（4-direction）、`part`（`single` / `left` / `middle` / `right`） | 单种物品最高存 256 件、潜行独立放置标记（不拼接）与红石边沿状态全部存于 `KitchenShelfController` BlockEntity NBT；支持非正面相邻容器每 83 tick 自动补货（单次最多 16 件）、红石上升沿 4 tick 延迟整排发射、以及手持已记录菜谱右键通过 `KitchenShelfDispense` 跨整排厨架按需全量配料发射 |
+| **糖葫芦/裹糖串** `kaleidoscopecookery:candied_skewer_block` | `facing`（4-direction）、`count`（int，依串类上限如 `1..5` / `1..4` / `1..12`） | 无碰撞（`sugar_cane` 透明载体），潜行右键方块顶面放立式方块、侧面放侧式方块，支持叠加与 `kaleidoscopecookery:candied_skewer_drop` 按 `count` 全量掉落 |
+| **八仙桌 / 竹匾 / 茶树** | 八仙桌：`facing` + `part`（2×2 四格）；竹匾：`stand`（boolean）；茶树：`age`（`0..5`） | 八仙桌基于 `kaleidoscope-lib` 的 `GridMultiBlockStructure` 实现原子化 2×2 放置与破坏权限保护；竹匾由 BlockEntity 管理 4 槽晾晒；茶树支持骨粉催熟与采摘茶叶 |
 
 ---
 
@@ -1228,24 +1294,64 @@ behaviors:
         amount: 1
 ```
 
+### 🗄️ 厨架 `kaleidoscopecookery:kitchen_shelf`
+
+方块行为（无额外必填行为参数，需配合 `facing` 与 `part` 两个状态属性）。
+
+- **自动拼接与独立放置**：普通放置会与左右同朝向的厨架自动拼接（`single` / `left` / `middle` / `right`，单排最多扫描 64 格）；**潜行放置**的厨架在 BlockEntity NBT 中记录 `sneak_placed`，始终保持 `single` 且不与两侧联动。
+- **存取与自动补货**：普通右键存入/取出 1 件，潜行右键整组存入/取出（单格上限 `256` 件，完整保留物品组件与 NBT）；每 83 tick（按坐标错峰）自动从非正面相邻原版容器补货同种物品，单次最多补 16 件。
+- **红石与菜谱全量配料发射（`KitchenShelfDispense`）**：
+  - 红石上升沿触发 4 tick 延迟后，整排相连厨架同步向前发射 1 件物品；
+  - **手持已记录食谱的菜谱物品右键任意一格相连厨架**时，`KitchenShelfDispense` 会先聚合食谱中全部原料的精确需求量（包含重复原料），再跨整排相连厨架按库存依次分配并按合法最大堆叠数拆堆弹出全部所需原料。
+
+### 🍡 糖葫芦与裹糖水果串 `kaleidoscopecookery:candied_skewer_item` / `kaleidoscopecookery:candied_skewer_block`
+
+物品行为用于潜行放置（普通右键照常食用），并可附加近战命中药水效果；方块行为支持同款叠加、空手单根取回与破坏按 `count` 全量掉落（配合掉落函数 `kaleidoscopecookery:candied_skewer_drop`）。
+
+```yaml
+# 物品行为
+behavior:
+  type: kaleidoscopecookery:candied_skewer_item
+  upright_block: kaleidoscopecookery:candied_apple_skewer_upright
+  side_block: kaleidoscopecookery:candied_apple_skewer_side
+  attack_effect: minecraft:poison      # 可选 近战攻击附加效果
+  attack_effect_duration: 100          # 可选 效果时长（tick，默认 100）
+  attack_effect_amplifier: 0           # 可选 效果等级（默认 0）
+
+# 方块行为
+behavior:
+  type: kaleidoscopecookery:candied_skewer_block
+  item: kaleidoscopecookery:candied_apple_skewer   # 对应物品 id（必填）
+  max_count: 5                                     # 单格最大堆叠数（默认取 count 属性上限）
+  count_property: count                            # 计数状态属性名（默认 count）
+```
+
 ### 🧩 其它行为
 
-无配置项，直接挂上即可：
+无必填自定义参数或仅需极简参数的常用行为：
 
-| 行为 | 用在哪 |
-| ---- | ---- |
-| `kaleidoscopecookery:kitchenware_racks` | 厨具架 |
-| `kaleidoscopecookery:recipe_furniture` | 菜谱板家具 |
-| `kaleidoscopecookery:fruit_basket` | 果篮 |
-| `kaleidoscopecookery:table` | 餐桌拼接与桌布 |
-| `kaleidoscopecookery:transmutation_lunch_bag` | 嬗变饭袋 |
-| `kaleidoscopecookery:teapot_item` | 手持茶壶倒茶 |
+| 行为 | 用在哪 | 说明 |
+| ---- | ------ | ---- |
+| `kaleidoscopecookery:kitchenware_racks` | 厨具架 | 左右双槽挂架 |
+| `kaleidoscopecookery:recipe_furniture` | 菜谱板家具 | 展示已记录食谱 |
+| `kaleidoscopecookery:fruit_basket` | 果篮 | 8 槽收纳，支持与午餐袋双向转移与猫咪互动 |
+| `kaleidoscopecookery:table` | 餐桌 | 餐桌拼接与 16 色桌布 |
+| `kaleidoscopecookery:transmutation_lunch_bag` | 嬗变饭袋 | 24 槽混合食物与药水便携袋 |
+| `kaleidoscopecookery:teapot_item` | 茶壶物品 | 手持茶壶倒茶与潜行放置 |
+| `kaleidoscopecookery:source_dish` / `source_dish_item` | 原版风格盘菜方块与物品 | 参数：`bites`、`nutrition`、`saturation-modifier`、`always-edible`、`wide`、`effects`、`shape`；品质存于 BE NBT |
+| `kaleidoscopecookery:source_teacup` / `source_teacup_item` | 茶杯托盘方块与物品 | 参数：`item`、`max-cups`（4 或 6）、`empty` |
+| `kaleidoscopecookery:source_milk_tea` | 砂锅奶茶方块 | 可摆放与饮用的砂锅奶茶 |
+| `kaleidoscopecookery:long_bench` | 长板凳 | 沿 `bench_axis` 自动拼接并与 `seat_block` 联动 |
+| `kaleidoscopecookery:tea_banner` | 茶旗方块与物品 | BE 持久化 `facing`、16 色染色与 9 种旗帜图案 |
+| `kaleidoscopecookery:eight_immortals_table` | 八仙桌方块与物品 | 2×2 多方块餐桌（`GridMultiBlockStructure`） |
+| `kaleidoscopecookery:bamboo_tray` | 竹匾方块与物品 | 4 槽晾晒与发射器交互 |
+| `kaleidoscopecookery:tea_tree` / `soil_seed` | 茶树与土壤种子 | 6 阶段茶树生长与自定义土壤种植 |
 
 ---
 
 ## 🍳 配方（recipes）配置参考
 
-> 这里我推荐使用游戏内菜单 /kcfood edit 不要随便修改配置文件
+> 推荐使用游戏内菜单 `/kcrecipe edit`（别名 `/kcfood edit`）调整常见配方，避免手改 YAML 出错。
 
 配方由 `FoodRecipeManager` 解析，注册到对应的注册表中。每种配方是一个独立的顶层配置段，可以出现在资源包的任意 yml 里。
 
@@ -1599,11 +1705,12 @@ teapot_result:
 
 厨房内置 12 种原版自定义状态效果提供者：**寒地行者、阻碍、温暖、活力、保鲜、弹射物闪避、芥末、硫磺、胀气、饱腹代偿、瞬间熔炼、生机**，由随插件自动管理的 `kaleidoscopecookery_effects` 内容包提供图标字体、原版 RGB 粒子映射与音效资源：
 
-- **食物效果配置（`configuration/food/source_effects.yml`）**：按原版直接物品、盘菜整份物品和茶杯配置药水/自定义效果，支持按菜品品质倍率（`1.2 / 0.9 / 0.6 / 0.3`）缩放时长，以及 `magic_damage`（红/青辣椒伤害）与 `clear_harmful`（砂锅奶茶清除有害效果、保留正面效果）等行为。
+- **食物效果配置（`configuration/food/source_effects.yml`，配置段 `kaleidoscopecookery:source_food_effects`）**：按原版直接物品、盘菜整份物品和茶杯配置药水/自定义效果，支持按菜品品质倍率（`1.2 / 0.9 / 0.6 / 0.3`）缩放时长，以及 `magic_damage`（红/青辣椒伤害）与 `clear_harmful`（砂锅奶茶清除有害效果、保留正面效果）等行为。饱腹代偿的伤害吸收与饥饿消耗参数可在 `config.yml` 的 `satiated-shield` 段调整。
 - **盘菜家具函数**：提供 `kaleidoscopecookery:source_dish_effects` 与 `source_dish_bite` 家具函数，按原版注册表处理逐口营养、品质饱和度、份数及容器/副产物掉落。
 - **生机与瞬间熔炼**：生机在击杀成年 `AgeableMob` 或成年僵尸时按原版规则生成幼体（僵尸含 1/20 概率变为小村民）；瞬间熔炼基于当前原生熔炉配方索引转换方块掉落，保留物品数据与事件可取消性。
 - **茶壶默认与回退**：茶壶默认支持原版茶包与高花配方（每件原料 200+240 tick 得 12 杯）及牛奶桶倒入/取回；无匹配配方时按原版回退煮出 4 杯谜之茶。
 - **午餐袋与果篮**：午餐袋支持 24 槽混合收纳食物与药水，进食态逐项按原生 `finishUsingItem` 消费并保留物品组件、品质与容器返还；果篮支持与午餐袋双向转移食材。
+- **统一客户端增强体验**：玩家安装开源 [`KaleidoscopeClientEnhanced_Mod`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod) 后，上述自定义状态效果将自动同步至原版右上角 24×24 状态效果 HUD 与物品栏效果面板，并启用厨房设备的注视方块 HUD 卡片（`ict_kaleidoscope:block_hud/v1`）与寒地行者客户端细雪行走预测。
 
 ### 可选 CE 物品的设备配方（`require_available_items`）
 
