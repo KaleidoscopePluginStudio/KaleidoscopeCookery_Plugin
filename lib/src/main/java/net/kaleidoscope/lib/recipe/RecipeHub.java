@@ -273,6 +273,11 @@ public final class RecipeHub {
         return addon != null && !addon.stations().isEmpty();
     }
 
+    public static List<String> stationIds(String addonId) {
+        AddonEntry addon = findAddon(addonId);
+        return addon == null ? List.of() : addon.stations().stream().map(Station::id).toList();
+    }
+
     public static boolean hasStation(String addonId, String stationId) {
         AddonEntry addon = findAddon(addonId);
         return addon != null && addon.findStation(stationId) != null;

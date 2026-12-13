@@ -1,5 +1,6 @@
 package ict.minesunshineone.cookery.ricebowl;
 
+import net.kaleidoscope.lib.recipe.IngredientSelectors;
 import ict.minesunshineone.cookery.dish.SourceDishQuality;
 import net.kaleidoscope.cookery.recipe.DishQuality;
 import net.kaleidoscope.cookery.recipe.FlexMatcher;
@@ -9,10 +10,6 @@ import net.momirealms.craftengine.core.item.recipe.input.*;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.util.Key;
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Tag;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -109,11 +106,7 @@ public final class RiceBowlRecipe extends CustomShapelessRecipe {
             var manager = CraftEngine.instance().itemManager();
             var rice = new LinkedHashSet<String>();
             rice.add(KITCHEN_RICE);
-            var nativeTag = Bukkit.getTag(Tag.REGISTRY_ITEMS, NamespacedKey.fromString(RICE_TAG.asString()), Material.class);
-            if (nativeTag != null) {
-                nativeTag.getValues().forEach(material -> rice.add(material.getKey().toString()));
-            }
-            manager.customItemIdsByTag(RICE_TAG).forEach(item -> rice.add(item.key().asString()));
+            for (Key item : IngredientSelectors.members(RICE_TAG).ids()) rice.add(item.asString());
             // The original common tag adds Farmer's Delight rice as optional even though
             // Farmer's Delight itself may omit the tag. Never invent an absent registry item.
             if (manager.getBuildableItem(OPTIONAL_RICE).isPresent()) {

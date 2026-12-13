@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.recipe;
 
+import net.kaleidoscope.lib.recipe.IngredientSelectors;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
@@ -9,10 +10,6 @@ import net.momirealms.craftengine.core.plugin.config.ResourceException;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStages;
 import net.momirealms.craftengine.core.util.Key;
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Tag;
 import org.jetbrains.annotations.NotNull;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.edit.RecipeSourceIndex;
@@ -554,7 +551,6 @@ public final class FoodRecipeManager {
         }
 
         private static Set<Key> resolveIngredientTag(Key root) {
-            var itemManager = CraftEngine.instance().itemManager();
             var configured = net.kaleidoscope.cookery.api.ItemTags.instance();
             Set<Key> result = new LinkedHashSet<>();
             Set<Key> seen = new LinkedHashSet<>();
@@ -563,11 +559,7 @@ public final class FoodRecipeManager {
             while (!queue.isEmpty()) {
                 Key tag = queue.remove();
                 if (!seen.add(tag)) continue;
-                // CE's cached vanilla tag mapping need not reflect a datapack reload.
-                NamespacedKey nativeKey = NamespacedKey.fromString(tag.asString());
-                Tag<Material> nativeTag = nativeKey == null ? null : Bukkit.getTag(Tag.REGISTRY_ITEMS, nativeKey, Material.class);
-                if (nativeTag != null) nativeTag.getValues().forEach(item -> result.add(Key.of(item.getKey().toString())));
-                itemManager.customItemIdsByTag(tag).forEach(item -> result.add(item.key()));
+                result.addAll(IngredientSelectors.members(tag).ids());
                 for (String member : configured.members(tag)) {
                     if (member.startsWith("#")) {
                         String nested = member.substring(1).trim();

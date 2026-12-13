@@ -11,13 +11,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
-import net.momirealms.craftengine.core.plugin.config.ResourceException;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStages;
 import net.momirealms.craftengine.core.util.Key;
@@ -43,7 +41,6 @@ public final class EffectProfiles extends RetainingSectionParser {
     private final LoadingStage stage;
     private final Map<String, Map<Integer, List<Effect>>> pending = new LinkedHashMap<>();
     private volatile Map<String, Map<Integer, List<Effect>>> profiles = Map.of();
-    private boolean failed;
 
     public EffectProfiles(Plugin plugin, String namespace) {
         this(plugin, namespace, (path, item, profile) -> false);
@@ -85,15 +82,6 @@ public final class EffectProfiles extends RetainingSectionParser {
     public void preProcess() {
         this.pending.clear();
         clearIdToPath();
-        this.failed = false;
-    }
-
-    @Override
-    public void setErrorHandler(Consumer<ResourceException> handler) {
-        super.setErrorHandler(error -> {
-            this.failed = true;
-            handler.accept(error);
-        });
     }
 
     @Override
@@ -141,7 +129,7 @@ public final class EffectProfiles extends RetainingSectionParser {
 
     @Override
     public void postProcess() {
-        if (!this.failed) {
+        if (!loadFailed()) {
             this.profiles = Map.copyOf(this.pending);
         } else {
             this.plugin.getLogger().warning("CE effect profile reload failed; retaining previous profiles.");

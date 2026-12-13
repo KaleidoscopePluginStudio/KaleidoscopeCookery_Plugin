@@ -9,14 +9,12 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Consumer;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
 import net.kaleidoscope.lib.plugin.RetainingSectionParser;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
-import net.momirealms.craftengine.core.plugin.config.ResourceException;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
 import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStages;
 import net.momirealms.craftengine.core.util.Key;
@@ -53,10 +51,9 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
     private final QualityDurationPolicy qualityPolicy;
     private final boolean preferLocalEffects;
     private final LoadingStage stage;
-    private final Map<String, Profile> pending = new LinkedHashMap<>();
-    private volatile Map<String, Profile> profiles = Map.of();
+    private final Map<Key, Profile> pending = new LinkedHashMap<>();
+    private volatile Map<Key, Profile> profiles = Map.of();
     private final Set<String> missing = ConcurrentHashMap.newKeySet();
-    private boolean failed;
 
     public SourceFoodEffectProfiles(AddonPlugin plugin) {
         this(plugin, QualityDurationPolicy.SCALE_FINITE, true);
@@ -102,15 +99,6 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
     public void preProcess() {
         this.pending.clear();
         clearIdToPath();
-        this.failed = false;
-    }
-
-    @Override
-    public void setErrorHandler(Consumer<ResourceException> handler) {
-        super.setErrorHandler(error -> {
-            this.failed = true;
-            handler.accept(error);
-        });
     }
 
     @Override
@@ -140,12 +128,12 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
         if (declared.size() > 128) {
             throw new IllegalArgumentException("Too many declared food effects");
         }
-        this.pending.put(id.asString(), new Profile(List.copyOf(values), List.copyOf(declared), sourceQuality));
+        this.pending.put(id, new Profile(List.copyOf(values), List.copyOf(declared), sourceQuality));
     }
 
     @Override
     public void postProcess() {
-        if (!this.failed) {
+        if (!loadFailed()) {
             this.profiles = Map.copyOf(this.pending);
             this.missing.clear();
         } else {
@@ -154,7 +142,7 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
     }
 
     public void apply(LivingEntity actor, ItemStack food) {
-        Profile profile = this.profiles.get(Items.id(food));
+        Profile profile = this.profiles.get(Items.key(food));
         if (profile == null) {
             return;
         }
@@ -167,14 +155,14 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
     }
 
     public void apply(LivingEntity actor, String foodId) {
-        Profile profile = this.profiles.get(foodId);
+        Profile profile = this.profiles.get(Key.ofCached(foodId));
         if (profile != null) {
             apply(actor, profile, -1);
         }
     }
 
     public void finish(LivingEntity actor, ItemStack food) {
-        Profile profile = this.profiles.get(Items.id(food));
+        Profile profile = this.profiles.get(Items.key(food));
         if (profile != null) {
             FoodPreservation.declaredEffects(actor, food, profile.declared());
         }

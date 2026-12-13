@@ -9,7 +9,6 @@ import net.kaleidoscope.lib.ui.LazyPagedGui;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.bukkit.plugin.gui.CraftEngineGUIHolder;
 import net.momirealms.craftengine.bukkit.util.InventoryUtils;
-import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.plugin.context.PlayerOptionalContext;
 import net.momirealms.craftengine.core.plugin.gui.Gui;
@@ -169,7 +168,7 @@ public final class CraftEngineBrowserBridge implements Listener {
         if (backButton == null || backButton.isEmpty()) {
             return false;
         }
-        Key navId = ItemStackUtils.wrap(backButton).id();
+        Key navId = Items.key(backButton);
         boolean isCategoryNav = navId.equals(ItemBrowserManager.Constants.CATEGORY_BACK)
                 || navId.equals(ItemBrowserManager.Constants.CATEGORY_EXIT);
         boolean isRecipeNav = navId.equals(ItemBrowserManager.Constants.RECIPE_BACK)
@@ -222,7 +221,7 @@ public final class CraftEngineBrowserBridge implements Listener {
         if (back == null || back.isEmpty()) {
             return false;
         }
-        Key backId = ItemStackUtils.wrap(back).id();
+        Key backId = Items.key(back);
         if (!backId.equals(ItemBrowserManager.Constants.RECIPE_BACK)
                 && !backId.equals(ItemBrowserManager.Constants.RECIPE_EXIT)) {
             return false;

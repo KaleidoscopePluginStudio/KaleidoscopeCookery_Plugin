@@ -890,7 +890,7 @@ public final class KaleidoscopeLibContracts {
     }
 
     private static void verifyPhase1ASharedUtilities() throws IOException {
-        assertTrue(KaleidoscopeLibVersion.API_LEVEL >= 3, "KaleidoscopeLibVersion API_LEVEL >= 3");
+        assertTrue(KaleidoscopeLibVersion.API_LEVEL >= 4, "KaleidoscopeLibVersion API_LEVEL >= 4");
         assertEquals(120, SourceFoodEffectProfiles.qualityDuration(100, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT quality 0 scales 1.2x");
         assertEquals(0, SourceFoodEffectProfiles.qualityDuration(100, 0.5, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT probabilistic returns 0");
         assertEquals(0, SourceFoodEffectProfiles.qualityDuration(-1, 1.0, 0, SourceFoodEffectProfiles.QualityDurationPolicy.STRICT), "STRICT infinite returns 0");

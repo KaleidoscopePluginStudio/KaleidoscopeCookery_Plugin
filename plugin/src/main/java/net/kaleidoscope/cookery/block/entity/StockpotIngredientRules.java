@@ -4,10 +4,6 @@ import net.kaleidoscope.cookery.api.ItemTags;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.util.Key;
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Tag;
 
 import java.util.Arrays;
 import java.util.List;
@@ -16,7 +12,7 @@ import java.util.Set;
 /** Kitchen 4d39e36: stockpot admission is a blacklist, independent of loaded recipes. */
 final class StockpotIngredientRules {
     // Native items from the pinned Kitchen ingredient_blocklist plus the literal leaves of NeoForge's c:tools.
-    private static final Set<String> EXCLUDED = Set.of(
+    private static final Set<Key> EXCLUDED = java.util.stream.Stream.of(
             "minecraft:shulker_box", "minecraft:white_shulker_box", "minecraft:orange_shulker_box",
             "minecraft:magenta_shulker_box", "minecraft:light_blue_shulker_box", "minecraft:yellow_shulker_box",
             "minecraft:lime_shulker_box", "minecraft:pink_shulker_box", "minecraft:gray_shulker_box",
@@ -30,7 +26,7 @@ final class StockpotIngredientRules {
             "kaleidoscopecookery:recipe_item_no_recipe", "kaleidoscopecookery:recipe_item_has_recipe",
             "minecraft:bow", "minecraft:brush", "minecraft:crossbow", "minecraft:fishing_rod",
             "minecraft:flint_and_steel", "minecraft:shears", "minecraft:shield", "minecraft:trident", "minecraft:mace"
-    );
+    ).map(Key::of).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     // Paper/Folia does not ship the NeoForge c:tools/c:armors root definitions. Keep their leaves usable,
     // and honor explicit source tags from server datapacks and configured Kitchen/CraftEngine item tags.
@@ -51,22 +47,16 @@ final class StockpotIngredientRules {
 
     static boolean blocks(Item item) {
         Key id = item.id();
-        if (EXCLUDED.contains(id.asString())) return true;
+        if (EXCLUDED.contains(id)) return true;
         boolean custom = !id.equals(item.vanillaId());
-        Material material = custom ? null : Material.matchMaterial(id.asString());
         var configured = ItemTags.instance();
-        var itemManager = custom ? CraftEngine.instance().itemManager() : null;
-        for (Key key : EXCLUDED_TAGS) {
-            if (configured.matchesId(key, id)) return true;
-            if (itemManager != null) {
-                for (var tagged : itemManager.customItemIdsByTag(key)) {
-                    if (tagged.key().equals(id)) return true;
-                }
-            } else if (material != null) {
-                var name = NamespacedKey.fromString(key.asString());
-                Tag<Material> nativeTag = name == null ? null : Bukkit.getTag(Tag.REGISTRY_ITEMS, name, Material.class);
-                if (nativeTag != null && nativeTag.isTagged(material)) return true;
-            }
+        // CE builds customItemIdsByTag from these same settings. Do not blacklist a custom
+        // ingredient just because its vanilla carrier happens to be a tool or a bucket.
+        var definition = custom ? CraftEngine.instance().itemManager().getItemDefinitionOrNull(id) : null;
+        Set<Key> tags = definition == null ? Set.of() : definition.settings().tags();
+        for (Key tag : EXCLUDED_TAGS) {
+            if (configured.matchesId(tag, id)) return true;
+            if (custom ? tags.contains(tag) : item.hasVanillaTag(tag)) return true;
         }
         return false;
     }

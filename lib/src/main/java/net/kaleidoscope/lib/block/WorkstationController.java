@@ -125,7 +125,11 @@ public class WorkstationController extends BlockEntityController {
         if (this.delivering || this.pending != null || !this.outputs.isEmpty()) {
             return false;
         }
-        StationRecipe recipe = this.plugin.recipes().match(this.station, this.inputs.stream().map(Items::id).toList());
+        if (this.inputs.isEmpty()) return false;
+        var recipes = this.plugin.recipes();
+        StationRecipe recipe = this.inputs.size() == 1
+                ? recipes.matchSingle(this.station, Items.id(this.inputs.getFirst()))
+                : recipes.match(this.station, this.inputs.stream().map(Items::id).toList());
         if (recipe == null) {
             return false;
         }

@@ -1,46 +1,32 @@
 package net.kaleidoscope.lib.recipe;
 
-import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
-import java.util.logging.Level;
+import java.util.TreeSet;
+import java.util.function.Predicate;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
-import net.kaleidoscope.lib.plugin.RetainingSectionParser;
-import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
-import net.momirealms.craftengine.core.plugin.config.ResourceException;
-import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStage;
-import net.momirealms.craftengine.core.plugin.config.lifecycle.LoadingStages;
 import net.momirealms.craftengine.core.util.Key;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
 
 /**
  * CraftEngine configuration section parser for workstation recipes with tag-resolution reload support.
  */
-public final class RecipeBook extends RetainingSectionParser implements Listener {
-    private final AddonPlugin plugin;
-    private final LoadingStage stage;
-    private final Map<Key, StationRecipe> pending = new LinkedHashMap<>();
-    private boolean failed;
-    private volatile Snapshot snapshot = new Snapshot(List.of(), List.of(), Map.of(), Map.of(), Map.of());
+public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBook.Snapshot> {
+    public record Status(int active, Map<String, Set<String>> inactive, Set<String> missing) { }
 
-    private record Snapshot(List<StationRecipe> sources, List<StationRecipe> all,
-                            Map<String, Map<Integer, List<StationRecipe>>> byStation,
-                            Map<String, Set<String>> accepted,
-                            Map<String, List<StationRecipe>> inSourceOrder) {
-        static Snapshot build(List<StationRecipe> sources) {
-            List<StationRecipe> recipes = resolve(sources);
+    record Snapshot(List<StationRecipe> all, Map<String, Set<String>> inactive,
+                    Map<String, Map<Integer, List<StationRecipe>>> byStation,
+                    Map<String, Map<String, StationRecipe>> single,
+                    Map<String, Set<String>> accepted,
+                    Map<String, List<StationRecipe>> inSourceOrder) {
+        static Snapshot build(List<StationRecipe> recipes, Map<String, Set<String>> inactive) {
             Map<String, Map<Integer, List<StationRecipe>>> buckets = new HashMap<>();
             Map<String, Set<String>> accepted = new HashMap<>();
             Map<String, List<StationRecipe>> ordered = new HashMap<>();
@@ -51,8 +37,11 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
                 Set<String> items = accepted.computeIfAbsent(recipe.station(), ignored -> new HashSet<>());
                 recipe.ingredients().forEach(items::addAll);
             }
-            // List.sort is stable: equal-specificity recipes keep parser order.
+            // Single-input recipes use direct lookup. Only the remaining buckets need a stable sort.
+            Map<String, Map<String, StationRecipe>> single = new HashMap<>();
             buckets.replaceAll((station, sizes) -> {
+                var one = sizes.remove(1);
+                if (one != null) single.put(station, StationRecipe.singleInputIndex(one));
                 sizes.replaceAll((size, candidates) -> {
                     candidates.sort(Comparator.comparingInt(r -> r.ingredients().stream().mapToInt(Set::size).sum()));
                     return List.copyOf(candidates);
@@ -61,63 +50,21 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
             });
             accepted.replaceAll((station, items) -> Set.copyOf(items));
             ordered.replaceAll((station, entries) -> List.copyOf(entries));
-            return new Snapshot(sources, recipes, Map.copyOf(buckets), Map.copyOf(accepted), Map.copyOf(ordered));
+            return new Snapshot(recipes, Map.copyOf(inactive), Map.copyOf(buckets), Map.copyOf(single), Map.copyOf(accepted), Map.copyOf(ordered));
         }
     }
 
     public RecipeBook(AddonPlugin plugin) {
-        this.plugin = plugin;
-        this.stage = new LoadingStage(plugin.namespace() + " workstation recipes");
-        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        super(plugin, plugin.namespace() + ":recipes", plugin.namespace() + " workstation recipes", Snapshot.build(List.of(), Map.of()));
     }
 
     @Override
-    public Key type() {
-        return Key.of(this.plugin.namespace() + ":recipes");
-    }
-
-    @Override
-    public String[] sectionId() {
-        return new String[] {this.plugin.namespace() + ":recipes"};
-    }
-
-    @Override
-    public LoadingStage loadingStage() {
-        return this.stage;
-    }
-
-    @Override
-    public List<LoadingStage> dependencies() {
-        return List.of(LoadingStages.ITEM);
-    }
-
-    @Override
-    public int count() {
-        return this.pending.size();
-    }
-
-    @Override
-    public void preProcess() {
-        this.pending.clear();
-        clearIdToPath();
-        this.failed = false;
-    }
-
-    @Override
-    public void setErrorHandler(Consumer<ResourceException> handler) {
-        super.setErrorHandler(error -> {
-            this.failed = true;
-            handler.accept(error);
-        });
-    }
-
-    @Override
-    protected void parseSection(Pack pack, Path path, Key id, ConfigSection section) {
+    protected StationRecipe read(Key id, ConfigSection section) {
         List<Set<String>> ingredients = new ArrayList<>();
         for (String group : section.getStringList("ingredients")) {
             ingredients.add(IngredientSelectors.parse(group));
         }
-        this.pending.put(id, new StationRecipe(
+        return new StationRecipe(
                 id.asString(),
                 section.getString("station", ""),
                 ingredients,
@@ -126,56 +73,67 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
                 section.getInt("ticks", 100),
                 section.getString("carrier", ""),
                 section.getString("remainder", "")
-        ));
+        );
     }
 
     @Override
-    public synchronized void postProcess() {
-        if (!this.failed) {
-            this.snapshot = Snapshot.build(List.copyOf(this.pending.values()));
-        } else {
-            this.plugin.getLogger().warning("CE recipe reload failed; retaining previous workstation recipes.");
-        }
-    }
-
-    private static List<StationRecipe> resolve(List<StationRecipe> source) {
-        IngredientSelectors selectors = IngredientSelectors.ce();
+    protected Snapshot compile(Map<Key, StationRecipe> source, IngredientSelectors selectors) {
         List<StationRecipe> result = new ArrayList<>();
-        for (StationRecipe recipe : source) {
+        Map<String, Set<String>> inactive = new HashMap<>();
+        for (StationRecipe recipe : source.values()) {
             List<Set<String>> groups = selectors.resolve(recipe.ingredients());
             if (groups.stream().anyMatch(Set::isEmpty)) {
+                Set<String> empty = new HashSet<>();
+                for (int slot = 0; slot < groups.size(); slot++) {
+                    if (groups.get(slot).isEmpty()) empty.addAll(recipe.ingredients().get(slot));
+                }
+                inactive.put(recipe.id(), Set.copyOf(empty));
                 continue;
             }
             result.add(new StationRecipe(
                     recipe.id(), recipe.station(), groups, recipe.result(),
                     recipe.count(), recipe.ticks(), recipe.carrier(), recipe.remainder()));
         }
-        return List.copyOf(result);
+        return Snapshot.build(List.copyOf(result), inactive);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public synchronized void nativeReload(ServerResourcesReloadedEvent event) {
-        if (CraftEngine.instance().isReloading()) {
-            return;
+    /** Status probes must not construct dynamic outputs or run their item processors. */
+    public Status status() {
+        Snapshot current = index();
+        var items = CraftEngine.instance().itemManager();
+        Map<String, Boolean> checked = new HashMap<>();
+        Predicate<String> present = id -> checked.computeIfAbsent(id,
+                key -> !"minecraft:air".equals(key) && items.getBuildableItem(Key.of(key)).isPresent());
+        Set<String> missing = new TreeSet<>();
+        for (StationRecipe recipe : current.all()) {
+            if (!present.test(recipe.result())) missing.add(recipe.result());
+            for (Set<String> group : recipe.ingredients()) {
+                if (group.stream().noneMatch(present)) missing.add(String.join("|", group));
+            }
         }
-        try {
-            this.snapshot = Snapshot.build(this.snapshot.sources());
-        } catch (RuntimeException error) {
-            this.plugin.getLogger().log(Level.WARNING, "Workstation tags failed to reload; previous recipes retained", error);
-        }
+        return new Status(current.all().size(), current.inactive(), Collections.unmodifiableSet(missing));
+    }
+
+    public StationRecipe matchSingle(String station, String item) {
+        return station == null || item == null ? null : index().single().getOrDefault(station, Map.of()).get(item);
     }
 
     public List<StationRecipe> all() {
-        return this.snapshot.all();
+        return index().all();
+    }
+
+    public Set<String> stations() {
+        return index().byStation().keySet();
     }
 
     public List<StationRecipe> forStation(String station) {
-        return this.snapshot.inSourceOrder().getOrDefault(station, List.of());
+        return index().inSourceOrder().getOrDefault(station, List.of());
     }
 
     public StationRecipe match(String station, List<String> items) {
         if (station == null || items == null) return null;
-        var sizes = this.snapshot.byStation().get(station);
+        if (items.size() == 1) return matchSingle(station, items.getFirst());
+        var sizes = index().byStation().get(station);
         if (sizes == null) return null;
         for (StationRecipe recipe : sizes.getOrDefault(items.size(), List.of())) {
             if (recipe.matches(items)) return recipe;
@@ -184,6 +142,6 @@ public final class RecipeBook extends RetainingSectionParser implements Listener
     }
 
     public boolean accepts(String station, String item) {
-        return station != null && item != null && this.snapshot.accepted().getOrDefault(station, Set.of()).contains(item);
+        return station != null && item != null && index().accepted().getOrDefault(station, Set.of()).contains(item);
     }
 }

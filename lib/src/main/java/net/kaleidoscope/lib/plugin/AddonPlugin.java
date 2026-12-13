@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.plugin;
 
+import net.kaleidoscope.lib.effect.SourceFoodEffectProfiles;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -277,7 +278,27 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         return List.of();
     }
 
-    protected void additionalStatus(CommandSender sender) { }
+    private SourceFoodEffectProfiles sourceFoodProfiles;
+
+    protected void additionalStatus(CommandSender sender) {
+        if (this.sourceFoodProfiles == null) return;
+        Set<String> unresolved = this.sourceFoodProfiles.unresolved();
+        if (!unresolved.isEmpty()) sender.sendMessage("尚无效果提供者：" + String.join(", ", unresolved));
+    }
+
+    /** Native consumption has two phases. Nested food has no separate native completion callback. */
+    protected final void registerSourceFoods(SourceFoodEffectProfiles profiles,
+                                             BiConsumer<LivingEntity, ItemStack> applied,
+                                             BiConsumer<LivingEntity, ItemStack> committed) {
+        registerManagedParser(profiles);
+        this.sourceFoodProfiles = profiles;
+        BiConsumer<LivingEntity, ItemStack> apply = profiles::apply;
+        BiConsumer<LivingEntity, ItemStack> finish = profiles::finish;
+        if (applied != null) apply = apply.andThen(applied);
+        if (committed != null) finish = finish.andThen(committed);
+        registerConsumption(apply, apply.andThen(finish));
+        ConsumptionService.instance().registerAfter(this, finish);
+    }
 
     protected EffectProfiles.LegacySecondProfile legacySecondProfiles() {
         return (path, item, profile) -> false;
@@ -330,6 +351,58 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     protected final void registerRecipeHub(RecipeHub.AddonEntry entry) {
         RecipeHub.registerAddon(entry);
+    }
+
+    protected final void registerRecipeBrowser() {
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
+                event.registrar().register(commandName() + "recipe", recipeBrowserCommand()));
+    }
+
+    /** Shared by standalone recipe commands and the main command's recipes subcommand. */
+    public final BasicCommand recipeBrowserCommand() {
+        String permission = namespace() + ".recipe.browse";
+        return new BasicCommand() {
+            @Override public String permission() { return permission; }
+
+            @Override
+            public void execute(CommandSourceStack source, String[] args) {
+                CommandSender sender = source.getSender();
+                if (!sender.hasPermission(permission)) {
+                    sender.sendMessage("没有配方浏览权限");
+                } else if (sender instanceof Player player) {
+                    openBrowser(player, args.length == 0 ? "" : args[0]);
+                } else {
+                    sender.sendMessage("该命令仅限玩家使用");
+                }
+            }
+
+            @Override
+            public Collection<String> suggest(CommandSourceStack source, String[] args) {
+                if (args.length > 1 || !source.getSender().hasPermission(permission)) return List.of();
+                return stationSuggestions(args.length == 0 ? "" : args[0]);
+            }
+        };
+    }
+
+    private void openBrowser(Player player, String station) {
+        Runnable open = () -> {
+            if (!isEnabled() || !player.isOnline() || !player.hasPermission(namespace() + ".recipe.browse")) return;
+            if (!station.isEmpty() && !"all".equalsIgnoreCase(station) && RecipeHub.hasStation(namespace(), station)) {
+                RecipeHub.openStation(player, namespace(), station);
+            } else {
+                RecipeHub.openAddon(player, namespace());
+            }
+        };
+        if (Bukkit.isOwnedByCurrentRegion(player)) open.run();
+        else SafeScheduler.runEntity(this, player, open);
+    }
+
+    private List<String> stationSuggestions(String input) {
+        String prefix = input.toLowerCase(Locale.ROOT);
+        Set<String> stations = new TreeSet<>(additionalStations());
+        if (this.recipes != null) stations.addAll(this.recipes.stations());
+        stations.addAll(RecipeHub.stationIds(namespace()));
+        return stations.stream().filter(id -> id.startsWith(prefix)).toList();
     }
 
     protected final void registerRecipeGuide(Supplier<List<RecipeGuide.Entry>> recipeSupplier) {
@@ -558,6 +631,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             failure = closeQuietly(this.managedResources.get(i), failure);
         }
         this.managedResources.clear();
+        this.sourceFoodProfiles = null;
         try {
             net.kaleidoscope.lib.scheduler.ClientTickService.unregisterAll(this);
         } catch (RuntimeException error) {
@@ -732,11 +806,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
                     String station = args.length > 1 ? args[1] : "all";
                     if (sender instanceof Player player) {
                         if (RecipeHub.hasAddon(namespace())) {
-                            if (!"all".equalsIgnoreCase(station) && RecipeHub.hasStation(namespace(), station)) {
-                                RecipeHub.openStation(player, namespace(), station);
-                            } else {
-                                RecipeHub.openAddon(player, namespace());
-                            }
+                            openBrowser(player, station);
                             return true;
                         }
                         if (this.recipes != null && !this.recipes.all().isEmpty()) {
@@ -769,21 +839,12 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
                     long items = CraftEngineItems.loadedItems().keySet().stream()
                             .filter(key -> key.namespace().equals(namespace())).count();
                     if (this.recipes != null) {
-                        Set<String> missing = new TreeSet<>();
-                        for (StationRecipe recipe : this.recipes.all()) {
-                            if (Items.create(recipe.result(), 1) == null) {
-                                missing.add(recipe.result());
-                            }
-                            for (Set<String> group : recipe.ingredients()) {
-                                if (group.stream().noneMatch(id -> Items.create(id, 1) != null)) {
-                                    missing.add(String.join("|", group));
-                                }
-                            }
-                        }
-                        sender.sendMessage(getName() + ": CE物品=" + items + ", 通用设备配方=" + this.recipes.all().size()
-                                + ", 未解析引用=" + missing.size());
-                        if (!missing.isEmpty()) {
-                            sender.sendMessage(String.join(", ", missing));
+                        RecipeBook.Status status = this.recipes.status();
+                        sender.sendMessage(getName() + ": CE物品=" + items + ", 通用设备配方=" + status.active()
+                                + ", 未解析引用=" + status.missing().size() + ", 空标签停用配方=" + status.inactive().size());
+                        if (!status.missing().isEmpty()) sender.sendMessage(String.join(", ", status.missing()));
+                        if (sender.hasPermission(namespace() + ".admin")) {
+                            status.inactive().forEach((id, tags) -> sender.sendMessage(id + " 缺少原料：" + String.join(", ", tags)));
                         }
                     } else {
                         sender.sendMessage(getName() + " CE物品=" + items);
@@ -868,16 +929,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             if (!sender.hasPermission(namespace() + ".recipe.browse")) {
                 return List.of();
             }
-            Stream<String> bookStations = this.recipes == null
-                    ? Stream.empty()
-                    : this.recipes.all().stream().map(StationRecipe::station);
-            Stream<String> hubStations = RecipeHub.activeAddons().stream()
-                    .filter(addon -> addon.id().equals(namespace()))
-                    .flatMap(addon -> addon.stations().stream().map(RecipeHub.Station::id));
-            return Stream.concat(Stream.concat(bookStations, hubStations), additionalStations().stream())
-                    .distinct()
-                    .filter(s -> s.startsWith(args[1]))
-                    .toList();
+            return stationSuggestions(args[1]);
         }
         if (args.length == 2 && "give".equals(args[0])) {
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)

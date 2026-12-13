@@ -1,5 +1,6 @@
 package ict.minesunshineone.cookery.bambootray;
 
+import net.kaleidoscope.lib.item.Items;
 import io.papermc.paper.event.block.BlockPreDispenseEvent;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
@@ -28,7 +29,7 @@ import java.util.Arrays;
 public final class BambooTrayDispenser {
     private BambooTrayDispenser(){}
     public static void onDispense(JavaPlugin owner,BlockPreDispenseEvent event){
-        if(owner==null||!owner.isEnabled()||!ItemStackUtils.wrap(event.getItemStack()).id().equals(BambooTrayBehavior.TYPE))return;
+        if(owner==null||!owner.isEnabled()||!Items.key(event.getItemStack()).equals(BambooTrayBehavior.TYPE))return;
         Block source=event.getBlock();
         if(!known(source)||source.getType()!=Material.DISPENSER)return;
         event.setCancelled(true);

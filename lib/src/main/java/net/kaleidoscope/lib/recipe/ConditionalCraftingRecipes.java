@@ -62,6 +62,7 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
     private final MethodHandle nativeRecipes;
     private final MethodHandle finalizeRecipes;
     private final RecipeRegistry registry = BukkitRecipeManager.createRecipeRegistry();
+    private IngredientSelectors tags;
     private final List<CustomCraftingTableRecipe> pending = new ArrayList<>();
     private volatile List<CustomCraftingTableRecipe> candidates = List.of();
     private final Map<Key, Owned> owned = new LinkedHashMap<>();
@@ -136,6 +137,7 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
     @Override
     public void preProcess() {
         this.pending.clear();
+        this.tags = IngredientSelectors.ce();
         clearIdToPath();
     }
 
@@ -151,7 +153,7 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
         }
         CraftEngine engine = CraftEngine.instance();
         if (!Config.enableRecipeSystem()
-                || required.stream().anyMatch(tag -> engine.itemManager().itemIdsByTag(tag).isEmpty())
+                || required.stream().anyMatch(tag -> this.tags.tag(tag.asString()).isEmpty())
                 || requiredItems.stream().anyMatch(item -> engine.itemManager().getBuildableItem(item).isEmpty())) {
             return;
         }
@@ -196,9 +198,7 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
         group.forEach(value -> {
             String option = value.getAsString();
             if (option.startsWith("#")) {
-                for (UniqueKey item : manager.itemIdsByTag(Key.of(option.substring(1)))) {
-                    choices.add(item.key().asString());
-                }
+                choices.addAll(this.tags.tag(option.substring(1)));
             } else if (manager.getBuildableItem(Key.of(option)).isPresent()) {
                 choices.add(option);
             }
@@ -209,6 +209,7 @@ public class ConditionalCraftingRecipes extends IdSectionConfigParser implements
     @Override
     public void postProcess() {
         this.candidates = List.copyOf(this.pending);
+        this.tags = null;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
