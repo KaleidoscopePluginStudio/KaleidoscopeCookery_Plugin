@@ -16,3 +16,4 @@ food.teapot.missing_tea_cup: '[food] La ricetta della teiera {0} produce {1}, ch
 food.chopping.model_stage_mismatch: '[food] La ricetta del tagliere {0} ha {1} modelli, ma stage è {2}. Controlla da {3}/0 a /{4}.'
 food.chopping.single_result_too_many: '[food] La ricetta del tagliere {0} in modalità {1} consente un solo risultato, ma ne sono configurati {2}. Ricetta ignorata.'
 steamer.drop_failed: 'Impossibile rilasciare il contenuto della vaporiera. Segnala questo problema.'
+craftengine.crop.inactive: 'Cache visiva inutilizzata delle colture: {0}. Verifica tutti i pacchetti e crea un backup prima di eseguire /ce clean-cache visual_block_states. Riavvia il server, rigenera e distribuisci il pacchetto. Non cancellare gli ID reali.'

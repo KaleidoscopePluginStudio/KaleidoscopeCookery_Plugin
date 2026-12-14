@@ -16,3 +16,4 @@ food.teapot.missing_tea_cup: '[food] 茶壺配方 {0} 之成品 {1} 未於 tea_c
 food.chopping.model_stage_mismatch: '[food] 砧板配方 {0} 模型數 {1} 與 stage {2} 不合，請察 {3}/0 至 /{4}。'
 food.chopping.single_result_too_many: '[food] 砧板配方 {0} 之 {1} 模式 result 只可設一產物，今有 {2}，已略此方。'
 steamer.drop_failed: '蒸籠內容不能掉落。請報作者。'
+craftengine.crop.inactive: '作物外觀有舊存未用者 {0}。俟諸包皆載妥，先備份，執行 /ce clean-cache visual_block_states，重啟後重製並分發資源包。勿清方塊實號。'

@@ -3,12 +3,14 @@ package net.kaleidoscope.cookery.plugin;
 import io.papermc.paper.event.server.ServerResourcesReloadedEvent;
 import net.kaleidoscope.cookery.item.ItemNames;
 import net.kaleidoscope.cookery.ui.RecipeMenuConfig;
+import net.kaleidoscope.cookery.util.ConsoleMessages;
+import net.kaleidoscope.lib.plugin.CropRendering;
 import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.lib.ui.GuiIcons;
-
-import net.kaleidoscope.cookery.util.ConsoleMessages;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
+import net.momirealms.craftengine.bukkit.block.BukkitBlockManager;
+import net.momirealms.craftengine.core.block.AutoStateGroup;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,6 +19,7 @@ import org.bukkit.event.Listener;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 public final class CraftEngineRegistryCheckListener implements Listener {
     private static final List<ExpectedBlock> EXPECTED_BLOCKS = List.of(
@@ -74,6 +77,7 @@ public final class CraftEngineRegistryCheckListener implements Listener {
         if (missing.isEmpty()) {
             plugin.getLogger().info(ConsoleMessages.t("craftengine.registry.blocks.ok",
                     phase, EXPECTED_BLOCKS.size(), EXPECTED_BLOCKS.size()));
+            if (firstReload && !CropRendering.constrainedPools().isEmpty()) reportInactiveCarriers();
             return;
         }
 
@@ -84,6 +88,25 @@ public final class CraftEngineRegistryCheckListener implements Listener {
                     expected.key().asString(), expected.configPath()));
         }
         plugin.getLogger().severe(ConsoleMessages.t("craftengine.registry.blocks.hint"));
+    }
+
+    // Only CE knows which cached assignments survived actual pack loading. Never modify its caches here.
+    private void reportInactiveCarriers() {
+        try {
+            var manager = BukkitBlockManager.instance();
+            var cached = manager.visualBlockStateAllocator().cachedBlockStates().values();
+            var unused = new TreeMap<String, Long>();
+            for (String pool : CropRendering.constrainedPools()) {
+                var group = AutoStateGroup.byId(pool);
+                if (group == null) continue;
+                long count = cached.stream().distinct().filter(group::test)
+                        .filter(state -> manager.appearanceToRealStates(state.registryId()).isEmpty()).count();
+                if (count > 0) unused.put(pool, count);
+            }
+            if (!unused.isEmpty()) plugin.getLogger().info(ConsoleMessages.t("craftengine.crop.inactive", unused));
+        } catch (RuntimeException | LinkageError unavailable) {
+            plugin.getLogger().log(java.util.logging.Level.FINE, "CE visual cache diagnostics unavailable", unavailable);
+        }
     }
 
     private static ExpectedBlock block(String id, String configPath) {

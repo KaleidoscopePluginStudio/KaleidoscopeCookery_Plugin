@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import net.kaleidoscope.lib.compat.DatapackVersioner;
 import org.bukkit.configuration.ConfigurationSection;
@@ -78,14 +79,21 @@ final class CropCarrierBudget {
         if (occupied.computeIfAbsent(group, ignored -> new HashSet<>()).add(key)) free.merge(group, -1, Integer::sum);
     }
 
-    boolean claim(Map<String, Set<String>> requested) {
+    record Shortage(int needed, int available) { }
+
+    /** A batch must fit in every pool. A rejected batch does not consume any slots. */
+    Map<String, Shortage> claim(Map<String, Set<String>> requested) {
+        var shortages = new TreeMap<String, Shortage>();
         for (var entry : requested.entrySet()) {
             String group = entry.getKey();
             var existing = occupied.getOrDefault(group, Set.of());
-            long needed = entry.getValue().stream().filter(key -> !existing.contains(key)).count();
-            if (needed > Math.max(0, free.getOrDefault(group, 0))) return false;
+            int needed = 0;
+            for (String key : entry.getValue()) if (!existing.contains(key)) needed++;
+            int available = Math.max(0, free.getOrDefault(group, 0));
+            if (needed > available) shortages.put(group, new Shortage(needed, available));
         }
+        if (!shortages.isEmpty()) return shortages;
         requested.forEach((group, keys) -> keys.forEach(key -> reserve(group, key)));
-        return true;
+        return Map.of();
     }
 }

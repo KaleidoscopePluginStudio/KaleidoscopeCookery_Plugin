@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/actions/workflows/ci-release.yml"><img src="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/actions/workflows/ci-release.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases"><img src="https://img.shields.io/github/v/release/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin?logo=github&label=Release&color=1bd96a" alt="Release" /></a>
+  <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases"><img src="https://img.shields.io/github/downloads/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/total?logo=github&label=Downloads&color=6366f1" alt="Downloads" /></a>
   <a href="https://bstats.org/plugin/bukkit/KaleidoscopeCookeryLib/36055"><img src="https://img.shields.io/bstats/servers/36055?label=bStats%20Servers&color=3b82f6" alt="bStats Servers" /></a>
   <a href="https://bstats.org/plugin/bukkit/KaleidoscopeCookeryLib/36055"><img src="https://img.shields.io/bstats/players/36055?label=bStats%20Players&color=10b981" alt="bStats Players" /></a>
   <img src="https://img.shields.io/badge/Paper%20%2F%20Folia-1.21.1%E2%80%9326.3-orange" alt="Paper & Folia 1.21.1-26.3" />
@@ -103,6 +104,8 @@
 番茄、生菜、辣椒、茶树和水稻默认随区块绘制，不需要安装客户端模组。`config.yml` 中 `rendering.profile` 可选 `balanced`（默认，预留少量载体）、`terrain`（优先分配，不留额外安全余量）、`compact`（还原原来的展示方式）。`rendering.crops` 下各分组支持 `auto`、`true`、`false`，`compact` 优先于分组开关。三段水稻一起切换，保留水体、隐藏顶段和所有生长阶段。增强端可同步精确选框，原版客户端按载体选取。
 
 切换前停服备份，重启并重新生成、下发资源包。不要删除 `custom_block_states.json`。预检只知道当前映射、旧视觉缓存和已声明的需求；安装新第三方包前，请按池预留（如 `rendering.reserve: {tripwire: 12}`），容量不足的作物回到展示模式。修改过种植配置时检查 `.new`；外置自定义贴图若让原先相同的生长阶段有了不同外观，请关闭对应分组，保留分阶段展示。
+
+**升级后出现 `Crop carrier budget: keeping displays`**：该组暂时使用展示渲染，不是作物注册失败。旧外观即使不再使用，CE 也会保留槽位。确认所有预期插件和资源包都已加载且无注册错误，备份后执行 `/ce clean-cache visual_block_states`，正常停服再启动，最后重新生成并下发资源包。不能省略 `visual_block_states` 参数，不要清理真实方块 ID。仅 `/ce reload` 不会重新选择渲染方式。如果没有闲置缓存，请检查该池的实际占用和 `rendering.reserve`，无需反复清理。
 
 ### 蒸笼的渲染选择
 

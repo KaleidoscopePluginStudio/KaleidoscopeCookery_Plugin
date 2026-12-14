@@ -16,3 +16,4 @@ food.teapot.missing_tea_cup: '[food] 찻주전자 레시피 {0}의 결과물 {1}
 food.chopping.model_stage_mismatch: '[food] 도마 레시피 {0}의 모델 수 {1}이(가) stage {2}와 일치하지 않습니다. {3}/0부터 /{4}까지 확인하세요.'
 food.chopping.single_result_too_many: '[food] 도마 레시피 {0}의 {1} 모드는 result를 하나만 설정할 수 있지만 현재 {2}개가 설정되어 있습니다. 레시피를 건너뛰었습니다.'
 steamer.drop_failed: '찜기 내용물을 드롭하지 못했습니다. 이 문제를 보고해 주세요.'
+craftengine.crop.inactive: '사용하지 않는 작물 외형 캐시: {0}. 모든 팩을 확인하고 백업한 후 /ce clean-cache visual_block_states 실행, 서버 재시작, 팩 재생성 및 재배포 순으로 진행하세요. 실제 블록 ID는 지우지 마세요.'

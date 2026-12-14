@@ -16,3 +16,4 @@ food.teapot.missing_tea_cup: '[food] La recette de théière {0} produit {1}, qu
 food.chopping.model_stage_mismatch: '[food] La recette de planche à découper {0} a {1} modèles, mais stage vaut {2}. Vérifiez {3}/0 jusqu’à /{4}.'
 food.chopping.single_result_too_many: '[food] La recette de planche à découper {0} en mode {1} n’autorise qu’un seul résultat, mais {2} sont configurés. Recette ignorée.'
 steamer.drop_failed: 'Impossible de déposer le contenu du cuiseur vapeur. Veuillez signaler ce problème.'
+craftengine.crop.inactive: 'Cache visuel inutilisé des cultures : {0}. Vérifiez tous les packs et faites une sauvegarde avant de lancer /ce clean-cache visual_block_states. Redémarrez le serveur, puis régénérez et redistribuez le pack. Ne supprimez pas les ID réels.'
