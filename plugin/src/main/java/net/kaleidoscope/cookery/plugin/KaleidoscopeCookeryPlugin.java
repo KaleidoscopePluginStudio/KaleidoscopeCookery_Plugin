@@ -52,6 +52,7 @@ import java.util.UUID;
 import net.kaleidoscope.lib.effect.EffectHudAssets;
 import net.kaleidoscope.lib.hud.BlockHudService;
 import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
+import net.kaleidoscope.lib.block.ClientShapes;
 import net.kaleidoscope.lib.plugin.KaleidoscopeLibVersion;
 import net.kaleidoscope.lib.plugin.ManagedConfigParser;
 import net.kaleidoscope.lib.plugin.SourceDataBootstrap;
@@ -81,7 +82,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     private BaoziThrowListener baoziThrows;
     private SteamerTransientBlockListener steamerTransients;
     private ict.minesunshineone.cookery.teacup.TeaTrayShapes teaTrayShapes;
-    private net.kaleidoscope.lib.block.NativeShapeUnload teaTrayShapeUnload;
+    private net.kaleidoscope.lib.block.StateBlockShape steamerShapes;
+    private net.kaleidoscope.lib.block.NativeShapeUnload shapeUnload;
     private volatile KitchenEffectRuntime effectRuntime;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
 
@@ -116,6 +118,9 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         saveDefaultConfig();
         this.effectRuntime = new KitchenEffectRuntime(this);
         ClientEnhancedHandshake.instance().ensureStarted(this);
+        ClientShapes.instance().start(this);
+        ClientShapes.instance().register(this, net.kaleidoscope.cookery.block.behavior.SteamerBehavior.class,
+                net.kaleidoscope.cookery.block.behavior.CandiedSkewerBlockBehavior.class);
         TrashCanController.startSeatTracking(this);
         BlockHudService.instance().register(this, 0, new CookeryBlockHudProvider());
         ConsoleMessages.load(this);
@@ -166,7 +171,10 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         teaTrayShapes = new ict.minesunshineone.cookery.teacup.TeaTrayShapes();
         getServer().getPluginManager().registerEvents(teaTrayShapes, this);
         teaTrayShapes.bind();
-        this.teaTrayShapeUnload = new net.kaleidoscope.lib.block.NativeShapeUnload(teaTrayShapes::close);
+        steamerShapes = net.kaleidoscope.cookery.block.behavior.SteamerShapes.create();
+        getServer().getPluginManager().registerEvents(steamerShapes, this);
+        steamerShapes.bind();
+        this.shapeUnload = new net.kaleidoscope.lib.block.NativeShapeUnload(teaTrayShapes::close, steamerShapes::close);
         getServer().getPluginManager().registerEvents(new ict.minesunshineone.cookery.dish.WideDishBreaks(), this);
         FurnitureBehaviors.register();
         getServer().getPluginManager().registerEvents(new AdvancementPlacementListener(), this);
@@ -181,11 +189,12 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     public void onDisable() {
         VillageKitchenLifecycle.disable(this);
         ict.minesunshineone.cookery.dish.WideDishBreaks.close();
-        if (this.teaTrayShapeUnload != null) {
-            this.teaTrayShapeUnload.close();
-            this.teaTrayShapeUnload = null;
+        if (this.shapeUnload != null) {
+            this.shapeUnload.close();
+            this.shapeUnload = null;
         }
         if (teaTrayShapes != null) teaTrayShapes.close();
+        if (steamerShapes != null) steamerShapes.close();
         KitchenEffectRuntime runtime = this.effectRuntime;
         this.effectRuntime = null;
         if (runtime != null) {
@@ -199,6 +208,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         net.kaleidoscope.cookery.recipe.edit.RecipeTemplateReplayGuard.deactivateTracker();
         CookeryExtensionRegistry.instance().unregisterAll(this);
         BlockHudService.instance().unregisterAll(this);
+        ClientShapes.instance().stop(this);
         ClientEnhancedHandshake.instance().unregisterCallbacks(this);
         ClientEnhancedHandshake.instance().stop(this);
         TrashCanController.stopSeatTracking();

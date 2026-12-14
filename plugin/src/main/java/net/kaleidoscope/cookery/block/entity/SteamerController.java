@@ -4,6 +4,7 @@ import net.kaleidoscope.cookery.block.behavior.SteamerBehavior;
 
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
+import net.kaleidoscope.cookery.util.BlockStates;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -86,10 +87,32 @@ public class SteamerController extends BlockEntityController {
         this.particleTick = Math.floorMod(blockEntity.pos.x() * 31 + blockEntity.pos.z(), Math.max(1, behavior.particleInterval));
         Arrays.fill(this.items, Item.empty());
         this.element = new SteamerElement(this, new WorldPosition(
-                null, (float) super.blockEntity.pos.x() + 0.5f,
-                (float) super.blockEntity.pos.y() + 0.1f,
-                (float) super.blockEntity.pos.z() + 0.5f
+                null, super.blockEntity.pos.x() + 0.5,
+                super.blockEntity.pos.y(),
+                super.blockEntity.pos.z() + 0.5
         ));
+    }
+
+    @Override
+    public void onLoad() {
+        var state = blockEntity.blockState;
+        var pos = blockEntity.pos;
+        var chunk = blockEntity.world.getChunkAtIfLoaded(pos.x() >> 4, pos.z() >> 4);
+        // Older saves have a controller but no entry in CE's persisted constant renderer list.
+        // Only repair during chunk activation: live placement installs its renderer AFTER onLoad.
+        if (chunk != null && !chunk.isActivated() && state.hasConstantBlockEntityRenderer()
+                && !chunk.hasConstantBlockEntityRenderer(pos) && chunk.getBlockState(pos) == state
+                && chunk.addConstantBlockEntityRenderer(pos, state) != null) {
+            chunk.setUnsaved(true);
+        }
+        hasLid = BlockStates.value(state, behavior.getHasLidProperty(), hasLid);
+        if (itemCount > 0) refreshElementState();
+    }
+
+    @Override
+    public void preBlockStateChange(ImmutableBlockState newState) {
+        // Neighbor updates can fold the lid without going through the player's lid action.
+        hasLid = BlockStates.value(newState, behavior.getHasLidProperty(), hasLid);
     }
 
     @Override
@@ -99,14 +122,16 @@ public class SteamerController extends BlockEntityController {
     }
 
     public void refreshDynamicElement(BiConsumer<SteamerElement, Player> consumer) {
-        TrackedPlayers.forEach(super.blockEntity, trackedPlayer -> consumer.accept(this.element, trackedPlayer));
+        TrackedPlayers.forEach(blockEntity, player -> {
+            if (player.isDynamicBlockEntityVisible(blockEntity.pos)) consumer.accept(element, player);
+        });
     }
 
     public void refreshElementState() {
-        if (this.element != null) {
-            this.element.prepareUpdate();
-            refreshDynamicElement(SteamerElement::update);
-        }
+        // Remember the frame actually sent, even if a stack was added and removed between ticks.
+        wasCovered = isCovered();
+        element.prepareUpdate(wasCovered);
+        refreshDynamicElement(SteamerElement::update);
     }
 
     public void tick() {
@@ -121,7 +146,6 @@ public class SteamerController extends BlockEntityController {
         boolean aboveSteamer = aboveSteamerCache;
         boolean currentlyCovered = hasLid || aboveSteamer;
         if (currentlyCovered != wasCovered) {
-            wasCovered = currentlyCovered;
             refreshElementState();
             flushProgress();
         }
@@ -606,7 +630,6 @@ public class SteamerController extends BlockEntityController {
 
     public void setHasLid(boolean hasLid) {
         this.hasLid = hasLid;
-        this.wasCovered = isCovered();
         refreshElementState();
     }
 

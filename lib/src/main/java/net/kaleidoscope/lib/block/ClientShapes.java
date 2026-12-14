@@ -1,0 +1,250 @@
+package net.kaleidoscope.lib.block;
+
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
+import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
+import net.momirealms.craftengine.core.plugin.CraftEngine;
+import net.momirealms.craftengine.core.world.chunk.CESection;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.messaging.PluginMessageListener;
+
+/** Optional near-field prediction. No client can request coordinates or change authoritative geometry. */
+public final class ClientShapes implements Listener, PluginMessageListener {
+    private static final ClientShapes INSTANCE = new ClientShapes();
+    private static final ClientEnhancedHandshake HANDSHAKE = ClientEnhancedHandshake.instance();
+    private static final String ACK = ClientEnhancedHandshake.NAMESPACE + ":" + ShapeWire.OFFER;
+    private static final byte[] EMPTY = new byte[0];
+    // Cover vanilla block reach plus movement between samples. Do not send a whole world's geometry.
+    private static final int RADIUS = 7, PERIOD = 4;
+    private static final int SIDE = 2 * RADIUS + 1, CAPACITY = SIDE * SIDE * SIDE;
+    private static final long RENEW = 1_000_000_000L, SNAPSHOT = 2_500_000_000L;
+    private record Provider(Plugin owner, List<Class<?>> behaviors) { }
+    private static final class Sent {
+        final int[] cells;
+        final long snapshot;
+        long sent, observed;
+        Sent(int[] cells, long snapshot, long now) {
+            this.cells = cells; this.snapshot = snapshot; this.sent = this.observed = now;
+        }
+    }
+    private final List<Provider> providers = new CopyOnWriteArrayList<>();
+    private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
+    private final AtomicLong generation = new AtomicLong();
+    private volatile ShapePalette palette = ShapePalette.EMPTY;
+    private volatile Plugin owner;
+    private volatile boolean loaded;
+
+    private ClientShapes() { }
+    public static ClientShapes instance() { return INSTANCE; }
+
+    public synchronized void start(Plugin plugin) {
+        if (owner != null) throw new IllegalStateException("Shape service already started");
+        owner = plugin;
+        plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, ACK, this);
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        HANDSHAKE.onEnhanced(plugin, this::offer);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (HANDSHAKE.isEnhanced(player)) SafeScheduler.runEntity(plugin, player, () -> offer(player));
+        }
+    }
+
+    /** Only opt in behaviors with geometry fully determined by their immutable CE state. */
+    public AutoCloseable register(Plugin plugin, Class<?>... behaviors) {
+        var provider = new Provider(plugin, List.of(behaviors));
+        providers.add(provider);
+        if (loaded) rebuild();
+        return () -> { if (providers.remove(provider) && loaded) rebuild(); };
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void reload(CraftEngineReloadEvent event) {
+        loaded = true;
+        rebuild();
+    }
+
+    private void rebuild() {
+        long ticket = generation.incrementAndGet();
+        Plugin plugin = owner;
+        if (plugin == null) return;
+        // Native shape listeners also run at MONITOR. Read their completed bindings on the next global tick.
+        SafeScheduler.runGlobalDelayed(plugin, () -> {
+            if (ticket != generation.get() || owner != plugin) return;
+            if (CraftEngine.instance().isReloading()) { rebuild(); return; }
+            ShapePalette next;
+            try {
+                var types = providers.stream().filter(p -> p.owner.isEnabled()).flatMap(p -> p.behaviors.stream()).toList();
+                next = ShapePalette.build(types);
+            } catch (RuntimeException | LinkageError error) {
+                plugin.getLogger().log(Level.WARNING, "Could not resolve native shapes; reverting to vanilla prediction", error);
+                next = ShapePalette.EMPTY;
+            }
+            if (ticket == generation.get() && owner == plugin) {
+                palette = next;
+                plugin.getLogger().info("Client shapes: " + next.ids().size() + " states, dictionary " + next.wire().length + " bytes");
+            }
+        }, 1);
+    }
+
+    private synchronized void offer(Player player) {
+        if (owner == null || !HANDSHAKE.isEnhanced(player)) return;
+        Session old = sessions.put(player.getUniqueId(), new Session(player));
+        if (old != null) old.stop();
+        HANDSHAKE.sendIfEnhanced(player, ShapeWire.OFFER, EMPTY);
+    }
+
+    @Override public synchronized void onPluginMessageReceived(String channel, Player player, byte[] data) {
+        if (owner == null || !ACK.equals(channel) || data.length != 0 || !HANDSHAKE.isEnhanced(player)) return;
+        UUID id = player.getUniqueId();
+        Session session = sessions.get(id);
+        if (session == null || session.actor != player || session.task != null) return;
+        session.task = SafeScheduler.runEntityAtFixedRate(owner, player, task -> {
+            if (sessions.get(id) != session || !HANDSHAKE.isEnhanced(player) || !player.isOnline()) {
+                task.cancel();
+                sessions.remove(id, session);
+                return;
+            }
+            try {
+                if (!CraftEngine.instance().isReloading()) session.update(palette);
+            } catch (RuntimeException | LinkageError failure) {
+                task.cancel();
+                sessions.remove(id, session);
+                Plugin active = owner;
+                if (active != null) active.getLogger().log(Level.WARNING, "Shape sync stopped for " + id, failure);
+            }
+        }, () -> sessions.remove(id, session), 1, PERIOD);
+        if (session.task == null) sessions.remove(id, session);
+    }
+
+    private void invalidate(Player player) {
+        Session session = sessions.get(player.getUniqueId());
+        if (session != null && session.actor == player) session.reset = true;
+    }
+    @EventHandler public void respawn(PlayerRespawnEvent event) { invalidate(event.getPlayer()); }
+    @EventHandler public void changeWorld(PlayerChangedWorldEvent event) { invalidate(event.getPlayer()); }
+    @EventHandler public synchronized void quit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        Session session = sessions.get(player.getUniqueId());
+        if (session != null && session.actor == player && sessions.remove(player.getUniqueId(), session)) session.stop();
+    }
+
+    public synchronized void stop(Plugin plugin) {
+        if (owner != plugin) return;
+        owner = null;
+        loaded = false;
+        generation.incrementAndGet();
+        HandlerList.unregisterAll(this);
+        plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, ACK, this);
+        sessions.values().forEach(Session::stop);
+        sessions.clear();
+        providers.clear();
+        palette = ShapePalette.EMPTY;
+    }
+
+    private static final class Session {
+        final Player actor;
+        ScheduledTask task;
+        volatile boolean reset;
+        // Region-thread confined, lazily allocated after both handshakes.
+        private int[] cells, delta;
+        private final Map<ShapeWire.Section, Sent> sent = new HashMap<>();
+        private final Location cursor = new Location(null, 0, 0, 0);
+        private ShapePalette known;
+        private World world;
+
+        Session(Player actor) { this.actor = actor; }
+        void stop() { if (task != null) task.cancel(); }
+        void send(byte[] packet) { HANDSHAKE.sendIfEnhanced(actor, ShapeWire.SECTION, packet); }
+
+        void update(ShapePalette palette) {
+            actor.getLocation(cursor);
+            if (reset || world != cursor.getWorld() || known != palette) {
+                reset = false;
+                world = cursor.getWorld();
+                known = palette;
+                sent.clear();
+                send(known.wire());
+            }
+            if (known.ids().isEmpty()) return;
+            var storage = BukkitAdaptor.adapt(world).storageWorld();
+            int x = cursor.getBlockX(), y = cursor.getBlockY(), z = cursor.getBlockZ();
+            long now = System.nanoTime();
+            // At most eight neighboring sections. Empty sections and unrelated palettes never scan cells.
+            for (int cx = (x-RADIUS)>>4; cx <= (x+RADIUS)>>4; cx++) {
+                for (int cz = (z-RADIUS)>>4; cz <= (z+RADIUS)>>4; cz++) {
+                    if (storage == null || !BlockControllers.ownedChunk(world, cx, cz)) continue;
+                    var chunk = storage.getChunkAtIfLoaded(cx, cz);
+                    if (chunk == null || !chunk.isActivated()) continue;
+                    for (int cy = Math.max(y-RADIUS, world.getMinHeight())>>4;
+                         cy <= Math.min(y+RADIUS, world.getMaxHeight()-1)>>4; cy++) {
+                        var section = chunk.sectionById(cy);
+                        if (section == null || section.isEmpty() || !section.statesContainer.hasAny(known)) continue;
+                        int size = read(section, x-(cx<<4), y-(cy<<4), z-(cz<<4));
+                        if (size > 0) publish(new ShapeWire.Section(cx,cy,cz), size, now);
+                    }
+                }
+            }
+            // Only retain sections observed during this pass, including immediately after a teleport.
+            var iterator = sent.entrySet().iterator();
+            while (iterator.hasNext()) {
+                var entry = iterator.next();
+                if (entry.getValue().observed != now) {
+                    send(entry.getKey().clear());
+                    iterator.remove();
+                }
+            }
+        }
+
+        private int read(CESection section, int x, int y, int z) {
+            if (cells == null) { cells = new int[CAPACITY]; delta = new int[CAPACITY]; }
+            var data = section.statesContainer.dataAcquire();
+            int size = 0;
+            for (int iy = Math.max(0,y-RADIUS); iy <= Math.min(15,y+RADIUS); iy++) {
+                for (int iz = Math.max(0,z-RADIUS); iz <= Math.min(15,z+RADIUS); iz++) {
+                    int row = (iy<<8) | (iz<<4);
+                    for (int ix = Math.max(0,x-RADIUS); ix <= Math.min(15,x+RADIUS); ix++) {
+                        int local = row | ix;
+                        int id = known.id(data.get(local));
+                        if (id != 0) cells[size++] = (local << 16) | id;
+                    }
+                }
+            }
+            return size;
+        }
+
+        private void publish(ShapeWire.Section section, int size, long now) {
+            Sent old = sent.get(section);
+            if (old != null) old.observed = now;
+            boolean full = old == null || now - old.snapshot >= SNAPSHOT;
+            byte[] update = ShapeWire.update(section, full ? null : old.cells, cells, size, delta);
+            if (update != null) {
+                send(update);
+                sent.put(section, new Sent(Arrays.copyOf(cells, size), full ? now : old.snapshot, now));
+            } else if (now - old.sent >= RENEW) {
+                send(section.renew());
+                old.sent = now;
+            }
+        }
+    }
+}

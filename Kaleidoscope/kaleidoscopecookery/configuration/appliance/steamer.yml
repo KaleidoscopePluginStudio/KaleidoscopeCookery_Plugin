@@ -1,17 +1,21 @@
 templates:
-  #半格蒸笼外观
+  # 零面模型只提供破坏粒子；transparent: true 会把粒子也替换为 CE 的空纹理。
+  # 半格沿用原有感测体回退，不占 CE 默认棕榈台阶。整格使用已有铜格栅回退。
   kaleidoscopecookery:appearance/steamer_half:
-    state: "sculk_sensor[power=${power},sculk_sensor_phase=inactive,waterlogged=false]"
-    model:
-      path: "minecraft:block/custom/cook/block/${model}"
-      y: ${y}
+    state: minecraft:sculk_sensor[power=1,sculk_sensor_phase=inactive,waterlogged=false]
+    model: minecraft:block/custom/cook/block/steamer_carrier
+    entity_renderer:
+      item: "show:${model}"
+      display_context: none
+      yaw: ${yaw}
 
-  #整格蒸笼外观
   kaleidoscopecookery:appearance/steamer_full:
-    auto_state: non_tintable_leaves
-    model:
-      path: "minecraft:block/custom/cook/block/${model}"
-      y: ${y}
+    state: minecraft:copper_grate[waterlogged=false]
+    model: minecraft:block/custom/cook/block/steamer_carrier
+    entity_renderer:
+      item: "show:${model}"
+      display_context: none
+      yaw: ${yaw}
 
 items:
 
@@ -29,6 +33,9 @@ items:
           template: default:loot_table/self
         settings:
           template: kaleidoscopecookery:settings/wood_appliance
+          overrides:
+            luminance: 0
+            propagate_skylight: true
         behaviors:
           - type: kaleidoscopecookery:steamer
             cooking_time: 1200
@@ -55,182 +62,168 @@ items:
             facing:
               type: horizontal_direction
               default: north
+          # ItemDisplay 绘制时额外绕 Y 轴转 180°，抵消后为原模型北 0、东 90、南 180、西 270。
           appearances:
             half_north:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 1
                 model: steamer_half
-                y: 180
+                yaw: 180
             half_south:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 2
                 model: steamer_half
-                y: 0
+                yaw: 0
             half_east:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 3
                 model: steamer_half
-                y: 270
+                yaw: -90
             half_west:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 4
                 model: steamer_half
-                y: 90
+                yaw: 90
             half_base_north:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 5
                 model: steamer_half_base
-                y: 180
+                yaw: 180
             half_base_south:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 6
                 model: steamer_half_base
-                y: 0
+                yaw: 0
             half_base_east:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 7
                 model: steamer_half_base
-                y: 270
+                yaw: -90
             half_base_west:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 8
                 model: steamer_half_base
-                y: 90
+                yaw: 90
             half_lid_north:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 9
                 model: steamer_half_lid
-                y: 180
+                yaw: 180
             half_lid_south:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 10
                 model: steamer_half_lid
-                y: 0
+                yaw: 0
             half_lid_east:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 11
                 model: steamer_half_lid
-                y: 270
+                yaw: -90
             half_lid_west:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 12
                 model: steamer_half_lid
-                y: 90
+                yaw: 90
             half_lid_base_north:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 13
                 model: steamer_half_lid_base
-                y: 180
+                yaw: 180
             half_lid_base_south:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 14
                 model: steamer_half_lid_base
-                y: 0
+                yaw: 0
             half_lid_base_east:
               template: kaleidoscopecookery:appearance/steamer_half
               arguments:
-                power: 15
                 model: steamer_half_lid_base
-                y: 270
+                yaw: -90
             half_lid_base_west:
-              state: calibrated_sculk_sensor[facing=north,power=1,sculk_sensor_phase=inactive,waterlogged=false]
-              model:
-                path: minecraft:block/custom/cook/block/steamer_half_lid_base
-                y: 90
+              template: kaleidoscopecookery:appearance/steamer_half
+              arguments:
+                model: steamer_half_lid_base
+                yaw: 90
             full_north:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full
-                y: 180
+                yaw: 180
             full_south:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full
-                y: 0
+                yaw: 0
             full_east:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full
-                y: 270
+                yaw: -90
             full_west:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full
-                y: 90
+                yaw: 90
             full_base_north:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_base
-                y: 180
+                yaw: 180
             full_base_south:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_base
-                y: 0
+                yaw: 0
             full_base_east:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_base
-                y: 270
+                yaw: -90
             full_base_west:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_base
-                y: 90
+                yaw: 90
             full_lid_north:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_lid
-                y: 180
+                yaw: 180
             full_lid_south:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_lid
-                y: 0
+                yaw: 0
             full_lid_east:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_lid
-                y: 270
+                yaw: -90
             full_lid_west:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_lid
-                y: 90
+                yaw: 90
             full_lid_base_north:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_lid_base
-                y: 180
+                yaw: 180
             full_lid_base_south:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_lid_base
-                y: 0
+                yaw: 0
             full_lid_base_east:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_lid_base
-                y: 270
+                yaw: -90
             full_lid_base_west:
               template: kaleidoscopecookery:appearance/steamer_full
               arguments:
                 model: steamer_full_lid_base
-                y: 90
+                yaw: 90
           variants:
             type=bottom,has_lid=false,has_base=false,facing=north:
               appearance: half_north
@@ -296,3 +289,20 @@ items:
               appearance: full_lid_base_east
             type=double,has_lid=true,has_base=true,facing=west:
               appearance: full_lid_base_west
+
+config_factory#steamer_displays:
+  instances:
+    - id: steamer_half
+    - id: steamer_half_base
+    - id: steamer_half_lid
+    - id: steamer_half_lid_base
+    - id: steamer_full
+    - id: steamer_full_base
+    - id: steamer_full_lid
+    - id: steamer_full_lid_base
+  blueprint:
+    items:
+      show:${id}:
+        template: kaleidoscopecookery:display/block_model
+        arguments:
+          name: steamer

@@ -1,5 +1,10 @@
 # KaleidoscopeCookery 配置文件
 
+# 蒸笼默认共用两个外观载体。密集厨房可使用地形网格，代价是多用 30 个原版状态。
+# 修改后停服检查载体容量，重启并重新生成资源包。自定义 steamer.yml 不会被覆盖。
+rendering:
+  steamer-terrain: false
+
 # 控制台日志语言
 # 支持：zh_cn, zh_tw, zh_hk, lzh, en_us, es_es, ja_jp, ko_kr, fr_fr, ru_ru, it_it, de_de
 # 修改后可重启服务器生效；执行 /ce reload all 时，本插件的 CraftEngine 自检日志也会重新读取该配置。

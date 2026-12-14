@@ -1,17 +1,16 @@
 package net.kaleidoscope.cookery.block.entity;
 
-import it.unimi.dsi.fastutil.ints.IntArrayList;
-import it.unimi.dsi.fastutil.ints.IntList;
+import ict.minesunshineone.cookery.recipe.IngredientModels;
+import net.kaleidoscope.cookery.block.entity.render.ItemDisplayPackets;
+import net.kaleidoscope.cookery.block.entity.render.ItemDisplaySet;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.world.WorldPosition;
-import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacketProxy;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
-import net.kaleidoscope.cookery.block.entity.render.ItemDisplayPackets;
-import net.kaleidoscope.cookery.block.entity.render.ItemDisplaySet;
 
+/** Dynamic food only. CE owns the single constant basket display independently of these slots. */
 public final class SteamerElement implements BlockEntityElement {
     private static final int SLOTS = 8;
 
@@ -19,71 +18,64 @@ public final class SteamerElement implements BlockEntityElement {
     private final WorldPosition basePos;
     private final ItemDisplaySet display = new ItemDisplaySet(SLOTS);
 
-    private int lastVisibleMask;
-    private int currentVisibleMask;
-
     public SteamerElement(@NotNull SteamerController controller, @NotNull WorldPosition position) {
         this.controller = controller;
         this.basePos = position;
-        refreshMetaPackets();
-    }
-
-    private void refreshMetaPackets() {
-        Item[] items = controller.getItems();
-        for (int i = 0; i < SLOTS; i++) {
-            if (!items[i].isEmpty()) {
-                float xOffset = (i % 2) * 0.3f - 0.15f;
-                float yOffset = (i / 4) * 0.5f + 0.15f + (i % 4) * 0.01f;
-                float zOffset = ((i / 2) % 2) * 0.3f - 0.15f;
-
-                ItemDisplayPackets packets = ItemDisplayPackets.at(basePos)
-                        .item(ict.minesunshineone.cookery.recipe.IngredientModels.STEAMER.display(items[i]))
-                        .scale(0.5f)
-                        .translation(xOffset, yOffset, zOffset)
-                        .leftRotation(new Quaternionf().rotateX((float) Math.toRadians(-90)))
-                        .itemTransform((byte) 8);
-
-                display.setPackets(i, packets.spawn(display.id(i), display.uuid(i)), packets.meta(display.id(i)));
-            } else {
-                display.clear(i);
-            }
-        }
     }
 
     public void prepareUpdate() {
-        lastVisibleMask = currentVisibleMask;
-        currentVisibleMask = 0;
-        if (!controller.isCovered()) {
-            Item[] items = controller.getItems();
-            for (int i = 0; i < SLOTS; i++) if (!items[i].isEmpty()) currentVisibleMask |= 1 << i;
-        }
-        refreshMetaPackets();
+        prepareUpdate(controller.isCovered());
+    }
+
+    void prepareUpdate(boolean covered) {
+        Item[] items = controller.getItems();
+        int visibleSlots = covered ? 0 : controller.capacity();
+        display.batch(batch -> {
+            for (int i = 0; i < SLOTS; i++) {
+                if (i >= visibleSlots || items[i].isEmpty()) {
+                    batch.clear(i);
+                    continue;
+                }
+                Item rendered = IngredientModels.STEAMER.display(items[i]);
+                // The resolver returns the input itself when no replacement could be built.
+                boolean custom = rendered != items[i];
+                float lift = custom ? 7f / 16 : 0;
+                ItemDisplayPackets packets = ItemDisplayPackets.at(basePos)
+                        .item(rendered)
+                        .scale(0.5f)
+                        .translation((i % 2) * 0.3f - 0.15f, foodHeight(i) + lift,
+                                ((i / 2) % 2) * 0.3f - 0.15f + lift)
+                        .leftRotation(foodRotation(custom))
+                        .itemTransform((byte) 8); // FIXED, unlike the basket's NONE
+                int id = display.id(i);
+                batch.setPackets(i, packets.spawn(id, display.uuid(i)), packets.meta(id));
+            }
+        });
+    }
+
+    static float foodHeight(int slot) {
+        return (slot / 4) * 0.5f + 0.25f + (slot % 4) * 0.01f;
+    }
+
+    static Quaternionf foodRotation(boolean custom) {
+        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.toRadians(-35));
+        if (!custom) rotation.rotateX((float) Math.toRadians(-90));
+        // Cancel the extra Y half-turn applied by the vanilla ItemDisplay renderer.
+        return rotation.rotateY((float) Math.PI);
     }
 
     @Override
     public void update(@NotNull Player player) {
-        IntList removed = new IntArrayList();
-        for (int i = 0; i < SLOTS; i++) {
-            int bit = 1 << i;
-            boolean existed = (lastVisibleMask & bit) != 0;
-            if ((currentVisibleMask & bit) == 0) {
-                if (existed) removed.add(display.id(i));
-            } else if (!existed) {
-                display.showSlot(player, i);
-            } else if (display.meta(i) != null) {
-                player.sendPacket(display.meta(i), false);
-            }
-        }
-        if (!removed.isEmpty()) player.sendPacket(ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(removed), false);
+        display.update(player);
     }
 
     @Override
     public void show(@NotNull Player player) {
-        for (int i = 0; i < SLOTS; i++) if ((currentVisibleMask & (1 << i)) != 0) display.showSlot(player, i);
+        display.show(player);
     }
 
     @Override
     public void hide(@NotNull Player player) {
-        display.removeAll(player);
+        display.hide(player);
     }
 }
