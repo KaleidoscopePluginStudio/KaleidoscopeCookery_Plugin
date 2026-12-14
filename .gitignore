@@ -45,3 +45,13 @@ Thumbs.db
 *.tmp
 *.bak
 hs_err_pid*
+
+# Local-only verification sources and harnesses
+local-tests.gradle
+**/src/test/
+**/src/compatTest/
+**/src/*Contract/
+**/src/integrationTest/
+**/src/jmh/
+/tests/
+/plugin/src/effects/*/test/

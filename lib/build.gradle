@@ -92,11 +92,6 @@ sourceSets.named('compat') {
     runtimeClasspath = output + compileClasspath
 }
 
-sourceSets.named('test') {
-    compileClasspath = sourceSets.main.output + sourceSets.compat.output + sourceSets.compat.compileClasspath
-    runtimeClasspath = output + compileClasspath
-}
-
 def nativeRuntimeFile = (nativeRuntime != null && !nativeRuntime.isEmpty()) ? new File(nativeRuntime) : null
 tasks.named('compileCompatJava') {
     doFirst {
@@ -119,34 +114,6 @@ tasks.named('sourcesJar', Jar) {
     from(sourceSets.compat.allSource)
 }
 
-def verifyLibContracts = tasks.register('verifyLibContracts', JavaExec) {
-    dependsOn(tasks.named('testClasses'))
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass.set('net.kaleidoscope.lib.KaleidoscopeLibContracts')
-}
-
-// Run API-proxy tests in separate VMs so they cannot leave Bukkit singletons in other tests.
-['compat.NativeHookInstallerContracts', 'effect.OwnedEffectQueryTest', 'recipe.RecipeIndexContracts', 'hud.BlockHudContracts', 'item.AnvilMaterialRepairTest', 'recipe.ItemCatalogContracts', 'plugin.EnabledEntriesContract',
- 'block.ItemDisplaySlotsContracts', 'scheduler.SafeSchedulerContracts', 'block.StructureContracts',
- 'recipe.StationMatchingBenchmark', 'plugin.LegacyDatapackContracts'].each { suite ->
-    def verify = tasks.register('verify' + suite.tokenize('.').last(), JavaExec) {
-        dependsOn(tasks.named('testClasses'))
-        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) })
-        classpath = sourceSets.test.runtimeClasspath
-        mainClass.set('net.kaleidoscope.lib.' + suite)
-    }
-    tasks.named('check') { dependsOn(verify) }
-}
-
-tasks.named('test') {
-    failOnNoDiscoveredTests = false
-}
-
-tasks.named('check') {
-    dependsOn(verifyLibContracts)
-}
-
 publishing {
     publications {
         mavenJava(MavenPublication) {
@@ -156,4 +123,9 @@ publishing {
             from components.java
         }
     }
+}
+
+// Optional local checks are not part of a distribution checkout.
+if (file('local-tests.gradle').isFile()) {
+    apply from: 'local-tests.gradle'
 }
