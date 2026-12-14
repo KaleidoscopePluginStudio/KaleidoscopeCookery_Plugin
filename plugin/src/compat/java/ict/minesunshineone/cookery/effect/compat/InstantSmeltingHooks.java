@@ -30,7 +30,7 @@ import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatc
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.named;
 import static net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers.takesArguments;
 
-/** Only real dropResources calls are redirected; probes ItemInstance (26.3+) vs ItemStack (1.21.1-26.2) dynamically. */
+/** Only real dropResources calls are redirected; probes ItemInstance (26.2+) vs ItemStack (1.21.1-26.1) dynamically. */
 public final class InstantSmeltingHooks implements AutoCloseable {
     private final NativeHookInstaller.InstalledHook hook;
     private final Field callback;
