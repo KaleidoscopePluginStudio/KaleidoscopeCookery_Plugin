@@ -83,6 +83,14 @@
 - [寒带疾行细雪投影说明（`docs/TUNDRA_SNOW_PROJECTION_CONTRACT.md`）](docs/TUNDRA_SNOW_PROJECTION_CONTRACT.md) —— 纯原版客户端细雪站立标签投影契约（完整客户端增强由 [`KaleidoscopeClientEnhanced_Mod`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod) 提供）
 - [兼容迁移与实验特性（`docs/LEGACY_SICKLE_MIGRATION.md`](docs/LEGACY_SICKLE_MIGRATION.md) · [`docs/VILLAGE_KITCHENS_COLD.md`）](docs/VILLAGE_KITCHENS_COLD.md) —— 旧版镰刀延迟迁移与实验性村庄厨房冷启动说明
 
+## 统计数据
+
+<p align="center">
+  <a href="https://bstats.org/plugin/bukkit/KaleidoscopeCookeryLib/36055">
+    <img src="https://bstats.org/signatures/bukkit/KaleidoscopeCookeryLib.svg" alt="bStats 统计曲线" />
+  </a>
+</p>
+
 ## 版权、许可与致谢
 
 - **服务端移植维护**：[KaleidoscopePluginStudio](https://github.com/KaleidoscopePluginStudio)（`MineSunshineOne`）
