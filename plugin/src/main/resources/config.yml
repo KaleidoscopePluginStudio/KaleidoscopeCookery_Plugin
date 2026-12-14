@@ -4,6 +4,18 @@
 # 修改后停服检查载体容量，重启并重新生成资源包。自定义 steamer.yml 不会被覆盖。
 rendering:
   steamer-terrain: false
+  # balanced：优先用区块模型，保留少量余量；terrain：允许用完可用槽；compact：原展示方案。
+  # 只在启动时安装，修改后重启并重新生成资源包。以下分组可单独设 true / false。
+  # 默认在 26.1+ 尝试干藤架；早期版本快速画质可能不支持镂空树叶。湿藤架始终保留展示。
+  profile: balanced
+  crops:
+    farmland: auto
+    rice: auto
+    tea-tree: auto
+    fruit-vines: auto
+    trellis: auto
+  # 为其它资源包额外预留的原版状态（按池设置，和内部真实 ID 无关）。
+  reserve: {}
 
 # 控制台日志语言
 # 支持：zh_cn, zh_tw, zh_hk, lzh, en_us, es_es, ja_jp, ko_kr, fr_fr, ru_ru, it_it, de_de
@@ -77,10 +89,16 @@ recipe_menu:
   #   home_browse: "<gold><bold>菜谱大全"
   #   list_browse: "<yellow><appliance></yellow> 共 <count> 道"
 
-# bStats 匿名统计 (https://bstats.org/plugin/bukkit/KaleidoscopeCookeryPlugin/32444)
+# bStats 匿名统计 (https://bstats.org/plugin/bukkit/KaleidoscopeCookeryLib/36055)
 # 默认开启。改为 false 可关闭本插件向 bStats 发送匿名统计数据。
 metrics:
   enabled: true
+
+# 自动检查 GitHub 最新正式版更新提示（仅异步检查，不阻塞主线程，断网静默跳过）
+# 关闭 enabled 会同时关闭整个森罗物语套件的统一版本更新提示。
+update-checker:
+  enabled: true
+  notify-op: true
 
 # Source kitchen effect defaults; foods and recipes remain in the CE content pack.
 satiated-shield:

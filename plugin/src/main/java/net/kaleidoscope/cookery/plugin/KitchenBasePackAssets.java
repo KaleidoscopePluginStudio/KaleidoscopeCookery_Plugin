@@ -3,6 +3,7 @@ package net.kaleidoscope.cookery.plugin;
 import ict.minesunshineone.cookery.util.CookeryPackRoot;
 import java.nio.file.Path;
 import net.kaleidoscope.lib.plugin.ContentInstaller;
+import net.kaleidoscope.lib.plugin.CropRendering;
 import org.bukkit.plugin.java.JavaPlugin;
 
 final class KitchenBasePackAssets {
@@ -12,9 +13,13 @@ final class KitchenBasePackAssets {
         try {
             Path resources = plugin.getDataFolder().toPath().getParent().resolve("CraftEngine/resources").toAbsolutePath().normalize();
             Path target = CookeryPackRoot.installationRoot(resources, false);
+            CropRendering.prepare(plugin);
             boolean terrain = plugin.getConfig().getBoolean("rendering.steamer-terrain", false);
             var conflicts = ContentInstaller.install(plugin.getResource("kitchen-base-pack.zip"), target, false,
-                    terrain ? SteamerRenderProfile::terrain : ContentInstaller.EntryFilter.ALL);
+                    CropRendering.wrap(plugin, terrain ? SteamerRenderProfile::terrain : ContentInstaller.EntryFilter.ALL));
+            for (String name : conflicts) if (name.startsWith("configuration/crop/")) {
+                plugin.getLogger().warning("Preserved customized crop file; compare " + name + ".new");
+            }
             if (conflicts.contains("configuration/appliance/steamer.yml")) {
                 plugin.getLogger().warning("Preserved local steamer.yml; compare steamer.yml.new before switching rendering profiles.");
             }

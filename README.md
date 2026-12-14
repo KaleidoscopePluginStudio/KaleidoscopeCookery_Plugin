@@ -1,23 +1,26 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/banner.jpg" alt="森罗物语 · 厨房" width="100%" />
+</p>
 
-<img src="docs/assets/banner.jpg" width="780" alt="森罗物语 · 厨房" />
+<p align="center">
+  <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/actions/workflows/ci-release.yml"><img src="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/actions/workflows/ci-release.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases"><img src="https://img.shields.io/github/v/release/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin?logo=github&label=Release&color=1bd96a" alt="Release" /></a>
+  <a href="https://bstats.org/plugin/bukkit/KaleidoscopeCookeryLib/36055"><img src="https://img.shields.io/bstats/servers/36055?label=bStats%20Servers&color=3b82f6" alt="bStats Servers" /></a>
+  <a href="https://bstats.org/plugin/bukkit/KaleidoscopeCookeryLib/36055"><img src="https://img.shields.io/bstats/players/36055?label=bStats%20Players&color=10b981" alt="bStats Players" /></a>
+  <img src="https://img.shields.io/badge/Paper%20%2F%20Folia-1.21.1%E2%80%9326.3-orange" alt="Paper & Folia 1.21.1-26.3" />
+  <img src="https://img.shields.io/badge/CraftEngine-26.11%2B-4c8bf5" alt="CraftEngine 26.11+" />
+  <img src="https://img.shields.io/badge/License-BSD--3--Clause%20%2F%20CC%20BY--NC--SA%204.0-blue" alt="License" />
+  <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=rzHoizd0h%2BAuWJN7lwcG3o2ieMDa9maHpgJz%2FdN%2FHTm4il746sC%2FbXaWkqIcxLhv&busi_data=eyJncm91cENvZGUiOiI3MTM3NDc0NDMiLCJ0b2tlbiI6IlpJUnY3aDJqZG5nQW1wb1dTQ0NRQ1ZzeFdWTU9ORTZxS0JmWXNKa0kveDh0a2JKc1Q4TjdnaE1UbjJkTHAyejgiLCJ1aW4iOiI0MzQ5NTAxNzkifQ%3D%3D&data=dQuaM0mZNOJwbKHC59aPMnwt1lSEKDOqkdczg9aPVj1FAbnVqHm-IXs5e0Lc6XUWayEUNTlsURh2ZSFG4_76NA&svctype=4&tempid=h5_group_info"><img src="https://img.shields.io/badge/QQ%20%E4%BA%A4%E6%B5%81%E7%BE%A4-713747443-12B7F5?logo=tencentqq&logoColor=white" alt="QQ 交流群 713747443" /></a>
+</p>
 
-# 🍳 森罗物语 · 厨房（Kaleidoscope Cookery）
-
-**基于 [CraftEngine](https://github.com/Xiao-MoMi/craft-engine) 的 Minecraft Java 服务端移植插件**
-
-[![CI & Release](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/actions/workflows/ci-release.yml/badge.svg)](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/actions/workflows/ci-release.yml)
-[![Release](https://img.shields.io/github/v/release/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin?style=flat-square&label=Release)](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases)
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1--26.3-4CAF50?style=flat-square)
-![Platform](https://img.shields.io/badge/Paper%20%7C%20Folia-Java%2021-EF6C00?style=flat-square)
-![CraftEngine](https://img.shields.io/badge/CraftEngine-26.11-4C8BF5?style=flat-square)
-![License](https://img.shields.io/badge/License-BSD--3--Clause%20%2F%20CC%20BY--NC--SA%204.0-blue?style=flat-square)
-[![QQ 交流群](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-713747443-12B7F5?style=flat-square&logo=tencentqq&logoColor=white)](https://qun.qq.com/universal-share/share?ac=1&authKey=rzHoizd0h%2BAuWJN7lwcG3o2ieMDa9maHpgJz%2FdN%2FHTm4il746sC%2FbXaWkqIcxLhv&busi_data=eyJncm91cENvZGUiOiI3MTM3NDc0NDMiLCJ0b2tlbiI6IlpJUnY3aDJqZG5nQW1wb1dTQ0NRQ1ZzeFdWTU9ORTZxS0JmWXNKa0kveDh0a2JKc1Q4TjdnaE1UbjJkTHAyejgiLCJ1aW4iOiI0MzQ5NTAxNzkifQ%3D%3D&data=dQuaM0mZNOJwbKHC59aPMnwt1lSEKDOqkdczg9aPVj1FAbnVqHm-IXs5e0Lc6XUWayEUNTlsURh2ZSFG4_76NA&svctype=4&tempid=h5_group_info)
-[![MineBBS](https://img.shields.io/badge/MineBBS-%E5%AE%98%E6%96%B9%E5%8F%91%E5%B8%83%E5%B8%96-FF8F00?style=flat-square)](https://www.minebbs.com/resources/kaleidoscope-cookery-craftengine.19361/)
-
-[📦 下载发布版](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases) · [🎨 外置资源包 (`external-pack`)](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack) · [📘 配置与开发手册](docs/CONFIGURATION_GUIDE.md) · [🟠 MineBBS](https://www.minebbs.com/resources/kaleidoscope-cookery-craftengine.19361/) · [💬 QQ 交流群 (713747443)](https://qun.qq.com/universal-share/share?ac=1&authKey=rzHoizd0h%2BAuWJN7lwcG3o2ieMDa9maHpgJz%2FdN%2FHTm4il746sC%2FbXaWkqIcxLhv&busi_data=eyJncm91cENvZGUiOiI3MTM3NDc0NDMiLCJ0b2tlbiI6IlpJUnY3aDJqZG5nQW1wb1dTQ0NRQ1ZzeFdWTU9ORTZxS0JmWXNKa0kveDh0a2JKc1Q4TjdnaE1UbjJkTHAyejgiLCJ1aW4iOiI0MzQ5NTAxNzkifQ%3D%3D&data=dQuaM0mZNOJwbKHC59aPMnwt1lSEKDOqkdczg9aPVj1FAbnVqHm-IXs5e0Lc6XUWayEUNTlsURh2ZSFG4_76NA&svctype=4&tempid=h5_group_info) · [📖 MC百科 #20850](https://www.mcmod.cn/class/20850.html) · [🌐 Modrinth 原版模组](https://modrinth.com/mod/kaleidoscope-cookery)
-
-</div>
+<p align="center">
+  <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E5%8F%91%E5%B8%83%E7%89%88-2563eb?style=flat" alt="下载发布版" /></a>
+  <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack"><img src="https://img.shields.io/badge/%E5%A4%96%E7%BD%AE%E8%B5%84%E6%BA%90%E5%8C%85-64748b?style=flat" alt="外置资源包" /></a>
+  <a href="docs/CONFIGURATION_GUIDE.md"><img src="https://img.shields.io/badge/%E9%85%8D%E7%BD%AE%E6%89%8B%E5%86%8C-64748b?style=flat" alt="配置手册" /></a>
+  <a href="https://www.minebbs.com/resources/kaleidoscope-cookery-craftengine.19361/"><img src="https://img.shields.io/badge/MineBBS-64748b?style=flat" alt="MineBBS" /></a>
+  <a href="https://www.mcmod.cn/class/20850.html"><img src="https://img.shields.io/badge/MC%E7%99%BE%E7%A7%91-64748b?style=flat" alt="MC百科" /></a>
+  <a href="https://modrinth.com/mod/kaleidoscope-cookery"><img src="https://img.shields.io/badge/Modrinth-64748b?style=flat" alt="Modrinth" /></a>
+</p>
 
 ---
 
@@ -38,7 +41,7 @@
 
 | 依赖项 | 类型 | 版本要求 | 说明 |
 | --- | --- | --- | --- |
-| [CraftEngine](https://github.com/Xiao-MoMi/craft-engine) | **必需前置** | `26.11` | 自定义方块、物品与资源包核心框架 |
+| [CraftEngine](https://github.com/Xiao-MoMi/craft-engine) | **必需前置** | `26.11+` | 自定义方块、物品与资源包核心框架 |
 | 本插件（内置 `kaleidoscope-lib`） | **系列核心** | 与其余森罗插件同版本 | 全部森罗物语系列附属插件的必需前置基础插件 |
 | Dominion / WorldGuard / PlaceholderAPI / UltimateAdvancementAPI | 可选联动 | — | 内置 AntiGriefLib 自动适配领地保护；安装 PAPI / UAA 自动启用变量与成就树 |
 | [KaleidoscopeClientEnhanced_Mod](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod) | 可选增强 | MC `1.21–26.3` | 统一 Fabric 客户端增强模组（状态效果 HUD、方块注视卡片与表现预测，无需 Fabric API） |
@@ -86,6 +89,12 @@
 - **早期插件基础参考**：基于 [**Nicoppara/KaleidoscopeCookery_Plugin**](https://github.com/Nicoppara/KaleidoscopeCookery_Plugin)（CraftEngine 插件版 `1.3.0`，感谢原作者 `Nicoppara` 及早期贡献者 `ydxc2009`、`33444_dirge` 等）持续重构与扩展
 - **原版模组与版权归属**：[**森罗物语：厨房 (Kaleidoscope Cookery)**](https://modrinth.com/mod/kaleidoscope-cookery) · 作者：`ysbbbbbb`, `tartaric_acid`, `Azumic`（Kaleidoscope Official Production Team）· [上游源码](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) · [MC百科 #20850](https://www.mcmod.cn/class/20850.html)
 - **许可协议**：遵循上游双许可——代码采用 `BSD-3-Clause`，原版美术、文本与音效资源采用 `CC BY-NC-SA 4.0`；完整许可与声明文件随 `plugin/src/main/resources/licenses/` 及产物 JAR 内 `licenses/` 附带。
+
+### 农场渲染与兼容模式
+
+番茄、生菜、辣椒、茶树和水稻默认随区块绘制，不需要安装客户端模组。`config.yml` 中 `rendering.profile` 可选 `balanced`（默认，预留少量载体）、`terrain`（优先分配，不留额外安全余量）、`compact`（还原原来的展示方式）。`rendering.crops` 下各分组支持 `auto`、`true`、`false`，`compact` 优先于分组开关。三段水稻一起切换，保留水体、隐藏顶段和所有生长阶段。增强端可同步精确选框，原版客户端按载体选取。
+
+切换前停服备份，重启并重新生成、下发资源包。不要删除 `custom_block_states.json`。预检只知道当前映射、旧视觉缓存和已声明的需求；安装新第三方包前，请按池预留（如 `rendering.reserve: {tripwire: 12}`），容量不足的作物回到展示模式。修改过种植配置时检查 `.new`；外置自定义贴图若让原先相同的生长阶段有了不同外观，请关闭对应分组，保留分阶段展示。
 
 ### 蒸笼的渲染选择
 

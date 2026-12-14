@@ -228,6 +228,16 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         return 1;
     }
 
+    /** bStats Bukkit plugin ID for anonymous metrics; return {@code <= 0} to disable. */
+    protected int bstatsPluginId() {
+        return -1;
+    }
+
+    /** Release metadata for unified async update notifications; return {@code null} to opt out. */
+    protected KaleidoscopeUpdateChecker.ReleaseTarget updateCheckTarget() {
+        return null;
+    }
+
     /** Non-optional block paths in this addon's namespace; checked after every CE load. */
     protected List<String> requiredBlockPaths() {
         return List.of();
@@ -484,7 +494,10 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
                 if (list != null) retired = new String(list.readAllBytes(), StandardCharsets.UTF_8).lines()
                         .filter(line -> !line.isBlank()).collect(java.util.stream.Collectors.toUnmodifiableSet());
             }
-            Set<String> conflicts = ContentInstaller.install(getResource("pack.zip"), root, hasKitchen, filter, stockHashes, retired);
+            Set<String> conflicts = ContentInstaller.install(getResource("pack.zip"), root, hasKitchen, CropRendering.wrap(this, filter), stockHashes, retired);
+            for (String path : conflicts) if (path.startsWith("configuration/crop/") || path.equals("configuration/block/kitchen_blocks.yml")) {
+                getLogger().warning("Preserved customized block file; compare " + path + ".new");
+            }
             for (String name : retired) {
                 if (conflicts.contains(name)) getLogger().warning("保留已被本地修改的旧资源：" + name);
             }
@@ -531,6 +544,18 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             }
         }
         if (!this.hasDollProfile) saveDefaultConfig();
+        int metricsId = bstatsPluginId();
+        if (metricsId > 0) {
+            if (getConfig().getBoolean("metrics.enabled", true)) {
+                manage(KaleidoscopeMetrics.start(this, metricsId));
+            } else {
+                getLogger().info("bStats 匿名统计已在配置中关闭 (metrics.enabled: false)");
+            }
+        }
+        KaleidoscopeUpdateChecker.ReleaseTarget updateTarget = updateCheckTarget();
+        if (updateTarget != null) {
+            manage(KaleidoscopeUpdateChecker.register(this, updateTarget));
+        }
         getServer().getPluginManager().registerEvents(new Listener() {
             @EventHandler(priority = EventPriority.LOWEST)
             public void announceCapabilities(PlayerJoinEvent event) {

@@ -54,6 +54,8 @@ import net.kaleidoscope.lib.hud.BlockHudService;
 import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
 import net.kaleidoscope.lib.block.ClientShapes;
 import net.kaleidoscope.lib.plugin.KaleidoscopeLibVersion;
+import net.kaleidoscope.lib.plugin.KaleidoscopeMetrics;
+import net.kaleidoscope.lib.plugin.KaleidoscopeUpdateChecker;
 import net.kaleidoscope.lib.plugin.ManagedConfigParser;
 import net.kaleidoscope.lib.plugin.SourceDataBootstrap;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
@@ -61,28 +63,29 @@ import net.momirealms.craftengine.core.plugin.config.ConfigParser;
 import net.kaleidoscope.cookery.util.PlacementGuard;
 import net.kaleidoscope.cookery.util.UniverseSpigotUtil;
 import net.momirealms.antigrieflib.AntiGriefLib;
-import org.bstats.bukkit.Metrics;
 import org.bukkit.plugin.java.JavaPlugin;
 import net.kaleidoscope.cookery.advancement.AdvancementTracker;
 import net.kaleidoscope.cookery.advancement.AdvancementPlacementListener;
 import net.kaleidoscope.cookery.advancement.AdvancementGameplayListener;
 
 public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
-    // bStats 插件 ID：https://bstats.org/plugin/bukkit/KaleidoscopeCookeryPlugin/32444
-    private static final int BSTATS_PLUGIN_ID = 32444;
+    // bStats 插件 ID：https://bstats.org/plugin/bukkit/KaleidoscopeCookeryLib/36055
+    private static final int BSTATS_PLUGIN_ID = 36055;
     private static final String PLACEHOLDER_EXPANSION_CLASS =
             "net.kaleidoscope.cookery.papi.KaleidoscopeCookeryExpansion";
 
     // 各 region 线程都会读 onEnable 的写入靠 volatile 保证可见
     private static volatile KaleidoscopeCookeryPlugin instance;
     private AntiGriefLib antiGrief;
-    private Metrics metrics;
+    private AutoCloseable metrics;
+    private AutoCloseable updateChecker;
     private Object placeholderExpansion;
     private volatile AdvancementTracker advancementTracker;
     private BaoziThrowListener baoziThrows;
     private SteamerTransientBlockListener steamerTransients;
     private ict.minesunshineone.cookery.teacup.TeaTrayShapes teaTrayShapes;
     private net.kaleidoscope.lib.block.StateBlockShape steamerShapes;
+    private final List<net.kaleidoscope.lib.block.StateBlockShape> cropShapes = new ArrayList<>();
     private net.kaleidoscope.lib.block.NativeShapeUnload shapeUnload;
     private volatile KitchenEffectRuntime effectRuntime;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
@@ -120,6 +123,9 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         ClientEnhancedHandshake.instance().ensureStarted(this);
         ClientShapes.instance().start(this);
         ClientShapes.instance().register(this, net.kaleidoscope.cookery.block.behavior.SteamerBehavior.class,
+                net.kaleidoscope.cookery.block.behavior.CropHarvestBehavior.class,
+                net.kaleidoscope.cookery.block.behavior.RiceCropBehavior.class,
+                ict.minesunshineone.cookery.crop.TeaTreeBehavior.class,
                 net.kaleidoscope.cookery.block.behavior.CandiedSkewerBlockBehavior.class);
         TrashCanController.startSeatTracking(this);
         BlockHudService.instance().register(this, 0, new CookeryBlockHudProvider());
@@ -174,7 +180,18 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         steamerShapes = net.kaleidoscope.cookery.block.behavior.SteamerShapes.create();
         getServer().getPluginManager().registerEvents(steamerShapes, this);
         steamerShapes.bind();
-        this.shapeUnload = new net.kaleidoscope.lib.block.NativeShapeUnload(teaTrayShapes::close, steamerShapes::close);
+        for (String crop : List.of("tomato_crop", "lettuce_crop", "chili_crop")) {
+            cropShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:" + crop,
+                    state -> new double[][]{{0, 0, 0, 16, 2 + state.get(state.<Integer>getProperty("age")), 16}}, false));
+        }
+        cropShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:rice_crop",
+                net.kaleidoscope.cookery.block.behavior.RiceCropBehavior::outline, false));
+        for (var shape : cropShapes) {
+            getServer().getPluginManager().registerEvents(shape, this);
+            shape.bind();
+        }
+        this.shapeUnload = new net.kaleidoscope.lib.block.NativeShapeUnload(teaTrayShapes::close, steamerShapes::close,
+                () -> cropShapes.forEach(net.kaleidoscope.lib.block.StateBlockShape::close));
         getServer().getPluginManager().registerEvents(new ict.minesunshineone.cookery.dish.WideDishBreaks(), this);
         FurnitureBehaviors.register();
         getServer().getPluginManager().registerEvents(new AdvancementPlacementListener(), this);
@@ -182,6 +199,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         setupAdvancements();
         setupPlaceholders();
         setupMetrics();
+        setupUpdateChecker();
         getLogger().info(ConsoleMessages.t("plugin.enabled"));
     }
 
@@ -195,6 +213,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         }
         if (teaTrayShapes != null) teaTrayShapes.close();
         if (steamerShapes != null) steamerShapes.close();
+        cropShapes.forEach(net.kaleidoscope.lib.block.StateBlockShape::close);
+        cropShapes.clear();
         KitchenEffectRuntime runtime = this.effectRuntime;
         this.effectRuntime = null;
         if (runtime != null) {
@@ -235,6 +255,20 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         AnvilTextPrompt.clearAll();
         PlacementGuard.clear();
         unregisterPlaceholders();
+        closeQuietly(this.updateChecker);
+        this.updateChecker = null;
+        closeQuietly(this.metrics);
+        this.metrics = null;
+    }
+
+    private void closeQuietly(AutoCloseable resource) {
+        if (resource == null) {
+            return;
+        }
+        try {
+            resource.close();
+        } catch (Exception ignored) {
+        }
     }
 
     private void warmUpShutdownClasses() {
@@ -245,10 +279,19 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     // 根据配置决定是否启用 bStats 匿名统计（config.yml 中 metrics.enabled，默认 true）
     private void setupMetrics() {
         if (getConfig().getBoolean("metrics.enabled", true)) {
-            this.metrics = new Metrics(this, BSTATS_PLUGIN_ID);
+            this.metrics = KaleidoscopeMetrics.start(this, BSTATS_PLUGIN_ID);
         } else {
             getLogger().info(ConsoleMessages.t("metrics.disabled"));
         }
+    }
+
+    private void setupUpdateChecker() {
+        this.updateChecker = KaleidoscopeUpdateChecker.register(
+                this,
+                new KaleidoscopeUpdateChecker.ReleaseTarget(
+                        "新一代森罗物语 · 厨房框架",
+                        "KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin",
+                        "https://www.minebbs.com/resources/kaleidoscope-cookery-craftengine.19361/"));
     }
 
     private void setupPlaceholders() {

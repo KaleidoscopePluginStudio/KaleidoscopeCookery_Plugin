@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
 }
 
-version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('26.12.15').get()
+version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('26.12.16').get()
 
 def craftEngineVersion = providers.gradleProperty('craftEngineVersion').get()
 def serverDir = providers.gradleProperty('serverDir')
@@ -65,6 +65,7 @@ dependencies {
     compileOnly("net.momirealms:sparrow-nbt-adventure:0.25")
     compileOnly("net.momirealms:sparrow-reflection:0.34")
     compileOnly("net.momirealms:antigrieflib:1.0.19")
+    compileOnly("org.bstats:bstats-bukkit:3.2.1")
     if (serverHome != null && serverHome.isDirectory()) {
         compileOnly(fileTree(new File(serverHome, 'libraries/it/unimi/dsi/fastutil')) { include '**/*.jar' })
         compileOnly(fileTree(new File(serverHome, 'plugins/CraftEngine/libs')) {
