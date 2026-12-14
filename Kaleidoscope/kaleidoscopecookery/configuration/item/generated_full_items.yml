@@ -333,7 +333,7 @@ items:
       lore:
         - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed_paddy>"
       $$>=26.3:
-        components:
+        kaleidoscopecookery:crop_components:
           minecraft:compostable:
             layers: minecraft:compostable/low
     texture: minecraft:item/custom/cook/rice
@@ -351,7 +351,7 @@ items:
       lore:
         - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed_paddy>"
       $$>=26.3:
-        components:
+        kaleidoscopecookery:crop_components:
           minecraft:compostable:
             layers: minecraft:compostable/low
     texture: minecraft:item/custom/cook/wild_rice
@@ -366,7 +366,7 @@ items:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.red_chili>"
-      components:
+      kaleidoscopecookery:crop_components:
         minecraft:food:
           nutrition: 1
           saturation: 0
@@ -386,7 +386,7 @@ items:
     material: minecraft:paper
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.green_chili>"
-      components:
+      kaleidoscopecookery:crop_components:
         minecraft:food:
           nutrition: 1
           saturation: 0
@@ -407,7 +407,7 @@ items:
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.rice_panicle>"
       $$>=26.3:
-        components:
+        kaleidoscopecookery:crop_components:
           minecraft:compostable:
             layers: minecraft:compostable/medium
     texture: minecraft:item/custom/cook/rice_panicle
@@ -446,13 +446,14 @@ items:
   kaleidoscopecookery:tomato:
     template: kaleidoscopecookery:item/food
     arguments:
+      cookery_crop_processor: kaleidoscopecookery:crop_components
       texture: "food/tomato"
       nutrition: 2
       saturation: 2
     merges:
       $$>=26.3:
         data:
-          components:
+          kaleidoscopecookery:crop_components:
             minecraft:compostable:
               layers: minecraft:compostable/medium
       settings:
@@ -462,13 +463,14 @@ items:
   kaleidoscopecookery:lettuce:
     template: kaleidoscopecookery:item/food
     arguments:
+      cookery_crop_processor: kaleidoscopecookery:crop_components
       texture: "food/lettuce"
       nutrition: 2
       saturation: 0
     merges:
       $$>=26.3:
         data:
-          components:
+          kaleidoscopecookery:crop_components:
             minecraft:compostable:
               layers: minecraft:compostable/medium
       settings:
@@ -760,7 +762,7 @@ config_factory#crop_seeds:
           lore:
             - "<!i><gray><lang:lore.kaleidoscopecookery.crop_seed>"
           $$>=26.3:
-            components:
+            kaleidoscopecookery:crop_components:
               minecraft:compostable:
                 layers: minecraft:compostable/low
         behavior:

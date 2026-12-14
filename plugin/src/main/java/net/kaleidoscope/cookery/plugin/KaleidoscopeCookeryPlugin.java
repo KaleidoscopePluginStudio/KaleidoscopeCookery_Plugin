@@ -53,6 +53,7 @@ import net.kaleidoscope.lib.effect.EffectHudAssets;
 import net.kaleidoscope.lib.hud.BlockHudService;
 import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
 import net.kaleidoscope.lib.block.ClientShapes;
+import net.kaleidoscope.lib.block.CropRegistry;
 import net.kaleidoscope.lib.plugin.KaleidoscopeLibVersion;
 import net.kaleidoscope.lib.plugin.KaleidoscopeMetrics;
 import net.kaleidoscope.lib.plugin.KaleidoscopeUpdateChecker;
@@ -181,9 +182,13 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(steamerShapes, this);
         steamerShapes.bind();
         for (String crop : List.of("tomato_crop", "lettuce_crop", "chili_crop")) {
+            CropRegistry.registerAge(this, "kaleidoscopecookery:" + crop, 7, true, true);
             cropShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:" + crop,
                     state -> new double[][]{{0, 0, 0, 16, 2 + state.get(state.<Integer>getProperty("age")), 16}}, false));
         }
+        CropRegistry.registerAge(this, "kaleidoscopecookery:tea_tree", 5, false, false);
+        CropRegistry.register(this, "kaleidoscopecookery:rice_crop",
+                net.kaleidoscope.cookery.block.behavior.RiceCropBehavior::growthAge, 7);
         cropShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:rice_crop",
                 net.kaleidoscope.cookery.block.behavior.RiceCropBehavior::outline, false));
         for (var shape : cropShapes) {
@@ -226,6 +231,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         }
         retireManagedParsers();
         net.kaleidoscope.cookery.recipe.edit.RecipeTemplateReplayGuard.deactivateTracker();
+        CropRegistry.unregisterAll(this);
+        net.kaleidoscope.lib.plugin.IntegrationStatus.unregisterAll(this);
         CookeryExtensionRegistry.instance().unregisterAll(this);
         BlockHudService.instance().unregisterAll(this);
         ClientShapes.instance().stop(this);

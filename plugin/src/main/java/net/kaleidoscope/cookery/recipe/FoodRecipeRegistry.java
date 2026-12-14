@@ -60,6 +60,8 @@ public final class FoodRecipeRegistry {
         boolean frozen;
         List<FlexFoodRecipe> flexRecipes = new ArrayList<>();
         List<ExactFoodRecipe> exactRecipes = new ArrayList<>();
+        ExactRecipeIndex exactIndex;
+        List<MissingIngredients> missingIngredients = new ArrayList<>();
         List<FlexFoodRecipe> menuFlexRecipes = new ArrayList<>();
         double minFlexScore = DEFAULT_MIN_FLEX_SCORE;
         List<AccurateFoodRecipe> accurateRecipes = new ArrayList<>();
@@ -90,6 +92,7 @@ public final class FoodRecipeRegistry {
             State copy = new State();
             copy.flexRecipes.addAll(flexRecipes); copy.menuFlexRecipes.addAll(menuFlexRecipes);
             copy.exactRecipes.addAll(exactRecipes);
+            copy.missingIngredients.addAll(missingIngredients);
             copy.accurateRecipes.addAll(accurateRecipes); copy.menuAccurateRecipes.addAll(menuAccurateRecipes);
             copy.accurateIndex.putAll(accurateIndex);
             copy.choppingRecipes.addAll(choppingRecipes); copy.menuChoppingRecipes.addAll(menuChoppingRecipes);
@@ -112,6 +115,10 @@ public final class FoodRecipeRegistry {
         State freeze(FoodGroupView matchingGroups) {
             flexRecipes = sourceOrdered(flexRecipes); menuFlexRecipes = sourceOrdered(menuFlexRecipes);
             exactRecipes = exactRecipes.stream().sorted(Comparator.comparing(ExactFoodRecipe::distinctInputs).thenComparing(recipe -> recipe.id().asString())).toList();
+            exactIndex = new ExactRecipeIndex(exactRecipes);
+            missingIngredients = missingIngredients.stream().sorted(Comparator
+                    .comparing((MissingIngredients entry) -> entry.recipeId().asString())
+                    .thenComparing(MissingIngredients::cook).thenComparing(MissingIngredients::sourceFuzzy)).toList();
             accurateRecipes = sourceOrdered(accurateRecipes); menuAccurateRecipes = sourceOrdered(menuAccurateRecipes);
             choppingRecipes = sourceOrdered(choppingRecipes); menuChoppingRecipes = sourceOrdered(menuChoppingRecipes);
             teapotRecipes = sourceOrdered(teapotRecipes); menuTeapotRecipes = sourceOrdered(menuTeapotRecipes);
@@ -464,12 +471,29 @@ public final class FoodRecipeRegistry {
 
     private static ExactFoodRecipe findExact(State view, ApplianceType type, List<Key> inputs, Key liquid) {
         List<Key> normalized = CookeryExtensionRegistry.instance().normalizeIngredients(inputs);
+        if (view.frozen) return view.exactIndex.find(type, normalized, liquid);
+        // The configuration writer may query definitions before the generation has been frozen.
         for (ExactFoodRecipe recipe : view.exactRecipes) if (recipe.matches(type, normalized, liquid)) return recipe;
         return null;
     }
 
     public Optional<ExactFoodRecipe> findExactRecipe(ApplianceType type, List<Key> inputs, Key liquid) {
         return Optional.ofNullable(findExact(state(), type, inputs, liquid));
+    }
+
+    /** One skipped recipe, with unmet requirements only (not absent alternatives). */
+    public record MissingIngredients(Key recipeId, ApplianceType cook, boolean sourceFuzzy, List<String> missing) {
+        public MissingIngredients { missing = List.copyOf(missing); }
+    }
+
+    /** Immutable diagnostics published and rolled back with the corresponding recipe generation. */
+    public List<MissingIngredients> missingIngredients() {
+        State view = state();
+        return view.frozen ? view.missingIngredients : List.copyOf(view.missingIngredients);
+    }
+
+    void recordMissing(MissingIngredients entry) {
+        atomicUpdate(() -> state().missingIngredients.add(entry));
     }
 
     public List<ExactFoodRecipe> exactRecipes(ApplianceType type) {

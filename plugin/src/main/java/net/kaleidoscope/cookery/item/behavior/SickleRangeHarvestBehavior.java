@@ -227,6 +227,8 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         }
         ImmutableBlockState customState = CraftEngineBlocks.getCustomBlockState(block);
         if (customState != null && !customState.isEmpty()) {
+            var registered = net.kaleidoscope.lib.block.CropRegistry.find(customState);
+            if (registered != null && !registered.mature(customState)) return null;
             HarvestableCrop crop = customState.behavior().getFirst(HarvestableCrop.class);
             if (crop == null) {
                 crop = GenericAgeCrop.of(customState);

@@ -44,6 +44,7 @@ import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.item.KnifeSupport;
 import net.kaleidoscope.lib.item.NativeItemUses;
+import net.kaleidoscope.lib.recipe.CraftCatalog;
 import net.kaleidoscope.lib.recipe.LootEquipment;
 import net.kaleidoscope.lib.recipe.RecipeBook;
 import net.kaleidoscope.lib.recipe.RecipeEntry;
@@ -397,7 +398,9 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
     private void openBrowser(Player player, String station) {
         Runnable open = () -> {
             if (!isEnabled() || !player.isOnline() || !player.hasPermission(namespace() + ".recipe.browse")) return;
-            if (!station.isEmpty() && !"all".equalsIgnoreCase(station) && RecipeHub.hasStation(namespace(), station)) {
+            if ("craft".equalsIgnoreCase(station) || "guide".equalsIgnoreCase(station)) {
+                CraftCatalog.openAddonCatalog(player, namespace(), null);
+            } else if (!station.isEmpty() && !"all".equalsIgnoreCase(station) && RecipeHub.hasStation(namespace(), station)) {
                 RecipeHub.openStation(player, namespace(), station);
             } else {
                 RecipeHub.openAddon(player, namespace());
@@ -412,6 +415,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         Set<String> stations = new TreeSet<>(additionalStations());
         if (this.recipes != null) stations.addAll(this.recipes.stations());
         stations.addAll(RecipeHub.stationIds(namespace()));
+        stations.add("craft");
         return stations.stream().filter(id -> id.startsWith(prefix)).toList();
     }
 
@@ -584,6 +588,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
                 AddonPlugin.this.contentGeneration++;
                 AddonPlugin.this.verifyBlockRegistry();
                 GuiIcons.clearNameCache();
+                CraftCatalog.invalidate();
             }
         }, this);
 
@@ -694,6 +699,8 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         } catch (Throwable error) {
             failure = recordFailure(failure, error);
         }
+        net.kaleidoscope.lib.block.CropRegistry.unregisterAll(this);
+        IntegrationStatus.unregisterAll(this);
         EffectService.instance().unregisterAll(this);
         BlockHudService.instance().unregisterAll(this);
         ClientEnhancedHandshake.instance().unregisterCallbacks(this);

@@ -86,6 +86,14 @@ public final class RecipeMenus {
             @Override public GuiElement previous(Player viewer) { return MenuIcons.previousPage(viewer); }
             @Override public GuiElement next(Player viewer) { return MenuIcons.nextPage(viewer); }
             @Override public Key info() { return MenuIcons.iconKey(MenuButton.MODE); }
+            @Override public Key browserBackground() { return ItemKeys.BROWSER_BG; }
+            @Override public Key browserBlank() { return ItemKeys.BROWSER_BLANK; }
+            @Override public Key browserPrev() { return ItemKeys.BROWSER_PREV; }
+            @Override public Key browserPrevOff() { return ItemKeys.BROWSER_PREV_OFF; }
+            @Override public Key browserNext() { return ItemKeys.BROWSER_NEXT; }
+            @Override public Key browserNextOff() { return ItemKeys.BROWSER_NEXT_OFF; }
+            @Override public Key browserBack() { return ItemKeys.BROWSER_BACK; }
+            @Override public Key browserSearch() { return ItemKeys.BROWSER_SEARCH; }
             @Override public Component listTitle(String station, int count) {
                 return RecipeMenuStyle.instance().title(MenuScreen.LIST_BROWSE,
                         "appliance", station, "count", String.valueOf(count));
@@ -208,6 +216,13 @@ public final class RecipeMenus {
     public static void openHome(org.bukkit.entity.Player bukkitPlayer, boolean editable) {
         if (!canOpenHome(bukkitPlayer, editable)
                 || RecipeMenuHooks.instance().dispatchHome(bukkitPlayer, editable)) {
+            return;
+        }
+        if (!editable) {
+            Runnable overviewBack = RecipeHub.externalAddonCount(bukkitPlayer, null) > 1
+                    ? () -> RecipeHub.openHome(bukkitPlayer)
+                    : null;
+            RecipeListMenu.open(bukkitPlayer, SUPPORTED.get(0), false, overviewBack);
             return;
         }
         Player viewer = adapt(bukkitPlayer);

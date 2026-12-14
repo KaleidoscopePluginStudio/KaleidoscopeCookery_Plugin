@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.recipe;
 
-import net.kaleidoscope.lib.recipe.IngredientSelectors;
+import net.kaleidoscope.cookery.api.ItemTags;
+import net.kaleidoscope.lib.recipe.AvailableIngredients;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
@@ -17,7 +18,6 @@ import net.kaleidoscope.cookery.recipe.edit.RecipeFileStore;
 import net.kaleidoscope.cookery.util.ConsoleMessages;
 
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -110,7 +110,7 @@ public final class FoodRecipeManager {
         @Override public List<LoadingStage> dependencies() {
             return List.of(POT_FOOD_RAW, STOCK_FOOD_RAW, POT_FLEX_FOODS, STOCK_FLEX_FOODS, POT_EXACT_FOODS, STOCK_EXACT_FOODS, STOCK_VISUALS, SOURCE_FLEX_FOODS, INGREDIENT_MODELS, CONDITIONAL_EXACT_FOODS, ACCURATE_FOODS,
                     CHOPPING_BOARD_RAWS, TEAPOT_LIQUID, TEA_CUP, TEAPOT_RESULT,
-                    net.kaleidoscope.cookery.api.ItemTags.ITEM_TAGS,
+                    ItemTags.ITEM_TAGS,
                     FoodGroups.EQUIVALENT_FOODS, FoodGroups.SEASONINGS, DishCarriers.DISH_CARRIERS);
         }
         @Override public void postProcess() { FoodRecipeRegistry.instance().finishConfigurationLoad(); }
@@ -502,160 +502,89 @@ public final class FoodRecipeManager {
         }
     }
 
-    private static final class ExactFoodsParser extends IdSectionConfigParser {
-        private final ApplianceType cook;
+    private abstract static class CookingParser extends IdSectionConfigParser {
         private int count;
-        ExactFoodsParser(ApplianceType cook) { this.cook = cook; }
+        private AvailableIngredients ingredients;
+
         @Override public Key type() { return Key.of("kaleidoscopecookery:" + sectionId()[0]); }
-        @Override public String[] sectionId() { return cook == ApplianceType.POT ? new String[]{"pot_exact_foods", "pot-exact-foods"} : new String[]{"stock_exact_foods", "stock-exact-foods"}; }
-        @Override public LoadingStage loadingStage() { return cook == ApplianceType.POT ? POT_EXACT_FOODS : STOCK_EXACT_FOODS; }
-        @Override public List<LoadingStage> dependencies() { return List.of(RECIPE_LOAD_BEGIN, LoadingStages.ITEM, cook == ApplianceType.POT ? POT_FOOD_RAW : STOCK_FOOD_RAW); }
         @Override public int count() { return count; }
-        @Override public void setErrorHandler(Consumer<ResourceException> handler) { super.setErrorHandler(trackRecipeLoadErrors(handler)); }
-        @Override public void preProcess() { count = 0; clearIdToPath(); FoodRecipeRegistry.instance().configurationUpdate(() -> FoodRecipeRegistry.instance().clearExact(cook)); }
-        @Override protected void parseSection(Pack pack, Path path, Key id, ConfigSection section) {
-            FoodRecipeRegistry.instance().configurationUpdate(() -> FoodRecipeRegistry.instance().registerExact(parseExact(id, cook, section, false)));
-            count++;
+        @Override public void setErrorHandler(Consumer<ResourceException> handler) {
+            super.setErrorHandler(trackRecipeLoadErrors(handler));
         }
-    }
-
-    private static final class ConditionalExactFoodsParser extends IdSectionConfigParser {
-        private int count;
-        private final Map<Key, Set<Key>> ingredientTags = new LinkedHashMap<>();
-        @Override public Key type(){return Key.of("kaleidoscopecookery:conditional_exact_foods");}
-        @Override public String[] sectionId(){return new String[]{"conditional_exact_foods"};}
-        @Override public LoadingStage loadingStage(){return CONDITIONAL_EXACT_FOODS;}
-        @Override public List<LoadingStage> dependencies(){return List.of(RECIPE_LOAD_BEGIN, POT_EXACT_FOODS, STOCK_EXACT_FOODS,
-                    net.kaleidoscope.cookery.api.ItemTags.ITEM_TAGS);}
-        @Override public int count(){return count;}
-        @Override public void setErrorHandler(Consumer<ResourceException> handler){super.setErrorHandler(trackRecipeLoadErrors(handler));}
-        @Override public void preProcess(){count=0;clearIdToPath();ingredientTags.clear();}
-        @Override public void postProcess(){ingredientTags.clear();}
-        @Override protected void parseSection(Pack pack,Path path,Key id,ConfigSection section){
-            ApplianceType cook=switch(section.getString("cook","")){case "pot"->ApplianceType.POT;case "stockpot"->ApplianceType.STOCKPOT;default->throw new IllegalArgumentException(section.path()+" requires pot or stockpot");};
-            var result=section.getNonNullIdentifier("result");if(net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(result)))return;
-            List<Set<Key>> groups=new ArrayList<>();
-            for(String group:section.getStringList("ingredients")){
-                Set<Key> choices=new LinkedHashSet<>();
-                for(String raw:group.split("\\|",-1)){
-                    String option=raw.trim();if(option.isEmpty())throw new IllegalArgumentException(section.path()+" has an empty ingredient option");
-                    if(option.startsWith("#"))choices.addAll(ingredientTags.computeIfAbsent(Key.of(option.substring(1)),
-                            ConditionalExactFoodsParser::resolveIngredientTag));
-                    else{Key key=Key.of(option);if(!net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(key)))choices.add(key);}
-                }
-                if(choices.isEmpty())return;groups.add(Set.copyOf(choices));
-            }
-            Key carrier=Key.of(section.getString("carrier","minecraft:air"));if(!carrier.equals(AIR)&&net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(carrier)))return;
-            var recipe=new ExactFoodRecipe(id,result,cook,groups,section.getStringList("liquid").stream().map(Key::of).toList(),carrier.equals(AIR)?null:carrier,section.getInt("count",1),RecipeProcessingFields.optionalPositive(section,"cooking_time"),RecipeProcessingFields.optionalPositive(section,"stir_fry_count"),false,parseCarrierTag(section),cook==ApplianceType.STOCKPOT&&section.getBoolean("syrup",false));
-            FoodRecipeRegistry.instance().configurationUpdate(()->FoodRecipeRegistry.instance().registerExact(recipe));count++;
+        @Override public List<LoadingStage> dependencies() {
+            return List.of(RECIPE_LOAD_BEGIN, POT_EXACT_FOODS, STOCK_EXACT_FOODS, ItemTags.ITEM_TAGS);
         }
-
-        private static Set<Key> resolveIngredientTag(Key root) {
-            var configured = net.kaleidoscope.cookery.api.ItemTags.instance();
-            Set<Key> result = new LinkedHashSet<>();
-            Set<Key> seen = new LinkedHashSet<>();
-            var queue = new ArrayDeque<Key>();
-            queue.add(root);
-            while (!queue.isEmpty()) {
-                Key tag = queue.remove();
-                if (!seen.add(tag)) continue;
-                result.addAll(IngredientSelectors.members(tag).ids());
-                for (String member : configured.members(tag)) {
-                    if (member.startsWith("#")) {
-                        String nested = member.substring(1).trim();
-                        if (!nested.isEmpty()) queue.add(Key.of(nested));
-                        continue;
-                    }
-                    String prefix = Key.CRAFTENGINE_NAMESPACE + ":";
-                    String id = member.startsWith(prefix) ? member.substring(prefix.length()).trim() : member;
-                    if (id.isEmpty()) continue;
-                    Key key = Key.of(id);
-                    if (!net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(key))) {
-                        result.add(key);
-                    }
-                }
-            }
-            return Set.copyOf(result);
+        @Override public void preProcess() {
+            count = 0;
+            clearIdToPath();
+            ingredients = ItemTags.instance().availableIngredients();
         }
-    }
+        @Override public void postProcess() { ingredients = null; }
 
-    private static final class SourceFlexFoodsParser extends IdSectionConfigParser {
-        private int count;
-        private final Map<Key, Set<Key>> ingredientTags = new LinkedHashMap<>();
-        @Override public Key type() { return Key.of("kaleidoscopecookery:source_fuzzy_foods"); }
-        @Override public String[] sectionId() { return new String[]{"source_fuzzy_foods"}; }
-        @Override public LoadingStage loadingStage() { return SOURCE_FLEX_FOODS; }
-        @Override public List<LoadingStage> dependencies() { return List.of(RECIPE_LOAD_BEGIN, POT_EXACT_FOODS, STOCK_EXACT_FOODS,
-                    net.kaleidoscope.cookery.api.ItemTags.ITEM_TAGS); }
-        @Override public int count() { return count; }
-        @Override public void setErrorHandler(Consumer<ResourceException> handler) { super.setErrorHandler(trackRecipeLoadErrors(handler)); }
-        @Override public void preProcess() { count=0;clearIdToPath();ingredientTags.clear();FoodRecipeRegistry.instance().configurationUpdate(() -> FoodRecipeRegistry.instance().clearSourceFlex()); }
-        @Override public void postProcess() { ingredientTags.clear(); }
-        @Override protected void parseSection(Pack pack, Path path, Key id, ConfigSection section) {
-            Object enabled=section.get("enabled");
-            if (!(enabled instanceof Boolean active)) throw new IllegalArgumentException(section.path()+".enabled requires a boolean");
-            if (!active) return;
-            ConfigSection recipes=section.getSection("recipes");
-            if (recipes==null) throw new IllegalArgumentException(section.path()+" requires recipes");
+        final void register(Key id, ConfigSection section, ApplianceType cook, boolean sourceFuzzy) {
             FoodRecipeRegistry.instance().configurationUpdate(() -> {
-                for (String key : recipes.keySet()) {
-                    ConfigSection recipe=recipes.getSection(key);
-                    ApplianceType cook=switch(recipe.getString("cook","")) { case "pot" -> ApplianceType.POT;case "stockpot" -> ApplianceType.STOCKPOT;default -> throw new IllegalArgumentException(recipe.path()+" has an unsupported appliance"); };
-                    FoodRecipeRegistry.instance().registerExact(parseExact(Key.of(key),cook,recipe,true,ingredientTags));count++;
-                }
+                if (RecipeAvailability.registerCooking(ingredients, section, id, cook, sourceFuzzy)) count++;
             });
         }
+
+        static ApplianceType appliance(ConfigSection section) {
+            return switch (section.getString("cook", "")) {
+                case "pot" -> ApplianceType.POT;
+                case "stockpot" -> ApplianceType.STOCKPOT;
+                default -> throw new IllegalArgumentException(section.path() + " requires pot or stockpot");
+            };
+        }
     }
 
-    private static Key parseCarrierTag(ConfigSection section) {
-        if (section.get("carrier_tag") == null) return null;
-        String tag = section.getString("carrier_tag", "").trim();
-        if (!tag.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
-            throw new IllegalArgumentException(section.path() + ".carrier_tag requires a namespaced item tag without #");
+    private static final class ExactFoodsParser extends CookingParser {
+        private final ApplianceType cook;
+        ExactFoodsParser(ApplianceType cook) { this.cook = cook; }
+        @Override public String[] sectionId() { return cook == ApplianceType.POT ? new String[]{"pot_exact_foods", "pot-exact-foods"} : new String[]{"stock_exact_foods", "stock-exact-foods"}; }
+        @Override public LoadingStage loadingStage() { return cook == ApplianceType.POT ? POT_EXACT_FOODS : STOCK_EXACT_FOODS; }
+        @Override public List<LoadingStage> dependencies() {
+            return List.of(RECIPE_LOAD_BEGIN, LoadingStages.ITEM, ItemTags.ITEM_TAGS,
+                    cook == ApplianceType.POT ? POT_FOOD_RAW : STOCK_FOOD_RAW);
         }
-        return Key.of(tag);
+        @Override public void preProcess() {
+            super.preProcess();
+            FoodRecipeRegistry.instance().configurationUpdate(() -> FoodRecipeRegistry.instance().clearExact(cook));
+        }
+        @Override protected void parseSection(Pack pack, Path path, Key id, ConfigSection section) {
+            register(id, section, cook, false);
+        }
+    }
+
+    private static final class ConditionalExactFoodsParser extends CookingParser {
+        @Override public String[] sectionId() { return new String[]{"conditional_exact_foods"}; }
+        @Override public LoadingStage loadingStage() { return CONDITIONAL_EXACT_FOODS; }
+        @Override protected void parseSection(Pack pack, Path path, Key id, ConfigSection section) {
+            register(id, section, appliance(section), false);
+        }
+    }
+
+    private static final class SourceFlexFoodsParser extends CookingParser {
+        @Override public String[] sectionId() { return new String[]{"source_fuzzy_foods"}; }
+        @Override public LoadingStage loadingStage() { return SOURCE_FLEX_FOODS; }
+        @Override public void preProcess() {
+            super.preProcess();
+            FoodRecipeRegistry.instance().configurationUpdate(() -> FoodRecipeRegistry.instance().clearSourceFlex());
+        }
+        @Override protected void parseSection(Pack pack, Path path, Key id, ConfigSection section) {
+            if (!(section.get("enabled") instanceof Boolean active)) {
+                throw new IllegalArgumentException(section.path() + ".enabled requires a boolean");
+            }
+            if (!active) return;
+            ConfigSection recipes = section.getNonNullSection("recipes");
+            for (String key : recipes.keySet()) {
+                ConfigSection recipe = recipes.getNonNullSection(key);
+                register(Key.of(key), recipe, appliance(recipe), true);
+            }
+        }
     }
 
     /** Check the live tag against the actual item ID, without custom-to-vanilla material fallback. */
     public static boolean matchesServingTag(Key tag, Key item) {
-        return item != null && ConditionalExactFoodsParser.resolveIngredientTag(tag).contains(item);
-    }
-
-    private static ExactFoodRecipe parseExact(Key id, ApplianceType cook, ConfigSection section, boolean distinctInputs) {
-        return parseExact(id, cook, section, distinctInputs, Map.of());
-    }
-
-    private static ExactFoodRecipe parseExact(Key id, ApplianceType cook, ConfigSection section, boolean distinctInputs,
-                                              Map<Key, Set<Key>> liveTagCache) {
-            List<String> slots = section.getStringList("ingredients");
-            boolean withTags = distinctInputs && section.get("ingredient_tags") != null;
-            List<String> tags = withTags ? section.getStringList("ingredient_tags") : List.of();
-            if (withTags && tags.size() != slots.size()) {
-                throw new IllegalArgumentException(section.path() + ".ingredient_tags must parallel the ingredient slots");
-            }
-            List<Set<Key>> ingredients = new ArrayList<>(slots.size());
-            for (int i = 0; i < slots.size(); i++) {
-                Set<Key> options = new LinkedHashSet<>();
-                for (String option : slots.get(i).split("\\|", -1)) {
-                    if (option.isBlank()) throw new IllegalArgumentException(section.path() + " has an empty ingredient alternative");
-                    options.add(Key.of(option.trim()));
-                }
-                if (withTags && !tags.get(i).isBlank()) {
-                    for (String tag : tags.get(i).split("\\|", -1)) {
-                        if (tag.isBlank()) throw new IllegalArgumentException(section.path() + " has an empty ingredient tag");
-                        Key key = Key.of(tag.trim());
-                        options.addAll(liveTagCache.computeIfAbsent(key, ConditionalExactFoodsParser::resolveIngredientTag));
-                    }
-                }
-                ingredients.add(Set.copyOf(options));
-            }
-            Key carrier = Key.of(section.getString("carrier", "minecraft:air"));
-            return new ExactFoodRecipe(id, section.getNonNullIdentifier("result"), cook, ingredients,
-                    cook == ApplianceType.STOCKPOT ? section.getStringList("liquid").stream().map(Key::of).toList() : List.of(),
-                    carrier.equals(AIR) ? null : carrier, section.getInt("count", 1),
-                    RecipeProcessingFields.optionalPositive(section, "cooking_time", "cooking-time"),
-                    RecipeProcessingFields.optionalPositive(section, "stir_fry_count", "stir-fry-count"), distinctInputs, parseCarrierTag(section),
-                    cook == ApplianceType.STOCKPOT && section.getBoolean("syrup", false));
+        return item != null && ItemTags.instance().availableIngredients().tag(tag).contains(item);
     }
 
     static final class PotFlexFoodsParser extends CookeryIdParser {
@@ -701,7 +630,7 @@ public final class FoodRecipeManager {
 
     static final class AccurateFoodsParser extends CookeryIdParser {
         AccurateFoodsParser() {
-            super(ACCURATE_FOODS, List.of(LoadingStages.ITEM), RecipeSourceIndex.Kind.ACCURATE,
+            super(ACCURATE_FOODS, List.of(LoadingStages.ITEM, ItemTags.ITEM_TAGS), RecipeSourceIndex.Kind.ACCURATE,
                     "accurate_foods", "accurate-foods");
         }
 
@@ -732,12 +661,8 @@ public final class FoodRecipeManager {
                 results.add(new WeightedResult(section.getNonNullIdentifier("result"), 100));
             }
 
-            if (section.getBoolean("require_available_items", false)
-                    && (net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(input))
-                    || results.stream().anyMatch(result -> net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(result.key()))))) return 0;
-
-            ApplianceType cook = ApplianceType.valueOf(
-                    section.getNonNullString("cook").toUpperCase());
+            ApplianceType cook = ApplianceType.valueOf(section.getNonNullString("cook").toUpperCase(java.util.Locale.ROOT));
+            if (!RecipeAvailability.device(section, id, cook, input, results.stream().map(WeightedResult::key))) return 0;
             int resultCount = Math.max(1,
                     section.getInt(new String[]{"result_count", "result-count"}, 1));
 
@@ -917,7 +842,7 @@ public final class FoodRecipeManager {
 
     static final class ChoppingBoardRawsParser extends CookeryIdParser {
         ChoppingBoardRawsParser() {
-            super(CHOPPING_BOARD_RAWS, List.of(LoadingStages.ITEM),
+            super(CHOPPING_BOARD_RAWS, List.of(LoadingStages.ITEM, ItemTags.ITEM_TAGS),
                     RecipeSourceIndex.Kind.CHOPPING,
                     "chopping_board_raws", "chopping-board-raws");
         }
@@ -965,9 +890,8 @@ public final class FoodRecipeManager {
             List<ChoppingResult> results = parseChoppingResults(section.get("result"));
             List<ChoppingResult> extras = parseChoppingResults(section.get("extra"));
 
-            if (section.getBoolean("require_available_items", false)
-                    && (net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(input))
-                    || java.util.stream.Stream.concat(results.stream(), extras.stream()).anyMatch(result -> net.momirealms.craftengine.core.util.ItemUtils.isEmpty(net.momirealms.craftengine.core.item.Item.byId(result.key()))))) return 0;
+            if (!RecipeAvailability.device(section, id, ApplianceType.CHOPPING_BOARD, input,
+                    java.util.stream.Stream.concat(results.stream(), extras.stream()).map(ChoppingResult::key))) return 0;
 
             // single 与 single_extra 的 result 只能是单个产物 配多个则报错跳过该配方
             if ((mode == ChoppingMode.SINGLE || mode == ChoppingMode.SINGLE_EXTRA) && results.size() > 1) {

@@ -30,6 +30,9 @@ dependencies:
       required: false
       join-classpath: true
 permissions:
+  kaleidoscopecookery.admin.integrations:
+    description: 查询已加载附属和未满足的配方依赖
+    default: op
   kaleidoscopecookery.recipe.browse:
     description: 允许玩家用 /kcrecipe 浏览全部食谱
     default: op

@@ -1,0 +1,45 @@
+images:
+  # 森罗食谱与合成图鉴统一常驻顶栏 GUI 背景（54 格 6x9 箱子容器）
+  kaleidoscopecookery:recipe_browser_bg:
+    height: 256
+    ascent: 13
+    font: minecraft:gui
+    file: kaleidoscopecookery:gui/recipe_browser_bg.png
+
+items:
+  # 以下物品仅用于统一食谱/合成图鉴界面控件，无放置或使用行为
+  kaleidoscopecookery:browser_prev:
+    material: minecraft:paper
+    texture: kaleidoscopecookery:gui/browser_prev
+    data:
+      item_name: <!i><gold>上一页
+  kaleidoscopecookery:browser_prev_off:
+    material: minecraft:paper
+    texture: kaleidoscopecookery:gui/browser_prev_off
+    data:
+      item_name: <!i><gray>上一页
+  kaleidoscopecookery:browser_next:
+    material: minecraft:paper
+    texture: kaleidoscopecookery:gui/browser_next
+    data:
+      item_name: <!i><gold>下一页
+  kaleidoscopecookery:browser_next_off:
+    material: minecraft:paper
+    texture: kaleidoscopecookery:gui/browser_next_off
+    data:
+      item_name: <!i><gray>下一页
+  kaleidoscopecookery:browser_back:
+    material: minecraft:paper
+    texture: kaleidoscopecookery:gui/browser_back
+    data:
+      item_name: <!i><yellow>返回上级
+  kaleidoscopecookery:browser_blank:
+    material: minecraft:paper
+    texture: kaleidoscopecookery:gui/browser_blank
+    data:
+      item_name: <!i><white>
+  kaleidoscopecookery:browser_search:
+    material: minecraft:paper
+    texture: kaleidoscopecookery:gui/browser_search
+    data:
+      item_name: <!i><aqua>搜索

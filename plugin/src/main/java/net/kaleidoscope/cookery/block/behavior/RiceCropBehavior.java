@@ -158,6 +158,12 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         return TOP;
     }
 
+    public static int growthAge(ImmutableBlockState state) {
+        var rice = state.behavior().getFirst(RiceCropBehavior.class);
+        if (rice == null || "up_hidden".equals(state.get(rice.stageProperty))) return -1;
+        return rice.ageOf(state);
+    }
+
     private int ageOf(ImmutableBlockState state) {
         String value = state.get(this.stageProperty);
         if (value == null || value.equals("up_hidden")) {

@@ -11,7 +11,7 @@ package net.kaleidoscope.cookery.api.ui;
 public enum MenuScreen {
     HOME_BROWSE("食谱一览 - 选择厨具"),
     HOME_EDIT("食谱编辑 - 选择厨具"),
-    LIST_BROWSE("一览 - <appliance> (<count>)"),
+    LIST_BROWSE("<dark_aqua>配方浏览器</dark_aqua> <gray>»</gray> <dark_gray><appliance> (<count>)</dark_gray>"),
     LIST_EDIT("编辑 - <appliance> (<count>)"),
     CREATE_PICK_TYPE("新建食谱 - <appliance>"),
     DETAIL_ACCURATE("精准食谱 - <recipe>"),

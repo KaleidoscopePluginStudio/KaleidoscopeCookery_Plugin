@@ -12,7 +12,15 @@ final class KitchenEffectAssets {
         try {
             Path resources = plugin.getDataFolder().toPath().getParent().resolve("CraftEngine/resources").toAbsolutePath().normalize();
             Path target = CookeryPackRoot.installationRoot(resources, true);
-            ContentInstaller.install(plugin.getResource("kitchen-effects-pack.zip"), target);
+            var stock = new java.util.Properties();
+            try (var known = plugin.getResource("effect-defaults.properties")) {
+                if (known != null) stock.load(known);
+            }
+            var conflicts = ContentInstaller.install(plugin.getResource("kitchen-effects-pack.zip"), target,
+                    false, ContentInstaller.EntryFilter.ALL, stock);
+            for (String name : stock.stringPropertyNames()) if (conflicts.contains(name)) {
+                plugin.getLogger().warning("保留自定义配方，请按需合并：" + name + ".new");
+            }
         } catch (Exception error) {
             throw new IllegalStateException("Cannot install kitchen effect resources", error);
         }

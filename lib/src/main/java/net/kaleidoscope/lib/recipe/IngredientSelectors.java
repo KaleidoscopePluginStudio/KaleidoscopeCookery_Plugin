@@ -23,14 +23,26 @@ import org.bukkit.Tag;
  */
 public final class IngredientSelectors {
     private final Function<String, List<String>> lookup;
+    private final AvailableIngredients available;
     private final Map<String, Set<String>> tags = new HashMap<>();
 
     public IngredientSelectors(Function<String, List<String>> lookup) {
+        this(lookup, null);
+    }
+
+    private IngredientSelectors(Function<String, List<String>> lookup, AvailableIngredients available) {
         this.lookup = Objects.requireNonNull(lookup, "lookup");
+        this.available = available;
     }
 
     public static IngredientSelectors ce() {
-        return new IngredientSelectors(tag -> members(Key.ofCached(tag)).ids().stream().map(Key::asString).toList());
+        var available = AvailableIngredients.ce(tag -> List.of());
+        return new IngredientSelectors(tag -> available.tag(Key.of(tag)).stream().map(Key::asString).toList(), available);
+    }
+
+    /** Per-generation availability; standalone callers with an explicit tag resolver keep literal IDs. */
+    public boolean available(String id) {
+        return available == null || available.available(Key.of(id));
     }
 
     /** A present but empty datapack tag suppresses missing-tag fallbacks. */
@@ -80,7 +92,7 @@ public final class IngredientSelectors {
         for (String value : choices) {
             if (value.startsWith("#")) {
                 result.addAll(tag(value.substring(1)));
-            } else {
+            } else if (available(value)) {
                 result.add(value);
             }
         }
