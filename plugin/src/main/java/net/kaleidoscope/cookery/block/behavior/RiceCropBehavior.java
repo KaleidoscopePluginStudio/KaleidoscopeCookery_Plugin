@@ -172,6 +172,18 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         return age >= MIN_AGE && age <= MAX_AGE ? age : MIN_AGE;
     }
 
+    /** Match the source stalk, independently of the visual carrier selected at startup. */
+    public static double[][] outline(ImmutableBlockState state) {
+        var rice = state.behavior().getFirst(RiceCropBehavior.class);
+        int segment = rice.segmentOf(state), age = rice.ageOf(state);
+        int height = switch (segment) {
+            case MIDDLE -> age < TOP_VISIBLE_AGE ? 6 + age * 2 : 16;
+            case TOP -> Math.max(0, age - TOP_VISIBLE_AGE) * 2;
+            default -> 16;
+        };
+        return height == 0 ? new double[0][] : new double[][]{{2, 0, 2, 14, height, 14}};
+    }
+
     private ImmutableBlockState stateFor(ImmutableBlockState template, int segment, int age) {
         int clamped = Math.max(MIN_AGE, Math.min(MAX_AGE, age));
         String stage = switch (segment) {

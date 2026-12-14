@@ -1,0 +1,119 @@
+# Reserve exact CE cache keys before allocating new terrain models.
+reserve:
+  kelp:
+    - 'kelp[id=kaleidoscope/hidden_kelp_wet]'
+  sapling:
+    - 'default:palm_sapling[appearance=default]'
+  sugar_cane:
+    - 'default:ender_pearl_flower[appearance=stage_2]'
+    - 'default:fairy_flower'
+    - 'default:flame_cane[appearance=default]'
+    - 'default:magma_plant[appearance=age=2]'
+    - 'default:magma_plant[appearance=age=3]'
+    - 'default:reed'
+    - 'sugar_cane[id=default:transparent]'
+    - 'sugar_cane[id=kaleidoscope/hidden_plant_dry]'
+  tripwire:
+    - 'default:ender_pearl_flower[appearance=stage_0]'
+    - 'default:ender_pearl_flower[appearance=stage_1]'
+    - 'default:magma_plant[appearance=age=0]'
+    - 'default:magma_plant[appearance=age=1]'
+    - 'default:pebble[appearance=one]'
+    - 'default:pebble[appearance=three]'
+    - 'default:pebble[appearance=two]'
+    - 'tripwire[id=kaleidoscopecookery/teacup_coaster]'
+  twisting_vines:
+    - 'twisting_vines[id=kaleidoscope/hidden_twisting_vine]'
+  weeping_vines:
+    - 'weeping_vines[id=kaleidoscope/hidden_weeping_vine]'
+entries:
+  - file: configuration/crop/rice.yml
+    block: kaleidoscopecookery:rice_crop
+    group: rice
+    pool: kelp
+    models:
+      'stage_0_down': minecraft:block/custom/cook/crop/rice/stage0_down
+      'stage_1_down': minecraft:block/custom/cook/crop/rice/stage0_down
+      'stage_2_down': minecraft:block/custom/cook/crop/rice/stage2_down
+      'stage_3_down': minecraft:block/custom/cook/crop/rice/stage2_down
+      'stage_4_down': minecraft:block/custom/cook/crop/rice/stage4_down
+      'stage_5_down': minecraft:block/custom/cook/crop/rice/stage4_down
+      'stage_6_down': minecraft:block/custom/cook/crop/rice/stage6_down
+      'stage_7_down': minecraft:block/custom/cook/crop/rice/stage7_down
+  - file: configuration/crop/rice.yml
+    block: kaleidoscopecookery:rice_crop
+    group: rice
+    pool: tripwire
+    models:
+      'stage_0_middle': minecraft:block/custom/cook/crop/rice/stage0_middle
+      'stage_1_middle': minecraft:block/custom/cook/crop/rice/stage0_middle
+      'stage_2_middle': minecraft:block/custom/cook/crop/rice/stage2_middle
+      'stage_3_middle': minecraft:block/custom/cook/crop/rice/stage2_middle
+      'stage_4_middle': minecraft:block/custom/cook/crop/rice/stage4_middle
+      'stage_5_middle': minecraft:block/custom/cook/crop/rice/stage4_middle
+      'stage_6_middle': minecraft:block/custom/cook/crop/rice/stage6_middle
+      'stage_7_middle': minecraft:block/custom/cook/crop/rice/stage7_middle
+  - file: configuration/crop/rice.yml
+    block: kaleidoscopecookery:rice_crop
+    group: rice
+    pool: tripwire
+    models:
+      'stage_4_up': minecraft:block/custom/cook/crop/rice/stage4_up
+      'stage_5_up': minecraft:block/custom/cook/crop/rice/stage4_up
+      'stage_6_up': minecraft:block/custom/cook/crop/rice/stage6_up
+      'stage_7_up': minecraft:block/custom/cook/crop/rice/stage7_up
+  - file: configuration/crop/crops.yml
+    block: kaleidoscopecookery:tomato_crop
+    group: farmland
+    pool: tripwire
+    models:
+      'stage_0': minecraft:block/custom/cook/crop/tomato/stage0
+      'stage_1': minecraft:block/custom/cook/crop/tomato/stage0
+      'stage_2': minecraft:block/custom/cook/crop/tomato/stage2
+      'stage_3': minecraft:block/custom/cook/crop/tomato/stage3
+      'stage_4': minecraft:block/custom/cook/crop/tomato/stage4
+      'stage_5': minecraft:block/custom/cook/crop/tomato/stage5
+      'stage_6': minecraft:block/custom/cook/crop/tomato/stage6
+      'stage_7': minecraft:block/custom/cook/crop/tomato/stage7
+  - file: configuration/crop/crops.yml
+    block: kaleidoscopecookery:chili_crop
+    group: farmland
+    pool: tripwire
+    models:
+      'stage_0': minecraft:block/custom/cook/crop/chili/stage0
+      'stage_1': minecraft:block/custom/cook/crop/chili/stage0
+      'stage_2': minecraft:block/custom/cook/crop/chili/stage2
+      'stage_3': minecraft:block/custom/cook/crop/chili/stage3
+      'stage_4': minecraft:block/custom/cook/crop/chili/stage4
+      'stage_5': minecraft:block/custom/cook/crop/chili/stage5
+      'stage_6': minecraft:block/custom/cook/crop/chili/stage6
+      'stage_7': minecraft:block/custom/cook/crop/chili/stage7
+  - file: configuration/crop/crops.yml
+    block: kaleidoscopecookery:lettuce_crop
+    group: farmland
+    pool: tripwire
+    models:
+      'stage_0': minecraft:block/custom/cook/crop/lettuce/stage0
+      'stage_1': minecraft:block/custom/cook/crop/lettuce/stage1
+      'stage_2': minecraft:block/custom/cook/crop/lettuce/stage2
+      'stage_3': minecraft:block/custom/cook/crop/lettuce/stage2
+      'stage_4': minecraft:block/custom/cook/crop/lettuce/stage4
+      'stage_5': minecraft:block/custom/cook/crop/lettuce/stage5
+      'stage_6': minecraft:block/custom/cook/crop/lettuce/stage6
+      'stage_7': minecraft:block/custom/cook/crop/lettuce/stage7
+  - file: configuration/crop/source_tea_tree.yml
+    block: kaleidoscopecookery:tea_tree
+    group: tea-tree
+    pool: sapling
+    models:
+      '0': kaleidoscopecookery:source_tea/block/crop/tea_tree/stage0
+      '1': kaleidoscopecookery:source_tea/block/crop/tea_tree/stage1
+      '2': kaleidoscopecookery:source_tea/block/crop/tea_tree/stage2
+      '3': kaleidoscopecookery:source_tea/block/crop/tea_tree/stage3
+  - file: configuration/crop/source_tea_tree.yml
+    block: kaleidoscopecookery:tea_tree
+    group: tea-tree
+    pool: sugar_cane
+    models:
+      '4': kaleidoscopecookery:source_tea/block/crop/tea_tree/stage4
+      '5': kaleidoscopecookery:source_tea/block/crop/tea_tree/stage5
