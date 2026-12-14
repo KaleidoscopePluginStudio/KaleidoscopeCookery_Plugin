@@ -3,14 +3,8 @@
   "render_type": "cutout",
   "texture_size": [64, 64],
   "textures": {
-    "2": {
-      "force_translucent": true,
-      "sprite": "block/custom/cook/block/steamer"
-    },
-    "particle": {
-      "force_translucent": true,
-      "sprite": "block/custom/cook/block/steamer_particle"
-    }
+    "2": "block/custom/cook/block/steamer",
+    "particle": "block/custom/cook/block/steamer_particle"
   },
   "elements": [
     {

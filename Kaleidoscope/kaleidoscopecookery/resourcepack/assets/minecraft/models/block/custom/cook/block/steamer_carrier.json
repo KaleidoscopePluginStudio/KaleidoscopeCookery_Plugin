@@ -1,0 +1,6 @@
+{
+  "textures": {
+    "particle": "minecraft:block/custom/cook/block/steamer_particle"
+  },
+  "elements": []
+}

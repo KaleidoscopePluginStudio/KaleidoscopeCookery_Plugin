@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.block.behavior;
 import net.kaleidoscope.cookery.api.event.SteamerBreakFullEvent;
 import net.kaleidoscope.cookery.block.entity.SteamerController;
+import net.kaleidoscope.cookery.block.entity.SteamerFlight;
 import net.kaleidoscope.cookery.block.entity.SourcePrefilledSteamer;
 import net.kaleidoscope.cookery.block.entity.SteamerLayerItem;
 import net.kaleidoscope.lib.compat.NmsCompat;
@@ -121,18 +122,26 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         public final CompoundTag tag;
         public final ImmutableBlockState steamerState;
         public final int controllerId;
+        public final SteamerFlight flight;
 
         public PendingData(CompoundTag tag, ImmutableBlockState steamerState, int controllerId) {
             this.tag = tag;
             this.steamerState = steamerState;
             this.controllerId = controllerId;
+            this.flight = SteamerFlight.create(steamerState);
         }
+    }
+
+    public static PendingData takePending(Object fallingBlock) {
+        PendingData data = pendingData.remove(fallingBlock);
+        if (data != null && data.flight != null) data.flight.close();
+        return data;
     }
 
     // 由 SteamerFallingBlockListener 在领地插件取消落地事件、且落点不受支撑时调用 
     // 此时 CE 不会再触发 onLand / onBrokenAfterFall 需手动掉落以免蒸笼及内容物丢失 
     public static void dropPendingSteamer(Object level, Object blockPos, Object fallingBlockEntity) {
-        PendingData data = pendingData.remove(fallingBlockEntity);
+        PendingData data = takePending(fallingBlockEntity);
         if (data == null) {
             return;
         }
@@ -475,6 +484,10 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         // The generator must read the wet original to leave its water behind; flight is dry.
         FallingBlockEntityProxy.INSTANCE.setBlockState(fallingBlockEntity, airborne.customBlockState().minecraftState());
         pendingData.put(fallingBlockEntity, pending);
+        // Initial pairing can happen inside fall(), before the pending entry exists.
+        if (pending.flight != null && entity instanceof org.bukkit.entity.FallingBlock block) {
+            for (var viewer : block.getTrackedBy()) pending.flight.track(block, viewer);
+        }
     }
 
     @Override
@@ -482,7 +495,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         Object level = args[0];
         Object blockPos = args[1];
         Object fallingBlock = args[4];
-        PendingData data = pendingData.remove(fallingBlock);
+        PendingData data = takePending(fallingBlock);
         if (data == null) {
             return;
         }
@@ -514,7 +527,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         Object level = args[0];
         Object blockPos = args[1];
         Object fallingBlock = args[2];
-        PendingData data = pendingData.remove(fallingBlock);
+        PendingData data = takePending(fallingBlock);
         if (data != null) {
             dropSteamer(level, blockPos, data);
         }
@@ -724,6 +737,9 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
 
     // pendingData 握着 NMS 实体的强引用 关服时 runLater 不会再跑 必须显式清
     public static void clearAll() {
+        pendingData.values().forEach(data -> {
+            if (data.flight != null) data.flight.close();
+        });
         pendingData.clear();
     }
 }

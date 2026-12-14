@@ -12,7 +12,12 @@ final class KitchenBasePackAssets {
         try {
             Path resources = plugin.getDataFolder().toPath().getParent().resolve("CraftEngine/resources").toAbsolutePath().normalize();
             Path target = CookeryPackRoot.installationRoot(resources, false);
-            ContentInstaller.install(plugin.getResource("kitchen-base-pack.zip"), target);
+            boolean terrain = plugin.getConfig().getBoolean("rendering.steamer-terrain", false);
+            var conflicts = ContentInstaller.install(plugin.getResource("kitchen-base-pack.zip"), target, false,
+                    terrain ? SteamerRenderProfile::terrain : ContentInstaller.EntryFilter.ALL);
+            if (conflicts.contains("configuration/appliance/steamer.yml")) {
+                plugin.getLogger().warning("Preserved local steamer.yml; compare steamer.yml.new before switching rendering profiles.");
+            }
         } catch (Exception error) {
             throw new IllegalStateException("Cannot install kitchen base CraftEngine pack", error);
         }

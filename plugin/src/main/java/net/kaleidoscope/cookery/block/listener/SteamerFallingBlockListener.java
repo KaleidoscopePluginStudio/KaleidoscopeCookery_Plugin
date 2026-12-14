@@ -2,6 +2,8 @@ package net.kaleidoscope.cookery.block.listener;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
+import io.papermc.paper.event.player.PlayerTrackEntityEvent;
+import io.papermc.paper.event.player.PlayerUntrackEntityEvent;
 import net.kaleidoscope.cookery.block.behavior.SteamerBehavior;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.bukkit.world.BukkitWorld;
@@ -20,6 +22,20 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 
 public class SteamerFallingBlockListener implements Listener {
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTrack(PlayerTrackEntityEvent event) {
+        if (!(event.getEntity() instanceof FallingBlock block) || SteamerBehavior.pendingData.isEmpty()) return;
+        var data = SteamerBehavior.pendingData.get(getNmsHandle(block));
+        if (data != null && data.flight != null) data.flight.track(block, event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onUntrack(PlayerUntrackEntityEvent event) {
+        if (!(event.getEntity() instanceof FallingBlock block) || SteamerBehavior.pendingData.isEmpty()) return;
+        var data = SteamerBehavior.pendingData.get(getNmsHandle(block));
+        if (data != null && data.flight != null) data.flight.untrack(event.getPlayer());
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void preventVanillaCarrierDrop(EntityChangeBlockEvent event) {
         if (!(event.getEntity() instanceof FallingBlock fb)) return;
@@ -36,13 +52,15 @@ public class SteamerFallingBlockListener implements Listener {
         if (nmsEntity == null) return;
         // pendingData 仍在 表示既没成功落地 也没被落地事件处理
         // 此时 CE 的 onLand 与 onBrokenAfterFall 都不会触发 且 dropItem 已关闭 必须手动掉落以免凭空消失
-        if (!SteamerBehavior.pendingData.containsKey(nmsEntity)) return;
+        var data = SteamerBehavior.pendingData.get(nmsEntity);
+        if (data == null) return;
+        if (data.flight != null) data.flight.close();
         Location loc = fb.getLocation();
         World bukkitWorld = loc.getWorld();
         BukkitWorld world = bukkitWorld == null ? null : BukkitWorldManager.instance().getWorld(bukkitWorld.getUID());
         CEWorld ceWorld = world == null ? null : world.storageWorld();
         if (ceWorld == null) {
-            SteamerBehavior.pendingData.remove(nmsEntity);
+            SteamerBehavior.takePending(nmsEntity);
             return;
         }
         Object level = ceWorld.world().minecraftWorld();

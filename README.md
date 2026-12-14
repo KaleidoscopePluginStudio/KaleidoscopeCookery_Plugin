@@ -86,3 +86,7 @@
 - **早期插件基础参考**：基于 [**Nicoppara/KaleidoscopeCookery_Plugin**](https://github.com/Nicoppara/KaleidoscopeCookery_Plugin)（CraftEngine 插件版 `1.3.0`，感谢原作者 `Nicoppara` 及早期贡献者 `ydxc2009`、`33444_dirge` 等）持续重构与扩展
 - **原版模组与版权归属**：[**森罗物语：厨房 (Kaleidoscope Cookery)**](https://modrinth.com/mod/kaleidoscope-cookery) · 作者：`ysbbbbbb`, `tartaric_acid`, `Azumic`（Kaleidoscope Official Production Team）· [上游源码](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) · [MC百科 #20850](https://www.mcmod.cn/class/20850.html)
 - **许可协议**：遵循上游双许可——代码采用 `BSD-3-Clause`，原版美术、文本与音效资源采用 `CC BY-NC-SA 4.0`；完整许可与声明文件随 `plugin/src/main/resources/licenses/` 及产物 JAR 内 `licenses/` 附带。
+
+### 蒸笼的渲染选择
+
+默认共用两个原版外观状态，使用 CraftEngine 静态展示显示笼体。若同屏集中放置很多蒸笼，可在插件 `config.yml` 中设置 `rendering.steamer-terrain: true`，让笼体使用区块地形模型；食物仍随库存变化展示。地形模式多用 16 个自动树叶键、净增 14 个固定载体。两种模式的物品、方向、盖子、底座、层数与加工进度相同。切换前请停服备份并核对外观池容量，重启并重新生成、下发同版本资源包；手改过的 `steamer.yml` 不自动替换，需手工比对 `.new`。不要清空世界使用的真实方块 ID 缓存。
