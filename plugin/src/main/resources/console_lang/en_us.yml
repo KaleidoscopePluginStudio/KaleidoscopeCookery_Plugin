@@ -16,3 +16,4 @@ food.teapot.missing_tea_cup: '[food] Teapot recipe {0} outputs {1}, which has no
 food.chopping.model_stage_mismatch: '[food] Chopping-board recipe {0} has {1} models but stage is {2}. Check {3}/0 through /{4}.'
 food.chopping.single_result_too_many: '[food] Chopping-board recipe {0} mode {1} allows only one result, but {2} are configured. Recipe skipped.'
 steamer.drop_failed: 'Failed to drop steamer contents. Please report this issue.'
+craftengine.crop.inactive: 'Unused cached crop carriers: {0}. After verifying all packs loaded and making a backup, run /ce clean-cache visual_block_states, restart fully, then regenerate and redistribute the pack. Do not clean real block IDs.'

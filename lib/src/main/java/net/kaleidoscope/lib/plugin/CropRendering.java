@@ -31,10 +31,15 @@ public final class CropRendering {
         String id(String model) { return "kaleidoscope/crop/" + model; }
     }
     private static final Map<String, Map<String, List<Entry>>> PLANS = new HashMap<>();
+    private static volatile Set<String> constrainedPools = Set.of();
     private CropRendering() { }
+
+    public static Set<String> constrainedPools() { return constrainedPools; }
 
     public static void prepare(Plugin kitchen) {
         PLANS.clear();
+        constrainedPools = Set.of();
+        var constrained = new HashSet<String>();
         var config = kitchen.getConfig();
         String profile = config.getString("rendering.profile", "balanced").toLowerCase(Locale.ROOT);
         if (profile.equals("compact")) return;
@@ -95,14 +100,21 @@ public final class CropRendering {
                     for (Entry entry : batch.getValue()) for (String model : entry.models.values()) {
                         keys.computeIfAbsent(entry.pool, ignored -> new HashSet<>()).add(entry.key(model));
                     }
-                    if (!ledger.claim(keys)) {
-                        kitchen.getLogger().warning("Crop carrier budget: keeping displays for " + name + "/" + batch.getKey());
+                    var shortages = ledger.claim(keys);
+                    if (!shortages.isEmpty()) {
+                        constrained.addAll(shortages.keySet());
+                        var details = new ArrayList<String>();
+                        shortages.forEach((pool, shortage) -> details.add(pool + " needs " + shortage.needed()
+                                + " new, " + shortage.available() + " available after reservations"));
+                        kitchen.getLogger().warning("Crop carrier budget: keeping displays for " + name + "/" + batch.getKey()
+                                + " (" + String.join("; ", details) + ")");
                         continue;
                     }
                     var files = PLANS.computeIfAbsent(name, ignored -> new HashMap<>());
                     for (Entry entry : batch.getValue()) files.computeIfAbsent(entry.file, ignored -> new ArrayList<>()).add(entry);
                 }
             }
+            constrainedPools = Set.copyOf(constrained);
             kitchen.getLogger().info("Crop rendering: " + profile + ", providers=" + providers.size() + ", terrain blocks=" +
                     PLANS.values().stream().flatMap(m -> m.values().stream()).flatMap(List::stream).map(Entry::block).distinct().count());
         } catch (IOException | RuntimeException ex) {

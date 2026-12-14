@@ -16,3 +16,4 @@ food.teapot.missing_tea_cup: '[food] Teekannenrezept {0} erzeugt {1}, wofür in 
 food.chopping.model_stage_mismatch: '[food] Schneidebrettrezept {0} hat {1} Modelle, aber stage ist {2}. Prüfe {3}/0 bis /{4}.'
 food.chopping.single_result_too_many: '[food] Schneidebrettrezept {0} im Modus {1} erlaubt nur ein Ergebnis, aber {2} sind konfiguriert. Rezept übersprungen.'
 steamer.drop_failed: 'Der Inhalt des Dämpfers konnte nicht fallen gelassen werden. Bitte melde dieses Problem.'
+craftengine.crop.inactive: 'Unbenutzte Cache-Einträge für Pflanzen: {0}. Alle Pakete prüfen, Backup erstellen, /ce clean-cache visual_block_states ausführen, Server neu starten und Paket neu erzeugen und verteilen. Echte Block-IDs nicht löschen.'
