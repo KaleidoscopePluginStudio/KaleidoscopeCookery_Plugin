@@ -65,8 +65,16 @@ public final class InstantSmelting implements Listener, AutoCloseable {
 
     public void start(JavaPlugin plugin) {
         synchronized (this.carriers) {
-            this.hooks = new InstantSmeltingHooks(this::nativeDrops);
-            this.hooks.active(!this.carriers.isEmpty());
+            try {
+                this.hooks = new InstantSmeltingHooks(this::nativeDrops);
+                this.hooks.active(!this.carriers.isEmpty());
+            } catch (RuntimeException | LinkageError error) {
+                this.hooks = null;
+                plugin.getLogger().log(
+                        java.util.logging.Level.WARNING,
+                        "Native non-player instant-smelting hook unavailable; player smelting remains active via BlockDropItemEvent",
+                        error);
+            }
         }
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }

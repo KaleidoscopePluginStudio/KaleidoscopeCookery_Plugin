@@ -127,7 +127,7 @@ def verifyLibContracts = tasks.register('verifyLibContracts', JavaExec) {
 }
 
 // Run API-proxy tests in separate VMs so they cannot leave Bukkit singletons in other tests.
-['effect.OwnedEffectQueryTest', 'recipe.RecipeIndexContracts', 'hud.BlockHudContracts', 'item.AnvilMaterialRepairTest', 'recipe.ItemCatalogContracts', 'plugin.EnabledEntriesContract',
+['compat.NativeHookInstallerContracts', 'effect.OwnedEffectQueryTest', 'recipe.RecipeIndexContracts', 'hud.BlockHudContracts', 'item.AnvilMaterialRepairTest', 'recipe.ItemCatalogContracts', 'plugin.EnabledEntriesContract',
  'block.ItemDisplaySlotsContracts', 'scheduler.SafeSchedulerContracts', 'block.StructureContracts',
  'recipe.StationMatchingBenchmark', 'plugin.LegacyDatapackContracts'].each { suite ->
     def verify = tasks.register('verify' + suite.tokenize('.').last(), JavaExec) {
