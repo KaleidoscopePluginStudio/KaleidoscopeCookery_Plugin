@@ -7,6 +7,7 @@ import java.lang.annotation.Target;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -22,7 +23,7 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.kaleidoscope.lib.hook.BridgeBytecode;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
-import org.bukkit.Bukkit;
+import net.momirealms.craftengine.core.util.ReflectionUtils;
 import net.momirealms.craftengine.libraries.bytebuddy.ByteBuddy;
 import net.momirealms.craftengine.libraries.bytebuddy.agent.ByteBuddyAgent;
 import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.AgentBuilder;
@@ -30,12 +31,11 @@ import net.momirealms.craftengine.libraries.bytebuddy.agent.builder.ResettableCl
 import net.momirealms.craftengine.libraries.bytebuddy.asm.Advice;
 import net.momirealms.craftengine.libraries.bytebuddy.description.type.TypeDescription;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType;
-import net.momirealms.craftengine.libraries.bytebuddy.dynamic.loading.ClassLoadingStrategy;
 import net.momirealms.craftengine.libraries.bytebuddy.dynamic.scaffold.TypeValidation;
 import net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatcher;
 import net.momirealms.craftengine.libraries.bytebuddy.matcher.ElementMatchers;
-import net.momirealms.craftengine.libraries.bytebuddy.pool.TypePool;
 import net.momirealms.craftengine.libraries.bytebuddy.utility.JavaModule;
+import org.bukkit.Bukkit;
 
 /**
  * Injects single-class bridge classes (including NativeHookRegistry) into the server ClassLoader
@@ -290,7 +290,9 @@ public final class NativeHookInstaller {
                                   Instrumentation instrumentation,
                                   AtomicReference<Throwable> failure) {
         try {
-            installed.reset(instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION);
+            if (!installed.reset(instrumentation, AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)) {
+                throw new IllegalStateException("Native hook rollback rejected: " + installed);
+            }
         } catch (Throwable resetError) {
             Throwable primary = failure.get();
             if (primary != null && primary != resetError) {
@@ -299,6 +301,15 @@ public final class NativeHookInstaller {
                 failure.compareAndSet(null, resetError);
             }
         }
+    }
+
+    private static String runtimeDescription() {
+        try {
+            if (Bukkit.getServer() != null) return Bukkit.getVersion();
+        } catch (LinkageError ignored) {
+            // Standalone compatibility checks may not have Bukkit on the classpath.
+        }
+        return "Java " + Runtime.version();
     }
 
     private static String describeInstrumentation(Instrumentation instrumentation) {
@@ -362,7 +373,7 @@ public final class NativeHookInstaller {
                 .with(new AgentBuilder.Listener.Adapter() {
                     @Override
                     public void onError(String typeName, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
+                        failure.compareAndSet(null, new IllegalStateException("Cannot transform " + typeName, error));
                     }
 
                     @Override
@@ -386,6 +397,7 @@ public final class NativeHookInstaller {
                     description + " hook incomplete (transformed=" + changed.get()
                             + ", expected=" + expectedCount
                             + ", ignored=" + ignored
+                            + ", runtime=" + runtimeDescription()
                             + ", inst=" + describeInstrumentation(instrumentation)
                             + ", retransformSupported=" + instrumentation.isRetransformClassesSupported() + ")",
                     failure.get());
@@ -452,7 +464,7 @@ public final class NativeHookInstaller {
                 .with(new AgentBuilder.Listener.Adapter() {
                     @Override
                     public void onError(String typeName, ClassLoader loader, JavaModule module, boolean loaded, Throwable error) {
-                        failure.compareAndSet(null, error);
+                        failure.compareAndSet(null, new IllegalStateException("Cannot transform " + typeName, error));
                     }
 
                     @Override
@@ -486,6 +498,7 @@ public final class NativeHookInstaller {
                     description + " hook incomplete (transformed=" + applied
                             + ", expected=" + expectedTypes
                             + ", ignored=" + ignored
+                            + ", runtime=" + runtimeDescription()
                             + ", inst=" + describeInstrumentation(instrumentation)
                             + ", retransformSupported=" + instrumentation.isRetransformClassesSupported() + ")",
                     failure.get());
@@ -528,22 +541,39 @@ public final class NativeHookInstaller {
         }
     }
 
-    public static Class<?> injectClass(ClassLoader serverLoader, Class<?> sourceClass, Class<?>... companions) {
-        String name = sourceClass.getName();
-        synchronized (serverLoader) {
+    // CE 26.12 disables Byte Buddy reflection injection on newer JDKs. Use the same lookup
+    // as CE's AgentBridge, without changing process-wide Byte Buddy or module settings.
+    private static final class BridgeLoader {
+        static final MethodHandle DEFINE;
+        static {
             try {
-                return Class.forName(name, false, serverLoader);
-            } catch (ClassNotFoundException absent) {
-                net.momirealms.craftengine.libraries.bytebuddy.dynamic.ClassFileLocator locator = BridgeBytecode.locator(sourceClass.getClassLoader());
-                TypePool pool = TypePool.Default.of(locator);
-                net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType.Unloaded<?> main =
-                        new ByteBuddy().redefine(pool.describe(name).resolve(), locator).make();
-                for (Class<?> companion : companions) {
-                    net.momirealms.craftengine.libraries.bytebuddy.dynamic.DynamicType.Unloaded<?> extra =
-                            new ByteBuddy().redefine(pool.describe(companion.getName()).resolve(), locator).make();
-                    main = main.include(extra);
-                }
-                return main.load(serverLoader, ClassLoadingStrategy.Default.INJECTION).getLoaded();
+                DEFINE = ReflectionUtils.LOOKUP.findVirtual(ClassLoader.class, "defineClass",
+                        MethodType.methodType(Class.class, String.class, byte[].class, int.class, int.class));
+            } catch (ReflectiveOperationException error) {
+                throw new ExceptionInInitializerError(error);
+            }
+        }
+    }
+
+    public static Class<?> injectClass(ClassLoader serverLoader, Class<?> sourceClass, Class<?>... companions) {
+        synchronized (serverLoader) {
+            for (Class<?> companion : companions) loadBridge(serverLoader, companion);
+            return loadBridge(serverLoader, sourceClass);
+        }
+    }
+
+    private static Class<?> loadBridge(ClassLoader loader, Class<?> source) {
+        String name = source.getName();
+        try {
+            return Class.forName(name, false, loader);
+        } catch (ClassNotFoundException absent) {
+            try (var locator = BridgeBytecode.locator(source.getClassLoader())) {
+                byte[] bytes = locator.locate(name).resolve();
+                return (Class<?>) BridgeLoader.DEFINE.invokeExact(loader, name, bytes, 0, bytes.length);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException("Cannot load bridge " + name, error);
             }
         }
     }

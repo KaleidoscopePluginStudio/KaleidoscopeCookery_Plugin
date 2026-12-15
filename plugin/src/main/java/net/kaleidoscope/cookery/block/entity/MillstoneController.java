@@ -429,9 +429,10 @@ public class MillstoneController extends FurnitureController {
     }
 
     @Override
-    public <T extends FurnitureController> FurnitureTicker<T> createFurnitureTicker() {
-        return createTickerHelper((f, controller) -> {
-            if (!this.loaded || f != furniture()) return;
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public FurnitureTicker createFurnitureTicker() {
+        return new FurnitureTickBridge(this, () -> {
+            if (!this.loaded) return;
             cancelTickRecovery();
             driveOnce();
         });

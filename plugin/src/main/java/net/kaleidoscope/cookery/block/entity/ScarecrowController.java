@@ -267,12 +267,9 @@ public final class ScarecrowController extends FurnitureController {
 
 
     @Override
-    @SuppressWarnings("unchecked")
-    public <T extends FurnitureController> FurnitureTicker<T> createFurnitureTicker() {
-        if (!this.behavior.parrotPerch) {
-            return null;
-        }
-        return (FurnitureTicker<T>) (FurnitureTicker<ScarecrowController>) (furniture, controller) -> controller.tickPerch();
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public FurnitureTicker createFurnitureTicker() {
+        return this.behavior.parrotPerch ? new FurnitureTickBridge(this, this::tickPerch) : null;
     }
 
     private void tickPerch() {
@@ -409,8 +406,12 @@ public final class ScarecrowController extends FurnitureController {
         this.litPos = null;
     }
 
-    @Override
+    // CE 26.11 / 26.12 use different callback names for the same action.
     public InteractionResult onPlayerHit(Player player, FurnitureHitBox hitBox) {
+        return handlePlayerHit(player, hitBox);
+    }
+
+    public InteractionResult handlePlayerHit(Player player, FurnitureHitBox hitBox) {
         releasePerch(false);
         return InteractionResult.PASS;
     }

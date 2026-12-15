@@ -129,15 +129,14 @@ public class SourceDishBehavior extends BukkitBlockBehavior implements EntityBlo
         var drops = state.getDrops(ContextHolder.builder().withParameter(DirectContextParameters.CUSTOM_BLOCK_STATE, state)
                 .withParameter(DirectContextParameters.POSITION, position).build(), context.getLevel(), context.getPlayer());
         if (!remove(at, state)) return InteractionResult.FAIL;
-        SoundData breakSound = state.settings().sounds().breakSound();
-        boolean hasBreakSound = breakSound != null && breakSound != SoundData.EMPTY
-                && !BlockSounds.EMPTY_SOUND.id().equals(breakSound.id());
+        if (event.isDropItems() && GameRuleCompat.blockDrops(at.getWorld()))
+            for (var drop : drops) context.getLevel().dropItemNaturally(position, drop);
+        SoundData breakSound = net.kaleidoscope.lib.block.BlockSoundAccess.breakSound(state.settings().sounds());
+        boolean hasBreakSound = breakSound != null;
         String soundKey = hasBreakSound ? breakSound.id().asString() : "minecraft:block.wood.break";
         float volume = hasBreakSound ? breakSound.volume().get() : 1.0f;
         float pitch = hasBreakSound ? breakSound.pitch().get() : 0.8f;
         at.getWorld().playSound(at.clone().add(0.5, 0.5, 0.5), soundKey, SoundCategory.BLOCKS, volume, pitch);
-        if (event.isDropItems() && GameRuleCompat.blockDrops(at.getWorld()))
-            for (var drop : drops) context.getLevel().dropItemNaturally(position, drop);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }
     @Override public boolean hasAnalogOutputSignal(Object block, Object[] args) { return true; }
