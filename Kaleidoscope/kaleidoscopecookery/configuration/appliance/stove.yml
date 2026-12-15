@@ -34,7 +34,7 @@ items:
               default: north
             lit:
               type: boolean
-              default: false
+              default: true
           appearances:
             north:
               template: kaleidoscopecookery:appearance/stove
@@ -87,12 +87,20 @@ items:
               appearance: west
             facing=north,lit=true:
               appearance: north_lit
+              settings:
+                luminance: 13
             facing=south,lit=true:
               appearance: south_lit
+              settings:
+                luminance: 13
             facing=east,lit=true:
               appearance: east_lit
+              settings:
+                luminance: 13
             facing=west,lit=true:
               appearance: west_lit
+              settings:
+                luminance: 13
 
 config_factory#stove_displays:
   instances:

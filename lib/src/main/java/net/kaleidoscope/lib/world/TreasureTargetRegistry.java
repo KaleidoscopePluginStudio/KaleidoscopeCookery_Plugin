@@ -35,6 +35,10 @@ public final class TreasureTargetRegistry {
         this.providers.add(new Entry(owner, provider));
     }
 
+    public long providerCount(Plugin owner) {
+        return providers.stream().filter(entry -> entry.owner() == owner).count();
+    }
+
     public void unregisterAll(Plugin owner) {
         if (owner == null) {
             return;

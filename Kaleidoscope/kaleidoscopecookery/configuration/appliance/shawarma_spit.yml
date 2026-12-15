@@ -123,34 +123,50 @@ items:
               appearance: lower_north_unpowered
             half=lower,facing=north,powered=true:
               appearance: lower_north_powered
+              settings:
+                luminance: 8
             half=lower,facing=east,powered=false:
               appearance: lower_east_unpowered
             half=lower,facing=east,powered=true:
               appearance: lower_east_powered
+              settings:
+                luminance: 8
             half=lower,facing=south,powered=false:
               appearance: lower_south_unpowered
             half=lower,facing=south,powered=true:
               appearance: lower_south_powered
+              settings:
+                luminance: 8
             half=lower,facing=west,powered=false:
               appearance: lower_west_unpowered
             half=lower,facing=west,powered=true:
               appearance: lower_west_powered
+              settings:
+                luminance: 8
             half=upper,facing=north,powered=false:
               appearance: upper_north_unpowered
             half=upper,facing=north,powered=true:
               appearance: upper_north_powered
+              settings:
+                luminance: 8
             half=upper,facing=east,powered=false:
               appearance: upper_east_unpowered
             half=upper,facing=east,powered=true:
               appearance: upper_east_powered
+              settings:
+                luminance: 8
             half=upper,facing=south,powered=false:
               appearance: upper_south_unpowered
             half=upper,facing=south,powered=true:
               appearance: upper_south_powered
+              settings:
+                luminance: 8
             half=upper,facing=west,powered=false:
               appearance: upper_west_unpowered
             half=upper,facing=west,powered=true:
               appearance: upper_west_powered
+              settings:
+                luminance: 8
 
 config_factory#shawarma_spit_displays:
   instances:

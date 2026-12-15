@@ -24,9 +24,11 @@ import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.Player;
+import net.momirealms.craftengine.core.font.FontManager;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.item.component.DataComponentKeys;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
+import net.momirealms.craftengine.core.plugin.context.PlayerOptionalContext;
 import net.momirealms.craftengine.core.plugin.gui.Click;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;
 import net.momirealms.craftengine.core.plugin.gui.PagedGui;
@@ -200,10 +202,23 @@ public final class GuiIcons {
         if (ItemUtils.isEmpty(item)) {
             return item;
         }
+        markUiIcon(item);
         if (name != null) {
             item.customNameComponent(name);
         }
-        return appendLore(item, lore);
+        item.loreComponent(lore == null ? List.of() : lore);
+        return item;
+    }
+
+    public static void markUiIcon(Item item) {
+        if (ItemUtils.isEmpty(item)) {
+            return;
+        }
+        try {
+            item.setTag((byte) 1, "PublicBukkitValues", "kaleidoscope:ui_icon");
+        } catch (RuntimeException | LinkageError ignored) {
+            // Safe fallback for offline tests or runtimes without NBT tag support.
+        }
     }
 
     public static Item appendLore(Item item, List<Component> extra) {
@@ -262,6 +277,110 @@ public final class GuiIcons {
         } catch (IllegalArgumentException | UnsupportedOperationException | IllegalStateException error) {
             warnOnce("show_tooltip_legacy", "Failed to remove legacy minecraft:hide_tooltip component", error);
         }
+    }
+
+    public static Component browserTitle(Key bgImage, Component label, Player viewer) {
+        Component safeLabel = label == null ? Component.empty() : label;
+        if (bgImage == null) {
+            return safeLabel;
+        }
+        try {
+            CraftEngine engine = CraftEngine.instance();
+            if (engine != null) {
+                FontManager fontManager = engine.fontManager();
+                if (fontManager != null && fontManager.loadedBitmapImages().containsKey(bgImage)) {
+                    Component prefix = AdventureHelper.deserialize(
+                            "<white><shift:-8><image:" + bgImage.asString() + "><shift:-168>",
+                            PlayerOptionalContext.of(viewer));
+                    return prefix.append(safeLabel.colorIfAbsent(NamedTextColor.DARK_GRAY));
+                }
+            }
+        } catch (RuntimeException | LinkageError offline) {
+            // Gracefully degrade to plain label when bitmap fonts or CraftEngine runtime are unavailable.
+        }
+        return safeLabel;
+    }
+
+    public static Item themedIcon(Key preferred, Key fallback, Player viewer, Component name, List<Component> lore) {
+        Item item = createOrEmpty(preferred, viewer);
+        if (ItemUtils.isEmpty(item)) {
+            item = nativePreview(fallback, 1, DEFAULT_INVALID, viewer);
+        } else {
+            item = item.copy();
+        }
+        if (ItemUtils.isEmpty(item)) {
+            return item;
+        }
+        markUiIcon(item);
+        if (name != null) {
+            item.customNameComponent(name);
+        }
+        item.loreComponent(lore == null ? List.of() : lore);
+        return item;
+    }
+
+    public static void applyGlint(Item item) {
+        if (ItemUtils.isEmpty(item)) {
+            return;
+        }
+        try {
+            item.glint(true);
+        } catch (RuntimeException ignored) {
+            try {
+                item.setComponent(Key.of("minecraft:enchantment_glint_override"), true);
+            } catch (RuntimeException ignored2) {
+                // Older server versions without enchantment_glint_override component.
+            }
+        }
+    }
+
+    public static Item blankItem(Key blankKey, Player viewer) {
+        if (blankKey != null) {
+            Item item = createOrEmpty(blankKey, viewer);
+            if (!ItemUtils.isEmpty(item)) {
+                Item copy = item.copy();
+                copy.customNameComponent(Component.empty());
+                hideTooltip(copy);
+                return copy;
+            }
+        }
+        return fillerItem(DEFAULT_FILLER, viewer);
+    }
+
+    public static GuiElement blankSlot(Key blankKey, Player viewer) {
+        return empty();
+    }
+
+    public static GuiElement themedPageButton(Key iconKey, Key fallbackArrow, Key blankKey, Player viewer, boolean next) {
+        return themedPageButton(iconKey, null, fallbackArrow, blankKey, viewer, next);
+    }
+
+    public static GuiElement themedPageButton(Key iconKey, Key disabledIconKey, Key fallbackArrow, Key blankKey,
+                                              Player viewer, boolean next) {
+        Key fallback = fallbackArrow != null ? fallbackArrow : (next ? DEFAULT_NEXT : DEFAULT_PREV);
+        return GuiElement.paged(element -> {
+            PagedGui gui = element.gui();
+            int current = gui == null ? 1 : Math.max(1, gui.currentPage());
+            int max = gui == null ? 1 : Math.max(1, gui.maxPages());
+            boolean enabled = gui != null && max > 1 && (next ? gui.hasNextPage() : gui.hasPreviousPage());
+            if (!enabled) {
+                if (disabledIconKey == null) {
+                    return null;
+                }
+                Item muted = createOrEmpty(disabledIconKey, viewer);
+                if (ItemUtils.isEmpty(muted)) {
+                    return null;
+                }
+                muted = muted.copy();
+                markUiIcon(muted);
+                muted.customNameComponent(text(next ? "下一页" : "上一页", NamedTextColor.GRAY));
+                muted.loreComponent(List.of(text("第 " + current + " / " + max + " 页", NamedTextColor.DARK_GRAY)));
+                return muted;
+            }
+            String label = next ? "下一页 " + (current + 1) : "上一页 " + (current - 1);
+            return themedIcon(iconKey, fallback, viewer, text(label, NamedTextColor.GOLD),
+                    List.of(gray("第 " + current + " / " + max + " 页")));
+        }, next);
     }
 
     public static GuiElement filler(Player viewer) {

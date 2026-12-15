@@ -1,0 +1,13 @@
+lang:
+  zh_cn:
+    block.kaleidoscopecookery.tomato_crop: 番茄
+    block.kaleidoscopecookery.lettuce_crop: 生菜
+    block.kaleidoscopecookery.chili_crop: 辣椒
+    block.kaleidoscopecookery.rice_crop: 水稻
+    block.kaleidoscopecookery.tea_tree: 茶树
+  en_us:
+    block.kaleidoscopecookery.tomato_crop: Tomato
+    block.kaleidoscopecookery.lettuce_crop: Lettuce
+    block.kaleidoscopecookery.chili_crop: Chili
+    block.kaleidoscopecookery.rice_crop: Rice
+    block.kaleidoscopecookery.tea_tree: Tea Tree

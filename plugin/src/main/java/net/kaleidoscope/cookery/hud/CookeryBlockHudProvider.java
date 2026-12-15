@@ -81,6 +81,20 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
             }
         }
 
+        if (be == null && face != BlockFace.SELF) {
+            var state = net.momirealms.craftengine.bukkit.api.CraftEngineBlocks.getCustomBlockState(block);
+            var crop = net.kaleidoscope.lib.block.CropRegistry.find(state);
+            if (crop != null) {
+                int age = crop.age().applyAsInt(state);
+                if (age < 0 || !canInspect(viewer, block.getLocation())) return null;
+                boolean zh = viewer.locale().getLanguage().equals("zh");
+                return BlockHudSnapshot.builder(crop.hudTitle())
+                        .bar(zh ? "生长进度" : "Growth", (float) age / crop.maximum(), 0xFF79B955,
+                                age == crop.maximum() ? (zh ? "已成熟" : "Mature") : age + "/" + crop.maximum())
+                        .build();
+            }
+        }
+
         // 2. Check Cookery furniture controllers at the target block (or adjacent face for wall-mounted items).
         TrashCanController trashCan = TrashCanController.at(world, x, y, z);
         if (trashCan != null) {

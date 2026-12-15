@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.api;
 
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.recipe.AvailableIngredients;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
@@ -165,6 +166,11 @@ public final class ItemTags {
             }
         }
         return false;
+    }
+
+    /** Fresh resolver for one load pass, combining live registry tags with configured contributions. */
+    public AvailableIngredients availableIngredients() {
+        return AvailableIngredients.ce(this::members);
     }
 
     public static void registerParser() {

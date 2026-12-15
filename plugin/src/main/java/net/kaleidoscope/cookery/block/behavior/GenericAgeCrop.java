@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.block.behavior;
 
 import net.kaleidoscope.cookery.util.DropUtils;
+import net.kaleidoscope.lib.block.CropRegistry;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.property.IntegerProperty;
@@ -27,18 +28,24 @@ public final class GenericAgeCrop implements HarvestableCrop {
 
     private final IntegerProperty ageProperty;
 
-    private GenericAgeCrop(IntegerProperty ageProperty) {
+    private final CropRegistry.Crop registered;
+
+    private GenericAgeCrop(IntegerProperty ageProperty, CropRegistry.Crop registered) {
         this.ageProperty = ageProperty;
+        this.registered = registered;
     }
 
     @Nullable
     public static GenericAgeCrop of(ImmutableBlockState state) {
+        var crop = CropRegistry.find(state);
+        if (crop != null && crop.sickleReset() != null) return new GenericAgeCrop(null, crop);
         Property<Integer> property = state.getProperty(AGE_PROPERTY);
-        return property instanceof IntegerProperty age ? new GenericAgeCrop(age) : null;
+        return property instanceof IntegerProperty age ? new GenericAgeCrop(age, null) : null;
     }
 
     @Override
     public BlockPos rootPos(World world, BlockPos pos, ImmutableBlockState state) {
+        if (registered != null) return pos;
         Block bottom = blockAt(world, pos);
         for (int depth = 0; depth < MAX_STALK_HEIGHT; depth++) {
             Block below = bottom.getRelative(BlockFace.DOWN);
@@ -52,6 +59,17 @@ public final class GenericAgeCrop implements HarvestableCrop {
 
     @Override
     public boolean harvest(World world, BlockPos pos, ImmutableBlockState state, Player player) {
+        if (registered != null) {
+            if (!registered.mature(state)) return false;
+            var reset = registered.sickleReset().apply(state);
+            if (reset == null || reset.owner().value() != state.owner().value() || registered.mature(reset)) return false;
+            Block block = blockAt(world, pos);
+            if (CraftEngineBlocks.getCustomBlockState(block) != state) return false;
+            block.setBlockData(CraftEngineBlocks.getBukkitBlockData(reset), true);
+            if (CraftEngineBlocks.getCustomBlockState(block) != reset) return false;
+            dropLoot(world, pos, state, player);
+            return true;
+        }
         BlockPos rootPos = rootPos(world, pos, state);
         Block root = blockAt(world, rootPos);
         ImmutableBlockState rootState = sameCrop(root, state);

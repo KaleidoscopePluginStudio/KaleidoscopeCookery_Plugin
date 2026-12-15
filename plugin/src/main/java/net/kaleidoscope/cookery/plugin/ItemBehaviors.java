@@ -2,6 +2,7 @@ package net.kaleidoscope.cookery.plugin;
 
 import net.momirealms.craftengine.core.item.behavior.ItemBehaviorType;
 import net.momirealms.craftengine.core.util.Key;
+import net.kaleidoscope.cookery.item.CropComponents;
 import net.kaleidoscope.cookery.item.behavior.SickleRangeHarvestBehavior;
 import net.kaleidoscope.cookery.item.behavior.OilPotItemBehavior;
 import net.kaleidoscope.cookery.item.behavior.TeapotItemBehavior;
@@ -26,6 +27,7 @@ public final class ItemBehaviors {
     private ItemBehaviors() {}
 
     public static void register() {
+        CropComponents.register();
         if (bambooTray == null) bambooTray = RegistryUtils.registerItemBehavior(ict.minesunshineone.cookery.bambootray.BambooTrayBehavior.TYPE,
                 (pack, path, id, section) -> new ict.minesunshineone.cookery.bambootray.BambooTrayBehavior.PlaceItem());
         if (teaBanner == null) teaBanner = RegistryUtils.registerItemBehavior(ict.minesunshineone.cookery.teabanner.TeaBannerBehavior.TYPE,

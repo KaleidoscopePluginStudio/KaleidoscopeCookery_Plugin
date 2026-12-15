@@ -84,8 +84,11 @@ public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBoo
         Map<String, Set<String>> inactive = new HashMap<>();
         for (StationRecipe recipe : source.values()) {
             List<Set<String>> groups = selectors.resolve(recipe.ingredients());
-            if (groups.stream().anyMatch(Set::isEmpty)) {
-                Set<String> empty = new HashSet<>();
+            Set<String> empty = new HashSet<>();
+            for (String item : List.of(recipe.result(), recipe.carrier(), recipe.remainder())) {
+                if (!item.isEmpty() && !selectors.available(item)) empty.add(item);
+            }
+            if (!empty.isEmpty() || groups.stream().anyMatch(Set::isEmpty)) {
                 for (int slot = 0; slot < groups.size(); slot++) {
                     if (groups.get(slot).isEmpty()) empty.addAll(recipe.ingredients().get(slot));
                 }

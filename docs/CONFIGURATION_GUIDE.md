@@ -894,10 +894,10 @@ dish_carrier:
 | --- | --- | --- |
 | **可摆放盘菜** `kaleidoscopecookery:source_dish` | `facing`（4-direction）、`bites`（int）——**不再声明 `quality` 方块状态属性** | 品质（`0..4`，默认 `4`）由轻量非 tick `SourceDishController` 存入 BlockEntity NBT（`quality` 键），节省 1,744+ 内部方块状态；破坏掉落通过 `kaleidoscopecookery:source_dish_quality` 掉落函数还原品质标签；支持 `wide: true` 双格盘菜与红石比较器信号 |
 | **茶杯托盘** `kaleidoscopecookery:source_teacup` | 盛茶方块：`facing` + 压缩字符串 `cups`（`max-cups: 4` 时为 `1_1..4_4` 共 10 态；`max-cups: 6` 时支持 `1_1..6_6` 有效组合，代码亦兼容 `cup_count`+`tea_count` 拆分写法）；空杯堆 `empty_cup_stack`（`empty: true`）：`facing` + 整数 `cup_count`（`1..4`） | 盛满茶壶右键可直接向空杯或未满托盘倒茶，空手/潜行右键逐杯取回；空杯堆达到 4 杯上限，取走最后一杯有茶的杯子时自动切回 `empty_cup_stack` |
-| **蒸笼** `kaleidoscopecookery:steamer` | `type: string`（仅 `bottom` / `double`）、`has_lid`、`has_base`、`facing` | 半格蒸笼外观映射至未激活的 `sculk_sensor[power=1..15,sculk_sensor_phase=inactive,waterlogged=false]`（第 16 槽位使用 `calibrated_sculk_sensor[facing=north,power=1,sculk_sensor_phase=inactive,waterlogged=false]`），并在 `crop/block_state_mappings.yml` 统一映射至对应 `power=0` 静态状态；整格蒸笼使用 `auto_state: non_tintable_leaves` |
+| **蒸笼** `kaleidoscopecookery:steamer` | `type: string`（仅 `bottom` / `double`）、`has_lid`、`has_base`、`facing` | 默认半格共用 `cut_copper_slab[type=bottom,waterlogged=false]`，整格共用干铜格栅，笼体由静态展示绘制。仅 `rendering.steamer-terrain: true` 使用半格感测体 16 槽（载体光级 1，实际发光 0）和整格 `auto_state: non_tintable_leaves`；保留 `crop/block_state_mappings.yml` 中的感测体映射 |
 | **水稻** `kaleidoscopecookery:rice_crop` | 单属性 21 态 `stage`：`down_0..down_7`、`middle_0..middle_7`、`up_hidden`、`up_4..up_7` | 下段挂载共享透明海带槽（`auto_state: kelp / kaleidoscope/hidden_kelp_wet`）实现水田含水表现，中段使用透明作物/甘蔗槽，隐藏顶段使用 `minecraft:light[level=0,waterlogged=false]`；支持周围鱼类/蝌蚪/美西螈加速生长与网格合并夜间蛙鸣 |
 | **高汤锅** `kaleidoscopecookery:stockpot` | `facing`、`has_lid`、`mount`（`none` / `base` / `chains`） | 支架与吊链合并为互斥 `mount` 属性；支持 `stock_exact_foods` 中的 `syrup: true` 熬糖浆与 `stock_visuals` 阶段展示模型 |
-| **茶壶** `kaleidoscopecookery:teapot` | 单属性 `mount`（`none` / `north_base` / `south_base` / `east_base` / `west_base` / `chains`） | MC `>=1.21.9` 使用透明 `oxidized_copper_lantern` 载体、`<1.21.9` 回退 `minecraft:barrier`；壶身与盖子动画由 BlockEntity 展示元素驱动 |
+| **茶壶** `kaleidoscopecookery:teapot` | 单属性 `mount`（`none` / `north_base` / `south_base` / `east_base` / `west_base` / `chains`） | 与油壶共用熄灭的透明灵魂营火载体，服务端与增强端按壶身选取，行走碰撞与无模组客户端一致；壶身与盖子动画由 BlockEntity 展示元素驱动 |
 | **长板凳** `kaleidoscopecookery:long_bench` | `bench_axis`（`x` / `z`）、`position`（`0..3`，对应 `single`/`left`/`middle`/`right`） | 共 8 态自动沿同轴拼接，配合 `seat_block` 提供坐姿交互与原生半高碰撞箱 |
 | **茶旗** `kaleidoscopecookery:tea_banner` | 仅 `wall`（boolean，`false` 落地 / `true` 挂墙） | 水平朝向 `facing`、16 色底布与 9 种旗帜图案全部存于 `TeaBannerController` BlockEntity NBT；透明藤蔓载体无实体碰撞，破坏时由 `kaleidoscopecookery:tea_banner_state` 掉落函数保留外观到物品 |
 | **厨架** `kaleidoscopecookery:kitchen_shelf` | `facing`（4-direction）、`part`（`single` / `left` / `middle` / `right`） | 单种物品最高存 256 件、潜行独立放置标记（不拼接）与红石边沿状态全部存于 `KitchenShelfController` BlockEntity NBT；支持非正面相邻容器每 83 tick 自动补货（单次最多 16 件）、红石上升沿 4 tick 延迟整排发射、以及手持已记录菜谱右键通过 `KitchenShelfDispense` 跨整排厨架按需全量配料发射 |
@@ -947,7 +947,7 @@ behaviors:
 
 ### 🔥 炉灶 `kaleidoscopecookery:stove`
 
-点火（打火石 / 火焰弹）与熄火（铲子、降雨、上方水流），切换 `lit` 状态。
+放置时沿用 `states.properties.lit.default`（默认 `true`），已有方块不变。打火石 / 火焰弹点火，铲子、降雨或上方水流熄火；光级随 `lit` 在 13 和 0 之间切换。
 
 ```yaml
 behaviors:

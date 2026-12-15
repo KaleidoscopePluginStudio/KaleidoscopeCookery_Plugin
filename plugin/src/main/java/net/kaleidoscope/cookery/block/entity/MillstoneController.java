@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.function.Consumer;
 import net.kaleidoscope.cookery.api.event.MillstoneGrindCompleteEvent;
 import net.kaleidoscope.cookery.block.behavior.MillstoneBehavior;
 import net.kaleidoscope.cookery.block.entity.render.Particles;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.ApplianceFoodRegistry;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.CookingPlan;
@@ -20,6 +22,8 @@ import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.util.Hands;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.momirealms.craftengine.bukkit.api.CraftEngineFurniture;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.furniture.Furniture;
@@ -98,7 +102,9 @@ public class MillstoneController extends FurnitureController {
     float orbitAngle;
     float currentAngle;
     UUID lastPusher;
-    boolean loaded = true;
+    boolean loaded;
+    private ScheduledTask tickRecovery;
+    private long lastDrivenTick = Long.MIN_VALUE;
 
     private int pushVisualTick;
     private boolean pushVisualPending;
@@ -113,7 +119,7 @@ public class MillstoneController extends FurnitureController {
         Arrays.fill(this.grindItems, Item.empty());
         this.element = new MillstoneElement(this, furniture.position());
         this.pushPhysics = new MillstonePushPhysics(furniture.position(), behavior);
-        this.animalDriver = new MillstoneAnimalDriver(this, this.pushPhysics);
+        this.animalDriver = new MillstoneAnimalDriver(this);
     }
 
     private MillBlockKey myBlockKey() {
@@ -400,11 +406,10 @@ public class MillstoneController extends FurnitureController {
             return;
         }
         World world = getBukkitWorld();
-        float rad = (float) Math.toRadians(this.currentAngle);
-        float baseYaw = (float) Math.toRadians(-furniture().position().yRot() - 90);
-        Vector3f p = new Vector3f(0, 1, -0.5f).rotateY(rad).rotateY(baseYaw + (float) Math.PI);
+        float baseYaw = MillstoneAnimation.baseYawRad(furniture().position().yRot());
+        Vector3f p = MillstoneAnimation.stoneTranslation(baseYaw, this.currentAngle);
         double px = furniture().position().x + p.x;
-        double py = furniture().position().y + p.y;
+        double py = furniture().position().y + 1.0;
         double pz = furniture().position().z + p.z;
         try {
             ItemStack stack = ItemStackUtils.getBukkitStack(current.minecraftItem());
@@ -425,7 +430,59 @@ public class MillstoneController extends FurnitureController {
 
     @Override
     public <T extends FurnitureController> FurnitureTicker<T> createFurnitureTicker() {
-        return createTickerHelper((f, controller) -> this.tick());
+        return createTickerHelper((f, controller) -> {
+            if (!this.loaded || f != furniture()) return;
+            cancelTickRecovery();
+            driveOnce();
+        });
+    }
+
+    // CE registers by metadata entity ID before onLoad. If a previous ticker still holds
+    // that ID, this controller can receive interactions but never receive a tick.
+    // A healthy CE tick cancels the probe before its first run. No global polling.
+    private void watchTicks() {
+        if (!this.loaded || !ownsFurniture()) return;
+        long now = tickClock();
+        if (this.lastDrivenTick == now || this.lastDrivenTick == now - 1) return;
+        armTickRecovery();
+    }
+
+    private void armTickRecovery() {
+        if (this.tickRecovery != null && !this.tickRecovery.isCancelled()) return;
+        if (!(furniture().metaDataEntity().platformEntity() instanceof org.bukkit.entity.Entity entity)) return;
+        this.tickRecovery = SafeScheduler.runEntityAtFixedRate(KaleidoscopeCookeryPlugin.instance(), entity,
+                task -> {
+                    if (task != this.tickRecovery || !this.loaded || !entity.isValid()
+                            || CraftEngineFurniture.getLoadedFurnitureByMetaEntity(entity) != furniture()) {
+                        task.cancel();
+                        if (task == this.tickRecovery) this.tickRecovery = null;
+                        return;
+                    }
+                    if (ownsFurniture() && entity.getWorld() == getBukkitWorld()) driveOnce();
+                }, null, 3L, 1L);
+    }
+
+    private void cancelTickRecovery() {
+        ScheduledTask task = this.tickRecovery;
+        this.tickRecovery = null;
+        if (task != null) task.cancel();
+    }
+
+    private long tickClock() {
+        return FoliaUtil.isFolia() ? getBukkitWorld().getGameTime() : Bukkit.getCurrentTick();
+    }
+
+    // Both sources execute on the owner thread. Claim the tick before any event can re-enter.
+    private void driveOnce() {
+        long now = tickClock();
+        if (this.lastDrivenTick == now) return;
+        this.lastDrivenTick = now;
+        tick();
+    }
+
+    @Override
+    public void onPlayerTrack(Player player) {
+        watchTicks();
     }
 
     World getBukkitWorld() {
@@ -611,6 +668,7 @@ public class MillstoneController extends FurnitureController {
         if (!InteractGuard.canInteract(player, furniture().position())) {
             return InteractionResult.PASS;
         }
+        watchTicks();
         org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.platformPlayer();
 
         InteractionHand toolHand = Hands.toolHand(player, MillstoneController::isMillstoneTool);
@@ -674,6 +732,8 @@ public class MillstoneController extends FurnitureController {
 
     @Override
     public void preRemove(Player player) {
+        this.loaded = false;
+        cancelTickRecovery();
         BY_BLOCK.remove(myBlockKey(), this);
         stopSpinning();
         World world = getBukkitWorld();
@@ -698,12 +758,14 @@ public class MillstoneController extends FurnitureController {
             this.element.updateRotation(this.currentAngle, 0);
         }
         this.animalDriver.onLoad();
+        armTickRecovery();
     }
 
     @Override
     public void onUnload() {
         BY_BLOCK.remove(myBlockKey(), this);
         this.loaded = false;
+        cancelTickRecovery();
         this.animalDriver.onUnload();
         markUnsaved();
     }
@@ -723,6 +785,7 @@ public class MillstoneController extends FurnitureController {
     }
 
     public static void clearAll() {
+        BY_BLOCK.values().forEach(MillstoneController::cancelTickRecovery);
         ACTIVE_ANIMAL_PULLERS.clear();
         BY_BLOCK.clear();
     }

@@ -3,12 +3,11 @@ package ict.minesunshineone.cookery.enchant.compat;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+import net.kaleidoscope.lib.compat.EnchantmentCompat;
 import net.kaleidoscope.lib.compat.IdentifierCompat;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -19,7 +18,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.EnchantmentTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.inventory.EnchantmentMenu;
@@ -57,14 +55,10 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
             "kaleidoscopecookery:diamond_kitchen_knife",
             "kaleidoscopecookery:netherite_kitchen_knife");
     private static final String SICKLE = "kaleidoscopecookery:sickle";
-    private static final MethodHandle ITEM_HOLDER_HANDLE = resolveItemHolderHandle();
-    private static final MethodHandle ENCHANTMENT_INSTANCE_ENCHANTMENT = resolveEnchantmentInstanceEnchantment();
-    private static final MethodHandle ENCHANTMENT_INSTANCE_LEVEL = resolveEnchantmentInstanceLevel();
+    private static final EnchantmentCompat.Values VALUES = EnchantmentCompat.Values.INSTANCE;
     private static final MethodHandle ENCHANTABLE_CTOR = resolveEnchantableCtor();
     private static final DataComponentType<?> ENCHANTABLE_TYPE = resolveEnchantableType();
-    private static final MethodHandle REGISTRY_LOOKUP = resolveRegistryLookup();
-    private static final MethodHandle REGISTRY_GET_KEY = resolveRegistryGetKey();
-    private static final MethodHandle REGISTRY_GET_TAG = resolveRegistryGetTag();
+    private static final EnchantmentCompat.Lookup LOOKUP = EnchantmentCompat.Lookup.INSTANCE;
 
     public KitchenEnchantmentTable(JavaPlugin owner) {
         Bukkit.getPluginManager().registerEvents(this, owner);
@@ -78,52 +72,6 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
             return (ResourceKey<Enchantment>) create.invoke(null, Registries.ENCHANTMENT, id);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot create enchantment ResourceKey", error);
-        }
-    }
-
-    private static MethodHandle resolveItemHolderHandle() {
-        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        for (String name : new String[]{"typeHolder", "getItemHolder"}) {
-            try {
-                return lookup.unreflect(ItemStack.class.getMethod(name));
-            } catch (NoSuchMethodException ignored) {
-                // try next
-            } catch (IllegalAccessException error) {
-                throw new IllegalStateException("Cannot unreflect ItemStack holder accessor", error);
-            }
-        }
-        throw new IllegalStateException("Cannot resolve ItemStack item holder accessor");
-    }
-
-    private static MethodHandle resolveEnchantmentInstanceEnchantment() {
-        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        try {
-            return lookup.unreflect(EnchantmentInstance.class.getMethod("enchantment"));
-        } catch (NoSuchMethodException legacyField) {
-            try {
-                Field field = EnchantmentInstance.class.getField("enchantment");
-                return lookup.unreflectGetter(field);
-            } catch (ReflectiveOperationException error) {
-                throw new IllegalStateException("Cannot resolve EnchantmentInstance.enchantment", error);
-            }
-        } catch (IllegalAccessException error) {
-            throw new IllegalStateException("Cannot unreflect EnchantmentInstance.enchantment", error);
-        }
-    }
-
-    private static MethodHandle resolveEnchantmentInstanceLevel() {
-        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        try {
-            return lookup.unreflect(EnchantmentInstance.class.getMethod("level"));
-        } catch (NoSuchMethodException legacyField) {
-            try {
-                Field field = EnchantmentInstance.class.getField("level");
-                return lookup.unreflectGetter(field);
-            } catch (ReflectiveOperationException error) {
-                throw new IllegalStateException("Cannot resolve EnchantmentInstance.level", error);
-            }
-        } catch (IllegalAccessException error) {
-            throw new IllegalStateException("Cannot unreflect EnchantmentInstance.level", error);
         }
     }
 
@@ -148,130 +96,6 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
             return (DataComponentType<?>) DataComponents.class.getField("ENCHANTABLE").get(null);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Cannot resolve DataComponents.ENCHANTABLE", error);
-        }
-    }
-
-    private static MethodHandle resolveRegistryLookup() {
-        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        for (String name : new String[]{"lookupOrThrow", "registryOrThrow"}) {
-            try {
-                Method method = RegistryAccess.class.getMethod(name, ResourceKey.class);
-                if (Registry.class.isAssignableFrom(method.getReturnType())) {
-                    return lookup.unreflect(method);
-                }
-            } catch (NoSuchMethodException ignored) {
-                // Try next candidate
-            } catch (IllegalAccessException error) {
-                throw new IllegalStateException("Cannot unreflect RegistryAccess." + name, error);
-            }
-        }
-        throw new IllegalStateException("Cannot resolve RegistryAccess.lookupOrThrow/registryOrThrow");
-    }
-
-    private static MethodHandle resolveRegistryGetKey() {
-        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        for (String name : new String[]{"get", "getHolder"}) {
-            try {
-                Method method = Registry.class.getMethod(name, ResourceKey.class);
-                if (Optional.class.isAssignableFrom(method.getReturnType())) {
-                    return lookup.unreflect(method);
-                }
-            } catch (NoSuchMethodException ignored) {
-                // Try next candidate
-            } catch (IllegalAccessException error) {
-                throw new IllegalStateException("Cannot unreflect Registry." + name, error);
-            }
-        }
-        throw new IllegalStateException("Cannot resolve Registry.get/getHolder(ResourceKey)");
-    }
-
-    private static MethodHandle resolveRegistryGetTag() {
-        MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        for (String name : new String[]{"get", "getTag"}) {
-            try {
-                Method method = Registry.class.getMethod(name, TagKey.class);
-                if (Optional.class.isAssignableFrom(method.getReturnType())) {
-                    return lookup.unreflect(method);
-                }
-            } catch (NoSuchMethodException ignored) {
-                // Try next candidate
-            } catch (IllegalAccessException error) {
-                throw new IllegalStateException("Cannot unreflect Registry." + name, error);
-            }
-        }
-        throw new IllegalStateException("Cannot resolve Registry.get/getTag(TagKey)");
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Registry<Enchantment> enchantmentRegistry(RegistryAccess access) {
-        try {
-            return (Registry<Enchantment>) REGISTRY_LOOKUP.invoke(access, Registries.ENCHANTMENT);
-        } catch (Throwable error) {
-            if (error instanceof Error err) {
-                throw err;
-            }
-            throw new IllegalStateException("Cannot resolve enchantment registry", error);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Holder.Reference<Enchantment> lookupEnchantment(Registry<Enchantment> registry, ResourceKey<Enchantment> key) {
-        try {
-            Optional<Holder.Reference<Enchantment>> found = (Optional<Holder.Reference<Enchantment>>) REGISTRY_GET_KEY.invoke(registry, key);
-            return found.orElse(null);
-        } catch (Throwable error) {
-            if (error instanceof Error err) {
-                throw err;
-            }
-            throw new IllegalStateException("Cannot look up enchantment holder " + key, error);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static HolderSet.Named<Enchantment> lookupTag(Registry<Enchantment> registry, TagKey<Enchantment> tag) {
-        try {
-            Optional<HolderSet.Named<Enchantment>> found = (Optional<HolderSet.Named<Enchantment>>) REGISTRY_GET_TAG.invoke(registry, tag);
-            return found.orElse(null);
-        } catch (Throwable error) {
-            if (error instanceof Error err) {
-                throw err;
-            }
-            throw new IllegalStateException("Cannot look up enchantment tag " + tag, error);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Holder<Enchantment> enchantmentOf(EnchantmentInstance instance) {
-        try {
-            return (Holder<Enchantment>) ENCHANTMENT_INSTANCE_ENCHANTMENT.invoke(instance);
-        } catch (Throwable error) {
-            if (error instanceof Error err) {
-                throw err;
-            }
-            throw new IllegalStateException("Cannot read EnchantmentInstance enchantment", error);
-        }
-    }
-
-    private static int levelOf(EnchantmentInstance instance) {
-        try {
-            return (int) ENCHANTMENT_INSTANCE_LEVEL.invoke(instance);
-        } catch (Throwable error) {
-            if (error instanceof Error err) {
-                throw err;
-            }
-            throw new IllegalStateException("Cannot read EnchantmentInstance level", error);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Holder<Item> itemHolder(ItemStack stack) {
-        try {
-            return (Holder<Item>) ITEM_HOLDER_HANDLE.invoke(stack);
-        } catch (Throwable error) {
-            if (error instanceof Error err) {
-                throw err;
-            }
-            throw new IllegalStateException("Cannot read ItemStack holder", error);
         }
     }
 
@@ -331,7 +155,7 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
             Roll roll = projected.roll(menu.getEnchantmentSeed(), slot, cost);
             EnchantmentInstance clue = roll.clue();
             offers[slot] = clue == null ? null : new EnchantmentOffer(
-                    CraftEnchantment.minecraftHolderToBukkit(enchantmentOf(clue)), levelOf(clue), cost);
+                    CraftEnchantment.minecraftHolderToBukkit(VALUES.enchantmentOf(clue)), VALUES.levelOf(clue), cost);
         }
     }
 
@@ -359,7 +183,7 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
         Map<org.bukkit.enchantments.Enchantment, Integer> result = event.getEnchantsToAdd();
         result.clear();
         for (EnchantmentInstance choice : roll.enchantments()) {
-            result.put(CraftEnchantment.minecraftHolderToBukkit(enchantmentOf(choice)), levelOf(choice));
+            result.put(CraftEnchantment.minecraftHolderToBukkit(VALUES.enchantmentOf(choice)), VALUES.levelOf(choice));
         }
     }
 
@@ -374,9 +198,9 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
     record Projection(HolderSet<Enchantment> group, Holder<Enchantment> registered,
                       Holder<Enchantment> virtual, ItemStack stack) {
         static Projection create(RegistryAccess access, ResourceKey<Enchantment> key, ItemStack item) {
-            Registry<Enchantment> enchants = enchantmentRegistry(access);
-            Holder.Reference<Enchantment> original = lookupEnchantment(enchants, key);
-            HolderSet.Named<Enchantment> group = lookupTag(enchants, EnchantmentTags.IN_ENCHANTING_TABLE);
+            Registry<Enchantment> enchants = LOOKUP.registry(access);
+            Holder.Reference<Enchantment> original = LOOKUP.enchantment(enchants, key);
+            HolderSet.Named<Enchantment> group = LOOKUP.tag(enchants, EnchantmentTags.IN_ENCHANTING_TABLE);
             if (original == null || group == null || !group.contains(original)) {
                 return null;
             }
@@ -386,7 +210,7 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
                 projected = item.transmuteCopy(Items.IRON_SWORD);
                 applyEnchantable(projected, 5);
             }
-            HolderSet.Direct<Item> holder = HolderSet.direct(itemHolder(projected));
+            HolderSet.Direct<Item> holder = HolderSet.direct(VALUES.itemHolder(projected));
             Enchantment.EnchantmentDefinition def = source.definition();
             Enchantment.EnchantmentDefinition adapted = Enchantment.definition(holder, holder, def.weight(), def.maxLevel(),
                     def.minCost(), def.maxCost(), def.anvilCost(), def.slots().toArray(EquipmentSlotGroup[]::new));
@@ -405,8 +229,8 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
                 return Roll.NONE;
             }
             int clueIndex = random.nextInt(selected.size());
-            List<EnchantmentInstance> stored = selected.stream().map(v -> enchantmentOf(v) == this.virtual
-                    ? new EnchantmentInstance(this.registered, levelOf(v)) : v).toList();
+            List<EnchantmentInstance> stored = selected.stream().map(v -> VALUES.enchantmentOf(v) == this.virtual
+                    ? new EnchantmentInstance(this.registered, VALUES.levelOf(v)) : v).toList();
             return new Roll(stored, stored.get(clueIndex));
         }
     }

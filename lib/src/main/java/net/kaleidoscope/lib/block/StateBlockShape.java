@@ -32,9 +32,21 @@ public final class StateBlockShape implements BlockShape, Listener, AutoCloseabl
     private final Key id;
     private final Function<ImmutableBlockState, double[][]> boxes;
     private final boolean collision;
+    private final boolean keepCarrier;
+    private volatile Map<Object, BlockShape> carriers = Map.of();
     private final Object empty = shape(new double[] {0, 0, 0, 0, 0, 0});
 
     public StateBlockShape(String id, Function<ImmutableBlockState, double[][]> boxes, boolean collision) {
+        this(id, boxes, collision, false);
+    }
+
+    /** Replace the selection outline, leaving stock clients and the server on CE's physical shape. */
+    public static StateBlockShape outlineOnly(String id, double[][] outline) {
+        return new StateBlockShape(id, state -> outline, false, true);
+    }
+
+    private StateBlockShape(String id, Function<ImmutableBlockState, double[][]> boxes, boolean collision, boolean keepCarrier) {
+        this.keepCarrier = keepCarrier;
         this.id = Key.of(id);
         this.boxes = boxes;
         this.collision = collision;
@@ -69,6 +81,11 @@ public final class StateBlockShape implements BlockShape, Listener, AutoCloseabl
                     .orElse(this.empty);
             next.put(raw, built);
         }
+        if (this.keepCarrier) {
+            var originals = new IdentityHashMap<Object, BlockShape>();
+            this.bindings.forEach((owner, binding) -> originals.put(owner, binding.original()));
+            this.carriers = Collections.unmodifiableMap(originals);
+        }
         this.shapes = Collections.unmodifiableMap(next);
         this.bindings.forEach((block, binding) -> {
             block.shapeDelegate().bindValue(this);
@@ -83,11 +100,19 @@ public final class StateBlockShape implements BlockShape, Listener, AutoCloseabl
 
     @Override
     public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) {
+        if (this.keepCarrier) {
+            BlockShape original = carriers.get(block);
+            return original == null ? this.empty : original.getCollisionShape(block, state, world, pos, context);
+        }
         return this.collision ? getShape(block, state, world, pos, context) : this.empty;
     }
 
     @Override
     public Object getSupportShape(Object block, Object state, Object world, Object pos) {
+        if (this.keepCarrier) {
+            BlockShape original = carriers.get(block);
+            return original == null ? this.empty : original.getSupportShape(block, state, world, pos);
+        }
         return getCollisionShape(block, state, world, pos, null);
     }
 
@@ -102,5 +127,6 @@ public final class StateBlockShape implements BlockShape, Listener, AutoCloseabl
         });
         this.bindings.clear();
         this.shapes = Map.of();
+        this.carriers = Map.of();
     }
 }

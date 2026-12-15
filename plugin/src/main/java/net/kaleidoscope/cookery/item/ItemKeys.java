@@ -107,4 +107,14 @@ public final class ItemKeys {
     public static final Key MENU_MILLSTONE = Key.of("kaleidoscopecookery:new_millstone");
     public static final Key MENU_CHOPPING_BOARD = Key.of("kaleidoscopecookery:chopping_board");
     public static final Key MENU_TEAPOT = Key.of("kaleidoscopecookery:teapot");
+
+    // 统一常驻顶栏食谱与合成图鉴主题资源
+    public static final Key BROWSER_BG = Key.of("kaleidoscopecookery:recipe_browser_bg");
+    public static final Key BROWSER_PREV = Key.of("kaleidoscopecookery:browser_prev");
+    public static final Key BROWSER_PREV_OFF = Key.of("kaleidoscopecookery:browser_prev_off");
+    public static final Key BROWSER_NEXT = Key.of("kaleidoscopecookery:browser_next");
+    public static final Key BROWSER_NEXT_OFF = Key.of("kaleidoscopecookery:browser_next_off");
+    public static final Key BROWSER_BACK = Key.of("kaleidoscopecookery:browser_back");
+    public static final Key BROWSER_BLANK = Key.of("kaleidoscopecookery:browser_blank");
+    public static final Key BROWSER_SEARCH = Key.of("kaleidoscopecookery:browser_search");
 }

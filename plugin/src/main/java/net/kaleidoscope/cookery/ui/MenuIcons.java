@@ -156,10 +156,12 @@ public final class MenuIcons {
             return item;
         }
         // 控件提示只修改菜单副本；真实物品预览直接使用 nativePreview。
+        GuiIcons.markUiIcon(item);
         if (name != null) {
             item.customNameComponent(name);
         }
-        return appendLore(item, lore);
+        item.loreComponent(lore == null ? List.of() : lore);
+        return item;
     }
 
     static Item teapotYield(Item item, int perServing, int fixedServings) {

@@ -127,10 +127,15 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
 
     private record PendingSend(Player player, Object removePacket, List<Object> packets) { }
 
+    private static final Slot[] EMPTY_FRAME = new Slot[0];
+    private static final long[] EMPTY_VERSIONS = new long[0];
+    private static final DisplayCapacity.State EMPTY_CAPACITY = new DisplayCapacity.State(
+            new int[0], new UUID[0], new Object[0], null, EMPTY_VERSIONS, EMPTY_VERSIONS);
     private static final Map<UUID, Set<ItemDisplaySlots>> BY_PLAYER = new ConcurrentHashMap<>();
     private static final Map<Plugin, Set<ItemDisplaySlots>> BY_OWNER = new ConcurrentHashMap<>();
 
     private final Plugin owner;
+    private final int capacityHint;
     private BlockPos pos;
     private DisplayCapacity.State capacity;
     private boolean active;
@@ -166,7 +171,10 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     }
 
     private static DisplayCapacity.State initialCapacity(int size) {
-        return DisplayCapacity.grow(null, size, EntityUtils.ENTITY_COUNTER::incrementAndGet, ItemDisplaySlots::removal);
+        if (size < 0) throw new IllegalArgumentException("Negative display capacity");
+        // Slots are a high-water mark, not a reservation. Empty racks and barrels need no IDs,
+        // UUIDs, per-viewer version arrays or despawn packets until something is actually shown.
+        return EMPTY_CAPACITY;
     }
 
     ItemDisplaySlots(Plugin owner, BlockPos pos, int size, int interpolationTicks, float viewRange,
@@ -187,8 +195,9 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
         this.interpolationTicks = interpolationTicks;
         this.owner = owner;
         this.pos = pos;
+        this.capacityHint = size;
         this.capacity = allocate.apply(size);
-        this.frame = new Slot[size];
+        this.frame = capacity.ids().length == 0 ? EMPTY_FRAME : new Slot[capacity.ids().length];
         activate();
     }
 
@@ -252,8 +261,10 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
         if (size <= this.capacity.ids().length) {
             return;
         }
+        // Avoid repeatedly copying a rack filled one item at a time, without reserving empty racks.
+        int target = Math.max(size, Math.min(capacityHint, this.frame.length * 2));
         DisplayCapacity.State expanded = DisplayCapacity.grow(
-                this.capacity, size, EntityUtils.ENTITY_COUNTER::incrementAndGet, ItemDisplaySlots::removal);
+                this.capacity, target, EntityUtils.ENTITY_COUNTER::incrementAndGet, ItemDisplaySlots::removal);
         Slot[] next = Arrays.copyOf(this.frame, expanded.ids().length);
         this.capacity = expanded;
         this.frame = next;
@@ -272,8 +283,9 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                 return;
             }
             Slot[] previous = this.frame;
-            Slot[] next = new Slot[this.capacity.ids().length];
             this.pos = target;
+            if (previous.length == 0) return;
+            Slot[] next = new Slot[this.capacity.ids().length];
             for (int i = 0; i < next.length; i++) {
                 if (previous[i] != null) {
                     Slot old = previous[i];
@@ -337,6 +349,8 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     public void publish(List<Draw> draws) {
         synchronized (this) {
             int size = draws.size();
+            while (size > 0 && draws.get(size - 1) == null) size--;
+            if (size == 0 && this.frame.length == 0) return;
             ensureCapacity(size);
             Slot[] previous = this.frame;
             Slot[] next = null;
@@ -457,7 +471,8 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
             Viewer viewer = this.viewers.get(id);
             if (viewer == null || viewer.player() != player) {
                 int size = this.frame.length;
-                viewer = new Viewer(player, new long[size], new long[size], false);
+                viewer = size == 0 ? new Viewer(player, EMPTY_VERSIONS, EMPTY_VERSIONS, false)
+                        : new Viewer(player, new long[size], new long[size], false);
                 this.viewers.put(id, viewer);
                 index(BY_PLAYER, id);
             } else if (onlyIfAbsent) {

@@ -31,12 +31,27 @@ public record ExactFoodRecipe(Key id, Key result, ApplianceType cook, List<Set<K
             throw new IllegalArgumentException("Invalid exact cooking recipe");
     }
     public boolean matches(ApplianceType appliance, List<Key> inputs, Key liquid) {
-        if (distinctInputs) {
-            if (inputs.size() > 9) return false;
-            inputs = List.copyOf(new LinkedHashSet<>(inputs));
+        if (inputs.size() > 9) return false;
+        return matchesSlots(appliance, distinctInputs ? distinct(inputs) : inputs, liquid);
+    }
+
+    // At most nine inputs. Don't allocate a set (or any collection for already unique slots).
+    static List<Key> distinct(List<Key> inputs) {
+        ArrayList<Key> unique = null;
+        for (int i = 1; i < inputs.size(); i++) {
+            Key current = inputs.get(i);
+            if (unique != null) {
+                if (!unique.contains(current)) unique.add(current);
+            } else if (inputs.indexOf(current) < i) {
+                unique = new ArrayList<>(inputs.subList(0, i));
+            }
         }
+        return unique == null ? inputs : unique;
+    }
+
+    boolean matchesSlots(ApplianceType appliance, List<Key> inputs, Key liquid) {
         if (cook != appliance || inputs.size() != ingredients.size()
-                || cook == ApplianceType.STOCKPOT && !liquids.isEmpty() && !liquids.contains(liquid)) return false;
+                || cook == ApplianceType.STOCKPOT && !liquids.isEmpty() && (liquid == null || !liquids.contains(liquid))) return false;
         int[] assigned = new int[ingredients.size()]; Arrays.fill(assigned, -1);
         for (int input = 0; input < inputs.size(); input++) if (!assign(input, inputs, assigned, new boolean[assigned.length])) return false;
         return true;

@@ -1,11 +1,8 @@
 templates:
   #茶壶外观
   kaleidoscopecookery:appearance/teapot:
-    $$>=1.21.9:
-      state: oxidized_copper_lantern
-      transparent: true
-    $$<1.21.9:
-      state: minecraft:barrier
+    state: minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]
+    transparent: true
     entity_renderer:
       item: "${item}"
       yaw: ${yaw}
@@ -62,6 +59,11 @@ items:
       block:
         settings:
           template: kaleidoscopecookery:settings/metal_appliance
+          overrides:
+            is_suffocating: false
+            is_redstone_conductor: false
+            can_occlude: false
+            light_block: 0
         behaviors:
           - type: kaleidoscopecookery:teapot
         states:
@@ -78,11 +80,8 @@ items:
               default: none
           appearances:
             none:
-              $$>=1.21.9:
-                state: oxidized_copper_lantern
-                transparent: true
-              $$<1.21.9:
-                state: minecraft:barrier
+              state: minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]
+              transparent: true
             north_base:
               template: kaleidoscopecookery:appearance/teapot
               arguments:

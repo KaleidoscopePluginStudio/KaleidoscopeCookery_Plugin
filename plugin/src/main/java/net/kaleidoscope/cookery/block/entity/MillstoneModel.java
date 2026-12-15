@@ -24,36 +24,21 @@ final class MillstoneModel {
     }
 
     Object stick1Meta(int entityId, float baseYawRad, float angleY, int durationTicks) {
-        Item stickItem = InventoryUtils.createOrEmpty(behavior.stickItem);
-        Vector3f translation = MillstoneAnimation.stick1Translation(baseYawRad);
-        Quaternionf rotation = MillstoneAnimation.stick1Rotation(baseYawRad, angleY);
-
-        ItemDisplayPackets packets = ItemDisplayPackets.builder()
-                .item(stickItem)
-                .scale(1.0f, 1.0f, 1.0f)
-                .translation(translation.x, translation.y, translation.z)
-                .leftRotation(rotation)
-                .itemTransform((byte) 8);
-        if (durationTicks > 0) {
-            packets.interpolation(durationTicks, 0);
-        }
-        return packets.meta(entityId);
+        return armMeta(entityId, InventoryUtils.createOrEmpty(behavior.stickItem), 0.9f, baseYawRad, angleY, durationTicks);
     }
 
     Object stick2Meta(int entityId, float baseYawRad, float angleY, int durationTicks) {
-        Item stickItem = InventoryUtils.createOrEmpty(behavior.stick2Item);
-        Vector3f translation = MillstoneAnimation.stick2Translation(baseYawRad, angleY);
-        Quaternionf rotation = MillstoneAnimation.stick2Rotation(baseYawRad, angleY);
+        return armMeta(entityId, InventoryUtils.createOrEmpty(behavior.stick2Item), 0.6f, baseYawRad, angleY, durationTicks);
+    }
 
+    private Object armMeta(int entityId, Item item, float height, float baseYawRad, float angleY, int durationTicks) {
         ItemDisplayPackets packets = ItemDisplayPackets.builder()
-                .item(stickItem)
-                .translation(translation.x, translation.y, translation.z)
-                .scale(1.0f, 1.0f, 1.0f)
-                .leftRotation(rotation)
+                .item(item)
+                .translation(0f, height, 0f)
+                .scale(1f, 1f, 1f)
+                .leftRotation(MillstoneAnimation.armRotation(baseYawRad, angleY))
                 .itemTransform((byte) 8);
-        if (durationTicks > 0) {
-            packets.interpolation(durationTicks, 0);
-        }
+        if (durationTicks > 0) packets.interpolation(durationTicks, 0);
         return packets.meta(entityId);
     }
 

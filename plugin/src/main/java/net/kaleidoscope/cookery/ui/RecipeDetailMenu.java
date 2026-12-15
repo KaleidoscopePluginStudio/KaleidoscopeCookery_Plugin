@@ -14,6 +14,7 @@ import net.kaleidoscope.cookery.recipe.FlexFoodRecipe;
 import net.kaleidoscope.cookery.recipe.ExactFoodRecipe;
 import net.kaleidoscope.cookery.recipe.TeapotRecipe;
 import net.kaleidoscope.cookery.recipe.WeightedResult;
+import net.kaleidoscope.lib.recipe.CraftCatalog;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.BasicGuiImpl;
@@ -27,6 +28,7 @@ import net.momirealms.craftengine.libraries.adventure.text.Component;
 import net.momirealms.craftengine.libraries.adventure.text.format.NamedTextColor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 // 只读的食谱详情 原料与成品各占一排真实物品图标 比挤在 lore 里直观
@@ -48,14 +50,16 @@ public final class RecipeDetailMenu {
     public static void openExact(org.bukkit.entity.Player bukkitPlayer, ExactFoodRecipe recipe, Runnable back) {
         if (RecipeMenuHooks.instance().dispatchDetail(bukkitPlayer, recipe.cook(), recipe.id())) return;
         Player viewer = RecipeMenus.adapt(bukkitPlayer); if (viewer == null) return;
+        Runnable reopen = () -> openExact(bukkitPlayer, recipe, back);
+        String recipeId = recipe.id().asString();
         String[] rows = LAYOUT.clone(); rows[2] = "#II######";
         GuiLayout layout = new GuiLayout(rows);
         layout.addIngredient('#', Ingredient.simple(MenuIcons.filler(viewer)));
         List<GuiElement> ingredients = new ArrayList<>();
         for (var choices : recipe.ingredients()) {
-            List<Item> previews = choices.stream().sorted(java.util.Comparator.comparing(Key::asString))
-                    .map(id -> MenuIcons.nativePreview(id, viewer)).toList();
-            ingredients.add(GuiElement.recipeIngredient(previews, (element, click) -> click.cancel()));
+            List<Key> sortedKeys = choices.stream().sorted(Comparator.comparing(Key::asString)).toList();
+            List<Item> previews = sortedKeys.stream().map(id -> MenuIcons.nativePreview(id, viewer)).toList();
+            ingredients.add(CraftCatalog.interactiveItems(bukkitPlayer, viewer, previews, sortedKeys, null, reopen));
         }
         layout.addIngredient('I', new Ingredient() {
             private int index;
@@ -64,7 +68,7 @@ public final class RecipeDetailMenu {
             }
         });
         Item result = MenuIcons.nativePreview(recipe.result(), viewer); result.count(recipe.resultCount());
-        layout.addIngredient('R', MenuIcons.button(result, () -> {}));
+        layout.addIngredient('R', CraftCatalog.interactiveItem(bukkitPlayer, viewer, result, recipe.result(), recipeId, reopen));
         List<Component> details = new ArrayList<>(MenuIcons.lore(recipe.distinctInputs() ? "模糊配方 · 固定产量" : "固定配方 · 只读", "产出：" + recipe.resultCount(),
                 "烹饪时间：" + (recipe.cook() == ApplianceType.STOCKPOT && recipe.cookingTime() == 0
                         ? "厨具默认" : recipe.cookingTime() / 20d + " 秒")));
@@ -73,8 +77,8 @@ public final class RecipeDetailMenu {
         if (recipe.distinctInputs()) details.addAll(MenuIcons.lore("同种食材数量可变，不能加入其他种类", "品质由配比与世界中的固定标准决定"));
         layout.addIngredient('H', MenuIcons.button(MenuIcons.icon(MenuButton.MODE, viewer,
                 MenuIcons.text("加工信息", NamedTextColor.GOLD), details), () -> {}));
-        layout.addIngredient('C', MenuIcons.button(carrierIcon(viewer, recipe.carrier()), () -> {}));
-        layout.addIngredient('L', MenuIcons.button(liquidIcon(viewer, recipe.liquids()), () -> {}));
+        layout.addIngredient('C', carrierElement(bukkitPlayer, viewer, recipe.carrier(), reopen));
+        layout.addIngredient('L', liquidElement(bukkitPlayer, viewer, recipe.liquids(), reopen));
         layout.addIngredient('B', MenuIcons.back(viewer, back));
         Gui gui = BasicGuiImpl.builder().layout(layout).inventoryClickConsumer(RecipeMenus.inventoryGuard()).build();
         gui.title(RecipeMenuStyle.instance().title(MenuScreen.DETAIL_ACCURATE, "recipe", MenuIcons.itemNameText(recipe.result())))
@@ -91,13 +95,18 @@ public final class RecipeDetailMenu {
             return;
         }
         List<Item> results = new ArrayList<>();
+        List<Key> resultKeys = new ArrayList<>();
         for (WeightedResult r : recipe.results()) {
             results.add(MenuIcons.nativePreview(r.key(), viewer));
+            resultKeys.add(r.key());
         }
         List<Item> inputs = List.of(MenuIcons.nativePreview(recipe.input(), viewer));
+        List<Key> inputKeys = List.of(recipe.input());
+        Runnable reopen = () -> openAccurate(bukkitPlayer, recipe, back);
 
-        openTitled(viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_ACCURATE, "recipe",
-                MenuIcons.itemNameText(recipe.primaryResult())), inputs, results, null, List.of(), null, back);
+        openTitled(bukkitPlayer, viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_ACCURATE, "recipe",
+                MenuIcons.itemNameText(recipe.primaryResult())), inputs, inputKeys, results, resultKeys,
+                null, List.of(), null, recipe.id().asString(), reopen, back);
     }
 
     public static void openFlex(org.bukkit.entity.Player bukkitPlayer, FlexFoodRecipe recipe, Runnable back) {
@@ -109,14 +118,18 @@ public final class RecipeDetailMenu {
             return;
         }
         List<Item> inputs = new ArrayList<>();
+        List<Key> inputKeys = new ArrayList<>();
         for (Key input : recipe.perfect().keySet()) {
             inputs.add(MenuIcons.nativePreview(input, viewer));
+            inputKeys.add(input);
         }
         List<Item> results = List.of(MenuIcons.nativePreview(recipe.result(), viewer));
+        List<Key> resultKeys = List.of(recipe.result());
+        Runnable reopen = () -> openFlex(bukkitPlayer, recipe, back);
 
-        openTitled(viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_FLEX, "recipe",
-                MenuIcons.itemNameText(recipe.result())), inputs, results,
-                recipe.carrier(), recipe.liquids(), MenuIcons.qualityHint(viewer), back);
+        openTitled(bukkitPlayer, viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_FLEX, "recipe",
+                MenuIcons.itemNameText(recipe.result())), inputs, inputKeys, results, resultKeys,
+                recipe.carrier(), recipe.liquids(), MenuIcons.qualityHint(viewer), recipe.id().asString(), reopen, back);
     }
 
 
@@ -130,13 +143,18 @@ public final class RecipeDetailMenu {
             return;
         }
         List<Item> inputs = List.of(MenuIcons.nativePreview(recipe.input(), viewer));
+        List<Key> inputKeys = List.of(recipe.input());
         List<Item> results = new ArrayList<>();
+        List<Key> resultKeys = new ArrayList<>();
         for (ChoppingResult r : recipe.results()) {
             results.add(MenuIcons.nativePreview(r.key(), viewer));
+            resultKeys.add(r.key());
         }
         Key titleKey = recipe.results().isEmpty() ? recipe.input() : recipe.results().get(0).key();
-        openTitled(viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_CHOPPING, "recipe",
-                MenuIcons.itemNameText(titleKey)), inputs, results, null, List.of(), null, back);
+        Runnable reopen = () -> openChopping(bukkitPlayer, recipe, back);
+        openTitled(bukkitPlayer, viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_CHOPPING, "recipe",
+                MenuIcons.itemNameText(titleKey)), inputs, inputKeys, results, resultKeys,
+                null, List.of(), null, recipe.id().asString(), reopen, back);
     }
 
     public static void openTeapot(org.bukkit.entity.Player bukkitPlayer,
@@ -151,27 +169,33 @@ public final class RecipeDetailMenu {
         Item input = MenuIcons.nativePreview(recipe.input(), viewer);
         if (!ItemUtils.isEmpty(input)) input.count(recipe.ingredientCount());
         List<Item> inputs = List.of(input);
+        List<Key> inputKeys = List.of(recipe.input());
         List<Item> results = List.of(MenuIcons.teapotYield(MenuIcons.nativePreview(recipe.result(), viewer),
                 recipe.resultCount(), recipe.fixedServings()));
+        List<Key> resultKeys = List.of(recipe.result());
         GuiElement info = MenuIcons.button(MenuIcons.icon(MenuButton.MODE, viewer,
                 MenuIcons.text("加工信息", NamedTextColor.GOLD), MenuIcons.lore(
                         "消耗原料：" + recipe.ingredientCount(), "熬煮时间：" + recipe.time() / 20d + " 秒",
                         "需要热源；完成后空手右键取走整壶")), () -> {});
-        openTitled(viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_TEAPOT, "recipe",
-                MenuIcons.itemNameText(recipe.result())), inputs, results,
-                null, List.of(recipe.fluid()), info, back);
+        Runnable reopen = () -> openTeapot(bukkitPlayer, recipe, back);
+        openTitled(bukkitPlayer, viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_TEAPOT, "recipe",
+                MenuIcons.itemNameText(recipe.result())), inputs, inputKeys, results, resultKeys,
+                null, List.of(recipe.fluid()), info, recipe.id().asString(), reopen, back);
     }
 
-    private static void openTitled(Player viewer, Component title, List<Item> inputs, List<Item> results,
-                             Key carrier, List<Key> liquids, GuiElement hint, Runnable back) {
+    private static void openTitled(org.bukkit.entity.Player bukkitPlayer, Player viewer, Component title,
+                                   List<Item> inputs, List<Key> inputKeys, List<Item> results, List<Key> resultKeys,
+                                   Key carrier, List<Key> liquids, GuiElement hint,
+                                   String excludeRecipeId, Runnable reopen, Runnable back) {
         GuiLayout layout = new GuiLayout(LAYOUT);
         layout.addIngredient('#', Ingredient.simple(MenuIcons.filler(viewer)));
 
         // 原料栏沿用当前菜单的一排布局。
-        List<Item> shown = inputs.size() > MAX_SLOTS ? inputs.subList(0, MAX_SLOTS) : inputs;
+        int shownCount = Math.min(inputs.size(), MAX_SLOTS);
         List<GuiElement> slots = new ArrayList<>();
-        for (Item item : shown) {
-            slots.add(MenuIcons.button(item, () -> {}));
+        for (int i = 0; i < shownCount; i++) {
+            Key key = i < inputKeys.size() ? inputKeys.get(i) : null;
+            slots.add(CraftCatalog.interactiveItem(bukkitPlayer, viewer, inputs.get(i), key, null, reopen));
         }
         while (slots.size() < MAX_SLOTS) {
             slots.add(MenuIcons.empty());
@@ -186,14 +210,14 @@ public final class RecipeDetailMenu {
             }
         });
 
-        Item result = results.isEmpty()
-                ? MenuIcons.icon(MenuButton.INVALID, viewer, MenuIcons.text("无成品", NamedTextColor.RED))
-                : results.get(0);
-        layout.addIngredient('R', MenuIcons.button(result, () -> {}));
+        GuiElement resultElement = results.isEmpty()
+                ? MenuIcons.button(MenuIcons.icon(MenuButton.INVALID, viewer, MenuIcons.text("无成品", NamedTextColor.RED)), () -> {})
+                : CraftCatalog.interactiveItems(bukkitPlayer, viewer, results, resultKeys, excludeRecipeId, reopen);
+        layout.addIngredient('R', resultElement);
         layout.addIngredient('H', hint == null ? MenuIcons.filler(viewer) : hint);
 
-        layout.addIngredient('C', MenuIcons.button(carrierIcon(viewer, carrier), () -> {}));
-        layout.addIngredient('L', MenuIcons.button(liquidIcon(viewer, liquids), () -> {}));
+        layout.addIngredient('C', carrierElement(bukkitPlayer, viewer, carrier, reopen));
+        layout.addIngredient('L', liquidElement(bukkitPlayer, viewer, liquids, reopen));
         layout.addIngredient('B', MenuIcons.back(viewer, back));
 
         Gui gui = BasicGuiImpl.builder()
@@ -205,20 +229,30 @@ public final class RecipeDetailMenu {
                 .open(viewer);
     }
 
-    private static Item carrierIcon(Player viewer, Key carrier) {
+    private static GuiElement carrierElement(org.bukkit.entity.Player bukkitPlayer, Player viewer,
+                                             Key carrier, Runnable reopen) {
         if (carrier == null || carrier.asString().equals("minecraft:air")) {
-            return MenuIcons.icon(MenuButton.FILLER, viewer,
+            return MenuIcons.button(MenuIcons.icon(MenuButton.FILLER, viewer,
                     MenuIcons.text("空手取出", NamedTextColor.GREEN),
-                    MenuIcons.lore("不需要额外容器"));
+                    MenuIcons.lore("不需要额外容器")), () -> {});
         }
-        return MenuIcons.nativePreview(carrier, viewer);
+        return CraftCatalog.interactiveItem(bukkitPlayer, viewer, MenuIcons.nativePreview(carrier, viewer),
+                carrier, null, reopen);
     }
 
-    private static Item liquidIcon(Player viewer, List<Key> liquids) {
-        if (liquids.isEmpty()) {
-            return MenuIcons.icon(MenuButton.FILLER, viewer,
-                    MenuIcons.text("不限汤底", NamedTextColor.GRAY));
+    private static GuiElement liquidElement(org.bukkit.entity.Player bukkitPlayer, Player viewer,
+                                            List<Key> liquids, Runnable reopen) {
+        if (liquids == null || liquids.isEmpty()) {
+            return MenuIcons.button(MenuIcons.icon(MenuButton.FILLER, viewer,
+                    MenuIcons.text("不限汤底", NamedTextColor.GRAY)), () -> {});
         }
-        return MenuIcons.nativePreview(MenuIcons.liquidIconKey(liquids.get(0)), viewer);
+        List<Item> items = new ArrayList<>(liquids.size());
+        List<Key> keys = new ArrayList<>(liquids.size());
+        for (Key liquid : liquids) {
+            Key iconKey = MenuIcons.liquidIconKey(liquid);
+            items.add(MenuIcons.nativePreview(iconKey, viewer));
+            keys.add(iconKey);
+        }
+        return CraftCatalog.interactiveItems(bukkitPlayer, viewer, items, keys, null, reopen);
     }
 }

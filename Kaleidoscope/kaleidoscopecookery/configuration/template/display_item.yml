@@ -84,7 +84,7 @@ templates:
             craft_remainder: minecraft:bowl
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.${__ID__}>"
-      components:
+      "${cookery_crop_processor:-'components'}":
         minecraft:food:
           nutrition: ${nutrition}
           saturation: ${saturation}
