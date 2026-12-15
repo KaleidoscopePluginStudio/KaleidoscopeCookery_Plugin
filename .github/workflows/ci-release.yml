@@ -33,18 +33,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Resolve build version & release mode
         id: meta
@@ -67,7 +67,7 @@ jobs:
 
       - name: Cache Paper 26.3 + relocated CraftEngine libs
         id: cache-ci-server
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/ci-server
           key: ci-server-paper-26.3-273-ce-26.11-v1
@@ -107,7 +107,7 @@ jobs:
             '森罗物语核心插件（已内置同版本共享库 `kaleidoscope-lib` 与完整基础资源包，开箱即用），供所有附属插件前置依赖。若同时安装多款附属插件，建议在 `plugins/CraftEngine/config.yml` 将 `block.serverside-blocks` 调至至少 `16000` 后冷启动，勿下调已分配的容量。'
 
       - name: Upload CI build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: KaleidoscopeCookeryPlugin-${{ steps.meta.outputs.version }}
           path: |
