@@ -1,11 +1,8 @@
 templates:
   #油壶外观
   kaleidoscopecookery:appearance/oil_pot:
-    $$>=1.21.9:
-      state: oxidized_copper_lantern
-      transparent: true
-    $$<1.21.9:
-      state: minecraft:barrier
+    state: minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]
+    transparent: true
     entity_renderer:
       item: "show:${item}"
       yaw: ${yaw}

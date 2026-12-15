@@ -11,14 +11,13 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.util.Vector;
-import org.joml.Vector3f;
 
 /**
  * Player push contact geometry, orbit coordinate mapping, and bystander bar-shove physics
  * extracted from {@link MillstoneController}.
  */
 final class MillstonePushPhysics {
-    static final float ORBIT_LATERAL_OFFSET = -0.5f;
+    private static final float PUSH_LATERAL_OFFSET = -0.5f;
     static final int SHOVE_INTERVAL = 4;
 
     private static final double PLAYER_HALF_WIDTH = 0.3;
@@ -33,28 +32,20 @@ final class MillstonePushPhysics {
     MillstonePushPhysics(WorldPosition position, MillstoneBehavior behavior) {
         this.behavior = behavior;
         double furnitureRad = Math.toRadians(-position.yRot());
-        double base = Math.atan2(-behavior.pushBarLength, ORBIT_LATERAL_OFFSET);
+        double base = Math.atan2(-behavior.pushBarLength, PUSH_LATERAL_OFFSET);
         this.orbitBaseDeg = (float) Math.toDegrees(furnitureRad + base) - behavior.pushAngleOffset;
     }
 
-    Vector3f orbitOffset(WorldPosition pos, float radius, float angleDeg) {
-        float furnitureRad = (float) Math.toRadians(-pos.yRot());
-        Vector3f offset = new Vector3f(-radius, 0f, ORBIT_LATERAL_OFFSET);
-        return offset.rotateY(furnitureRad + (float) Math.toRadians(angleDeg));
+    // Keep the player's push contact margin separate from the animal's radial attachment.
+    static double animalYaw(WorldPosition pos, float angleDeg) {
+        return MillstoneAnimation.armYaw(MillstoneAnimation.baseYawRad(pos.yRot()), angleDeg);
     }
 
-    Vector3f animalOffset(WorldPosition pos, float radius, float angleDeg, boolean source) {
-        if (!source) {
-            return orbitOffset(pos, radius, angleDeg);
-        }
-        return new Vector3f(0, 0, radius).rotateY((float) Math.toRadians(angleDeg));
-    }
-
-    void moveToOrbit(WorldPosition pos, Location loc, float radius, float angleDeg, boolean source) {
-        Vector3f offset = animalOffset(pos, radius, angleDeg, source);
-        loc.setX(pos.x + offset.x);
+    static void moveToOrbit(WorldPosition pos, Location loc, float radius, float angleDeg) {
+        double yaw = animalYaw(pos, angleDeg);
+        loc.setX(pos.x + radius * Math.sin(yaw));
         loc.setY(pos.y);
-        loc.setZ(pos.z + offset.z);
+        loc.setZ(pos.z + radius * Math.cos(yaw));
     }
 
     private float orbitAngleOf(double dx, double dz) {

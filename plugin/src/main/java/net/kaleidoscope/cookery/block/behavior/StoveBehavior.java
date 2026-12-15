@@ -116,8 +116,8 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
     }
 
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
-        if (facingProperty != null) state = state.with(facingProperty, context.getHorizontalDirection().opposite());
-        return state.with(litProperty, false);
+        // Keep the configured initial flame. Replacing a stove never rewrites existing placed states.
+        return facingProperty == null ? state : state.with(facingProperty, context.getHorizontalDirection().opposite());
     }
 
     @Override

@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "type=bottom,waterlogged=false": {
+      "model": "minecraft:block/exposed_cut_copper_slab"
+    },
+    "type=bottom,waterlogged=true": {
+      "model": "minecraft:block/exposed_cut_copper_slab"
+    },
+    "type=double,waterlogged=false": {
+      "model": "minecraft:block/exposed_cut_copper"
+    },
+    "type=double,waterlogged=true": {
+      "model": "minecraft:block/exposed_cut_copper"
+    },
+    "type=top,waterlogged=false": {
+      "model": "minecraft:block/exposed_cut_copper_slab_top"
+    },
+    "type=top,waterlogged=true": {
+      "model": "minecraft:block/exposed_cut_copper_slab_top"
+    }
+  }
+}

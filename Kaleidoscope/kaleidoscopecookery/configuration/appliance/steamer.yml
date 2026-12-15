@@ -1,8 +1,8 @@
 templates:
   # 零面模型只提供破坏粒子；transparent: true 会把粒子也替换为 CE 的空纹理。
-  # 半格沿用原有感测体回退，不占 CE 默认棕榈台阶。整格使用已有铜格栅回退。
+  # 默认半格使用 CE 已映射的干燥下半铜台阶，避开感测体弱光和棕榈台阶。整格仍用铜格栅。
   kaleidoscopecookery:appearance/steamer_half:
-    state: minecraft:sculk_sensor[power=1,sculk_sensor_phase=inactive,waterlogged=false]
+    state: minecraft:cut_copper_slab[type=bottom,waterlogged=false]
     model: minecraft:block/custom/cook/block/steamer_carrier
     entity_renderer:
       item: "show:${model}"

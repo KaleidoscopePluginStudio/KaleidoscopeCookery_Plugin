@@ -69,7 +69,6 @@ final class MillstoneAnimalDriver {
     }
 
     private final MillstoneController controller;
-    private final MillstonePushPhysics pushPhysics;
 
     float currentSeconds = (float) MillstoneAnimals.PLAYER_SECONDS;
     float currentRadius = (float) MillstoneAnimals.DEFAULT_ORBIT_RADIUS;
@@ -92,9 +91,8 @@ final class MillstoneAnimalDriver {
     boolean animalHadGravity = true;
     private BoundingBox contactFootprint;
 
-    MillstoneAnimalDriver(MillstoneController controller, MillstonePushPhysics pushPhysics) {
+    MillstoneAnimalDriver(MillstoneController controller) {
         this.controller = controller;
-        this.pushPhysics = pushPhysics;
     }
 
     void resetLoadedState() {
@@ -243,7 +241,7 @@ final class MillstoneAnimalDriver {
         }
         World world = this.controller.getBukkitWorld();
         Location spawnLoc = new Location(world, 0, 0, 0);
-        this.pushPhysics.moveToOrbit(this.controller.position(), spawnLoc, (float) profile.orbitRadius(), this.controller.currentAngle, false);
+        MillstonePushPhysics.moveToOrbit(this.controller.position(), spawnLoc, (float) profile.orbitRadius(), this.controller.currentAngle);
         if (!Bukkit.isOwnedByCurrentRegion(world, spawnLoc.getBlockX() >> 4, spawnLoc.getBlockZ() >> 4)
                 || !world.isChunkLoaded(spawnLoc.getBlockX() >> 4, spawnLoc.getBlockZ() >> 4)) {
             return InteractionResult.PASS;
@@ -428,19 +426,9 @@ final class MillstoneAnimalDriver {
         }
 
         float nextAngle = this.controller.orbitAngle + degrees;
-        double targetX;
-        double targetZ;
-        if (this.sourceOrbit) {
-            double rad = Math.toRadians(nextAngle);
-            targetX = pos.x + this.currentRadius * Math.sin(rad);
-            targetZ = pos.z + this.currentRadius * Math.cos(rad);
-        } else {
-            double totalRad = Math.toRadians(-pos.yRot() + nextAngle);
-            double cos = Math.cos(totalRad);
-            double sin = Math.sin(totalRad);
-            targetX = pos.x + (-this.currentRadius * cos + MillstonePushPhysics.ORBIT_LATERAL_OFFSET * sin);
-            targetZ = pos.z + (this.currentRadius * sin + MillstonePushPhysics.ORBIT_LATERAL_OFFSET * cos);
-        }
+        double armYaw = MillstonePushPhysics.animalYaw(pos, nextAngle);
+        double targetX = pos.x + this.currentRadius * Math.sin(armYaw);
+        double targetZ = pos.z + this.currentRadius * Math.cos(armYaw);
 
         int targetBx = (int) Math.floor(targetX);
         int targetBz = (int) Math.floor(targetZ);
@@ -530,7 +518,7 @@ final class MillstoneAnimalDriver {
         Location initialLocation = null;
         if (doInitialTeleport) {
             initialLocation = animal.getLocation();
-            this.pushPhysics.moveToOrbit(this.controller.position(), initialLocation, radius, this.controller.currentAngle, source);
+            MillstonePushPhysics.moveToOrbit(this.controller.position(), initialLocation, radius, this.controller.currentAngle);
             int cx = initialLocation.getBlockX() >> 4;
             int cz = initialLocation.getBlockZ() >> 4;
             if (!Bukkit.isOwnedByCurrentRegion(world, cx, cz) || !world.isChunkLoaded(cx, cz)) {
@@ -636,7 +624,7 @@ final class MillstoneAnimalDriver {
         this.controller.element.updateRotation(this.controller.currentAngle, 0);
 
         Location loc = living.getLocation();
-        this.pushPhysics.moveToOrbit(p, loc, this.currentRadius, this.controller.orbitAngle, this.sourceOrbit);
+        MillstonePushPhysics.moveToOrbit(p, loc, this.currentRadius, this.controller.orbitAngle);
         if (!Bukkit.isOwnedByCurrentRegion(world, loc.getBlockX() >> 4, loc.getBlockZ() >> 4)
                 || !world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) {
             this.controller.stopSpinning();

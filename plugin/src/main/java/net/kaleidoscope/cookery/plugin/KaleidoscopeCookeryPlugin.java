@@ -86,7 +86,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     private SteamerTransientBlockListener steamerTransients;
     private ict.minesunshineone.cookery.teacup.TeaTrayShapes teaTrayShapes;
     private net.kaleidoscope.lib.block.StateBlockShape steamerShapes;
-    private final List<net.kaleidoscope.lib.block.StateBlockShape> cropShapes = new ArrayList<>();
+    private final List<net.kaleidoscope.lib.block.StateBlockShape> blockShapes = new ArrayList<>();
     private net.kaleidoscope.lib.block.NativeShapeUnload shapeUnload;
     private volatile KitchenEffectRuntime effectRuntime;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
@@ -124,6 +124,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         ClientEnhancedHandshake.instance().ensureStarted(this);
         ClientShapes.instance().start(this);
         ClientShapes.instance().register(this, net.kaleidoscope.cookery.block.behavior.SteamerBehavior.class,
+                net.kaleidoscope.cookery.block.behavior.TeapotBehavior.class,
+                net.kaleidoscope.cookery.block.behavior.OilPotBehavior.class,
                 net.kaleidoscope.cookery.block.behavior.CropHarvestBehavior.class,
                 net.kaleidoscope.cookery.block.behavior.RiceCropBehavior.class,
                 ict.minesunshineone.cookery.crop.TeaTreeBehavior.class,
@@ -183,20 +185,25 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         steamerShapes.bind();
         for (String crop : List.of("tomato_crop", "lettuce_crop", "chili_crop")) {
             CropRegistry.registerAge(this, "kaleidoscopecookery:" + crop, 7, true, true);
-            cropShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:" + crop,
+            blockShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:" + crop,
                     state -> new double[][]{{0, 0, 0, 16, 2 + state.get(state.<Integer>getProperty("age")), 16}}, false));
         }
         CropRegistry.registerAge(this, "kaleidoscopecookery:tea_tree", 5, false, false);
         CropRegistry.register(this, "kaleidoscopecookery:rice_crop",
                 net.kaleidoscope.cookery.block.behavior.RiceCropBehavior::growthAge, 7);
-        cropShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:rice_crop",
+        blockShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:rice_crop",
                 net.kaleidoscope.cookery.block.behavior.RiceCropBehavior::outline, false));
-        for (var shape : cropShapes) {
+        // Stock clients walk on the carrier. A taller server collision causes movement rollbacks.
+        blockShapes.add(net.kaleidoscope.lib.block.StateBlockShape.outlineOnly("kaleidoscopecookery:teapot",
+                new double[][]{{3, 0, 3, 13, 6, 13}, {5, 6, 5, 11, 8, 11}}));
+        blockShapes.add(net.kaleidoscope.lib.block.StateBlockShape.outlineOnly("kaleidoscopecookery:oil_pot",
+                new double[][]{{5, 0, 5, 11, 10, 11}}));
+        for (var shape : blockShapes) {
             getServer().getPluginManager().registerEvents(shape, this);
             shape.bind();
         }
         this.shapeUnload = new net.kaleidoscope.lib.block.NativeShapeUnload(teaTrayShapes::close, steamerShapes::close,
-                () -> cropShapes.forEach(net.kaleidoscope.lib.block.StateBlockShape::close));
+                () -> blockShapes.forEach(net.kaleidoscope.lib.block.StateBlockShape::close));
         getServer().getPluginManager().registerEvents(new ict.minesunshineone.cookery.dish.WideDishBreaks(), this);
         FurnitureBehaviors.register();
         getServer().getPluginManager().registerEvents(new AdvancementPlacementListener(), this);
@@ -218,8 +225,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         }
         if (teaTrayShapes != null) teaTrayShapes.close();
         if (steamerShapes != null) steamerShapes.close();
-        cropShapes.forEach(net.kaleidoscope.lib.block.StateBlockShape::close);
-        cropShapes.clear();
+        blockShapes.forEach(net.kaleidoscope.lib.block.StateBlockShape::close);
+        blockShapes.clear();
         KitchenEffectRuntime runtime = this.effectRuntime;
         this.effectRuntime = null;
         if (runtime != null) {
