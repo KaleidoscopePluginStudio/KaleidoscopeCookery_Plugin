@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.lib.block.WaterStates;
 import net.kaleidoscope.cookery.block.entity.render.Particles;
 import net.kaleidoscope.cookery.util.BehaviorConfig;
 import net.kaleidoscope.cookery.util.ChunkEntityCache;
@@ -56,7 +57,6 @@ import net.momirealms.craftengine.proxy.minecraft.world.level.LevelWriterProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.ScheduledTickAccessProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.BlocksProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.BonemealableBlockProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.level.material.FluidStateProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.material.FluidsProxy;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -249,7 +249,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         Object level = args[1];
         Object pos = args[2];
         if (segment == BOTTOM) {
-            return isWater(level, pos);
+            return WaterStates.isWater(BlockGetterProxy.INSTANCE.getFluidState(level, pos));
         }
         if (segment == MIDDLE) {
             return isSameStalk(level, LocationUtils.above(pos), TOP)
@@ -259,11 +259,6 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
     }
 
     // 分流与源水是两个不同的 Fluid 实例 只比 WATER 会把流动的水判成没水 稻子就种不下去
-    private static boolean isWater(Object level, Object pos) {
-        Object type = FluidStateProxy.INSTANCE.getType(BlockGetterProxy.INSTANCE.getFluidState(level, pos));
-        return type == FluidsProxy.WATER || type == FluidsProxy.FLOWING_WATER;
-    }
-
     // 含水底段排水流 tick，同时维持三段联动破坏
     @Override
     public Object updateShape(Object thisBlock, Object[] args) {
@@ -301,7 +296,8 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         BlockPos pos = LocationUtils.fromBlockPos(blockPos);
         World world = BukkitAdaptor.adapt(LevelProxy.INSTANCE.getWorld(level));
         WorldPosition position = new WorldPosition(world, Vec3d.atCenterOf(pos));
-        world.playBlockSound(position, customState.settings().sounds().breakSound());
+        var sound = net.kaleidoscope.lib.block.BlockSoundAccess.breakSound(customState.settings().sounds());
+        if (sound != null) world.playBlockSound(position, sound);
         LevelAccessorProxy.INSTANCE.levelEvent(level, WorldEvents.BLOCK_BREAK_EFFECT, blockPos, customState.customBlockState().registryId());
     }
 

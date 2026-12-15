@@ -245,11 +245,19 @@ def main() -> None:
     (dist_dir / "SHA256SUMS.txt").write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
 
     changelog_md, compare_line = collect_changelog(tag_name, repo_slug)
+    # Prefer operator-facing notes for a tagged version; keep commit history as a fallback.
+    if re.fullmatch(r"v[0-9]+(?:[.][0-9]+){2}", tag_name):
+        curated = Path(__file__).resolve().parents[1] / "release-notes" / f"{tag_name}.md"
+        if curated.is_file():
+            changelog_md = curated.read_text(encoding="utf-8").strip()
     notes = f"""# {display_name} `{tag_name}`
+
+## 变更日志 / Changelog
+{changelog_md}
 
 ## 运行环境 / Compatibility
 - **Minecraft**: `1.21.1 – 26.3`（Paper / Folia，Java 21 字节码 `major 65`）
-- **CraftEngine**: `26.11`
+- **CraftEngine**: `26.11`（稳定编译基线）
 - **依赖说明**: {dep_note}
 
 ## 发布产物 / Artifacts
@@ -258,9 +266,6 @@ def main() -> None:
 {chr(10).join(artifact_rows)}
 
 完整校验值见附件 `SHA256SUMS.txt`。
-
-## 变更日志 / Changelog
-{changelog_md}
 
 {compare_line}
 """

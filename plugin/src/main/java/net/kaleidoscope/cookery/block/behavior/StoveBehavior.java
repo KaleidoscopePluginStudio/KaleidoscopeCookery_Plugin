@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.lib.block.WaterStates;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
@@ -32,8 +33,6 @@ import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.BlockGetterProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.LevelWriterProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.state.BlockBehaviourProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.level.material.FluidStateProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.level.material.FluidsProxy;
 import net.kaleidoscope.cookery.util.BehaviorConfig;
 import net.kaleidoscope.cookery.util.Hands;
 import net.kaleidoscope.cookery.util.InteractGuard;
@@ -248,12 +247,7 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
         Object aboveBlockState = BlockGetterProxy.INSTANCE.getBlockState(level, abovePos);
         if (aboveBlockState != null) {
             Object fluidState = BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.getFluidState(aboveBlockState);
-            if (fluidState != null) {
-                Object fluidType = FluidStateProxy.INSTANCE.getType(fluidState);
-                if (fluidType == FluidsProxy.WATER || fluidType == FluidsProxy.FLOWING_WATER) {
-                    extinguishStove(level, blockPos, state);
-                }
-            }
+            if (WaterStates.isWater(fluidState)) extinguishStove(level, blockPos, state);
         }
     }
 

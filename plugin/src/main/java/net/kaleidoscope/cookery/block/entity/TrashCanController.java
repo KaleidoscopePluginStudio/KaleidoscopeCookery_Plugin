@@ -17,7 +17,6 @@ import net.momirealms.craftengine.core.entity.furniture.Furniture;
 import net.momirealms.craftengine.core.entity.furniture.behavior.FurnitureController;
 import net.momirealms.craftengine.core.entity.furniture.element.FurnitureElement;
 import net.momirealms.craftengine.core.entity.furniture.hitbox.FurnitureHitBox;
-import net.momirealms.craftengine.core.entity.furniture.tick.FurnitureTicker;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.Player;
@@ -725,11 +724,6 @@ public class TrashCanController extends FurnitureController {
         WorldPosition p = furniture().position();
         UUID world = ((World) p.world().platformWorld()).getUID();
         return new BlockKey(world, (int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(p.z));
-    }
-
-    @Override
-    public <T extends FurnitureController> FurnitureTicker<T> createFurnitureTicker() {
-        return null;
     }
 
     @Override
