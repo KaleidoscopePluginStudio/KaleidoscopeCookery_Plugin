@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
+import net.kaleidoscope.lib.lang.LibLang;
 import org.bukkit.configuration.ConfigurationSection;
 
 /** Per-plugin gameplay switches. Only reload touches Bukkit configuration, never region ticks. */
@@ -35,7 +36,7 @@ public final class FeatureSwitches {
             return;
         }
         if (!(raw instanceof ConfigurationSection section)) {
-            log.warning("config.yml: features 必须是开关列表，保留上次设置");
+            log.warning(LibLang.text("log.features_not_section"));
             return;
         }
         Map<String, Boolean> previous = values;
@@ -44,7 +45,7 @@ public final class FeatureSwitches {
             if (value instanceof Boolean flag) {
                 next.put(key, flag);
             } else {
-                log.warning("config.yml: features." + key + " 必须为 true 或 false，保留上次设置");
+                log.warning(LibLang.text("log.features_not_boolean", key));
                 if (previous.containsKey(key)) next.put(key, previous.get(key));
             }
         });

@@ -44,6 +44,7 @@ import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.item.KnifeSupport;
 import net.kaleidoscope.lib.item.NativeItemUses;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.kaleidoscope.lib.recipe.CraftCatalog;
 import net.kaleidoscope.lib.recipe.LootEquipment;
 import net.kaleidoscope.lib.recipe.RecipeBook;
@@ -267,10 +268,9 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
             if (!loaded.containsKey(Key.of(id))) missing.add(id);
         }
         if (missing.isEmpty()) {
-            getLogger().info("CraftEngine 关键方块注册自检通过：" + paths.size() + "/" + paths.size());
+            getLogger().info(LibLang.text("log.blocks_ok", paths.size(), paths.size()));
         } else {
-            getLogger().severe("CraftEngine 关键方块未注册：" + String.join(", ", missing)
-                    + "。请检查资源包冲突、解析错误及 block.serverside-blocks 容量。");
+            getLogger().severe(LibLang.text("log.blocks_missing", String.join(", ", missing)));
         }
     }
 
@@ -307,7 +307,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
     protected void additionalStatus(CommandSender sender) {
         if (this.sourceFoodProfiles == null) return;
         Set<String> unresolved = this.sourceFoodProfiles.unresolved();
-        if (!unresolved.isEmpty()) sender.sendMessage("尚无效果提供者：" + String.join(", ", unresolved));
+        if (!unresolved.isEmpty()) sender.sendMessage(LibLang.text(sender, "cmd.status_unresolved_providers", String.join(", ", unresolved)));
     }
 
     /** Native consumption has two phases. Nested food has no separate native completion callback. */
@@ -395,11 +395,11 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
             public void execute(CommandSourceStack source, String[] args) {
                 CommandSender sender = source.getSender();
                 if (!canUse(sender)) {
-                    sender.sendMessage("没有配方浏览权限");
+                    sender.sendMessage(LibLang.text(sender, "cmd.no_recipe_perm"));
                 } else if (sender instanceof Player player) {
                     openBrowser(player, args.length == 0 ? "" : args[0]);
                 } else {
-                    sender.sendMessage("该命令仅限玩家使用");
+                    sender.sendMessage(LibLang.text(sender, "cmd.player_only"));
                 }
             }
 
@@ -462,11 +462,11 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
 
     private void openRecipeGuide(CommandSender sender, Supplier<List<RecipeGuide.Entry>> recipeSupplier) {
         if (!canBrowseRecipes(sender)) {
-            sender.sendMessage("没有配方浏览权限");
+            sender.sendMessage(LibLang.text(sender, "cmd.no_recipe_perm"));
             return;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("该命令仅限玩家使用");
+            sender.sendMessage(LibLang.text(sender, "cmd.player_only"));
             return;
         }
         Runnable open = () -> {
@@ -491,7 +491,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                 saveDefaultConfig();
                 this.dollsEnabled = getConfig().getBoolean("dolls.enabled", false);
                 if (!getConfig().contains("dolls.enabled", true)) {
-                    getLogger().warning("旧 config.yml 未配置 dolls.enabled，玩偶默认关闭。旧存档仍需玩偶时请备份并设为 true 后重启。");
+                    getLogger().warning(LibLang.text("log.dolls_legacy_disabled"));
                 }
             }
             if (!useManagedContentInstaller()) {
@@ -519,13 +519,13 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                 getLogger().warning("Preserved customized block file; compare " + path + ".new");
             }
             for (String name : retired) {
-                if (conflicts.contains(name)) getLogger().warning("保留已被本地修改的旧资源：" + name);
+                if (conflicts.contains(name)) getLogger().warning(LibLang.text("log.retired_modified", name));
             }
             for (String path : stockHashes.stringPropertyNames()) {
-                if (conflicts.contains(path)) getLogger().warning("保留自定义目录文件，请检查旧条目并合并更新：" + path + ".new");
+                if (conflicts.contains(path)) getLogger().warning(LibLang.text("log.managed_customized", path));
             }
             if (this.hasDollProfile && !conflicts.isEmpty()) {
-                getLogger().warning("以下 CE 文件保留了本地修改，请核对玩偶开关及朝向，按需手动合并 .new（如有）：" + conflicts);
+                getLogger().warning(LibLang.text("log.dolls_conflicts", conflicts));
             }
         } catch (IOException error) {
             throw new IllegalStateException("Cannot install " + namespace() + " CE content", error);
@@ -571,7 +571,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
             if (getConfig().getBoolean("metrics.enabled", true)) {
                 manage(KaleidoscopeMetrics.start(this, metricsId));
             } else {
-                getLogger().info("bStats 匿名统计已在配置中关闭 (metrics.enabled: false)");
+                getLogger().info(LibLang.text("log.metrics_disabled"));
             }
         }
         KaleidoscopeUpdateChecker.ReleaseTarget updateTarget = updateCheckTarget();
@@ -844,14 +844,14 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
 
     protected boolean executeCommand(CommandSender sender, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("/" + label + " recipes [设备] [页码] | status | give <玩家> <物品ID> [数量] | reload");
+            sender.sendMessage(LibLang.text(sender, "cmd.usage", label));
             return true;
         }
         try {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "recipes" -> {
                     if (!canBrowseRecipes(sender)) {
-                        sender.sendMessage("没有配方浏览权限");
+                        sender.sendMessage(LibLang.text(sender, "cmd.no_recipe_perm"));
                         return true;
                     }
                     String station = args.length > 1 ? args[1] : "all";
@@ -867,7 +867,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                                     entries.add(RecipeEntry.fromStationRecipe(recipe));
                                 }
                             }
-                            RecipeHub.openStandaloneList(player, getName() + " 配方", entries);
+                            RecipeHub.openStandaloneList(player, LibLang.text(player, "cmd.standalone_recipes", getName()), entries);
                             return true;
                         }
                     }
@@ -883,7 +883,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                         }
                     }
                     list.addAll(additionalRecipeDescriptions(station));
-                    sender.sendMessage("配方 " + station + " 第 " + page + "/" + Math.max(1, (list.size() + 5) / 6) + " 页");
+                    sender.sendMessage(LibLang.text(sender, "cmd.recipes_page", station, page, Math.max(1, (list.size() + 5) / 6)));
                     list.stream().skip((long) (page - 1) * 6).limit(6).forEach(sender::sendMessage);
                 }
                 case "status" -> {
@@ -891,21 +891,22 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                             .filter(key -> key.namespace().equals(namespace())).count();
                     if (this.recipes != null) {
                         RecipeBook.Status status = this.recipes.status();
-                        sender.sendMessage(getName() + ": CE物品=" + items + ", 通用设备配方=" + status.active()
-                                + ", 未解析引用=" + status.missing().size() + ", 空标签停用配方=" + status.inactive().size());
+                        sender.sendMessage(LibLang.text(sender, "cmd.status_full", getName(), items, status.active(),
+                                status.missing().size(), status.inactive().size()));
                         if (!status.missing().isEmpty()) sender.sendMessage(String.join(", ", status.missing()));
                         if (sender.hasPermission(namespace() + ".admin")) {
-                            status.inactive().forEach((id, tags) -> sender.sendMessage(id + " 缺少原料：" + String.join(", ", tags)));
+                            status.inactive().forEach((id, tags) -> sender.sendMessage(
+                                    LibLang.text(sender, "cmd.status_missing_ingredients", id, String.join(", ", tags))));
                         }
                     } else {
-                        sender.sendMessage(getName() + " CE物品=" + items);
+                        sender.sendMessage(LibLang.text(sender, "cmd.status_basic", getName(), items));
                     }
                     if (this.effectProfiles != null && effects() != null) {
                         Set<String> full = effects().fullySupportedIds();
                         Set<String> partial = new HashSet<>(effects().supportedIds());
                         partial.removeAll(full);
                         Set<String> unsupported = this.effectProfiles.unimplemented(full, partial);
-                        sender.sendMessage("CE效果配置中未完整支持的自定义效果=" + unsupported.size());
+                        sender.sendMessage(LibLang.text(sender, "cmd.status_unsupported_effects", unsupported.size()));
                         if (!unsupported.isEmpty()) {
                             sender.sendMessage(String.join(", ", unsupported));
                         }
@@ -917,9 +918,9 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                         return true;
                     }
                     reloadConfig();
-                    sender.sendMessage("插件设置已重载；设备配方和效果请执行 /ce reload all 重载");
+                    sender.sendMessage(LibLang.text(sender, "cmd.reload_done"));
                     if (this.hasDollProfile && getConfig().getBoolean("dolls.enabled", false) != this.dollsEnabled) {
-                        sender.sendMessage("玩偶开关需要完整重启服务器后才会生效。");
+                        sender.sendMessage(LibLang.text(sender, "cmd.reload_dolls_restart"));
                     }
                 }
                 case "give" -> {
@@ -927,28 +928,28 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                         return true;
                     }
                     if (args.length < 3) {
-                        throw new IllegalArgumentException("用法：give <玩家> <物品ID> [数量]");
+                        throw new IllegalArgumentException(LibLang.text(sender, "cmd.give_usage"));
                     }
                     Player target = Bukkit.getPlayerExact(args[1]);
                     if (target == null) {
-                        throw new IllegalArgumentException("玩家未在线");
+                        throw new IllegalArgumentException(LibLang.text(sender, "cmd.player_offline"));
                     }
                     String id = args[2].contains(":") ? args[2] : namespace() + ":" + args[2];
                     int count = args.length > 3 ? Integer.parseInt(args[3]) : 1;
                     if (count < 1 || count > 64) {
-                        throw new IllegalArgumentException("数量必须为 1~64");
+                        throw new IllegalArgumentException(LibLang.text(sender, "cmd.give_count_range"));
                     }
                     SafeScheduler.runEntity(this, target, () -> {
                         ItemStack item = Items.create(id, count);
                         if (item == null) {
-                            target.sendMessage("物品未注册：" + id);
+                            target.sendMessage(LibLang.text(target, "cmd.item_unregistered", id));
                         } else {
                             Items.give(target, item);
                         }
                     });
-                    sender.sendMessage("已提交发放：" + id + " ×" + count);
+                    sender.sendMessage(LibLang.text(sender, "cmd.give_submitted", id, count));
                 }
-                default -> sender.sendMessage("未知子命令");
+                default -> sender.sendMessage(LibLang.text(sender, "cmd.unknown_subcommand"));
             }
         } catch (IllegalArgumentException error) {
             sender.sendMessage(error.getMessage());
@@ -960,7 +961,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
         if (sender.hasPermission(namespace() + ".admin")) {
             return true;
         }
-        sender.sendMessage("没有管理员权限");
+        sender.sendMessage(LibLang.text(sender, "cmd.no_admin_perm"));
         return false;
     }
 

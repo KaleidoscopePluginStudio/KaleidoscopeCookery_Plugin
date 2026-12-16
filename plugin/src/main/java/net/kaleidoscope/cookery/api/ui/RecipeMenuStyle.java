@@ -1,6 +1,8 @@
 package net.kaleidoscope.cookery.api.ui;
 
 import net.kaleidoscope.cookery.recipe.ApplianceType;
+import net.kaleidoscope.lib.lang.LibLang;
+import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.util.AdventureHelper;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.libraries.adventure.text.Component;
@@ -169,12 +171,7 @@ public final class RecipeMenuStyle {
     }
 
     public @NotNull String titleTemplate(@NotNull MenuScreen screen) {
-        String api = titles.get(screen);
-        if (api != null) {
-            return api;
-        }
-        String fromConfig = configTitles.get(screen);
-        return fromConfig != null ? fromConfig : screen.defaultTitle();
+        return titles.getOrDefault(screen, configTitles.getOrDefault(screen, screen.defaultTitle()));
     }
 
     /**
@@ -185,7 +182,25 @@ public final class RecipeMenuStyle {
      * @return the rendered title component
      */
     public @NotNull Component title(@NotNull MenuScreen screen, String... placeholders) {
-        String template = titleTemplate(screen);
+        return renderTitle(titleTemplate(screen), placeholders);
+    }
+
+    /** Localize built-in browser titles only. Explicit API/config templates always win. */
+    @ApiStatus.Internal
+    public @NotNull Component titleFor(Player viewer, MenuScreen screen, String... placeholders) {
+        String template = titles.getOrDefault(screen, configTitles.get(screen));
+        if (template == null) {
+            template = switch (screen) {
+                case LIST_BROWSE -> "<dark_aqua>" + LibLang.text(viewer, "hub.list_title")
+                        + "</dark_aqua> <gray>»</gray> <dark_gray><appliance> (<count>)</dark_gray>";
+                case DETAIL_ACCURATE -> LibLang.text(viewer, "hub.detail_prefix") + "<recipe>";
+                default -> screen.defaultTitle();
+            };
+        }
+        return renderTitle(template, placeholders);
+    }
+
+    private static Component renderTitle(String template, String... placeholders) {
         for (int i = 0; i + 1 < placeholders.length; i += 2) {
             template = template.replace("<" + placeholders[i] + ">", placeholders[i + 1]);
         }

@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.kaleidoscope.lib.ui.GuiIcons;
 import net.kaleidoscope.lib.ui.LazyPagedGui;
 import net.kaleidoscope.lib.ui.MenuTasks;
@@ -265,7 +266,7 @@ public final class CraftCatalog {
             }
             Optional<Category> root = categoryForAddon(addon.id());
             if (root.isEmpty()) {
-                sendNotice(bukkitPlayer, "该模块暂无可浏览的工作台合成图鉴");
+                sendNotice(bukkitPlayer, LibLang.text(bukkitPlayer, "catalog.empty_module"));
                 return;
             }
             List<RecipeHub.AddonEntry> tabs = catalogTabs(bukkitPlayer, addon);
@@ -285,7 +286,7 @@ public final class CraftCatalog {
                 return;
             }
         }
-        sendNotice(bukkitPlayer, "当前暂无可浏览的工作台合成图鉴");
+        sendNotice(bukkitPlayer, LibLang.text(bukkitPlayer, "catalog.empty_all"));
     }
 
     private static void openCategorySync(
@@ -318,20 +319,20 @@ public final class CraftCatalog {
         if (!parents.isEmpty()) {
             Breadcrumb parent = parents.getLast();
             List<Breadcrumb> popped = parents.subList(0, parents.size() - 1);
-            backElement = themedBack(style, viewer, "返回上级分类",
-                    List.of(GuiIcons.gray("返回上一级目录")),
+            backElement = themedBack(style, viewer, LibLang.text(viewer, "catalog.back_parent"),
+                    List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.back_parent_lore"))),
                     () -> openCategorySync(bukkitPlayer, activeAddon, parent.category(), popped,
                             clampedTabPage, parent.pageNumber(), back));
         } else if (back != null) {
-            backElement = themedBack(style, viewer, "返回", List.of(), back);
+            backElement = themedBack(style, viewer, LibLang.text(viewer, "gui.back"), List.of(), back);
         } else {
             backElement = GuiIcons.blankSlot(style.browserBlank(), viewer);
         }
 
         GuiElement searchElement = GuiIcons.button(
                 GuiIcons.themedIcon(style.browserSearch(), GuiIcons.DEFAULT_SEARCH, viewer,
-                        GuiIcons.text("搜索合成图鉴", NamedTextColor.AQUA),
-                        GuiIcons.lore("按中文名或物品 ID 搜索", "涵盖全部可见森罗模块")),
+                        GuiIcons.text(LibLang.text(viewer, "catalog.search"), NamedTextColor.AQUA),
+                        GuiIcons.lore(LibLang.lines(viewer, "catalog.search_lore"))),
                 () -> promptCatalogSearch(bukkitPlayer, activeAddon, "",
                         query -> openCatalogSearchSync(bukkitPlayer, activeAddon, category, parents,
                                 clampedTabPage, query, 1, back),
@@ -339,8 +340,8 @@ public final class CraftCatalog {
 
         GuiElement modeElement = GuiIcons.button(
                 GuiIcons.themedIcon(ICON_WORKSTATION_MODE, GuiIcons.parseKey(activeAddon.iconKey()), viewer,
-                        GuiIcons.text("切换到工作站食谱", NamedTextColor.GOLD),
-                        GuiIcons.lore("查看 " + activeAddon.title() + " 的工作站食谱", "左键切换")),
+                        GuiIcons.text(LibLang.text(viewer, "catalog.switch_workstation"), NamedTextColor.GOLD),
+                        GuiIcons.lore(LibLang.lines(viewer, "catalog.switch_workstation_lore", activeAddon.title()))),
                 () -> RecipeHub.openAddon(bukkitPlayer, activeAddon.id()));
 
         GuiLayout layout = buildBrowserLayout(
@@ -374,7 +375,7 @@ public final class CraftCatalog {
         if (pageNumber > 1) {
             gui.setPage(pageNumber);
         }
-        Component label = GuiIcons.text("配方浏览器", NamedTextColor.DARK_AQUA)
+        Component label = GuiIcons.text(LibLang.text(viewer, "catalog.title"), NamedTextColor.DARK_AQUA)
                 .append(GuiIcons.text(" » ", NamedTextColor.GRAY))
                 .append(parents.isEmpty()
                         ? GuiIcons.text(activeAddon.title(), NamedTextColor.DARK_GRAY)
@@ -416,13 +417,13 @@ public final class CraftCatalog {
                 bukkitPlayer, activeAddon, returnCategory, returnParents, clampedTabPage, normalizedQuery, pageNumber, back);
 
         List<GuiElement> tabElements = buildModuleTabElements(bukkitPlayer, viewer, tabs, activeAddon, back, true);
-        GuiElement backElement = themedBack(style, viewer, "返回图鉴分类",
-                List.of(GuiIcons.gray("退出搜索结果")), returnToCategory);
+        GuiElement backElement = themedBack(style, viewer, LibLang.text(viewer, "catalog.back_categories"),
+                List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.exit_search"))), returnToCategory);
 
         GuiElement searchElement = GuiElement.constant(
                 GuiIcons.icon(ICON_FILTER_ACTIVE, viewer,
-                        GuiIcons.text("搜索：" + normalizedQuery, NamedTextColor.GREEN),
-                        GuiIcons.lore("匹配物品：" + matches.size() + " 项", "左键修改关键词", "右键清除搜索")),
+                        GuiIcons.text(LibLang.text(viewer, "catalog.search_active", normalizedQuery), NamedTextColor.GREEN),
+                        GuiIcons.lore(LibLang.lines(viewer, "catalog.search_active_lore", matches.size()))),
                 (element, click) -> {
                     click.cancel();
                     if (isRightClick(click.type())) {
@@ -437,8 +438,8 @@ public final class CraftCatalog {
 
         GuiElement modeElement = GuiIcons.button(
                 GuiIcons.themedIcon(ICON_WORKSTATION_MODE, GuiIcons.parseKey(activeAddon.iconKey()), viewer,
-                        GuiIcons.text("切换到工作站食谱", NamedTextColor.GOLD),
-                        GuiIcons.lore("查看 " + activeAddon.title() + " 的工作站食谱", "左键切换")),
+                        GuiIcons.text(LibLang.text(viewer, "catalog.switch_workstation"), NamedTextColor.GOLD),
+                        GuiIcons.lore(LibLang.lines(viewer, "catalog.switch_workstation_lore", activeAddon.title()))),
                 () -> RecipeHub.openAddon(bukkitPlayer, activeAddon.id()));
 
         GuiLayout layout = buildBrowserLayout(
@@ -468,7 +469,7 @@ public final class CraftCatalog {
         if (pageNumber > 1) {
             gui.setPage(pageNumber);
         }
-        Component label = GuiIcons.text("搜索结果", NamedTextColor.DARK_AQUA)
+        Component label = GuiIcons.text(LibLang.text(viewer, "catalog.search_results"), NamedTextColor.DARK_AQUA)
                 .append(GuiIcons.text(" » ", NamedTextColor.GRAY))
                 .append(GuiIcons.text(normalizedQuery + " (" + matches.size() + ")", NamedTextColor.DARK_GRAY));
         gui.title(GuiIcons.browserTitle(style.browserBackground(), label, viewer))
@@ -489,15 +490,15 @@ public final class CraftCatalog {
             boolean active = tab.id().equals(activeAddon.id());
             List<Component> lore = new ArrayList<>();
             if (active) {
-                lore.add(GuiIcons.text("▸ 当前查看", NamedTextColor.GREEN));
+                lore.add(GuiIcons.text(LibLang.text(viewer, "catalog.current_view"), NamedTextColor.GREEN));
             }
             for (String desc : tab.description()) {
                 lore.add(GuiIcons.gray(desc));
             }
             if (active && resetToRootOnActiveClick) {
-                lore.add(GuiIcons.gray("左键返回该模块根目录"));
+                lore.add(GuiIcons.gray(LibLang.text(viewer, "catalog.tab_return_root")));
             } else if (!active) {
-                lore.add(GuiIcons.gray("左键切换模块图鉴"));
+                lore.add(GuiIcons.gray(LibLang.text(viewer, "catalog.tab_switch")));
             }
             Key iconKey = GuiIcons.parseKey(tab.iconKey());
             Item icon = GuiIcons.themedIcon(iconKey, ICON_CRAFTING_TABLE, viewer,
@@ -538,8 +539,8 @@ public final class CraftCatalog {
             for (String line : subCategory.displayLore()) {
                 lore.add(deserializeLabel(line, viewer));
             }
-            lore.add(GuiIcons.text("子分类 · " + subCategory.members().size() + " 项", NamedTextColor.AQUA));
-            lore.add(GuiIcons.gray("左键进入子分类"));
+            lore.add(GuiIcons.text(LibLang.text(viewer, "catalog.subcategory_count", subCategory.members().size()), NamedTextColor.AQUA));
+            lore.add(GuiIcons.gray(LibLang.text(viewer, "catalog.subcategory_enter")));
             icon.loreComponent(lore);
         }
         return new ItemWithAction(icon, (element, click) -> {
@@ -565,7 +566,7 @@ public final class CraftCatalog {
             icon = GuiIcons.icon(GuiIcons.DEFAULT_INVALID, viewer, GuiIcons.text(itemKey.asString(), NamedTextColor.RED));
         } else {
             icon = icon.copy();
-            GuiIcons.appendLore(icon, List.of(GuiIcons.gray("左键查合成 · 右键查用途")));
+            GuiIcons.appendLore(icon, List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.hint_both"))));
         }
         return new ItemWithAction(icon, (element, click) -> {
             click.cancel();
@@ -603,15 +604,15 @@ public final class CraftCatalog {
         GuiElement prevTabs = (clamped > 0 && onTabPageChange != null)
                 ? GuiIcons.button(
                         GuiIcons.themedIcon(style.browserPrev(), GuiIcons.DEFAULT_PREV, viewer,
-                                GuiIcons.text("上一组标签", NamedTextColor.AQUA),
-                                GuiIcons.lore("第 " + (clamped + 1) + " / " + maxTabPages + " 组")),
+                                GuiIcons.text(LibLang.text(viewer, "catalog.tabs_prev"), NamedTextColor.AQUA),
+                                GuiIcons.lore(LibLang.text(viewer, "catalog.tabs_group", clamped + 1, maxTabPages))),
                         () -> onTabPageChange.accept(clamped - 1))
                 : GuiIcons.blankSlot(style.browserBlank(), viewer);
         GuiElement nextTabs = (clamped + 1 < maxTabPages && onTabPageChange != null)
                 ? GuiIcons.button(
                         GuiIcons.themedIcon(style.browserNext(), GuiIcons.DEFAULT_NEXT, viewer,
-                                GuiIcons.text("下一组标签", NamedTextColor.AQUA),
-                                GuiIcons.lore("第 " + (clamped + 1) + " / " + maxTabPages + " 组")),
+                                GuiIcons.text(LibLang.text(viewer, "catalog.tabs_next"), NamedTextColor.AQUA),
+                                GuiIcons.lore(LibLang.text(viewer, "catalog.tabs_group", clamped + 1, maxTabPages))),
                         () -> onTabPageChange.accept(clamped + 1))
                 : GuiIcons.blankSlot(style.browserBlank(), viewer);
 
@@ -746,7 +747,7 @@ public final class CraftCatalog {
         boolean hasUsage = hasCraftUsage(itemId)
                 || RecipeHub.hasMatchingRecipes(bukkitPlayer, itemId.asString(), RecipeHub.LookupMode.USAGE, excludeRecipeId);
         Item display = item.copy();
-        appendLookupHint(display, hasRecipe, hasUsage);
+        appendLookupHint(display, hasRecipe, hasUsage, viewer);
         if (!hasRecipe && !hasUsage) {
             return GuiIcons.button(display, null);
         }
@@ -805,7 +806,7 @@ public final class CraftCatalog {
                         || RecipeHub.hasMatchingRecipes(bukkitPlayer, key.asString(), RecipeHub.LookupMode.RESULT, excludeRecipeId);
                 boolean hasUsage = hasCraftUsage(key)
                         || RecipeHub.hasMatchingRecipes(bukkitPlayer, key.asString(), RecipeHub.LookupMode.USAGE, excludeRecipeId);
-                appendLookupHint(copy, hasRecipe, hasUsage);
+                appendLookupHint(copy, hasRecipe, hasUsage, viewer);
                 keyByItem.put(copy, key);
             }
             annotated.add(copy);
@@ -837,8 +838,12 @@ public final class CraftCatalog {
     }
 
     public static Item appendCraftHint(Item item, Key stationItemKey) {
+        return appendCraftHint(item, stationItemKey, null);
+    }
+
+    public static Item appendCraftHint(Item item, Key stationItemKey, Player viewer) {
         if (!ItemUtils.isEmpty(item) && stationItemKey != null && hasCraftRecipe(stationItemKey)) {
-            GuiIcons.appendLore(item, List.of(GuiIcons.text("右键查看工作台合成", NamedTextColor.YELLOW)));
+            GuiIcons.appendLore(item, List.of(GuiIcons.text(LibLang.text(viewer, "catalog.hint_right_craft"), NamedTextColor.YELLOW)));
         }
         return item;
     }
@@ -982,7 +987,8 @@ public final class CraftCatalog {
             java.util.function.Consumer<String> onQuery,
             Runnable onCancel) {
         if (RecipeHub.canBrowseAddon(player, scope)) {
-            MenuInput.requestText(player, "搜索合成图鉴", "物品名或 ID 关键词", initial, onQuery, onCancel);
+            MenuInput.requestText(player, LibLang.text(player, "catalog.prompt_title"),
+                    LibLang.text(player, "catalog.prompt_hint"), initial, onQuery, onCancel);
         }
     }
 
@@ -1026,13 +1032,13 @@ public final class CraftCatalog {
         return RecipeHub.findVisibleAddon(bukkitPlayer, namespace) != null;
     }
 
-    private static void appendLookupHint(Item item, boolean hasRecipe, boolean hasUsage) {
+    private static void appendLookupHint(Item item, boolean hasRecipe, boolean hasUsage, Player viewer) {
         if (hasRecipe && hasUsage) {
-            GuiIcons.appendLore(item, List.of(GuiIcons.gray("左键查合成 · 右键查用途")));
+            GuiIcons.appendLore(item, List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.hint_both"))));
         } else if (hasRecipe) {
-            GuiIcons.appendLore(item, List.of(GuiIcons.gray("左键查合成")));
+            GuiIcons.appendLore(item, List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.hint_craft"))));
         } else if (hasUsage) {
-            GuiIcons.appendLore(item, List.of(GuiIcons.gray("右键查用途")));
+            GuiIcons.appendLore(item, List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.hint_usage"))));
         }
     }
 

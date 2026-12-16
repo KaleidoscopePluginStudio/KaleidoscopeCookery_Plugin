@@ -14,6 +14,8 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import net.kaleidoscope.lib.lang.LanguageBundle;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.kaleidoscope.lib.ui.GuiIcons;
 import net.kaleidoscope.lib.ui.LazyPagedGui;
 import net.kaleidoscope.lib.ui.MenuTasks;
@@ -58,16 +60,40 @@ public final class RecipeHub {
         default Key browserBack() { return GuiIcons.DEFAULT_BACK; }
         default Key browserSearch() { return GuiIcons.DEFAULT_SEARCH; }
         default Component listTitle(String station, int count) {
-            return GuiIcons.text("食谱一览", NamedTextColor.DARK_AQUA)
-                    .append(GuiIcons.text(" » ", NamedTextColor.GRAY))
-                    .append(GuiIcons.text(station + " (" + count + ")", NamedTextColor.DARK_GRAY));
+            return defaultListTitle(station, count, null);
+        }
+        default Component listTitle(String station, int count, Player viewer) {
+            return listTitle(station, count);
         }
         default Component detailTitle(Component result) {
-            return GuiIcons.text("食谱 - ", NamedTextColor.DARK_GRAY).append(result);
+            return defaultDetailTitle(result, null);
+        }
+        default Component detailTitle(Component result, Player viewer) {
+            return detailTitle(result);
         }
     }
 
-    private static final MenuStyle DEFAULT_STYLE = new MenuStyle() { };
+    private static Component defaultListTitle(String station, int count, Player viewer) {
+        return GuiIcons.text(LibLang.text(viewer, "hub.list_title"), NamedTextColor.DARK_AQUA)
+                .append(GuiIcons.text(" » ", NamedTextColor.GRAY))
+                .append(GuiIcons.text(station + " (" + count + ")", NamedTextColor.DARK_GRAY));
+    }
+
+    private static Component defaultDetailTitle(Component result, Player viewer) {
+        return GuiIcons.text(LibLang.text(viewer, "hub.detail_prefix"), NamedTextColor.DARK_GRAY).append(result);
+    }
+
+    private static final MenuStyle DEFAULT_STYLE = new MenuStyle() {
+        @Override
+        public Component listTitle(String station, int count, Player viewer) {
+            return defaultListTitle(station, count, viewer);
+        }
+
+        @Override
+        public Component detailTitle(Component result, Player viewer) {
+            return defaultDetailTitle(result, viewer);
+        }
+    };
     private static volatile MenuStyle style = DEFAULT_STYLE;
     private static Plugin styleOwner;
 
@@ -354,7 +380,7 @@ public final class RecipeHub {
         USAGE
     }
 
-    private static final String GLOBAL_SEARCH_TITLE = "全局搜索";
+    private static final String GLOBAL_SEARCH_MARKER = "__kaleidoscope_global_search__";
 
     private static boolean hasBrowsePermission(org.bukkit.entity.Player player, AddonEntry addon) {
         return RecipePermissions.canBrowse(player, addon.id(), true);
@@ -447,8 +473,8 @@ public final class RecipeHub {
     public static GuiElement globalSearchButton(org.bukkit.entity.Player bukkitPlayer, Player viewer, Runnable back) {
         return GuiIcons.button(
                 GuiIcons.themedIcon(style.browserSearch(), GuiIcons.DEFAULT_SEARCH, viewer,
-                        GuiIcons.text("全局搜索配方", NamedTextColor.AQUA),
-                        GuiIcons.lore("按产物名、原料名或关键词搜索", "涵盖厨房本体与全部已接入附属")),
+                        GuiIcons.text(LibLang.text(viewer, "hub.global_search"), NamedTextColor.AQUA),
+                        GuiIcons.lore(LibLang.lines(viewer, "hub.global_search_lore"))),
                 () -> openGlobalSearch(bukkitPlayer, back));
     }
 
@@ -501,7 +527,7 @@ public final class RecipeHub {
             if (matches.size() == 1) {
                 openDetailSync(bukkitPlayer, matches.get(0), back);
             } else {
-                String heading = mode == LookupMode.RESULT ? "配方查询" : "用途查询";
+                String heading = LibLang.text(bukkitPlayer, mode == LookupMode.RESULT ? "hub.lookup_result" : "hub.lookup_usage");
                 openRecipeListSync(bukkitPlayer, null, heading, source, "", true, back, 0, 1, matches);
             }
         });
@@ -515,7 +541,7 @@ public final class RecipeHub {
 
     private static void openGlobalSearchSync(org.bukkit.entity.Player bukkitPlayer, Runnable back) {
         promptSearch(bukkitPlayer, null, "", query -> openRecipeListSync(
-                bukkitPlayer, null, GLOBAL_SEARCH_TITLE, () -> collectRecipes(bukkitPlayer, null, null, null, null, null),
+                bukkitPlayer, null, GLOBAL_SEARCH_MARKER, () -> collectRecipes(bukkitPlayer, null, null, null, null, null),
                 query, true, back), back);
     }
 
@@ -539,13 +565,13 @@ public final class RecipeHub {
                     List.of(),
                     0,
                     next -> openHomeSync(bukkitPlayer, excludeAddonId, back, 0, next, 1),
-                    back != null ? CraftCatalog.themedBack(style, viewer, "返回", List.of(), back)
+                    back != null ? CraftCatalog.themedBack(style, viewer, LibLang.text(viewer, "gui.back"), List.of(), back)
                             : GuiIcons.blankSlot(style.browserBlank(), viewer),
                     globalSearchButton(bukkitPlayer, viewer, returnToHome),
                     GuiIcons.blankSlot(style.browserBlank(), viewer));
             new LazyPagedGui(emptyLayout, GuiIcons.inventoryGuard(), 0, (f, c) -> List.of())
                     .title(GuiIcons.browserTitle(style.browserBackground(),
-                            GuiIcons.text("暂无可浏览的食谱", NamedTextColor.DARK_GRAY), viewer))
+                            GuiIcons.text(LibLang.text(viewer, "hub.empty"), NamedTextColor.DARK_GRAY), viewer))
                     .refresh()
                     .open(viewer);
             return;
@@ -561,13 +587,13 @@ public final class RecipeHub {
             boolean isCurrent = i == safeIdx;
             List<Component> lore = new ArrayList<>();
             if (isCurrent) {
-                lore.add(GuiIcons.text("▸ 当前模块", NamedTextColor.DARK_AQUA));
+                lore.add(GuiIcons.text(LibLang.text(viewer, "hub.current_module"), NamedTextColor.DARK_AQUA));
             }
             for (String desc : addon.description()) {
                 lore.add(GuiIcons.gray(desc));
             }
-            lore.add(GuiIcons.text("工作站：" + addon.stations().size() + " 个", NamedTextColor.AQUA));
-            lore.add(GuiIcons.gray(isCurrent ? "右键查看合成图鉴" : "左键切换模块 · 右键查看合成图鉴"));
+            lore.add(GuiIcons.text(LibLang.text(viewer, "hub.station_count", addon.stations().size()), NamedTextColor.AQUA));
+            lore.add(GuiIcons.gray(LibLang.text(viewer, isCurrent ? "hub.tab_hint_current" : "hub.tab_hint_other")));
             Item icon = GuiIcons.icon(parseOrFallback(addon.iconKey(), ICON_HUB_OVERVIEW), viewer,
                     GuiIcons.text(addon.title(), NamedTextColor.GOLD), lore);
             if (isCurrent) {
@@ -588,13 +614,13 @@ public final class RecipeHub {
         }
 
         GuiElement backElement = back != null
-                ? CraftCatalog.themedBack(style, viewer, "返回", List.of(), back)
+                ? CraftCatalog.themedBack(style, viewer, LibLang.text(viewer, "gui.back"), List.of(), back)
                 : GuiIcons.blankSlot(style.browserBlank(), viewer);
         GuiElement searchElement = globalSearchButton(bukkitPlayer, viewer, returnToHome);
         GuiElement modeElement = GuiIcons.button(
                 GuiIcons.themedIcon(ICON_CRAFT_CATALOG, GuiIcons.DEFAULT_INFO, viewer,
-                        GuiIcons.text("工作台合成图鉴", NamedTextColor.GOLD),
-                        GuiIcons.lore("查看 " + selected.title() + " 的 3×3 合成图鉴", "左键切换")),
+                        GuiIcons.text(LibLang.text(viewer, "hub.craft_catalog"), NamedTextColor.GOLD),
+                        GuiIcons.lore(LibLang.lines(viewer, "hub.craft_catalog_module_lore", selected.title()))),
                 () -> CraftCatalog.openAddonCatalog(bukkitPlayer, selected.id(), returnToHome));
 
         GuiLayout layout = CraftCatalog.buildBrowserLayout(
@@ -620,10 +646,10 @@ public final class RecipeHub {
                 for (String desc : station.description()) {
                     lore.add(GuiIcons.gray(desc));
                 }
-                lore.add(GuiIcons.gray("左键查看工作站配方"));
+                lore.add(GuiIcons.gray(LibLang.text(viewer, "hub.station_view_lore")));
                 Item icon = GuiIcons.icon(stationKey, viewer,
                         GuiIcons.text(station.title(), NamedTextColor.GOLD), lore);
-                CraftCatalog.appendCraftHint(icon, stationKey);
+                CraftCatalog.appendCraftHint(icon, stationKey, viewer);
                 page.add(new ItemWithAction(icon, (element, click) -> {
                     click.cancel();
                     if (!canBrowse(bukkitPlayer, selected)) {
@@ -641,7 +667,7 @@ public final class RecipeHub {
         if (pageNumber > 1) {
             gui.setPage(pageNumber);
         }
-        Component heading = GuiIcons.text("配方浏览器", NamedTextColor.DARK_AQUA)
+        Component heading = GuiIcons.text(LibLang.text(viewer, "catalog.title"), NamedTextColor.DARK_AQUA)
                 .append(GuiIcons.text(" » ", NamedTextColor.GRAY))
                 .append(GuiIcons.text(selected.title(), NamedTextColor.DARK_GRAY));
         gui.title(GuiIcons.browserTitle(style.browserBackground(), heading, viewer))
@@ -691,7 +717,8 @@ public final class RecipeHub {
         }
         String normalizedQuery = query == null ? "" : query.trim();
         List<IndexedRecipe> candidates = collectRecipes(bukkitPlayer, addon, activeStation, null, null, null);
-        List<IndexedRecipe> filtered = normalizedQuery.isEmpty() ? candidates : filterRecipes(candidates, normalizedQuery);
+        List<IndexedRecipe> filtered = normalizedQuery.isEmpty() ? candidates
+                : filterRecipes(candidates, normalizedQuery, LanguageBundle.localeFor(viewer));
         filtered.sort(Comparator.comparing(item -> item.entry().id()));
 
         Consumer<String> reopenWithQuery = next ->
@@ -707,20 +734,20 @@ public final class RecipeHub {
             Key stationIconKey = parseOrFallback(station.iconKey(), GuiIcons.DEFAULT_INFO);
             List<Component> lore = new ArrayList<>();
             if (active) {
-                lore.add(GuiIcons.text("▸ 当前查看", NamedTextColor.GREEN));
+                lore.add(GuiIcons.text(LibLang.text(viewer, "catalog.current_view"), NamedTextColor.GREEN));
             }
             for (String desc : station.description()) {
                 lore.add(GuiIcons.gray(desc));
             }
             if (!active) {
-                lore.add(GuiIcons.gray("左键切换工作站"));
+                lore.add(GuiIcons.gray(LibLang.text(viewer, "hub.station_switch_lore")));
             }
             Item tabIcon = GuiIcons.icon(stationIconKey, viewer,
                     GuiIcons.text(station.title(), NamedTextColor.GOLD), lore);
             if (active) {
                 GuiIcons.applyGlint(tabIcon);
             }
-            CraftCatalog.appendCraftHint(tabIcon, stationIconKey);
+            CraftCatalog.appendCraftHint(tabIcon, stationIconKey, viewer);
             tabElements.add(GuiElement.constant(tabIcon, (element, click) -> {
                 click.cancel();
                 if (!canBrowse(bukkitPlayer, addon)) {
@@ -737,10 +764,10 @@ public final class RecipeHub {
 
         GuiElement backElement;
         if (back != null) {
-            backElement = CraftCatalog.themedBack(style, viewer, "返回", List.of(), back);
+            backElement = CraftCatalog.themedBack(style, viewer, LibLang.text(viewer, "gui.back"), List.of(), back);
         } else if (externalAddonCount(bukkitPlayer, null) > 1) {
-            backElement = CraftCatalog.themedBack(style, viewer, "切换模块",
-                    List.of(GuiIcons.gray("浏览其他森罗模块食谱")), () -> openHome(bukkitPlayer));
+            backElement = CraftCatalog.themedBack(style, viewer, LibLang.text(viewer, "hub.switch_module"),
+                    List.of(GuiIcons.gray(LibLang.text(viewer, "hub.switch_module_lore"))), () -> openHome(bukkitPlayer));
         } else {
             backElement = GuiIcons.blankSlot(style.browserBlank(), viewer);
         }
@@ -748,8 +775,8 @@ public final class RecipeHub {
         GuiElement searchElement = normalizedQuery.isEmpty()
                 ? GuiElement.constant(
                         GuiIcons.themedIcon(style.browserSearch(), GuiIcons.DEFAULT_SEARCH, viewer,
-                                GuiIcons.text("搜索食谱", NamedTextColor.AQUA),
-                                GuiIcons.lore("左键搜索当前工作站", "右键全局搜索全部模块")),
+                                GuiIcons.text(LibLang.text(viewer, "hub.search_recipes"), NamedTextColor.AQUA),
+                                GuiIcons.lore(LibLang.lines(viewer, "hub.search_recipes_lore"))),
                         (element, click) -> {
                             click.cancel();
                             if (CraftCatalog.isRightClick(click.type())) {
@@ -760,8 +787,8 @@ public final class RecipeHub {
                         })
                 : GuiElement.constant(
                         GuiIcons.icon(ICON_FILTER_ACTIVE, viewer,
-                                GuiIcons.text("筛选：" + normalizedQuery, NamedTextColor.GREEN),
-                                GuiIcons.lore("匹配结果：" + filtered.size() + " 条", "左键修改关键词", "右键清除筛选")),
+                                GuiIcons.text(LibLang.text(viewer, "hub.filter_active", normalizedQuery), NamedTextColor.GREEN),
+                                GuiIcons.lore(LibLang.lines(viewer, "hub.filter_active_lore", filtered.size()))),
                         (element, click) -> {
                             click.cancel();
                             if (CraftCatalog.isRightClick(click.type())) {
@@ -773,8 +800,8 @@ public final class RecipeHub {
 
         GuiElement modeElement = GuiIcons.button(
                 GuiIcons.themedIcon(ICON_CRAFT_CATALOG, GuiIcons.DEFAULT_INFO, viewer,
-                        GuiIcons.text("工作台合成图鉴", NamedTextColor.GOLD),
-                        GuiIcons.lore("查看 " + addon.title() + " 的全部物品与 3×3 合成", "左键切换")),
+                        GuiIcons.text(LibLang.text(viewer, "hub.craft_catalog"), NamedTextColor.GOLD),
+                        GuiIcons.lore(LibLang.lines(viewer, "hub.craft_catalog_full_lore", addon.title()))),
                 () -> CraftCatalog.openAddonCatalog(bukkitPlayer, addon.id(), returnToCurrent));
 
         GuiLayout layout = CraftCatalog.buildBrowserLayout(
@@ -798,7 +825,7 @@ public final class RecipeHub {
                 }
                 RecipeEntry entry = indexed.entry();
                 Item icon = buildResultItem(entry.result(), viewer);
-                GuiIcons.appendLore(icon, List.of(GuiIcons.gray("左键查看配方详情")));
+                GuiIcons.appendLore(icon, List.of(GuiIcons.gray(LibLang.text(viewer, "hub.view_detail_lore"))));
                 page.add(new ItemWithAction(icon, (element, click) -> {
                     click.cancel();
                     int pageAtClick = element.gui().currentPage();
@@ -812,8 +839,8 @@ public final class RecipeHub {
         if (pageNumber > 1) {
             gui.setPage(pageNumber);
         }
-        String heading = normalizedQuery.isEmpty() ? activeStation.title() : "搜索结果";
-        gui.title(GuiIcons.browserTitle(style.browserBackground(), style.listTitle(heading, filtered.size()), viewer))
+        String heading = normalizedQuery.isEmpty() ? activeStation.title() : LibLang.text(viewer, "catalog.search_results");
+        gui.title(GuiIcons.browserTitle(style.browserBackground(), style.listTitle(heading, filtered.size(), viewer), viewer))
                 .refresh()
                 .open(viewer);
     }
@@ -829,8 +856,8 @@ public final class RecipeHub {
             for (String desc : addon.description()) {
                 lore.add(GuiIcons.gray(desc));
             }
-            lore.add(GuiIcons.text("工作站：" + addon.stations().size() + " 个", NamedTextColor.AQUA));
-            lore.add(GuiIcons.gray("左键查看食谱 · 右键查看合成图鉴"));
+            lore.add(GuiIcons.text(LibLang.text(viewer, "hub.station_count", addon.stations().size()), NamedTextColor.AQUA));
+            lore.add(GuiIcons.gray(LibLang.text(viewer, "hub.addon_tab_lore")));
             Item icon = GuiIcons.icon(parseOrFallback(addon.iconKey(), ICON_HUB_OVERVIEW), viewer,
                     GuiIcons.text(addon.title(), NamedTextColor.GOLD), lore);
             tabs.add(GuiElement.constant(icon, (element, click) -> {
@@ -870,7 +897,8 @@ public final class RecipeHub {
         String normalizedQuery = query == null ? "" : query.trim();
         List<IndexedRecipe> candidates = initial == null ? source.get() : initial;
         if (initial != null) candidates.removeIf(visibilityFor(bukkitPlayer).negate());
-        List<IndexedRecipe> filtered = normalizedQuery.isEmpty() ? candidates : filterRecipes(candidates, normalizedQuery);
+        List<IndexedRecipe> filtered = normalizedQuery.isEmpty() ? candidates
+                : filterRecipes(candidates, normalizedQuery, LanguageBundle.localeFor(viewer));
         filtered.sort(Comparator.comparing(item -> item.entry().id()));
         Consumer<String> reopen = next ->
                 openRecipeListSync(bukkitPlayer, scope, title, source, next, showStationTag, back, tabPage, 1, null);
@@ -881,20 +909,21 @@ public final class RecipeHub {
         List<AddonEntry> visible = visibleAddonsList(bukkitPlayer, null);
         List<GuiElement> tabElements = buildAddonTopTabs(bukkitPlayer, viewer, visible, returnToList);
         GuiElement backElement = back != null
-                ? CraftCatalog.themedBack(style, viewer, "返回", List.of(), back)
+                ? CraftCatalog.themedBack(style, viewer, LibLang.text(viewer, "gui.back"), List.of(), back)
                 : GuiIcons.blankSlot(style.browserBlank(), viewer);
 
-        boolean isGlobalList = scope == null && GLOBAL_SEARCH_TITLE.equals(title);
+        boolean isGlobalList = scope == null && GLOBAL_SEARCH_MARKER.equals(title);
+        String resolvedTitle = isGlobalList ? LibLang.text(viewer, "hub.global_search_title") : title;
         GuiElement searchButton = normalizedQuery.isEmpty()
                 ? GuiIcons.button(
                         GuiIcons.themedIcon(style.browserSearch(), GuiIcons.DEFAULT_SEARCH, viewer,
-                                GuiIcons.text(isGlobalList ? "全局搜索配方" : "搜索本页配方", NamedTextColor.AQUA),
-                                GuiIcons.lore("按产物名、原料名或关键词筛选", "左键输入关键词")),
+                                GuiIcons.text(LibLang.text(viewer, isGlobalList ? "hub.global_search" : "hub.search_page"), NamedTextColor.AQUA),
+                                GuiIcons.lore(LibLang.lines(viewer, "hub.search_page_lore"))),
                         search)
                 : GuiElement.constant(
                         GuiIcons.icon(ICON_FILTER_ACTIVE, viewer,
-                                GuiIcons.text("筛选：" + normalizedQuery, NamedTextColor.GREEN),
-                                GuiIcons.lore("匹配结果：" + filtered.size() + " 条", "左键修改关键词", "右键清除筛选")),
+                                GuiIcons.text(LibLang.text(viewer, "hub.filter_active", normalizedQuery), NamedTextColor.GREEN),
+                                GuiIcons.lore(LibLang.lines(viewer, "hub.filter_active_lore", filtered.size()))),
                         (element, click) -> {
                             click.cancel();
                             if (CraftCatalog.isRightClick(click.type())) {
@@ -906,8 +935,8 @@ public final class RecipeHub {
 
         GuiElement modeElement = GuiIcons.button(
                 GuiIcons.themedIcon(ICON_CRAFT_CATALOG, GuiIcons.DEFAULT_INFO, viewer,
-                        GuiIcons.text("工作台合成图鉴", NamedTextColor.GOLD),
-                        GuiIcons.lore("查看全部森罗物品与 3×3 工作台合成", "左键切换")),
+                        GuiIcons.text(LibLang.text(viewer, "hub.craft_catalog"), NamedTextColor.GOLD),
+                        GuiIcons.lore(LibLang.lines(viewer, "hub.craft_catalog_all_lore"))),
                 () -> CraftCatalog.openCatalogHome(bukkitPlayer, returnToList));
 
         GuiLayout layout = CraftCatalog.buildBrowserLayout(
@@ -938,7 +967,7 @@ public final class RecipeHub {
                             : indexed.stationTitle();
                     extra.add(GuiIcons.text(prefix, NamedTextColor.AQUA));
                 }
-                extra.add(GuiIcons.gray("左键查看配方详情"));
+                extra.add(GuiIcons.gray(LibLang.text(viewer, "hub.view_detail_lore")));
                 GuiIcons.appendLore(icon, extra);
                 page.add(new ItemWithAction(icon, (element, click) -> {
                     click.cancel();
@@ -952,8 +981,8 @@ public final class RecipeHub {
 
         if (pageNumber > 1) gui.setPage(pageNumber);
         // The search control already shows the full query. Keep it out of the limited title area.
-        String heading = normalizedQuery.isEmpty() ? title : "搜索结果";
-        gui.title(GuiIcons.browserTitle(style.browserBackground(), style.listTitle(heading, filtered.size()), viewer))
+        String heading = normalizedQuery.isEmpty() ? resolvedTitle : LibLang.text(viewer, "catalog.search_results");
+        gui.title(GuiIcons.browserTitle(style.browserBackground(), style.listTitle(heading, filtered.size(), viewer), viewer))
                 .refresh()
                 .open(viewer);
     }
@@ -970,6 +999,7 @@ public final class RecipeHub {
         if (viewer == null) {
             return;
         }
+        String locale = LanguageBundle.localeFor(viewer);
         // Kitchen read-only detail: ingredients above, info/result/carrier/liquid below.
         // Keep every slot for 8–9 input recipes and expose up to seven side outputs at once.
         List<String> rows = new ArrayList<>(List.of("#########", "#IIIIIII#",
@@ -987,13 +1017,13 @@ public final class RecipeHub {
         if (entry.inputs().isEmpty()) {
             inputElements.add(GuiIcons.button(
                     GuiIcons.icon(ICON_NO_SOLID_INPUT, viewer,
-                            GuiIcons.text("无需固体原料", NamedTextColor.GRAY),
-                            GuiIcons.lore("请查看液体槽或加工说明")),
+                            GuiIcons.text(LibLang.text(viewer, "hub.no_solid_input"), NamedTextColor.GRAY),
+                            GuiIcons.lore(LibLang.text(viewer, "hub.no_solid_input_lore"))),
                     null));
         } else {
             for (int idx = 0; idx < entry.inputs().size(); idx++) {
                 inputElements.add(buildInputElement(bukkitPlayer, entry.inputs().get(idx), idx,
-                        entry.ordered(), viewer, reopenDetail));
+                        entry.ordered(), viewer, locale, reopenDetail));
             }
         }
         layout.addIngredient('I', new Ingredient() {
@@ -1016,17 +1046,17 @@ public final class RecipeHub {
         // Processing info card
         List<Component> infoLore = new ArrayList<>();
         if (entry.ordered()) {
-            infoLore.add(GuiIcons.text("需按槽位顺序（1 → " + entry.inputs().size() + "）投入原料", NamedTextColor.AQUA));
+            infoLore.add(GuiIcons.text(LibLang.text(viewer, "hub.ordered_hint", entry.inputs().size()), NamedTextColor.AQUA));
         }
         for (String note : entry.notes()) {
-            infoLore.add(GuiIcons.recipeText(note, NamedTextColor.GRAY, viewer));
+            infoLore.add(GuiIcons.recipeText(RecipeText.render(locale, note), NamedTextColor.GRAY, viewer));
         }
         if (infoLore.isEmpty()) {
-            infoLore.add(GuiIcons.gray("按图示原料放入对应工作站加工"));
+            infoLore.add(GuiIcons.gray(LibLang.text(viewer, "hub.default_info_lore")));
         }
         layout.addIngredient('H', Ingredient.simple(GuiIcons.button(
                 GuiIcons.icon(style.info(), viewer,
-                        GuiIcons.text("加工信息 · " + stationTitle, NamedTextColor.GOLD), infoLore),
+                        GuiIcons.text(LibLang.text(viewer, "hub.processing_info", stationTitle), NamedTextColor.GOLD), infoLore),
                 null)));
 
         // Primary result
@@ -1056,12 +1086,12 @@ public final class RecipeHub {
                 ? GuiIcons.recipeText(entry.result().displayName(), NamedTextColor.DARK_GRAY, viewer)
                 : (!ItemUtils.isEmpty(result)
                         ? GuiIcons.itemDisplayComponent(result, GuiIcons.parseKey(entry.result().itemId()))
-                        : GuiIcons.text("加工详情", NamedTextColor.DARK_GRAY));
+                        : GuiIcons.text(LibLang.text(viewer, "hub.detail_fallback"), NamedTextColor.DARK_GRAY));
         Gui gui = BasicGuiImpl.builder()
                 .layout(layout)
                 .inventoryClickConsumer(GuiIcons.inventoryGuard())
                 .build();
-        gui.title(style.detailTitle(resultLabel))
+        gui.title(style.detailTitle(resultLabel, viewer))
                 .refresh()
                 .open(viewer);
     }
@@ -1099,18 +1129,18 @@ public final class RecipeHub {
     }
 
     private static GuiElement buildInputElement(org.bukkit.entity.Player bukkitPlayer, RecipeEntry.InputSlot slot,
-                                                int index, boolean ordered, Player viewer, Runnable reopen) {
+                                                int index, boolean ordered, Player viewer, String locale, Runnable reopen) {
         List<Item> previews = new ArrayList<>(slot.choices().size());
         List<Key> keys = new ArrayList<>(slot.choices().size());
         List<Component> extra = new ArrayList<>();
         if (ordered) {
-            extra.add(GuiIcons.text("顺序：第 " + (index + 1) + " 步", NamedTextColor.AQUA));
+            extra.add(GuiIcons.text(LibLang.text(viewer, "hub.step_order", index + 1), NamedTextColor.AQUA));
         }
         if (slot.notConsumed()) {
-            extra.add(GuiIcons.text("不消耗（工具/模具）", NamedTextColor.GOLD));
+            extra.add(GuiIcons.text(LibLang.text(viewer, "hub.not_consumed"), NamedTextColor.GOLD));
         }
         for (String line : slot.extraLore()) {
-            extra.add(GuiIcons.recipeText(line, NamedTextColor.GRAY, viewer));
+            extra.add(GuiIcons.recipeText(RecipeText.render(locale, line), NamedTextColor.GRAY, viewer));
         }
         for (String choiceId : slot.choices()) {
             Key key = GuiIcons.parseKey(choiceId);
@@ -1143,9 +1173,9 @@ public final class RecipeHub {
                 }
                 List<Component> extra = new ArrayList<>();
                 if (liquid.amountMb() > 0) {
-                    extra.add(GuiIcons.text("用量：" + liquid.amountMb() + " mB", NamedTextColor.AQUA));
+                    extra.add(GuiIcons.text(LibLang.text(viewer, "hub.liquid_amount", liquid.amountMb()), NamedTextColor.AQUA));
                 } else {
-                    extra.add(GuiIcons.gray("所需液体"));
+                    extra.add(GuiIcons.gray(LibLang.text(viewer, "hub.liquid_required")));
                 }
                 for (String line : liquid.extraLore()) {
                     extra.add(GuiIcons.recipeText(line, NamedTextColor.GRAY, viewer));
@@ -1169,7 +1199,7 @@ public final class RecipeHub {
             Key key = GuiIcons.parseKey(carrierId);
             Item item = GuiIcons.nativePreview(key, 1, viewer);
             if (!ItemUtils.isEmpty(item)) {
-                GuiIcons.appendLore(item, List.of(GuiIcons.text("盛装容器", NamedTextColor.GREEN)));
+                GuiIcons.appendLore(item, List.of(GuiIcons.text(LibLang.text(viewer, "hub.carrier"), NamedTextColor.GREEN)));
             }
             items.add(item);
             keys.add(key);
@@ -1192,9 +1222,9 @@ public final class RecipeHub {
                 List<Component> extra = new ArrayList<>();
                 if (byproduct.chance() > 0.0 && byproduct.chance() < 1.0) {
                     long pct = Math.round(byproduct.chance() * 100.0);
-                    extra.add(GuiIcons.text("副产物 · 概率 " + pct + "%", NamedTextColor.YELLOW));
+                    extra.add(GuiIcons.text(LibLang.text(viewer, "hub.byproduct_chance", pct), NamedTextColor.YELLOW));
                 } else {
-                    extra.add(GuiIcons.text("副产物", NamedTextColor.YELLOW));
+                    extra.add(GuiIcons.text(LibLang.text(viewer, "hub.byproduct"), NamedTextColor.YELLOW));
                 }
                 for (String line : byproduct.extraLore()) {
                     extra.add(GuiIcons.recipeText(line, NamedTextColor.GRAY, viewer));
@@ -1221,7 +1251,8 @@ public final class RecipeHub {
     private static void promptSearch(org.bukkit.entity.Player player, AddonEntry scope, String initial,
                                      Consumer<String> onQuery, Runnable onCancel) {
         if (scope == null || canBrowse(player, scope)) {
-            MenuInput.requestText(player, "搜索配方", "产物/原料关键词", initial, onQuery, onCancel);
+            MenuInput.requestText(player, LibLang.text(player, "hub.prompt_title"),
+                    LibLang.text(player, "hub.prompt_hint"), initial, onQuery, onCancel);
         }
     }
 
@@ -1289,26 +1320,30 @@ public final class RecipeHub {
     }
 
     public static boolean matchesQuery(RecipeEntry entry, String query) {
+        return matchesQuery(entry, query, LanguageBundle.consoleLocale());
+    }
+
+    static boolean matchesQuery(RecipeEntry entry, String query, String locale) {
         Objects.requireNonNull(entry, "entry");
         if (query == null || query.isBlank()) {
             return true;
         }
-        return matchesQuery(new IndexedRecipe(null, "", entry, null), query.trim().toLowerCase(Locale.ROOT), new HashMap<>());
+        return matchesQuery(new IndexedRecipe(null, "", entry, null), query.trim().toLowerCase(Locale.ROOT), new HashMap<>(), locale);
     }
 
-    static List<IndexedRecipe> filterRecipes(List<IndexedRecipe> source, String query) {
+    static List<IndexedRecipe> filterRecipes(List<IndexedRecipe> source, String query, String locale) {
         String needle = query.toLowerCase(Locale.ROOT);
         Map<String, Boolean> names = new HashMap<>();
         List<IndexedRecipe> matches = new ArrayList<>();
         for (IndexedRecipe item : source) {
-            if (matchesQuery(item, needle, names)) {
+            if (matchesQuery(item, needle, names, locale)) {
                 matches.add(item);
             }
         }
         return matches;
     }
 
-    private static boolean matchesQuery(IndexedRecipe indexed, String needle, Map<String, Boolean> names) {
+    private static boolean matchesQuery(IndexedRecipe indexed, String needle, Map<String, Boolean> names, String locale) {
         RecipeEntry entry = indexed.entry();
         if (contains(entry.id(), needle)
                 || contains(indexed.addonTitle(), needle)
@@ -1330,7 +1365,7 @@ public final class RecipeHub {
             }
         }
         for (String term : entry.searchTerms()) {
-            if (contains(term, needle)) {
+            if (contains(RecipeText.render(locale, term), needle)) {
                 return true;
             }
         }
@@ -1344,7 +1379,7 @@ public final class RecipeHub {
                 }
             }
             for (String lore : input.extraLore()) {
-                if (contains(lore, needle)) {
+                if (contains(RecipeText.render(locale, lore), needle)) {
                     return true;
                 }
             }
@@ -1365,7 +1400,7 @@ public final class RecipeHub {
             }
         }
         for (String note : entry.notes()) {
-            if (contains(note, needle)) {
+            if (contains(RecipeText.render(locale, note), needle)) {
                 return true;
             }
         }

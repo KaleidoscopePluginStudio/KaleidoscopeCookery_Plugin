@@ -2,6 +2,7 @@ package net.kaleidoscope.lib.block;
 
 import java.util.Objects;
 import net.kaleidoscope.lib.hud.BlockHudSnapshot;
+import net.kaleidoscope.lib.lang.LibLang;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.ToIntFunction;
 import java.util.function.UnaryOperator;
@@ -9,6 +10,7 @@ import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.property.IntegerProperty;
 import net.momirealms.craftengine.core.util.Key;
+import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.Plugin;
 
 /** Logical crop IDs survive CE reloads; never retain a property or state from the previous generation. */
@@ -73,13 +75,17 @@ public final class CropRegistry {
 
     /** Called only by the operator diagnostic, not by tick or interaction paths. */
     public static String status(Plugin owner) {
+        return status(owner, null);
+    }
+
+    public static String status(Plugin owner, CommandSender sender) {
         int total = 0, active = 0;
         for (var row : CROPS.entrySet()) {
             if (row.getValue().owner() != owner) continue;
             total++;
             if (CraftEngineBlocks.byId(row.getKey()) != null) active++;
         }
-        return total == 0 ? "" : "作物 " + active + "/" + total;
+        return total == 0 ? "" : LibLang.text(sender, "cmd.crop_status", active, total);
     }
 
     public static void unregisterAll(Plugin owner) {

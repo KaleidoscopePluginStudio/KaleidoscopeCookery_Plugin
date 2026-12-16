@@ -179,7 +179,7 @@ public final class RecipeListMenu {
         if (pageNumber > 1) {
             gui.setPage(pageNumber);
         }
-        Component baseTitle = RecipeMenuStyle.instance().title(
+        Component baseTitle = RecipeMenuStyle.instance().titleFor(viewer,
                 MenuScreen.LIST_BROWSE,
                 "appliance", MenuIcons.displayName(cook), "count", String.valueOf(total));
         gui.title(GuiIcons.browserTitle(ItemKeys.BROWSER_BG, baseTitle, viewer))

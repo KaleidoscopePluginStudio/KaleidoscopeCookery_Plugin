@@ -1,6 +1,7 @@
 package net.kaleidoscope.lib.ui;
 
 import java.util.List;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.plugin.gui.BasicGuiImpl;
 import net.momirealms.craftengine.core.plugin.gui.Gui;
@@ -35,12 +36,12 @@ public final class ConfirmMenu {
         layout.addIngredient('#', Ingredient.simple(GuiIcons.filler(fillerIcon, viewer)));
         layout.addIngredient('Y', GuiIcons.button(
                 GuiIcons.icon(confirmIcon != null ? confirmIcon : GuiIcons.DEFAULT_DELETE, viewer,
-                        GuiIcons.text("确认", NamedTextColor.RED),
+                        GuiIcons.text(LibLang.text(viewer, "gui.confirm"), NamedTextColor.RED),
                         GuiIcons.lore(detail)),
                 onConfirm));
         layout.addIngredient('N', GuiIcons.button(
                 GuiIcons.icon(cancelIcon != null ? cancelIcon : GuiIcons.DEFAULT_BACK, viewer,
-                        GuiIcons.text("取消", NamedTextColor.GREEN)),
+                        GuiIcons.text(LibLang.text(viewer, "gui.cancel"), NamedTextColor.GREEN)),
                 onCancel));
         Gui gui = BasicGuiImpl.builder()
                 .layout(layout)

@@ -3,6 +3,7 @@ package net.kaleidoscope.lib.recipe;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import net.kaleidoscope.lib.lang.LibLang;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -51,7 +52,7 @@ public final class RecipeGuide implements AutoCloseable {
         for (Entry entry : source) {
             converted.add(RecipeEntry.fromGuideEntry(entry));
         }
-        String title = converted.isEmpty() ? "暂无可浏览的专用配方" : "加工配方";
+        String title = LibLang.text(player, converted.isEmpty() ? "hub.guide_empty" : "hub.guide_title");
         RecipeHub.openStandaloneList(player, title, converted);
     }
 

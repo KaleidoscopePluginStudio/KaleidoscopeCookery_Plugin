@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListSet;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.kaleidoscope.lib.plugin.ManagedConfigParser;
 import net.kaleidoscope.lib.recipe.ModuleGameplayFiles.Kind;
 import net.kaleidoscope.lib.ui.GuiIcons;
@@ -70,9 +71,10 @@ public final class GameplayCatalog {
                 String id = key.asString();
                 String note = switch (kind) {
                     case ITEMS -> "";
-                    case RECIPES -> " ｜ 配方来源：" + path.getFileName();
-                    case EFFECTS -> EFFECT_NAMES.containsKey(id) ? " ｜ 状态：" + String.join("、", EFFECT_NAMES.get(id))
-                            : " ｜ 特殊食用行为，具体内容见 CE 原表";
+                    case RECIPES -> LibLang.text("gameplay.note.recipe_source", path.getFileName());
+                    case EFFECTS -> EFFECT_NAMES.containsKey(id)
+                            ? LibLang.text("gameplay.note.effects", String.join(LibLang.text("gameplay.note.effects_sep"), EFFECT_NAMES.get(id)))
+                            : LibLang.text("gameplay.note.special_effects");
                 };
                 catalog.rows(kind).put(id, note);
             }
@@ -103,6 +105,6 @@ public final class GameplayCatalog {
             String title = GuiIcons.chineseTranslation(prefix + key);
             if (title != null && !title.isBlank()) return title;
         }
-        return "条目：" + name;
+        return LibLang.text("gameplay.label_fallback", name);
     }
 }

@@ -114,6 +114,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
     @Override
     public void reloadConfig() {
         super.reloadConfig();
+        ConsoleMessages.load(this);
         features.reload(getConfig(), getLogger());
         KitchenEffectRuntime runtime = this.effectRuntime;
         if (runtime != null) {
@@ -125,11 +126,12 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
     public void onEnable() {
         FoliaUtil.reset();
         VillageKitchenLifecycle.enable(this);
-        KaleidoscopeLibVersion.warnIfServerSideBlocksLow(this);
-        SourceDataBootstrap.warnPendingManualDatapacks(this);
         instance = this;
         warmUpShutdownClasses();
         saveDefaultConfig();
+        reloadConfig();
+        KaleidoscopeLibVersion.warnIfServerSideBlocksLow(this);
+        SourceDataBootstrap.warnPendingManualDatapacks(this);
         net.kaleidoscope.lib.recipe.GameplaySettings.start(this);
         this.recipePack = net.kaleidoscope.lib.recipe.CraftingPolicy.registerPack(this, "kaleidoscopecookery");
         net.kaleidoscope.lib.recipe.CraftingRecipeGate.install();
@@ -146,7 +148,6 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
                 net.kaleidoscope.cookery.block.behavior.CandiedSkewerBlockBehavior.class);
         TrashCanController.startSeatTracking(this);
         BlockHudService.instance().register(this, 0, new CookeryBlockHudProvider());
-        ConsoleMessages.load(this);
         RecipeMenuConfig.load();
         ItemIcons.generate();
         this.antiGrief = AntiGriefLib.builder(this)
