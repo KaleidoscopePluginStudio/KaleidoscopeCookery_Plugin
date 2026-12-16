@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.momirealms.craftengine.core.item.recipe.CustomCookingRecipe;
 import net.momirealms.craftengine.core.item.recipe.CustomShapedRecipe;
 import net.momirealms.craftengine.core.item.recipe.CustomShapelessRecipe;
@@ -59,10 +60,7 @@ public final class CraftEngineRecipeEntries {
     }
 
     public static String formatSeconds(int ticks) {
-        if (ticks % 20 == 0) {
-            return (ticks / 20) + " 秒";
-        }
-        return (ticks / 20.0) + " 秒";
+        return LibLang.seconds(ticks);
     }
 
     public static String roman(int level) {
@@ -79,10 +77,10 @@ public final class CraftEngineRecipeEntries {
     public static List<RecipeEntry> collectAllCooking(String namespace) {
         RecipeManager manager = CraftEngine.instance().recipeManager();
         List<RecipeEntry> list = new ArrayList<>();
-        collectCooking(manager, namespace, RecipeType.SMELTING, "熔炉烧炼", list);
-        collectCooking(manager, namespace, RecipeType.SMOKING, "烟熏炉熏制", list);
-        collectCooking(manager, namespace, RecipeType.CAMPFIRE_COOKING, "营火炙烤", list);
-        collectCooking(manager, namespace, RecipeType.BLASTING, "高炉熔炼", list);
+        collectCooking(manager, namespace, RecipeType.SMELTING, RecipeText.ref("recipe.cooking.smelting"), list);
+        collectCooking(manager, namespace, RecipeType.SMOKING, RecipeText.ref("recipe.cooking.smoking"), list);
+        collectCooking(manager, namespace, RecipeType.CAMPFIRE_COOKING, RecipeText.ref("recipe.cooking.campfire"), list);
+        collectCooking(manager, namespace, RecipeType.BLASTING, RecipeText.ref("recipe.cooking.blasting"), list);
         list.sort(Comparator.comparing(RecipeEntry::id));
         return list;
     }
@@ -103,12 +101,12 @@ public final class CraftEngineRecipeEntries {
                             clampCount(cooking.result().count())
                     )
                     .input(choices, clampCount(cooking.ingredient().count()))
-                    .note("加工设备：" + label)
-                    .note("耗时：" + formatSeconds(cooking.cookingTime()) + "（" + cooking.cookingTime() + " tick）")
+                    .note(RecipeText.ref("recipe.cooking.station", label))
+                    .note(RecipeText.ref("recipe.cooking.duration", cooking.cookingTime()))
                     .searchTerm(label)
                     .searchTerm(type.id());
             if (cooking.experience() > 0f) {
-                builder.note("经验产出：" + cooking.experience());
+                builder.note(RecipeText.ref("recipe.cooking.exp", cooking.experience()));
             }
             out.add(builder.build());
         }
@@ -151,9 +149,9 @@ public final class CraftEngineRecipeEntries {
             builder.input(entry.getKey(), clampCount(entry.getValue()));
             slots++;
         }
-        builder.note("条件有序合成（工作台）");
-        builder.note("排布格式：" + String.join(" / ", rows));
-        builder.searchTerm("条件合成");
+        builder.note(RecipeText.ref("recipe.conditional.shaped"));
+        builder.note(RecipeText.ref("recipe.conditional.pattern", String.join(" / ", rows)));
+        builder.searchTerm(RecipeText.ref("recipe.conditional.tag"));
         return builder.build();
     }
 
@@ -182,8 +180,8 @@ public final class CraftEngineRecipeEntries {
             builder.input(entry.getKey(), clampCount(entry.getValue()));
             slots++;
         }
-        builder.note("条件无序合成（工作台）");
-        builder.searchTerm("条件合成");
+        builder.note(RecipeText.ref("recipe.conditional.shapeless"));
+        builder.searchTerm(RecipeText.ref("recipe.conditional.tag"));
         return builder.build();
     }
 
@@ -216,7 +214,7 @@ public final class CraftEngineRecipeEntries {
                     clampCount(smithing.template().count()),
                     false,
                     null,
-                    List.of("锻造模板")
+                    List.of(RecipeText.ref("recipe.smithing.template"))
             ));
         }
         builder.input(new RecipeEntry.InputSlot(
@@ -224,7 +222,7 @@ public final class CraftEngineRecipeEntries {
                 clampCount(smithing.base().count()),
                 false,
                 null,
-                List.of("基底装备")
+                List.of(RecipeText.ref("recipe.smithing.base"))
         ));
         if (!additionIds.isEmpty()) {
             builder.input(new RecipeEntry.InputSlot(
@@ -232,7 +230,7 @@ public final class CraftEngineRecipeEntries {
                     clampCount(smithing.addition().count()),
                     false,
                     null,
-                    List.of("升级材料")
+                    List.of(RecipeText.ref("recipe.smithing.addition"))
             ));
         }
         return builder.build();

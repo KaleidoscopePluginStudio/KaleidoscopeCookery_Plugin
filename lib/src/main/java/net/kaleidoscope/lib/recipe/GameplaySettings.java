@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import net.kaleidoscope.lib.lang.LibLang;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -142,7 +143,7 @@ public final class GameplaySettings {
             global = parse(config);
             accepted = bytes;
         } catch (IOException | InvalidConfigurationException | IllegalArgumentException invalid) {
-            logger.warning("gameplay.yml 无效，保留上一份规则（首次启动使用默认值）: " + invalid.getMessage());
+            logger.warning(LibLang.text("log.gameplay_invalid", invalid.getMessage()));
         }
     }
 

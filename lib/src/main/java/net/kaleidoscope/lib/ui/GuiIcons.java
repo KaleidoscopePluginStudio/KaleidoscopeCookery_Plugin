@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -87,7 +88,7 @@ public final class GuiIcons {
             result.append(Component.text(value.substring(start, matches.start())));
             Key key = Key.of(matches.group(1));
             Item item = createOrEmpty(key, viewer);
-            Component label = ItemUtils.isEmpty(item) ? text("未知物品", NamedTextColor.GRAY)
+            Component label = ItemUtils.isEmpty(item) ? text(LibLang.text(viewer, "gui.unknown_item"), NamedTextColor.GRAY)
                     : itemDisplayComponent(item, key);
             result.append(label.decoration(TextDecoration.ITALIC, false));
             start = matches.end();
@@ -373,13 +374,13 @@ public final class GuiIcons {
                 }
                 muted = muted.copy();
                 markUiIcon(muted);
-                muted.customNameComponent(text(next ? "下一页" : "上一页", NamedTextColor.GRAY));
-                muted.loreComponent(List.of(text("第 " + current + " / " + max + " 页", NamedTextColor.DARK_GRAY)));
+                muted.customNameComponent(text(LibLang.text(viewer, next ? "gui.next_page" : "gui.prev_page"), NamedTextColor.GRAY));
+                muted.loreComponent(List.of(text(LibLang.text(viewer, "gui.page_status", current, max), NamedTextColor.DARK_GRAY)));
                 return muted;
             }
-            String label = next ? "下一页 " + (current + 1) : "上一页 " + (current - 1);
+            String label = LibLang.text(viewer, next ? "gui.next_page_num" : "gui.prev_page_num", next ? current + 1 : current - 1);
             return themedIcon(iconKey, fallback, viewer, text(label, NamedTextColor.GOLD),
-                    List.of(gray("第 " + current + " / " + max + " 页")));
+                    List.of(gray(LibLang.text(viewer, "gui.page_status", current, max))));
         }, next);
     }
 
@@ -414,7 +415,7 @@ public final class GuiIcons {
     }
 
     public static GuiElement back(Player viewer, Runnable action) {
-        return back(DEFAULT_BACK, viewer, "返回", action);
+        return back(DEFAULT_BACK, viewer, LibLang.text(viewer, "gui.back"), action);
     }
 
     public static GuiElement back(Key iconKey, Player viewer, String label, Runnable action) {
@@ -445,7 +446,8 @@ public final class GuiIcons {
             if (gui == null || gui.maxPages() <= 1 || (next ? !gui.hasNextPage() : !gui.hasPreviousPage())) {
                 return disabled;
             }
-            String label = next ? "下一页 " + (gui.currentPage() + 1) : "上一页 " + (gui.currentPage() - 1);
+            String label = LibLang.text(viewer, next ? "gui.next_page_num" : "gui.prev_page_num",
+                    next ? gui.currentPage() + 1 : gui.currentPage() - 1);
             return icon(arrow, viewer, text(label, NamedTextColor.AQUA));
         }, next);
     }
@@ -517,9 +519,11 @@ public final class GuiIcons {
                         Map<String, ClientLangData> clientLangs = tm.clientLangData();
                         if (clientLangs != null) {
                             addTranslationCandidate(parts, clientLangs.get("zh_cn"), key);
+                            addTranslationCandidate(parts, clientLangs.get("zh_tw"), key);
                             addTranslationCandidate(parts, clientLangs.get("en_us"), key);
                         }
                         addMiniMessageCandidate(parts, tm.miniMessageTranslation(key, Locale.SIMPLIFIED_CHINESE));
+                        addMiniMessageCandidate(parts, tm.miniMessageTranslation(key, Locale.TRADITIONAL_CHINESE));
                         addMiniMessageCandidate(parts, tm.miniMessageTranslation(key, Locale.US));
                     }
                 }
@@ -594,6 +598,7 @@ public final class GuiIcons {
                             try (Stream<Path> namespaces = Files.list(assetsDir)) {
                                 for (Path ns : namespaces.toList()) {
                                     loadLangJson(merged, ns.resolve("lang").resolve("zh_cn.json"));
+                                    loadLangJson(merged, ns.resolve("lang").resolve("zh_tw.json"));
                                     loadLangJson(merged, ns.resolve("lang").resolve("en_us.json"));
                                 }
                             } catch (IOException | SecurityException error) {

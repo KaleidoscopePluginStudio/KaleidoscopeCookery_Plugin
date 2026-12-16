@@ -11,6 +11,7 @@ import net.kaleidoscope.cookery.recipe.TeapotLiquid;
 import net.kaleidoscope.cookery.ui.input.DialogChoicePrompt;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.util.Localization;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.kaleidoscope.lib.ui.GuiIcons;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -209,7 +210,7 @@ public final class MenuIcons {
     }
 
     public static GuiElement back(Player viewer, Runnable action) {
-        return GuiIcons.back(iconKey(MenuButton.BACK), viewer, "返回", action);
+        return GuiIcons.back(iconKey(MenuButton.BACK), viewer, LibLang.text(viewer, "gui.back"), action);
     }
 
     static GuiElement editingHelp(Player viewer, String... lines) {

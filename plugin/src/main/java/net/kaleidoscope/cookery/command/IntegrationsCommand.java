@@ -50,7 +50,7 @@ public final class IntegrationsCommand implements BasicCommand {
                 continue;
             }
             var fields = new ArrayList<String>();
-            String crops = CropRegistry.status(owner);
+            String crops = CropRegistry.status(owner, sender);
             if (!crops.isEmpty()) fields.add(crops);
             if (owner instanceof AddonPlugin addon) {
                 fields.add("图鉴站点 " + RecipeHub.stationIds(addon.namespace()).size());
@@ -63,7 +63,7 @@ public final class IntegrationsCommand implements BasicCommand {
             }
             long providers = net.kaleidoscope.lib.world.TreasureTargetRegistry.instance().providerCount(owner);
             if (providers > 0) fields.add("寻宝来源 " + providers);
-            fields.addAll(IntegrationStatus.snapshot(owner));
+            fields.addAll(IntegrationStatus.snapshot(owner, sender));
             sender.sendMessage(owner.getName() + " · 已启用 · " + String.join(" · ", fields));
         }
         for (var row : FoodRecipeRegistry.instance().missingIngredients()) {

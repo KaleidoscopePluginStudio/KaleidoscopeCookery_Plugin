@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.plugin;
 
+import net.kaleidoscope.lib.lang.LibLang;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -284,7 +285,7 @@ public final class KaleidoscopeUpdateChecker {
         StringBuilder msg = new StringBuilder();
         msg.append('\n')
                 .append("============================================================\n")
-                .append("[森罗物语套件] 检测到新版本可用！\n");
+                .append(LibLang.text("update.console_header")).append('\n');
         for (UpdateNotice notice : notices) {
             msg.append(" - ").append(notice.displayName())
                     .append(": ").append(notice.currentVersion())
@@ -294,8 +295,8 @@ public final class KaleidoscopeUpdateChecker {
                 msg.append("   MineBBS: ").append(notice.minebbsUrl()).append('\n');
             }
         }
-        msg.append(" 提示: 森罗物语全系列插件请保持同版本整套同步升级，防止 API 版本不匹配。\n")
-                .append(" (可在 config.yml 中设置 update-checker.enabled: false 关闭此提示)\n")
+        msg.append(LibLang.text("update.console_hint")).append('\n')
+                .append(LibLang.text("update.console_disable")).append('\n')
                 .append("============================================================");
         logger.info(msg.toString());
     }
@@ -344,8 +345,8 @@ public final class KaleidoscopeUpdateChecker {
     }
 
     private static void sendPlayerNotices(Player player, List<UpdateNotice> notices) {
-        Component header = Component.text("[森罗物语套件] ", NamedTextColor.GOLD, TextDecoration.BOLD)
-                .append(Component.text("检测到 " + notices.size() + " 个插件有新版本可用：", NamedTextColor.YELLOW));
+        Component header = Component.text(LibLang.text(player, "update.player_prefix"), NamedTextColor.GOLD, TextDecoration.BOLD)
+                .append(Component.text(LibLang.text(player, "update.player_header", notices.size()), NamedTextColor.YELLOW));
         player.sendMessage(header);
         for (UpdateNotice notice : notices) {
             Component line = Component.text(" • ", NamedTextColor.GRAY)
@@ -353,16 +354,16 @@ public final class KaleidoscopeUpdateChecker {
                     .append(Component.text(" " + notice.currentVersion() + " → " + notice.latestVersion() + " ", NamedTextColor.GREEN))
                     .append(Component.text("[GitHub]", NamedTextColor.AQUA, TextDecoration.UNDERLINED)
                             .clickEvent(ClickEvent.openUrl(notice.releaseUrl()))
-                            .hoverEvent(HoverEvent.showText(Component.text("点击前往 GitHub 下载 " + notice.latestVersion(), NamedTextColor.GRAY))));
+                            .hoverEvent(HoverEvent.showText(Component.text(LibLang.text(player, "update.hover_github", notice.latestVersion()), NamedTextColor.GRAY))));
             if (!notice.minebbsUrl().isEmpty()) {
                 line = line.append(Component.text(" "))
                         .append(Component.text("[MineBBS]", NamedTextColor.GOLD, TextDecoration.UNDERLINED)
                                 .clickEvent(ClickEvent.openUrl(notice.minebbsUrl()))
-                                .hoverEvent(HoverEvent.showText(Component.text("点击查看 MineBBS 发布帖", NamedTextColor.GRAY))));
+                                .hoverEvent(HoverEvent.showText(Component.text(LibLang.text(player, "update.hover_minebbs"), NamedTextColor.GRAY))));
             }
             player.sendMessage(line);
         }
-        player.sendMessage(Component.text("提示：全系列插件请保持同版本整套升级（可在 config.yml 关闭此提醒）。", NamedTextColor.GRAY));
+        player.sendMessage(Component.text(LibLang.text(player, "update.player_hint"), NamedTextColor.GRAY));
     }
 
     private static final class JoinListener implements Listener {

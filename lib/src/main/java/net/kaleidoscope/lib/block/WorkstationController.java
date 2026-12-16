@@ -6,6 +6,7 @@ import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.kaleidoscope.lib.item.Items;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
 import net.kaleidoscope.lib.recipe.StationRecipe;
 import net.kaleidoscope.lib.util.PreparedPlayerOutput;
@@ -66,22 +67,22 @@ public class WorkstationController extends BlockEntityController {
             if (!this.outputs.isEmpty()) {
                 returnItems(player, this.outputs, this.outputs.size());
             } else if (this.pending != null) {
-                message(player, "加工中，剩余 " + ((this.remaining + 19) / 20) + " 秒");
+                message(player, LibLang.text(player, "workstation.processing", (this.remaining + 19) / 20));
             } else if (player.isSneaking()) {
                 if (!begin()) {
                     if (returnItems(player, this.inputs, this.inputs.size())) {
-                        message(player, "配方未匹配，已退回材料；/" + this.plugin.commandName() + " recipes " + this.station + " 查看配方");
+                        message(player, LibLang.text(player, "workstation.mismatch", this.plugin.commandName(), this.station));
                     }
                 } else {
-                    message(player, "开始加工");
+                    message(player, LibLang.text(player, "workstation.started"));
                 }
             } else {
-                message(player, "已放入 " + this.inputs.size() + " 件材料；潜行空手右键开始，完成后空手取出");
+                message(player, LibLang.text(player, "workstation.loaded_hint", this.inputs.size()));
             }
         } else {
             ItemStack added = prepareInsertion(held);
             if (added == null) {
-                message(player, "设备忙碌或不接受该材料；空手右键查看状态");
+                message(player, LibLang.text(player, "workstation.busy_or_rejected"));
                 return;
             }
             List<ItemStack> before = copyItems(this.inputs);
@@ -98,7 +99,7 @@ public class WorkstationController extends BlockEntityController {
                         return true;
                     });
             if (placed) {
-                message(player, "已放入 " + this.inputs.size() + " 件材料");
+                message(player, LibLang.text(player, "workstation.loaded", this.inputs.size()));
             }
         }
     }

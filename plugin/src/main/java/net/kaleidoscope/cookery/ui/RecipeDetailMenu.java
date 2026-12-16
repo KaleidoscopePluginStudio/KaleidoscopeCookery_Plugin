@@ -83,7 +83,7 @@ public final class RecipeDetailMenu {
         layout.addIngredient('L', liquidElement(bukkitPlayer, viewer, recipe.liquids(), reopen));
         layout.addIngredient('B', MenuIcons.back(viewer, back));
         Gui gui = BasicGuiImpl.builder().layout(layout).inventoryClickConsumer(RecipeMenus.inventoryGuard()).build();
-        gui.title(RecipeMenuStyle.instance().title(MenuScreen.DETAIL_ACCURATE, "recipe", MenuIcons.itemNameText(recipe.result())))
+        gui.title(RecipeMenuStyle.instance().titleFor(viewer, MenuScreen.DETAIL_ACCURATE, "recipe", MenuIcons.itemNameText(recipe.result())))
                 .refresh().open(viewer);
     }
 
@@ -107,7 +107,7 @@ public final class RecipeDetailMenu {
         List<Key> inputKeys = List.of(recipe.input());
         Runnable reopen = () -> openAccurate(bukkitPlayer, recipe, back);
 
-        openTitled(bukkitPlayer, viewer, RecipeMenuStyle.instance().title(MenuScreen.DETAIL_ACCURATE, "recipe",
+        openTitled(bukkitPlayer, viewer, RecipeMenuStyle.instance().titleFor(viewer, MenuScreen.DETAIL_ACCURATE, "recipe",
                 MenuIcons.itemNameText(recipe.primaryResult())), inputs, inputKeys, results, resultKeys,
                 null, List.of(), null, recipe.id().asString(), reopen, back);
     }

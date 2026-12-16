@@ -207,7 +207,7 @@ public record RecipeEntry(
             builder.byproduct(recipe.remainder(), 1, 1.0);
         }
         if (recipe.ticks() > 0) {
-            builder.note("加工时间：" + formatSeconds(recipe.ticks()));
+            builder.note(RecipeText.ref("recipe.processing_time", recipe.ticks()));
         }
         return builder.build();
     }
@@ -224,14 +224,6 @@ public record RecipeEntry(
             builder.searchTerm(entry.station());
         }
         return builder.build();
-    }
-
-    private static String formatSeconds(int ticks) {
-        double seconds = ticks / 20.0;
-        if (ticks % 20 == 0) {
-            return (ticks / 20) + " 秒";
-        }
-        return seconds + " 秒";
     }
 
     public static final class Builder {

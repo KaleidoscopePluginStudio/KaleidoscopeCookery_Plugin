@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.plugin;
 
+import net.kaleidoscope.lib.lang.LibLang;
 import net.momirealms.craftengine.core.plugin.config.Config;
 import org.bukkit.plugin.Plugin;
 
@@ -9,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Runtime ABI version contract and CraftEngine capacity checks shared across all Kaleidoscope plugins.
  */
 public final class KaleidoscopeLibVersion {
-    public static final int API_LEVEL = 10;
+    public static final int API_LEVEL = 11;
     public static final String VERSION = "26.12.19";
     public static final int RECOMMENDED_SERVER_SIDE_BLOCKS = 16_000;
 
@@ -26,10 +27,7 @@ public final class KaleidoscopeLibVersion {
             return true;
         }
         if (addon != null) {
-            addon.getLogger().severe(
-                    addon.getName() + " 需要更新版本的 KaleidoscopeCookeryPlugin (kaleidoscope-lib API >= "
-                            + minApiLevel + "，当前为 API " + API_LEVEL + " / " + VERSION
-                            + ")。请先升级主插件 KaleidoscopeCookeryPlugin 后再启动服务器。");
+            addon.getLogger().severe(LibLang.text("log.api_mismatch", addon.getName(), minApiLevel, API_LEVEL, VERSION));
         }
         return false;
     }
@@ -68,12 +66,7 @@ public final class KaleidoscopeLibVersion {
             return;
         }
         if (WARNED_BLOCK_CAPACITY.compareAndSet(false, true)) {
-            plugin.getLogger().warning(
-                    "[CraftEngine 容量提示] 当前 CraftEngine config.yml 中 block.serverside-blocks="
-                            + configured + "，低于森罗套件推荐值 " + recommendedMinimum
-                            + "。如同时安装多个森罗附属插件，可能触发 IdExhaustedException 导致部分方块无法放置。"
-                            + "请在 plugins/CraftEngine/config.yml 中调高 block.serverside-blocks（建议 >= "
-                            + recommendedMinimum + "）并重启服务器。");
+            plugin.getLogger().warning(LibLang.text("log.low_capacity", configured, recommendedMinimum));
         }
     }
 }

@@ -44,6 +44,11 @@ rendering:
   # 为其它资源包额外预留的原版状态（按池设置，和内部真实 ID 无关）。
   reserve: {}
 
+# 全系列共享界面的显示语言（kaleidoscope-lib 提示、菜单与通用指令）
+# auto：自动跟随玩家客户端语言（首批内置 zh_cn 简中、en_us 英语、zh_tw 繁中）
+# 也可直接固定为 zh_cn / en_us / zh_tw，并在本插件目录 lang/*.yml 中按需覆写词条。
+language: auto
+
 # 控制台日志语言
 # 支持：zh_cn, zh_tw, zh_hk, lzh, en_us, es_es, ja_jp, ko_kr, fr_fr, ru_ru, it_it, de_de
 # 修改后可重启服务器生效；执行 /ce reload all 时，本插件的 CraftEngine 自检日志也会重新读取该配置。
@@ -102,10 +107,10 @@ recipe_menu:
   # 可用的界面名与默认值：
   #   home_browse       食谱一览 - 选择厨具
   #   home_edit         食谱编辑 - 选择厨具
-  #   list_browse       一览 - <appliance> (<count>)
+  #   list_browse       食谱一览 » <appliance> (<count>)（默认跟随界面语言）
   #   list_edit         编辑 - <appliance> (<count>)
   #   create_pick_type  新建食谱 - <appliance>
-  #   detail_accurate   精准食谱 - <recipe>
+  #   detail_accurate   食谱 - <recipe>（默认跟随界面语言）
   #   detail_flex       模糊食谱 - <recipe>
   #   detail_chopping   砧板食谱 - <recipe>
   #   detail_teapot     茶壶食谱 - <recipe>

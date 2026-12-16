@@ -17,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import net.kaleidoscope.lib.compat.DatapackVersioner;
+import net.kaleidoscope.lib.lang.LibLang;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -63,13 +64,7 @@ public class SourceDataBootstrap implements PluginBootstrap {
             }
             paths.append(path.toAbsolutePath().normalize());
         }
-        plugin.getLogger().warning(
-                "========================================================================\n"
-                        + "[MC 1.21.1-1.21.3 手动数据包提示] 当前服务端不支持 Paper DATAPACK_DISCOVERY。\n"
-                        + "若未手动安装内嵌数据包，本插件的自定义附魔/成就/伤害类型/原版标签/世界生成将不会生效！\n"
-                        + "请将以下已适配当前版本的压缩包复制到主世界 <world>/datapacks/ 目录后重启服务器：\n"
-                        + "  -> " + paths + "\n"
-                        + "========================================================================");
+        plugin.getLogger().warning(LibLang.text("log.manual_datapack", paths));
     }
 
     public static void register(BootstrapContext context, String resource, String suffix) {

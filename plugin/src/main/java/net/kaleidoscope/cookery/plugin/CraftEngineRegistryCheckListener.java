@@ -50,12 +50,11 @@ public final class CraftEngineRegistryCheckListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onCraftEngineReload(CraftEngineReloadEvent event) {
         RecipeHub.invalidateRecipes();
-        ConsoleMessages.reloadFromDisk(plugin);
+        plugin.reloadConfig();
         // 物品显示名跟着配置走 重载后必须重算
         ItemNames.clearCache();
         if (!event.isFirstReload()) net.kaleidoscope.cookery.item.ItemIcons.reload();
         GuiIcons.clearNameCache();
-        // ConsoleMessages.reloadFromDisk already reloaded the plugin config.
         RecipeMenuConfig.load();
         plugin.reloadAdvancements();
         checkLoadedBlocks(event.isFirstReload());

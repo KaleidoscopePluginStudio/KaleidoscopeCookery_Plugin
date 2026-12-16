@@ -11,6 +11,7 @@ import java.util.Optional;
 import net.kaleidoscope.lib.compat.DataComponentCompat;
 import net.kaleidoscope.lib.effect.EffectHud;
 import net.kaleidoscope.lib.item.ClientItemModels;
+import net.kaleidoscope.lib.lang.LanguageBundle;
 import net.kaleidoscope.lib.ui.GuiIcons;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -403,24 +404,24 @@ public record BlockHudSnapshot(
                 && tc.children().isEmpty()) {
             return tr(tc.key(), tc.fallback());
         }
-        Locale locale = viewer != null ? viewer.locale() : Locale.SIMPLIFIED_CHINESE;
+        String code = LanguageBundle.localeFor(viewer);
         StringBuilder out = new StringBuilder();
-        appendLocalizedPlainText(component, locale, out);
+        appendLocalizedPlainText(component, code, out);
         return out.toString().trim();
     }
 
-    private static void appendLocalizedPlainText(Component component, Locale locale, StringBuilder out) {
+    private static void appendLocalizedPlainText(Component component, String code, StringBuilder out) {
         if (component instanceof TextComponent text) {
             out.append(text.content());
         } else if (component instanceof TranslatableComponent translatable) {
-            out.append(resolveSingleLocaleTranslation(translatable.key(), translatable.fallback(), locale));
+            out.append(resolveSingleLocaleTranslation(translatable.key(), translatable.fallback(), code));
         }
         for (Component child : component.children()) {
-            appendLocalizedPlainText(child, locale, out);
+            appendLocalizedPlainText(child, code, out);
         }
     }
 
-    private static String resolveSingleLocaleTranslation(String key, String fallback, Locale locale) {
+    private static String resolveSingleLocaleTranslation(String key, String fallback, String code) {
         if (key != null && !key.isEmpty()) {
             try {
                 CraftEngine engine = CraftEngine.instance();
@@ -429,25 +430,20 @@ public record BlockHudSnapshot(
                     if (tm != null) {
                         Map<String, ClientLangData> clientLangs = tm.clientLangData();
                         if (clientLangs != null) {
-                            String code = localeCode(locale);
-                            String hit = lookupClientLang(clientLangs.get(code), key);
-                            if (hit != null) {
-                                return hit;
+                            boolean triedEnglish = false;
+                            for (String candidate = code; candidate != null; candidate = LanguageBundle.fallbackOf(candidate)) {
+                                triedEnglish |= "en_us".equals(candidate);
+                                String hit = lookupClientLang(clientLangs.get(candidate), key);
+                                if (hit != null) return hit;
                             }
-                            hit = lookupClientLang(clientLangs.get("zh_cn"), key);
-                            if (hit != null) {
-                                return hit;
-                            }
-                            hit = lookupClientLang(clientLangs.get("en_us"), key);
-                            if (hit != null) {
-                                return hit;
+                            if (!triedEnglish) {
+                                String hit = lookupClientLang(clientLangs.get("en_us"), key);
+                                if (hit != null) return hit;
                             }
                         }
-                        String mm = tm.miniMessageTranslation(key, locale);
-                        if (mm == null || mm.isEmpty()) {
-                            mm = tm.miniMessageTranslation(key, Locale.SIMPLIFIED_CHINESE);
-                        }
-                        if (mm != null && !mm.isEmpty()) {
+                        for (String candidate = code; candidate != null; candidate = LanguageBundle.fallbackOf(candidate)) {
+                            String mm = tm.miniMessageTranslation(key, Locale.forLanguageTag(candidate.replace('_', '-')));
+                            if (mm == null || mm.isEmpty()) continue;
                             String plain = AdventureHelper.plainTextContent(
                                     AdventureHelper.customMiniMessage().deserialize(mm));
                             if (plain != null && !plain.isEmpty()) {
@@ -472,15 +468,6 @@ public record BlockHudSnapshot(
         }
         String value = data.translate(key);
         return value == null || value.isEmpty() ? null : value;
-    }
-
-    private static String localeCode(Locale locale) {
-        if (locale == null) {
-            return "zh_cn";
-        }
-        String lang = locale.getLanguage().toLowerCase(Locale.ROOT);
-        String country = locale.getCountry().toLowerCase(Locale.ROOT);
-        return country.isEmpty() ? lang : lang + "_" + country;
     }
 
     public static final class Builder {

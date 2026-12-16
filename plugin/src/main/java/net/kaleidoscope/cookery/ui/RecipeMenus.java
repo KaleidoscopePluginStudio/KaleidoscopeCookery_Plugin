@@ -94,12 +94,12 @@ public final class RecipeMenus {
             @Override public Key browserNextOff() { return ItemKeys.BROWSER_NEXT_OFF; }
             @Override public Key browserBack() { return ItemKeys.BROWSER_BACK; }
             @Override public Key browserSearch() { return ItemKeys.BROWSER_SEARCH; }
-            @Override public Component listTitle(String station, int count) {
-                return RecipeMenuStyle.instance().title(MenuScreen.LIST_BROWSE,
+            @Override public Component listTitle(String station, int count, Player viewer) {
+                return RecipeMenuStyle.instance().titleFor(viewer, MenuScreen.LIST_BROWSE,
                         "appliance", station, "count", String.valueOf(count));
             }
-            @Override public Component detailTitle(Component result) {
-                return RecipeMenuStyle.instance().title(MenuScreen.DETAIL_ACCURATE,
+            @Override public Component detailTitle(Component result, Player viewer) {
+                return RecipeMenuStyle.instance().titleFor(viewer, MenuScreen.DETAIL_ACCURATE,
                         "recipe", AdventureHelper.componentToMiniMessage(result));
             }
         });

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
+import net.kaleidoscope.lib.lang.LibLang;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -25,36 +26,19 @@ import org.yaml.snakeyaml.representer.Representer;
 /** One provider's files. All access is serialized by GameplaySettings, never by region ticks. */
 final class ModuleGameplayFiles {
     enum Kind {
-        ITEMS("items.yml", """
-                # enabled：总开关。false 禁用下列功能，但不注销 CE 物品或回收库存。
-                # craftable：允许新制作；usable：允许右键使用（关闭也禁止食用、摆放及主动特殊能力）。
-                # consumable：允许食用或饮用；placeable：允许放置方块、家具及已接入的摆盘。
-                # food-effects：插件食用效果；special-effects：已接入的额外能力，如投掷或放飞。
-                # 只关闭其中一项时请保留 enabled 和 usable 为 true。不是每件物品都有全部能力。
-                # false 禁用；true 保持原规则，不会添加新配方，也不会覆盖全局禁令。
-                # 不回收已有物品，不影响管理员发放；原版食用组件仍需在 CE 修改。
-                """),
-        EFFECTS("effects.yml", """
-                # 食用效果覆盖。[] 表示沿用原表。只改已有状态，不创建新效果。
-                # 将对应 ID 后的 [] 替换为缩进列表。例如（物品与状态按实际条目填写）：
-                # example:drink:
-                #   - effect: minecraft:regeneration
-                #     duration-ticks: 1200  # 20 tick 约 1 秒，1~20000000
-                #     amplifier: 1          # 0 为 I 级，范围 0~255
-                #     probability: 0.5      # 0~1；0 表示不触发
-                #     quality: 6            # 可省略；仅分档表可用，范围 1~6
-                # 每条至少填时长、等级、概率之一。精确档优先，同档全局覆盖优先。
-                """),
-        RECIPES("recipes.yml", """
-                # 按配方 ID 开关：false 仅禁止这一条路线。禁用产物的所有路线请改 items.yml。
-                # true 不会绕过原料、条件、设备或全局限制。配方内容、产量和耗时仍在 CE 修改。
-                """);
+        ITEMS("items.yml", "gameplay.header.items"),
+        EFFECTS("effects.yml", "gameplay.header.effects"),
+        RECIPES("recipes.yml", "gameplay.header.recipes");
 
         final String file;
-        final String header;
-        Kind(String file, String header) {
+        final String headerKey;
+        Kind(String file, String headerKey) {
             this.file = file;
-            this.header = header + "# 修改后执行 /ce reload all。补齐新 ID 和缺少的物品开关，保留已有设置和注释。\n";
+            this.headerKey = headerKey;
+        }
+
+        String header() {
+            return LibLang.text(this.headerKey) + "\n" + LibLang.text("gameplay.header.footer") + "\n";
         }
     }
 
@@ -74,11 +58,11 @@ final class ModuleGameplayFiles {
             try (var lines = Files.lines(standard)) {
                 legacy = lines.anyMatch(line -> line.matches("^['\"]?recipes['\"]?\\s*:([ \t].*)?$"));
             } catch (IOException | java.io.UncheckedIOException error) {
-                log.warning("无法检测旧 recipes.yml：" + error.getMessage());
+                log.warning(LibLang.text("gameplay.legacy_check_failed", error.getMessage()));
             }
         }
         recipes = legacy ? alternate : standard;
-        if (legacy) log.info("保留旧 recipes.yml；配方开关使用 recipe-switches.yml。");
+        if (legacy) log.info(LibLang.text("gameplay.legacy_recipes_kept"));
     }
 
     List<GameplaySettings.Snapshot> snapshots() {
@@ -93,13 +77,13 @@ final class ModuleGameplayFiles {
                     loaded.remove(kind);
                     continue;
                 }
-                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("不是普通文件");
+                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException(LibLang.text("gameplay.not_regular_file"));
                 byte[] bytes = Files.readAllBytes(file);
                 var prior = loaded.get(kind);
                 if (prior != null && Arrays.equals(bytes, prior.bytes)) continue;
                 loaded.put(kind, parse(kind, bytes));
             } catch (IOException | IllegalArgumentException | YAMLException error) {
-                log.warning(file.getFileName() + " 无效，保留该文件上次有效规则，不改写原文件：" + error.getMessage());
+                log.warning(LibLang.text("gameplay.invalid_file", file.getFileName(), error.getMessage()));
             }
         }
     }
@@ -114,7 +98,7 @@ final class ModuleGameplayFiles {
         String text = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
         Object root = yaml.load(text);
         if (root == null && text.lines().allMatch(line -> line.isBlank() || line.stripLeading().startsWith("#"))) root = Map.of();
-        if (!(root instanceof Map<?, ?> entries)) throw new IllegalArgumentException("顶层应为 ID 映射");
+        if (!(root instanceof Map<?, ?> entries)) throw new IllegalArgumentException(LibLang.text("gameplay.top_level_map"));
         boolean incomplete = false;
         List<Object> rows = new ArrayList<>();
         for (var entry : entries.entrySet()) {
@@ -124,21 +108,21 @@ final class ModuleGameplayFiles {
                 case ITEMS -> {
                     if (!(value instanceof Map<?, ?> flags) || flags.isEmpty() || flags.containsKey(null)
                             || !ItemPolicy.KEYS.containsAll(flags.keySet()))
-                        throw new IllegalArgumentException(id + "：未知物品开关，可用字段：" + ItemPolicy.FIELDS);
+                        throw new IllegalArgumentException(LibLang.text("gameplay.unknown_item_flags", id, ItemPolicy.FIELDS));
                     if (!flags.values().stream().allMatch(Boolean.class::isInstance))
-                        throw new IllegalArgumentException(id + "：开关应为 true 或 false");
+                        throw new IllegalArgumentException(LibLang.text("gameplay.flag_boolean", id));
                     if (flags.size() < ItemPolicy.FIELDS.size()) incomplete = true;
                     if (flags.containsValue(false)) rows.add(withId(flags, "id", id));
                 }
                 case RECIPES -> {
-                    if (!(value instanceof Boolean enabled)) throw new IllegalArgumentException(id + "：应为 true 或 false");
+                    if (!(value instanceof Boolean enabled)) throw new IllegalArgumentException(LibLang.text("gameplay.entry_boolean", id));
                     if (!enabled) rows.add(id);
                 }
                 case EFFECTS -> {
-                    if (!(value instanceof List<?> overrides)) throw new IllegalArgumentException(id + "：应为效果列表");
+                    if (!(value instanceof List<?> overrides)) throw new IllegalArgumentException(LibLang.text("gameplay.effect_list", id));
                     for (var override : overrides) {
                         if (!(override instanceof Map<?, ?> rule) || rule.containsKey(null) || rule.containsKey("item"))
-                            throw new IllegalArgumentException(id + "：请在物品 ID 下填写效果字段");
+                            throw new IllegalArgumentException(LibLang.text("gameplay.effect_fields", id));
                         rows.add(withId(rule, "item", id));
                     }
                 }
@@ -167,14 +151,15 @@ final class ModuleGameplayFiles {
         Path file = kind == Kind.RECIPES ? recipes : folder.resolve(kind.file);
         try {
             if (previous == null && !Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) return;
-            String original = previous == null ? kind.header : new String(previous.bytes, StandardCharsets.UTF_8);
+            String header = kind.header();
+            String original = previous == null ? header : new String(previous.bytes, StandardCharsets.UTF_8);
             String newline = original.contains("\r\n") ? "\r\n" : "\n";
             if (previous != null && previous.incomplete) {
                 original = ItemFlagUpgrade.fill(original, newline);
-                if (!original.contains("# enabled：总开关")) {
+                if (!original.contains("# enabled：") && !original.contains("# enabled:")) {
                     // Keep any original BOM at the beginning of the file.
                     String bom = original.startsWith("\uFEFF") ? "\uFEFF" : "";
-                    original = bom + kind.header.replace("\n", newline) + original.substring(bom.length());
+                    original = bom + header.replace("\n", newline) + original.substring(bom.length());
                 }
             }
             StringBuilder text = new StringBuilder(original);
@@ -198,7 +183,7 @@ final class ModuleGameplayFiles {
             // indentation must never result in a malformed file or a silently changed rule.
             Loaded next = parse(kind, text.toString().getBytes(StandardCharsets.UTF_8));
             if (!next.ids.containsAll(entries.keySet()) || (previous != null && !next.rules.equals(previous.rules))) {
-                throw new IOException("追加后规则不一致");
+                throw new IOException(LibLang.text("gameplay.append_mismatch"));
             }
             Files.createDirectories(folder);
             Path temp = Files.createTempFile(folder, ".gameplay-", ".tmp");
@@ -208,7 +193,7 @@ final class ModuleGameplayFiles {
                     Files.move(temp, file);
                 } else {
                     if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || !Arrays.equals(previous.bytes, Files.readAllBytes(file))) {
-                        throw new IOException("加载期间文件发生变化，请重新加载");
+                        throw new IOException(LibLang.text("gameplay.file_changed"));
                     }
                     Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                 }
@@ -217,7 +202,7 @@ final class ModuleGameplayFiles {
                 Files.deleteIfExists(temp);
             }
         } catch (IOException | IllegalArgumentException | YAMLException error) {
-            log.warning(file.getFileName() + " 未补写，保留原文件：" + error.getMessage());
+            log.warning(LibLang.text("gameplay.append_skipped", file.getFileName(), error.getMessage()));
         }
     }
 }
