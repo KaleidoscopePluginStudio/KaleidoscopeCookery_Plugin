@@ -1,7 +1,8 @@
 package net.kaleidoscope.lib.block;
 
+import net.kaleidoscope.lib.recipe.CropSettings;
+import net.kaleidoscope.lib.recipe.CropLoot;
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.List;
 import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
@@ -166,7 +167,7 @@ public class FruitVineBehavior extends AbstractCanSurviveBlockBehavior implement
         if (from(state) != this || !canRandomlyTick(state) || !ready(args[1], args[2], state)) {
             return;
         }
-        if (randomDouble(args[3]) >= 0.1) {
+        if (randomDouble(args[3]) >= CropSettings.of(state).chance(0.1)) {
             return;
         }
         Object target = relative(args[2], this.profile.growth());
@@ -174,7 +175,7 @@ public class FruitVineBehavior extends AbstractCanSurviveBlockBehavior implement
                 || !BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isAir(BlockGetterProxy.INSTANCE.getBlockState(args[1], target))) {
             return;
         }
-        boolean fruit = this.profile.cave() ? randomFloat(args[1]) < 0.11f : berry(state);
+        boolean fruit = this.profile.cave() ? randomFloat(args[1]) < CropSettings.of(state).special().fruitChance(0.11f) : berry(state);
         ImmutableBlockState next = berries(state, fruit)
                 .with(state.<Integer>getProperty("age"), state.get(state.<Integer>getProperty("age")) + 1);
         handleSpread(args[1], args[2], target, next.customBlockState().minecraftState());
@@ -183,7 +184,8 @@ public class FruitVineBehavior extends AbstractCanSurviveBlockBehavior implement
     @Override
     public boolean isValidBonemealTarget(Object block, Object[] args) {
         ImmutableBlockState state = BlockStateUtils.getNullableCustomBlockState(args[2]);
-        return from(state) == this && (!this.profile.cave() || !berry(state));
+        return from(state) == this && CropSettings.of(state).boneMeal()
+                && (!berry(state) || !this.profile.cave() && CropSettings.of(state).hand());
     }
 
     @Override
@@ -198,7 +200,7 @@ public class FruitVineBehavior extends AbstractCanSurviveBlockBehavior implement
             return;
         }
         boolean harvest = berry(state);
-        if (harvest && this.profile.cave()) {
+        if (!CropSettings.of(state).boneMeal() || harvest && (this.profile.cave() || !CropSettings.of(state).hand())) {
             return;
         }
         Object next = berries(state, !harvest).customBlockState().minecraftState();
@@ -207,7 +209,7 @@ public class FruitVineBehavior extends AbstractCanSurviveBlockBehavior implement
         }
         if (harvest) {
             ItemStack fruit = Items.create(this.profile.fruit(), 1);
-            harvested(args[0], args[2], null, next, fruit == null ? List.of() : List.of(fruit));
+            harvested(args[0], args[2], null, next, fruit == null ? List.of() : CropLoot.adjust(state, false, List.of(fruit)));
         }
     }
 
@@ -240,7 +242,7 @@ public class FruitVineBehavior extends AbstractCanSurviveBlockBehavior implement
         if (!shear && (context.getHand() != InteractionHand.MAIN_HAND || secondary)) {
             return InteractionResult.PASS;
         }
-        if (!shear && !berry(state)) {
+        if (!shear && (!berry(state) || !CropSettings.of(state).hand())) {
             return InteractionResult.PASS;
         }
         if (!BukkitCraftEngine.instance().antiGriefProvider().test(actor, Flag.INTERACT, at)
@@ -268,7 +270,7 @@ public class FruitVineBehavior extends AbstractCanSurviveBlockBehavior implement
                 return InteractionResult.FAIL;
             }
             PlayerHarvestBlockEvent event = new PlayerHarvestBlockEvent(
-                    actor, at.getBlock(), EquipmentSlot.HAND, new ArrayList<>(List.of(fruit)));
+                    actor, at.getBlock(), EquipmentSlot.HAND, CropLoot.adjust(state, false, List.of(fruit)));
             event.callEvent();
             if (event.isCancelled() || !same(actor, at, before, held, slot, state)) {
                 return InteractionResult.FAIL;

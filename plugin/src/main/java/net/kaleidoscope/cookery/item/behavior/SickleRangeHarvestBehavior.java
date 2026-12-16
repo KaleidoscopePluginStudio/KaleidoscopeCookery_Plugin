@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.item.behavior;
 
+import net.kaleidoscope.lib.recipe.CropSettings;
+import net.kaleidoscope.lib.recipe.CropLoot;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.kaleidoscope.cookery.api.event.SickleHarvestEvent;
@@ -9,12 +11,12 @@ import net.kaleidoscope.cookery.util.BehaviorConfig;
 import net.kaleidoscope.cookery.util.DropUtils;
 import net.kaleidoscope.cookery.util.EventUtils;
 import net.kaleidoscope.cookery.util.InteractGuard;
+import net.kaleidoscope.lib.block.CropRegistry;
 import net.kaleidoscope.lib.compat.ItemCompat;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.item.BukkitItem;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
-import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -22,9 +24,6 @@ import net.momirealms.craftengine.core.item.behavior.ItemBehavior;
 import net.momirealms.craftengine.core.item.behavior.ItemBehaviorFactory;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
-import net.momirealms.craftengine.core.plugin.context.ContextHolder;
-import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextParameters;
-import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.World;
@@ -47,7 +46,7 @@ import java.util.List;
 import java.util.Set;
 
 // 镰刀范围收割
-public final class SickleRangeHarvestBehavior extends ItemBehavior {
+public final class SickleRangeHarvestBehavior extends ItemBehavior implements CropLoot.RangeTool {
     public static final ItemBehaviorFactory<SickleRangeHarvestBehavior> FACTORY = new Factory();
 
     private static final int DEFAULT_HORIZONTAL_RADIUS = 2;
@@ -55,7 +54,6 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
     private static final int MAX_HORIZONTAL_RADIUS = 8;
     private static final int DEFAULT_HEIGHT = 2;
     private static final int DEFAULT_COOLDOWN_TICKS = 10;
-    private static final int MAX_CHAIN_BLOCKS = 256;
     private static final float SWEEP_VOLUME = 1.0f;
     private static final float SWEEP_PITCH = 1.0f;
 
@@ -105,9 +103,10 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         BlockPos origin = context.getClickedPos();
         if (!org.bukkit.Bukkit.isOwnedByCurrentRegion(world, origin.x() >> 4, origin.z() >> 4)
                 || !InteractGuard.canInteract(player, level, origin)) return InteractionResult.PASS;
-        Sweep sweep = new Sweep(level, world, player, bukkitPlayer, heldStack, new LongOpenHashSet());
+        var tools = CropSettings.tools();
+        Sweep sweep = new Sweep(level, world, player, bukkitPlayer, heldStack, new LongOpenHashSet(),
+                this.chainSameCrop && tools.chainLimit() > 0 ? new ArrayDeque<>() : null);
         if (!available(sweep)) return InteractionResult.FAIL;
-        Key originCropKey = this.chainSameCrop ? matureCropIdentity(sweep, world.getBlockAt(origin.x(), origin.y(), origin.z())) : null;
         int enchantment = held == null ? 0 : held.getEnchantment(SWEEP).map(e -> e.level()).orElse(0);
         int radius = KitchenToolEnchantments.sweepRadius(this.horizontalRadius, MAX_HORIZONTAL_RADIUS, enchantment);
         for (int x = -radius; x <= radius; x++) {
@@ -115,8 +114,8 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
                 harvestColumn(sweep, origin.x() + x, origin.y(), origin.z() + z);
             }
         }
-        if (this.chainSameCrop && originCropKey != null && available(sweep)) {
-            chainHarvestSameCrop(sweep, origin, originCropKey, radius);
+        if (sweep.chain() != null && !sweep.chain().isEmpty()) {
+            chainHarvestSameCrop(sweep, tools.chainLimit(), origin, radius);
         }
         if (!available(sweep)) return InteractionResult.FAIL;
 
@@ -137,7 +136,11 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
     // 一次挥砍的上下文 逐格传六个参数会让每个方法签名都糊成一片
     // stalks 记已收过的根部 多段作物一刀会同时命中同一株的两段
     private record Sweep(World level, org.bukkit.World world, Player player,
-                         org.bukkit.entity.Player bukkitPlayer, ItemStack sickle, LongSet stalks) {
+                         org.bukkit.entity.Player bukkitPlayer, ItemStack sickle, LongSet stalks,
+                         Deque<ChainRoot> chain) {
+    }
+
+    private record ChainRoot(BlockPos pos, Key id) {
     }
 
     // 收割一根竖列 返回这列收到的数量
@@ -177,6 +180,7 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         // 也会被视觉方块误判成原版作物 所以必须先把自定义方块分流出去
         ImmutableBlockState customState = CraftEngineBlocks.getCustomBlockState(block);
         if (customState != null && !customState.isEmpty()) {
+            if (!CropSettings.of(customState).sickle()) return false;
             Boolean taken = fireHarvestEvent(sweep, block);
             if (taken != null) {
                 return taken;
@@ -201,7 +205,11 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
                     || ageable.getAge() < ageable.getMaximumAge()) {
                 return false;
             }
-            return harvestVanillaCrop(sweep, block, ageable);
+            harvestVanillaCrop(sweep, block, ageable);
+            if (sweep.chain() != null && block.getType() != Material.NETHER_WART) {
+                sweep.chain().add(new ChainRoot(new BlockPos(block.getX(), block.getY(), block.getZ()), id));
+            }
+            return true;
         }
         // 草丛灌木直接破坏 走 CE 的破坏以便自定义方块也能正确掉落
         if (bushes.contains(id)) {
@@ -227,7 +235,7 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         }
         ImmutableBlockState customState = CraftEngineBlocks.getCustomBlockState(block);
         if (customState != null && !customState.isEmpty()) {
-            var registered = net.kaleidoscope.lib.block.CropRegistry.find(customState);
+            var registered = CropRegistry.find(customState);
             if (registered != null && !registered.mature(customState)) return null;
             HarvestableCrop crop = customState.behavior().getFirst(HarvestableCrop.class);
             if (crop == null) {
@@ -245,88 +253,60 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         return null;
     }
 
-    private void chainHarvestSameCrop(Sweep sweep, BlockPos origin, Key targetCrop, int sweepRadius) {
+    // Only successful cuts can reach adjacent plants. A gap or a denied crop must not seed a new chain.
+    private void chainHarvestSameCrop(Sweep sweep, int limit, BlockPos origin, int radius) {
         LongSet visited = new LongOpenHashSet();
-        Deque<BlockPos> queue = new ArrayDeque<>();
-        int seedRadius = Math.max(1, sweepRadius + 1);
-        for (int dx = -seedRadius; dx <= seedRadius; dx++) {
-            for (int dz = -seedRadius; dz <= seedRadius; dz++) {
-                for (int dy = -1; dy <= this.height; dy++) {
-                    int nx = origin.x() + dx;
-                    int ny = origin.y() + dy;
-                    int nz = origin.z() + dz;
-                    if (ny < sweep.world.getMinHeight() || ny >= sweep.world.getMaxHeight()) {
-                        continue;
-                    }
-                    long pk = packed(nx, ny, nz);
-                    if (visited.add(pk)) {
-                        queue.add(new BlockPos(nx, ny, nz));
-                    }
-                }
-            }
-        }
         int harvested = 0;
-        while (!queue.isEmpty() && harvested < MAX_CHAIN_BLOCKS && available(sweep)) {
-            BlockPos pos = queue.poll();
-            int x = pos.x();
-            int y = pos.y();
-            int z = pos.z();
-            if (y < sweep.world.getMinHeight() || y >= sweep.world.getMaxHeight()) {
-                continue;
-            }
-            if (!sweep.world.isChunkLoaded(x >> 4, z >> 4)
-                    || !org.bukkit.Bukkit.isOwnedByCurrentRegion(sweep.world, x >> 4, z >> 4)) {
-                continue;
-            }
-            Block block = sweep.world.getBlockAt(x, y, z);
-            if (block.getType().isAir()) {
-                continue;
-            }
-            Key candidate = matureCropIdentity(sweep, block);
-            if (!targetCrop.equals(candidate)) {
-                continue;
-            }
-            if (!InteractGuard.canBreak(sweep.player, sweep.level, x, y, z) || !available(sweep, block)) {
-                continue;
-            }
-            if (!harvestOne(sweep, block)) {
-                continue;
-            }
-            harvested++;
+        while (!sweep.chain().isEmpty() && available(sweep)) {
+            ChainRoot from = sweep.chain().removeFirst();
+            BlockPos pos = from.pos();
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dy = -1; dy <= 1; dy++) {
+                    int y = pos.y() + dy;
+                    if (y < sweep.world.getMinHeight() || y >= sweep.world.getMaxHeight()) continue;
                     for (int dz = -1; dz <= 1; dz++) {
-                        if (dx == 0 && dy == 0 && dz == 0) {
-                            continue;
-                        }
-                        int nx = x + dx;
-                        int ny = y + dy;
-                        int nz = z + dz;
-                        if (ny < sweep.world.getMinHeight() || ny >= sweep.world.getMaxHeight()) {
-                            continue;
-                        }
-                        if (visited.size() < MAX_CHAIN_BLOCKS * 8 && visited.add(packed(nx, ny, nz))) {
-                            queue.add(new BlockPos(nx, ny, nz));
-                        }
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+                        int x = pos.x() + dx, z = pos.z() + dz;
+                        // Never retry a cancelled or protected candidate from the base sweep.
+                        if (y >= origin.y() && y < origin.y() + height && Math.abs(x - origin.x()) <= radius
+                                && Math.abs(z - origin.z()) <= radius) continue;
+                        long key = packed(x, y, z);
+                        if (visited.contains(key) || sweep.stalks().contains(key)) continue;
+                        if (!sweep.world.isChunkLoaded(x >> 4, z >> 4)
+                                || !org.bukkit.Bukkit.isOwnedByCurrentRegion(sweep.world, x >> 4, z >> 4)) continue;
+                        Block block = sweep.world.getBlockAt(x, y, z);
+                        Key candidate = matureCropIdentity(sweep, block);
+                        // A different crop may be connected to another successful cut in the same swing.
+                        if (candidate != null && !from.id().equals(candidate)) continue;
+                        visited.add(key);
+                        if (candidate == null || !InteractGuard.canBreak(sweep.player, sweep.level, x, y, z)
+                                || !available(sweep, block)) continue;
+                        if (harvestOne(sweep, block) && ++harvested >= limit) return;
+                        if (!available(sweep)) return;
                     }
                 }
             }
         }
     }
 
-    private boolean harvestVanillaCrop(Sweep sweep, Block block, Ageable ageable) {
+    private void harvestVanillaCrop(Sweep sweep, Block block, Ageable ageable) {
         if (!sweep.player().canInstabuild()) {
-            ItemStack tool = sweep.bukkitPlayer().getInventory().getItemInMainHand();
+            // The source wart event uses normal player breaking. Field crops use an empty loot tool.
+            boolean wart = block.getType() == Material.NETHER_WART;
             Location dropAt = block.getLocation().add(0.5, 0.5, 0.5);
+            var tool = wart || CropSettings.tools().fortune() ? sweep.sickle() : null;
+            double scale = CropSettings.tools().bonus();
+            var extraRoll = !wart && this.bonusDropFraction > 0.0 && scale > 0
+                    ? block.getDrops(tool, sweep.bukkitPlayer()) : List.<ItemStack>of();
             for (ItemStack drop : block.getDrops(tool, sweep.bukkitPlayer())) {
                 block.getWorld().dropItemNaturally(dropAt, drop);
-                if (this.bonusDropFraction > 0.0 && drop != null && !drop.getType().isAir()) {
-                    int bonus = (int) Math.floor(drop.getAmount() * this.bonusDropFraction);
-                    if (bonus > 0) {
-                        ItemStack extra = drop.clone();
-                        extra.setAmount(bonus);
-                        block.getWorld().dropItemNaturally(dropAt, extra);
-                    }
+            }
+            for (ItemStack drop : extraRoll) {
+                int bonus = CropSettings.scale((int) Math.floor(drop.getAmount() * this.bonusDropFraction), scale);
+                if (bonus > 0) {
+                    ItemStack extra = drop.clone();
+                    extra.setAmount(Math.min(bonus, extra.getMaxStackSize()));
+                    block.getWorld().dropItemNaturally(dropAt, extra);
                 }
             }
         }
@@ -339,7 +319,6 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         EventUtils.logBlockBreak(block, sweep.bukkitPlayer());
         block.setBlockData(reset, true);
         block.getWorld().playEffect(block.getLocation(), Effect.STEP_SOUND, block.getType());
-        return true;
     }
 
     // CE 作物一律委托给方块行为
@@ -358,27 +337,25 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         if (!sweep.stalks().add(packed(root.x(), root.y(), root.z()))) {
             return false;
         }
+        // Retain the mature root before the behavior resets the entire stalk, even on an upper hit.
+        var registered = CropRegistry.find(state);
+        boolean field = registered == null || registered.fieldCrop();
+        boolean bonusRoll = field && this.bonusDropFraction > 0.0 && CropSettings.tools().bonus() > 0 && !sweep.player().canInstabuild();
+        ImmutableBlockState rootState = state;
+        if (bonusRoll && !root.equals(pos)) {
+            if (root.y() < block.getWorld().getMinHeight() || root.y() >= block.getWorld().getMaxHeight()
+                    || !sweep.world.isChunkLoaded(root.x() >> 4, root.z() >> 4)
+                    || !org.bukkit.Bukkit.isOwnedByCurrentRegion(sweep.world, root.x() >> 4, root.z() >> 4)) return false;
+            rootState = CraftEngineBlocks.getCustomBlockState(sweep.world.getBlockAt(root.x(), root.y(), root.z()));
+            if (rootState == null || rootState.isEmpty() || rootState.owner().value() != state.owner().value()) return false;
+        }
         if (!crop.harvestWithSickle(world, pos, state, sweep.player())) {
             return false;
         }
-        if (this.bonusDropFraction > 0.0 && !sweep.player().canInstabuild()) {
-            WorldPosition position = new WorldPosition(world, pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5);
-            Item held = sweep.player().getItemInHand(InteractionHand.MAIN_HAND);
-            ContextHolder context = ContextHolder.builder()
-                    .withParameter(DirectContextParameters.POSITION, position)
-                    .withParameter(DirectContextParameters.CUSTOM_BLOCK_STATE, state)
-                    .withOptionalParameter(DirectContextParameters.PLAYER, sweep.player())
-                    .withOptionalParameter(DirectContextParameters.ITEM_IN_HAND, ItemUtils.isEmpty(held) ? null : held)
-                    .build();
-            for (Item drop : state.getDrops(context, world, sweep.player())) {
-                if (ItemUtils.isEmpty(drop)) {
-                    continue;
-                }
-                int bonus = (int) Math.floor(drop.count() * this.bonusDropFraction);
-                if (bonus > 0) {
-                    DropUtils.dropAll(world, position, List.of(drop.copyWithCount(bonus)));
-                }
-            }
+        if (field && sweep.chain() != null) sweep.chain().add(new ChainRoot(root, state.owner().value().id()));
+        if (bonusRoll) {
+            WorldPosition position = new WorldPosition(world, root.x() + 0.5, root.y() + 0.5, root.z() + 0.5);
+            DropUtils.dropAll(world, position, CropLoot.roll(rootState, position, sweep.player(), true, null, true, this.bonusDropFraction));
         }
         block.getWorld().playEffect(block.getLocation(), Effect.STEP_SOUND, block.getType());
         return true;
@@ -443,12 +420,13 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior {
         public SickleRangeHarvestBehavior create(Pack pack, Path path, Key key, ConfigSection section) {
             double rawBonus = section.getDouble(BONUS_DROP_KEYS, 0.0);
             double bonusFraction = Double.isFinite(rawBonus) && rawBonus > 0.0 ? rawBonus : 0.0;
+            var tools = CropSettings.tools();
             return new SickleRangeHarvestBehavior(
-                    Math.max(0, Math.min(MAX_HORIZONTAL_RADIUS, BehaviorConfig.getInt(section, DEFAULT_HORIZONTAL_RADIUS, RADIUS_KEYS))),
-                    Math.max(1, BehaviorConfig.getInt(section, DEFAULT_HEIGHT, HEIGHT_KEYS)),
-                    BehaviorConfig.getInt(section, DEFAULT_COOLDOWN_TICKS, COOLDOWN_KEYS),
+                    tools.radius() >= 0 ? tools.radius() : Math.max(0, Math.min(MAX_HORIZONTAL_RADIUS, BehaviorConfig.getInt(section, DEFAULT_HORIZONTAL_RADIUS, RADIUS_KEYS))),
+                    tools.height() >= 0 ? tools.height() : Math.clamp(BehaviorConfig.getInt(section, DEFAULT_HEIGHT, HEIGHT_KEYS), 1, 8),
+                    tools.cooldown() >= 0 ? tools.cooldown() : BehaviorConfig.getInt(section, DEFAULT_COOLDOWN_TICKS, COOLDOWN_KEYS),
                     BehaviorConfig.getBoolean(section, true, DAMAGE_KEYS),
-                    BehaviorConfig.getInt(section, DEFAULT_DURABILITY_PER_USE, DURABILITY_KEYS),
+                    tools.wear() >= 0 ? tools.wear() : BehaviorConfig.getInt(section, DEFAULT_DURABILITY_PER_USE, DURABILITY_KEYS),
                     BehaviorConfig.getKeySet(section, DEFAULT_CROPS, CROP_KEYS),
                     BehaviorConfig.getKeySet(section, DEFAULT_BUSHES, BUSH_KEYS),
                     BehaviorConfig.getKeySet(section, List.of(), BLACKLIST_KEYS),

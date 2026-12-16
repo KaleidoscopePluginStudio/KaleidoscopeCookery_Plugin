@@ -1,3 +1,4 @@
+# 本目录 crops.yml 统一调整各模块的种植、生长、骨粉、采收产量和镰刀，修改后执行 /ce reload all。
 # 本目录的 items.yml、effects.yml、recipes.yml 分别控制单件物品、食用效果和配方。
 # 首次加载 CE 后自动生成，升级只追加新 ID。修改这三份文件后执行 /ce reload all。
 # 玩法开关：旧配置缺项默认开启。除标明需重启的项目外，修改后执行 /ce reload all。

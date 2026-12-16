@@ -45,7 +45,7 @@ public final class ItemPolicyListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void block(CustomBlockAttemptPlaceEvent event) {
-        if (!canPlace(event.player(), event.hand())) event.setCancelled(true);
+        if (!CropSettings.of(event.customBlock()).planting() || !canPlace(event.player(), event.hand())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

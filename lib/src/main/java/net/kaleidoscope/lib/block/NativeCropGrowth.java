@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.block;
 
+import net.kaleidoscope.lib.recipe.CropSettings;
 import java.lang.reflect.Method;
 import net.momirealms.craftengine.bukkit.block.behavior.CropBlockBehavior;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -40,9 +41,11 @@ public final class NativeCropGrowth {
     }
 
     public static void randomTick(BlockDefinition definition, IntegerProperty age, Object[] args) {
+        var rule = CropSettings.of(definition);
+        if (rule.growth() == 0) return;
         ImmutableBlockState state = BlockStateUtils.getNullableCustomBlockState(args[0]);
         if (state == null || state.owner().value() != definition || state.get(age) >= age.max
-                || CropBlockBehavior.getRawBrightness(args[1], args[2]) < 9) {
+                || CropBlockBehavior.getRawBrightness(args[1], args[2]) < rule.light(9)) {
             return;
         }
         int x = Vec3iProxy.INSTANCE.getX(args[2]);
@@ -90,7 +93,7 @@ public final class NativeCropGrowth {
             }
         }
         int bound = growthBound(soilBonus, ew, ns, diagonal);
-        if (nextInt(args[3], bound) == 0) {
+        if (rule.growth() == 1 ? nextInt(args[3], bound) == 0 : rule.grows(bound)) {
             CraftEventFactoryProxy.INSTANCE.handleBlockGrowEvent(
                     args[1], args[2],
                     state.with(age, state.get(age) + 1).customBlockState().minecraftState(),

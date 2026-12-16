@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.lib.recipe.CropLoot;
 import net.kaleidoscope.cookery.util.BehaviorConfig;
 import net.kaleidoscope.cookery.util.DropUtils;
 import net.kaleidoscope.cookery.util.EventUtils;
@@ -8,13 +9,10 @@ import net.momirealms.craftengine.core.block.BlockDefinition;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviorFactory;
 import net.momirealms.craftengine.core.block.property.IntegerProperty;
-import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.loot.LootTable;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
-import net.momirealms.craftengine.core.plugin.context.ContextHolder;
-import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextParameters;
 import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
@@ -96,34 +94,18 @@ public final class CropHarvestRules {
 
     // 手里拿着黑名单里的东西就别按右键收割走
     public boolean isBlocked(@Nullable Item item) {
-        return !ItemUtils.isEmpty(item) && this.blacklist.matches(item);
+        return !ItemUtils.isEmpty(item) && (this.blacklist.matches(item)
+                || CropLoot.isRangeTool(item));
     }
 
     // 创造模式不掉落 与全局约定一致
     public void dropLoot(World world, WorldPosition position, ImmutableBlockState state, Player player) {
-        dropLoot(world, position, state, player, player.getItemInHand(InteractionHand.MAIN_HAND), this.loot);
+        if (player.canInstabuild()) return;
+        DropUtils.dropAll(world, position, CropLoot.roll(state, position, player, false, this.loot, true, 0));
     }
 
-    // 源镰刀调用 playerDestroy 时传空工具，直接取方块掉落表，不使用普通右键的独立掉落表。
     public void dropSickleLoot(World world, WorldPosition position, ImmutableBlockState state, Player player) {
-        dropLoot(world, position, state, player, null, null);
-    }
-
-    private void dropLoot(World world, WorldPosition position, ImmutableBlockState state, Player player,
-                          @Nullable Item itemInHand, @Nullable LootTable lootTable) {
-        if (player.canInstabuild()) {
-            return;
-        }
-        ContextHolder.Builder builder = ContextHolder.builder()
-                .withParameter(DirectContextParameters.POSITION, position)
-                .withParameter(DirectContextParameters.CUSTOM_BLOCK_STATE, state)
-                .withOptionalParameter(DirectContextParameters.PLAYER, player)
-                .withOptionalParameter(DirectContextParameters.ITEM_IN_HAND,
-                        ItemUtils.isEmpty(itemInHand) ? null : itemInHand);
-        var context = builder.build();
-        DropUtils.dropAll(world, position, lootTable == null
-                ? state.getDrops(context, world, player)
-                : lootTable.getRandomItems(context, world, player));
+        if (!player.canInstabuild()) DropUtils.dropAll(world, position, CropLoot.roll(state, position, player, true, null, true, 0));
     }
 
     // 收割是直接改方块状态 不发事件的话 CoreProtect 之类一条记录都拿不到

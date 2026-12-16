@@ -64,7 +64,14 @@ blocks:
         night_sound_cooldown: 40
         night_sound_volume_step: 0.15
         night_sound_max_bonus: 0.4
-        harvest_reset_age: 1
+        # 普通采摘只取一个稻穗；下方方块掉落表仅用于破坏和镰刀。
+        harvest_reset_age: 5
+        loot:
+          pools:
+            - rolls: 1
+              entries:
+                - type: item
+                  item: kaleidoscopecookery:rice_panicle
         harvest_blacklist:
           - "#kaleidoscopecookery:range_harvest_tool"
     loot:
@@ -84,6 +91,8 @@ blocks:
                     type: uniform
                     min: 2
                     max: 4
+          functions:
+            - type: kaleidoscopecookery:crop_drops
         - rolls: 1
           conditions:
             - type: match_block_property
@@ -93,12 +102,14 @@ blocks:
             - type: item
               item: kaleidoscopecookery:wild_rice
               functions:
-                - type: apply_bonus
+                - type: kaleidoscopecookery:crop_bonus
                   enchantment: minecraft:fortune
                   formula:
                     type: binomial_with_bonus_count
                     extra: 3
                     probability: 0.5714286
+          functions:
+            - type: kaleidoscopecookery:crop_drops
         - rolls: 1
           conditions:
             - type: any_of
@@ -127,6 +138,8 @@ blocks:
           entries:
             - type: item
               item: kaleidoscopecookery:wild_rice
+          functions:
+            - type: kaleidoscopecookery:crop_drops
     states:
       properties:
         stage:

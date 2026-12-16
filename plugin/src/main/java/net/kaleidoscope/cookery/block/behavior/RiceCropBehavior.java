@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.lib.recipe.CropSettings;
 import net.kaleidoscope.lib.block.WaterStates;
 import net.kaleidoscope.cookery.block.entity.render.Particles;
 import net.kaleidoscope.cookery.util.BehaviorConfig;
@@ -397,11 +398,13 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         if (this.extraGrowChance <= 0) {
             return this.extraGrowChance;
         }
+        double multiplier = CropSettings.of(blockDefinition).special().booster();
+        if (multiplier == 0) return this.extraGrowChance;
         int boosters = this.boosterCache.countAround(world, pos.x(), pos.y(), pos.z(), this.boosterRadius);
         if (boosters <= 0) {
             return this.extraGrowChance;
         }
-        return this.extraGrowChance * (1f + (float) (Math.log(boosters) / Math.log(2)));
+        return this.extraGrowChance * (1f + (float) (multiplier * Math.log(boosters) / Math.log(2)));
     }
 
     // 每次随机 tick 必响会让一大片田叠成噪音 概率下采样又会断断续续
@@ -498,7 +501,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
 
     @Override
     public boolean isValidBonemealTarget(Object thisBlock, Object[] args) {
-        return bottomOf(args[0], args[1], args[2])
+        return CropSettings.of(blockDefinition).boneMeal() && bottomOf(args[0], args[1], args[2])
                 .filter(state -> ageOf(state) < MAX_AGE)
                 .isPresent();
     }
@@ -510,6 +513,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
 
     @Override
     public void performBonemeal(Object thisBlock, Object[] args) {
+        if (!CropSettings.of(blockDefinition).boneMeal()) return;
         Object level = args[0];
         Object pos = args[2];
         ImmutableBlockState clicked = BlockStateUtils.getOptionalCustomBlockState(args[3]).orElse(null);
@@ -587,6 +591,8 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
     }
 
     private boolean harvest(World world, BlockPos pos, ImmutableBlockState state, Player player, boolean sickle) {
+        var rule = CropSettings.of(state);
+        if (!rule.allow(sickle)) return false;
         BlockPos bottomPos = rootPos(world, pos, state);
         if (!InteractGuard.canBreak(player, world, bottomPos.x(), bottomPos.y(), bottomPos.z())) {
             return false;
@@ -601,13 +607,14 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         }
         this.harvestRules.logBreak(world, bottomPos, player);
         WorldPosition position = new WorldPosition(world, Vec3d.atCenterOf(bottomPos));
+        int resetAge = rule.reset(sickle, sickle ? MIN_AGE : this.harvestRules.resetAge(), MAX_AGE);
+        ImmutableBlockState reset = stateFor(bottom, BOTTOM, resetAge);
+        if (BlockStateUtils.getNullableCustomBlockState(BlockGetterProxy.INSTANCE.getBlockState(level, nmsBottomPos)) != bottom
+                || !LevelWriterProxy.INSTANCE.setBlock(level, nmsBottomPos,
+                reset.customBlockState().minecraftState(), UpdateFlags.UPDATE_CLIENTS)) return false;
+        writeUpperSegments(level, nmsBottomPos, reset, resetAge);
         if (sickle) this.harvestRules.dropSickleLoot(world, position, bottom, player);
         else this.harvestRules.dropLoot(world, position, bottom, player);
-        int resetAge = sickle ? MIN_AGE : this.harvestRules.resetAge();
-        ImmutableBlockState reset = stateFor(bottom, BOTTOM, resetAge);
-        LevelWriterProxy.INSTANCE.setBlock(level, nmsBottomPos,
-                reset.customBlockState().minecraftState(), UpdateFlags.UPDATE_CLIENTS);
-        writeUpperSegments(level, nmsBottomPos, reset, resetAge);
         this.harvestRules.playSound(world, position);
         return true;
     }
@@ -653,16 +660,18 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         private static final float DEFAULT_GROW_SPEED = 0.0625f;
         private static final int DEFAULT_BOOSTER_RADIUS = 1;
         private static final int DEFAULT_BOOSTER_CACHE_TICKS = 2000;
-        private static final int DEFAULT_HARVEST_RESET_AGE = 1;
+        private static final int DEFAULT_HARVEST_RESET_AGE = 5;
 
         @Override
         public RiceCropBehavior create(BlockDefinition block, ConfigSection section) {
+            var rule = CropSettings.of(block);
+            section = rule.growthSection(section);
             String sound = BehaviorConfig.getString(section, null, NIGHT_SOUND);
             return new RiceCropBehavior(
                     block,
                     BlockBehaviorFactory.getProperty(section.path(), block, "stage", String.class),
-                    section.getFloat(GROW_SPEED, DEFAULT_GROW_SPEED),
-                    section.getInt(LIGHT_REQUIREMENT),
+                    (float) (section.getFloat(GROW_SPEED, DEFAULT_GROW_SPEED) * rule.growth()),
+                    rule.light(section.getInt(LIGHT_REQUIREMENT)),
                     section.getInt(MAX_LIGHT_REQUIREMENT, 15),
                     section.getNumber(AGE_BONUS, ConfigConstants.CONSTANT_ONE),
                     sound == null ? null : Key.of(sound),

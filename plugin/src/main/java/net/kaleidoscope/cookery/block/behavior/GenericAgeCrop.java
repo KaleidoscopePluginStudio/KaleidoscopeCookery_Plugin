@@ -1,17 +1,14 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.lib.recipe.CropLoot;
+import net.kaleidoscope.lib.recipe.CropSettings;
 import net.kaleidoscope.cookery.util.DropUtils;
 import net.kaleidoscope.lib.block.CropRegistry;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.property.IntegerProperty;
 import net.momirealms.craftengine.core.block.property.Property;
-import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.Player;
-import net.momirealms.craftengine.core.item.Item;
-import net.momirealms.craftengine.core.plugin.context.ContextHolder;
-import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextParameters;
-import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.WorldPosition;
@@ -59,6 +56,7 @@ public final class GenericAgeCrop implements HarvestableCrop {
 
     @Override
     public boolean harvest(World world, BlockPos pos, ImmutableBlockState state, Player player) {
+        if (!CropSettings.of(state).sickle()) return false;
         if (registered != null) {
             if (!registered.mature(state)) return false;
             var reset = registered.sickleReset().apply(state);
@@ -83,18 +81,9 @@ public final class GenericAgeCrop implements HarvestableCrop {
 
     // 创造模式不掉落
     private void dropLoot(World world, BlockPos pos, ImmutableBlockState state, Player player) {
-        if (player.canInstabuild()) {
-            return;
-        }
+        if (player.canInstabuild()) return;
         WorldPosition position = new WorldPosition(world, pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5);
-        Item itemInHand = player.getItemInHand(InteractionHand.MAIN_HAND);
-        ContextHolder.Builder builder = ContextHolder.builder()
-                .withParameter(DirectContextParameters.POSITION, position)
-                .withParameter(DirectContextParameters.CUSTOM_BLOCK_STATE, state)
-                .withOptionalParameter(DirectContextParameters.PLAYER, player)
-                .withOptionalParameter(DirectContextParameters.ITEM_IN_HAND,
-                        ItemUtils.isEmpty(itemInHand) ? null : itemInHand);
-        DropUtils.dropAll(world, position, state.getDrops(builder.build(), world, player));
+        DropUtils.dropAll(world, position, CropLoot.roll(state, position, player, true, null, true, 0));
     }
 
     // 整株一起回到最小 age 多段作物只重置底部会让上面几段模型断层

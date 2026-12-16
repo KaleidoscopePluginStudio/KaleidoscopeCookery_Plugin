@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Runtime ABI version contract and CraftEngine capacity checks shared across all Kaleidoscope plugins.
  */
 public final class KaleidoscopeLibVersion {
-    public static final int API_LEVEL = 11;
+    public static final int API_LEVEL = 12;
     public static final String VERSION = "26.12.19";
     public static final int RECOMMENDED_SERVER_SIDE_BLOCKS = 16_000;
 

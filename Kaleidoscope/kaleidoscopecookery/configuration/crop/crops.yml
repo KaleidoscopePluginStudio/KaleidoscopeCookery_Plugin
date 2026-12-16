@@ -25,7 +25,7 @@ templates:
       - type: bush_block
         bottom_blocks:
           - minecraft:farmland
-      - type: crop_block
+      - type: kaleidoscopecookery:field_growth
         grow_speed: ${grow_speed:-0.125}
         light_requirement: ${light_requirement:-9}
         is_bone_meal_target: true
@@ -34,6 +34,7 @@ templates:
           min: ${bone_meal_min:-2}
           max: ${bone_meal_max:-5}
       - type: kaleidoscopecookery:crop_harvest
+        hand_harvest: ${hand_harvest:-true}
         reset_age: ${harvest_reset_age:-5}
         blacklist:
           - "#kaleidoscopecookery:range_harvest_tool"
@@ -42,11 +43,38 @@ templates:
             - rolls: 1
               entries: ${harvest_entries}
     loot:
-      template: default:loot_table/seed_crop
-      arguments:
-        crop_item: ${crop_item}
-        crop_seed: ${crop_seed}
-        ripe_age: 7
+      pools:
+        - rolls: 1
+          entries:
+            - type: alternatives
+              children:
+                - type: item
+                  item: ${crop_item}
+                  conditions:
+                    - type: match_block_property
+                      properties:
+                        age: 7
+                - type: item
+                  item: ${crop_seed}
+          functions:
+            - type: kaleidoscopecookery:crop_drops
+        - rolls: 1
+          conditions:
+            - type: match_block_property
+              properties:
+                age: 7
+          entries:
+            - type: item
+              item: ${crop_seed}
+              functions:
+                - type: kaleidoscopecookery:crop_bonus
+                  enchantment: minecraft:fortune
+                  formula:
+                    type: binomial_with_bonus_count
+                    extra: 3
+                    probability: 0.5714286
+          functions:
+            - type: kaleidoscopecookery:crop_drops
     states:
       properties:
         age:
@@ -126,18 +154,17 @@ blocks:
       crop_item: kaleidoscopecookery:lettuce
       crop_seed: kaleidoscopecookery:lettuce_seed
       visual_state: minecraft:potatoes[age=6]
+      # 生菜只通过破坏或镰刀收获，普通右键交给默认交互。
+      hand_harvest: false
       harvest_entries:
-        - type: item  
-          item: kaleidoscopecookery:lettuce  
-        - type: item  
-          item: kaleidoscopecookery:caterpillar  
-          conditions:  
-            - type: random 
-              value: 0.1
+        - type: item
+          item: kaleidoscopecookery:lettuce
     merges:
       loot:
         pools:
           - rolls: 1
+            functions:
+              - type: kaleidoscopecookery:crop_drops
             conditions:
               - type: match_block_property
                 properties:
@@ -170,6 +197,8 @@ blocks:
       loot:
         pools:
           - rolls: 1
+            functions:
+              - type: kaleidoscopecookery:crop_drops
             conditions:
               - type: match_block_property
                 properties:

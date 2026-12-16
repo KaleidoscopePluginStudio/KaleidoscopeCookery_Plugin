@@ -158,6 +158,8 @@ blocks:
               item: kaleidoscopecookery:tea_seed
               functions:
                 - type: explosion_decay
+          functions:
+            - type: kaleidoscopecookery:crop_drops
         - rolls: 1
           conditions:
             - type: match_block_property
@@ -168,6 +170,8 @@ blocks:
               item: kaleidoscopecookery:tea_seed
               functions:
                 - type: explosion_decay
+          functions:
+            - type: kaleidoscopecookery:crop_drops
         - rolls: 1
           conditions:
             - type: match_block_property
@@ -178,6 +182,8 @@ blocks:
               item: kaleidoscopecookery:tea_seed
               functions:
                 - type: explosion_decay
+          functions:
+            - type: kaleidoscopecookery:crop_drops
         - rolls: 1
           conditions:
             - type: match_block_property
@@ -188,6 +194,8 @@ blocks:
               item: kaleidoscopecookery:tea_seed
               functions:
                 - type: explosion_decay
+          functions:
+            - type: kaleidoscopecookery:crop_drops
         - rolls: 1
           conditions:
             - type: match_block_property
@@ -198,6 +206,8 @@ blocks:
               item: kaleidoscopecookery:tea_seed
               functions:
                 - type: explosion_decay
+          functions:
+            - type: kaleidoscopecookery:crop_drops
         - rolls: 1
           conditions:
             - type: match_block_property
@@ -208,6 +218,8 @@ blocks:
               item: kaleidoscopecookery:fresh_tea_leaves
               functions:
                 - type: explosion_decay
+          functions:
+            - type: kaleidoscopecookery:crop_drops
         - rolls: 1
           conditions:
             - type: match_block_property
@@ -217,10 +229,12 @@ blocks:
             - type: item
               item: kaleidoscopecookery:tea_seed
               functions:
-                - type: apply_bonus
+                - type: kaleidoscopecookery:crop_bonus
                   enchantment: minecraft:fortune
                   formula:
                     type: binomial_with_bonus_count
                     extra: 3
                     probability: 0.5714286
                 - type: explosion_decay
+          functions:
+            - type: kaleidoscopecookery:crop_drops
