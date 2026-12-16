@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.crop;
 
+import net.kaleidoscope.lib.recipe.CropLoot;
+import net.kaleidoscope.lib.recipe.CropSettings;
 import net.kaleidoscope.cookery.block.behavior.HarvestableCrop;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.lib.compat.GameRuleCompat;
@@ -10,10 +12,7 @@ import net.momirealms.craftengine.core.block.*;
 import net.momirealms.craftengine.core.block.behavior.*;
 import net.momirealms.craftengine.core.block.property.IntegerProperty;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
-import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
-import net.momirealms.craftengine.core.plugin.context.ContextHolder;
-import net.momirealms.craftengine.core.plugin.context.parameter.DirectContextParameters;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.WorldPosition;
 import net.momirealms.craftengine.core.world.context.*;
@@ -27,7 +26,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.inventory.*;
 import java.util.*;
-import java.util.concurrent.ThreadLocalRandom;
 
 /** Native random ticks and CE interactions; no per-plant task or block entity. */
 public final class TeaTreeBehavior extends BukkitBlockBehavior implements RandomTickBlock, BonemealableBlock, HarvestableCrop, BlockShape {
@@ -41,7 +39,7 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
         super(block);
         age = (IntegerProperty) block.<Integer>getProperty("age");
         if (age.min != 0 || age.max != 5) throw new IllegalArgumentException("Tea tree requires age 0..5");
-        bonemeal = CropBlockBehavior.FACTORY.create(block, section);
+        bonemeal = CropBlockBehavior.FACTORY.create(block, CropSettings.of(block).growthSection(section));
         for (int i=0;i<6;i++) shapes[i]=ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(3d/16,0,3d/16,13d/16,(4d+i)/16,13d/16));
     }
     @Override public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) { return state.with(age,0); }
@@ -56,10 +54,10 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
             if(!world.isChunkLoaded(cx,cz)||!Bukkit.isOwnedByCurrentRegion(world,cx,cz))return;
         Object sample=BlockPosProxy.MutableBlockPosProxy.INSTANCE.newInstance();
         Vec3iProxy.INSTANCE.setX(sample,x);Vec3iProxy.INSTANCE.setY(sample,y+1);Vec3iProxy.INSTANCE.setZ(sample,z);
-        if(CropBlockBehavior.getRawBrightness(args[1],sample)<9)return;
+        if(CropBlockBehavior.getRawBrightness(args[1],sample)<CropSettings.of(state).light(9))return;
         boolean ew=neighbor(args[1],sample,x-1,y,z)||neighbor(args[1],sample,x+1,y,z);
         boolean ns=neighbor(args[1],sample,x,y,z-1)||neighbor(args[1],sample,x,y,z+1);
-        if(ThreadLocalRandom.current().nextInt(growthBound(ew,ns))==0
+        if(CropSettings.of(state).grows(growthBound(ew,ns))
                 &&CraftEventFactoryProxy.INSTANCE.handleBlockGrowEvent(args[1],args[2],state.with(age,state.get(age)+1).customBlockState().minecraftState(),UpdateFlags.UPDATE_CLIENTS))
             world.sendGameEvent(null,GameEvent.BLOCK_CHANGE,new org.bukkit.util.Vector(x+.5,y+.5,z+.5));
     }
@@ -73,10 +71,11 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
     @Override public void performBonemeal(Object block,Object[] args){bonemeal.performBonemeal(block,args);}
     @Override public InteractionResult useOnBlock(UseOnContext context,ImmutableBlockState state){
         var player=context.getPlayer();
-        if(player==null||player.isAdventureMode()||context.getItem().id().asString().equals("kaleidoscopecookery:sickle"))return InteractionResult.PASS;
+        if(player==null||player.isAdventureMode()||CropLoot.isRangeTool(context.getItem()))return InteractionResult.PASS;
         var pos=context.getClickedPos();
         if(!Bukkit.isOwnedByCurrentRegion((Player)player.platformPlayer())||!Bukkit.isOwnedByCurrentRegion((World)context.getLevel().platformWorld(),pos.x()>>4,pos.z()>>4))return InteractionResult.FAIL;
         if(state.get(age)<5)return bonemeal.useOnBlock(context,state);
+        if(!CropSettings.of(state).hand())return InteractionResult.PASS;
         if(!harvest((Player)player.platformPlayer(),context.getLevel(),pos,state,player,false,
                 context.getHand()==net.momirealms.craftengine.core.entity.player.InteractionHand.MAIN_HAND?EquipmentSlot.HAND:EquipmentSlot.OFF_HAND))return InteractionResult.FAIL;
         player.swingHand(context.getHand());return InteractionResult.SUCCESS_AND_CANCEL;
@@ -90,19 +89,25 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
                 &&actor.getLocation().distanceSquared(before)==0&&CraftEngineBlocks.getCustomBlockState(at.getBlock())==state;
     }
     private boolean harvest(Player actor,net.momirealms.craftengine.core.world.World world,net.momirealms.craftengine.core.world.BlockPos pos,ImmutableBlockState state,net.momirealms.craftengine.core.entity.player.Player player,boolean sickle,EquipmentSlot hand){
+        var rule=CropSettings.of(state);
+        if(!rule.allow(sickle))return false;
         Location at=new Location((World)world.platformWorld(),pos.x(),pos.y(),pos.z());
         if(!Bukkit.isOwnedByCurrentRegion(actor)||!Bukkit.isOwnedByCurrentRegion(at)||state.owner().value()!=blockDefinition||state.get(age)!=5)return false;
         var before=actor.getLocation();
         if(!unchanged(actor,before,at,state)||!InteractGuard.canBreak(player,world,pos.x(),pos.y(),pos.z())||!unchanged(actor,before,at,state)
                 ||!InteractGuard.canInteract(player,world,pos)||!unchanged(actor,before,at,state))return false;
         WorldPosition center=new WorldPosition(world,pos.x()+.5,pos.y()+.5,pos.z()+.5);
-        List<Item> output=sickle?state.getDrops(ContextHolder.builder().withParameter(DirectContextParameters.CUSTOM_BLOCK_STATE,state)
-                .withParameter(DirectContextParameters.POSITION,center).withParameter(DirectContextParameters.PLAYER,player).build(),world,player)
-                :List.of(Item.byId(Key.of("kaleidoscopecookery:fresh_tea_leaves")));
-        var drops=new ArrayList<ItemStack>();for(Item item:output){if(item.isEmpty())return false;drops.add(ItemStackUtils.getBukkitStack(item).clone());}
+        List<ItemStack> drops;
+        if (sickle) {
+            drops = CropLoot.stacks(CropLoot.roll(state, center, player, true, null, true, 0));
+        } else {
+            var leaves = net.kaleidoscope.lib.item.Items.create("kaleidoscopecookery:fresh_tea_leaves", 1);
+            if (leaves == null) return false;
+            drops = CropLoot.adjust(state, false, List.of(leaves));
+        }
         var event=new PlayerHarvestBlockEvent(actor,at.getBlock(),hand,drops);
         if(!event.callEvent()||!unchanged(actor,before,at,state))return false;
-        if(!LevelWriterProxy.INSTANCE.setBlock(world.minecraftWorld(),LocationUtils.toBlockPos(pos),state.with(age,sickle?0:3).customBlockState().minecraftState(),UpdateFlags.UPDATE_CLIENTS))return false;
+        if(!LevelWriterProxy.INSTANCE.setBlock(world.minecraftWorld(),LocationUtils.toBlockPos(pos),state.with(age,rule.reset(sickle, sickle ? 0 : 3, 5)).customBlockState().minecraftState(),UpdateFlags.UPDATE_CLIENTS))return false;
         if(GameRuleCompat.blockDrops(at.getWorld()))for(var item:event.getItemsHarvested())if(item!=null&&!item.isEmpty())at.getWorld().dropItemNaturally(at.clone().add(.5,.5,.5),item);
         world.playBlockSound(center,Key.of("minecraft:block.crop.break"),1,1);
         at.getWorld().sendGameEvent(actor,GameEvent.BLOCK_CHANGE,at.toVector());

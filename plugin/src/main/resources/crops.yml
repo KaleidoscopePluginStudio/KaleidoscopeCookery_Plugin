@@ -1,0 +1,54 @@
+# 森罗种植平衡。修改后执行 /ce reload all。默认不改变原有产量和生长速度。
+# 单项覆盖 defaults，未写的字段继续继承。倍率 0~16，小数按余数概率补 1。
+# 只调整本系列已登记作物；种子和成品为同一物品时按成品算，不叠乘。
+defaults:
+  planting-enabled: true      # 允许玩家种植；不会移除既有作物
+  growth-multiplier: 1.0      # 自然生长，不改变随机刻频率、骨粉或区块加载
+  bone-meal-enabled: true     # 是否允许骨粉，仍受地形、阶段等原有条件约束
+  yield-multiplier: 1.0       # 果实、蔬菜、稻穗等主产物
+  seed-multiplier: 1.0        # 独立种子、树苗和藤苗
+  fortune-enabled: true       # 方块掉落表的时运加成，关闭时保留无时运基础随机数
+  right-click-harvest: true   # 允许原有右键采摘（包括剪葡萄），不自动给无手采作物添加手采
+  sickle-harvest: true        # 允许原有镰刀收获
+  break-drops: true           # 破坏是否产生农产品和种子；幼苗返还和藤架拆回的种苗不放大
+  # 以下为可选原始参数，默认读各作物的原表。仅实际有该机制时生效。
+  # bonus-rolls: 3            # 二项额外掉落的基础尝试次数 0~32，不含时运等级
+  # bonus-probability: 0.5714286  # 每次尝试成功率 0~1，不改变保底数量
+  # booster-multiplier: 1.0   # 水稻鱼群加速系数 0~16，0 关闭鱼群加速
+  # fruit-chance: 0.3         # 部分作物的结实或变种概率 0~1，建议仅逐作物设
+  # bone-meal-success: 0.45   # 有独立催生成功率的树苗，0~1
+  # 三条途径独立调整。实际倍率 = 作物倍率 × 对应途径倍率。
+  right-click: {yield-multiplier: 1.0, seed-multiplier: 1.0}
+  break: {yield-multiplier: 1.0, seed-multiplier: 1.0}
+  sickle: {yield-multiplier: 1.0, seed-multiplier: 1.0}
+
+# 镰刀通用参数。附魔加成需工具与作物均允许。额外倍率只影响本身有额外掉落的工具。
+sickle:
+  bonus-drop-multiplier: 1.0
+  fortune-enabled: false
+  max-chain-blocks: 256       # 0~256，0 关闭连锁，不缩小基础范围
+  # radius: 2                # 基础半径 0~8，横扫等级仍生效
+  # height: 2                # 扫描高度 1~8
+  # cooldown-ticks: 10       # 冷却 0~1200 刻
+  # durability-per-use: 1    # 每次基础耐久消耗 0~100
+
+# 每个 ID 只写要覆盖的字段。请替换原行的 {}，不要重复添加同一个 ID。
+# 示例（下列降低产量的设置默认不生效）：
+#   kaleidoscopecookery:rice_crop:
+#     growth-multiplier: 0.8
+#     yield-multiplier: 0.5
+#     seed-multiplier: 0.5
+#     min-light: 9           # 有亮度判定的作物：0~15
+#     bone-meal-min: 1       # 阶段型骨粉的增量，最小和最大一起填写，1~7
+#     bone-meal-max: 2
+#     right-click:
+#       reset-age: 5         # 必须小于成熟阶段，不能无限原地采收
+#       min-drops: 1         # 一次手采主产物的基础总数，0~64；与 max-drops 成对出现
+#       max-drops: 1
+#       drop-seeds: false    # 不写保留原规则；true 允许独立种子，原手采无种子时补 1
+#     break: {seed-multiplier: 0.5, fortune-enabled: false}
+#     sickle: {yield-multiplier: 0.75, reset-age: 0}
+#   kaleidoscopecookery:lettuce_crop:
+#     right-click-harvest: false   # 原作默认关闭；仅在此作物显式设 true 时开启
+# 以下按已安装模块自动补齐，{} 表示全部继承。已卸载模块的原配置保留。
+crops:

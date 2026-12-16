@@ -76,6 +76,7 @@
 
 ## 进阶文档
 
+- [服主配置字段表](docs/SETTINGS.md) —— 默认值、取值范围、生效方式、逐件开关与本模块作物设置。
 - [配置与开发手册（`docs/CONFIGURATION_GUIDE.md`）](docs/CONFIGURATION_GUIDE.md) —— 目录结构、方块状态契约、模板与工厂、标签、行为参数、配方规则、PAPI、`kaleidoscope-lib` 与 `/kcrecipe` 菜单 API
 - [多原料精确配方（`docs/EXACT_RECIPES.md`）](docs/EXACT_RECIPES.md) —— `pot_exact_foods` / `stock_exact_foods`、糖浆锅配方与原版配方数据说明
 - [炉灶与被动悬挂串（`docs/BLOCK_COMPAT.md`）](docs/BLOCK_COMPAT.md) —— 炉灶与 `hanging_string` 通用扩展行为说明

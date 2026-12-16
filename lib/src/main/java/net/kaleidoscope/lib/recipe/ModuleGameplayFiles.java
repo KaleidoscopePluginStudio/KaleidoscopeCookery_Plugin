@@ -89,7 +89,7 @@ final class ModuleGameplayFiles {
     }
 
     // Use literal mapping keys (including dots), reject duplicate IDs and never instantiate YAML objects.
-    private static Loaded parse(Kind kind, byte[] bytes) throws IOException {
+    static Map<?, ?> readMapping(byte[] bytes) throws IOException {
         var options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         options.setMaxAliasesForCollections(0);
@@ -99,6 +99,11 @@ final class ModuleGameplayFiles {
         Object root = yaml.load(text);
         if (root == null && text.lines().allMatch(line -> line.isBlank() || line.stripLeading().startsWith("#"))) root = Map.of();
         if (!(root instanceof Map<?, ?> entries)) throw new IllegalArgumentException(LibLang.text("gameplay.top_level_map"));
+        return entries;
+    }
+
+    private static Loaded parse(Kind kind, byte[] bytes) throws IOException {
+        var entries = readMapping(bytes);
         boolean incomplete = false;
         List<Object> rows = new ArrayList<>();
         for (var entry : entries.entrySet()) {

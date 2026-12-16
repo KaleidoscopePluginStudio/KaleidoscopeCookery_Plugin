@@ -1,7 +1,9 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.lib.recipe.CropSettings;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
+import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.core.block.BlockDefinition;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -16,6 +18,7 @@ import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.WorldPosition;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
+import net.momirealms.craftengine.proxy.minecraft.world.level.BlockGetterProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.LevelWriterProxy;
 
 // 成熟作物右键收割
@@ -25,10 +28,12 @@ public final class CropHarvestBehavior extends BukkitBlockBehavior implements Ha
     private static final int DEFAULT_RESET_AGE = 5;
 
     private final CropHarvestRules rules;
+    private final boolean handHarvest;
 
-    private CropHarvestBehavior(BlockDefinition block, CropHarvestRules rules) {
+    private CropHarvestBehavior(BlockDefinition block, CropHarvestRules rules, boolean handHarvest) {
         super(block);
         this.rules = rules;
+        this.handHarvest = handHarvest;
     }
 
     @Override
@@ -53,7 +58,7 @@ public final class CropHarvestBehavior extends BukkitBlockBehavior implements Ha
     // 没熟就交给骨粉 熟了就只收割 两条路互斥
     @Override
     public boolean harvest(World world, BlockPos pos, ImmutableBlockState state, Player player) {
-        return harvest(world, pos, state, player, false);
+        return (this.handHarvest || CropSettings.of(state).enableHand()) && harvest(world, pos, state, player, false);
     }
 
     @Override
@@ -62,20 +67,23 @@ public final class CropHarvestBehavior extends BukkitBlockBehavior implements Ha
     }
 
     private boolean harvest(World world, BlockPos pos, ImmutableBlockState state, Player player, boolean sickle) {
-        if (!this.rules.isMature(state)) {
+        var rule = CropSettings.of(state);
+        if (!rule.allow(sickle) || !this.rules.isMature(state)) {
             return false;
         }
         if (!InteractGuard.canBreak(player, world, pos.x(), pos.y(), pos.z())) {
             return false;
         }
         this.rules.logBreak(world, pos, player);
+        var age = this.rules.ageProperty();
+        int reset = Math.max(age.min, rule.reset(sickle, sickle ? age.min : this.rules.resetAge(), age.max));
+        Object level = world.minecraftWorld(), at = LocationUtils.toBlockPos(pos);
+        if (BlockStateUtils.getNullableCustomBlockState(BlockGetterProxy.INSTANCE.getBlockState(level, at)) != state
+                || !LevelWriterProxy.INSTANCE.setBlock(level, at, state.with(age, reset).customBlockState().minecraftState(),
+                UpdateFlags.UPDATE_CLIENTS)) return false;
         WorldPosition position = new WorldPosition(world, Vec3d.atCenterOf(pos));
         if (sickle) this.rules.dropSickleLoot(world, position, state, player);
         else this.rules.dropLoot(world, position, state, player);
-        var age = this.rules.ageProperty();
-        LevelWriterProxy.INSTANCE.setBlock(world.minecraftWorld(), LocationUtils.toBlockPos(pos),
-                state.with(age, sickle ? age.min : this.rules.resetAge()).customBlockState().minecraftState(),
-                UpdateFlags.UPDATE_CLIENTS);
         this.rules.playSound(world, position);
         return true;
     }
@@ -83,7 +91,8 @@ public final class CropHarvestBehavior extends BukkitBlockBehavior implements Ha
     private static class Factory implements BlockBehaviorFactory<CropHarvestBehavior> {
         @Override
         public CropHarvestBehavior create(BlockDefinition block, ConfigSection section) {
-            return new CropHarvestBehavior(block, CropHarvestRules.fromConfig(block, section, DEFAULT_RESET_AGE));
+            return new CropHarvestBehavior(block, CropHarvestRules.fromConfig(block, section, DEFAULT_RESET_AGE),
+                    section.getBoolean("hand_harvest", true));
         }
     }
 }

@@ -1,5 +1,7 @@
 # 📘 森罗物语 · 厨房 配置与开发手册
 
+> **服主入口**：[配置字段表、默认值、范围与重载方式](SETTINGS.md) · [本模块作物 ID 与产量设置](SETTINGS.md#planting)。下文保留 CE 行为与配方的详细写法。
+
 > 返回主说明文档：[README.md](../README.md) · 相关技术文档：[多原料精确配方](EXACT_RECIPES.md) · [炉灶与悬挂串兼容](BLOCK_COMPAT.md) · [分口盘菜](source-dishes.md) · [茶杯托盘](source-tea-trays.md) · [石磨出料契约](MILLSTONE_OUTPUT_CONTRACT.md) · [镰刀区域安全](sickle-region-safety.md)
 
 ## 基本标识与权限
@@ -9,7 +11,7 @@
 | **包名** | `net.kaleidoscope.cookery` |
 | **主类** | `net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin`（Paper Bootstrap：`KitchenBootstrap`） |
 | **运行环境** | Minecraft **`1.21.1–26.3`**（Paper / Folia）、**CraftEngine `26.11`**、Java **21+**（构建使用 **JDK 25**，统一输出 Java 21 字节码） |
-| **共享核心库** | `net.kaleidoscope:kaleidoscope-lib`（API 级别 **`5`** / 版本 `26.12.14`，随主插件内置且不重定位，供全部森罗系列附属插件共用） |
+| **共享核心库** | `net.kaleidoscope:kaleidoscope-lib`（API 级别 **`12`** / 版本 `26.12.19`，随主插件内置且不重定位，供全部森罗系列附属插件共用） |
 | **客户端增强** | 可选安装统一开源模组 [`KaleidoscopeClientEnhanced_Mod`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod)（MC `1.21–26.3`，整合状态效果 HUD、注视方块 HUD 卡片 `ict_kaleidoscope:block_hud/v1` 与客户端表现预测，替代旧版单一用途配套模组） |
 | **物品命名空间** | 主物品 `kaleidoscopecookery:` · 纯展示模型 `show:` |
 | **行为类型命名空间** | `kaleidoscopecookery:` |
@@ -534,21 +536,21 @@ sounds:
 `crop/crops.yml` 的 `blocks:` 段里加一条，套 `kaleidoscopecookery:block/crop_8stage` 模板：
 
 ```yaml
-  #茄子作物
-  kaleidoscopecookery:eggplant_crop:
+  #示例作物
+  example:radish_crop:
     template: kaleidoscopecookery:block/crop_8stage
     arguments:
-      crop: eggplant                                   # 模型目录名
-      crop_item: kaleidoscopecookery:eggplant          # 收获物
-      crop_seed: kaleidoscopecookery:eggplant_seed     # 种子
-      visual_state: minecraft:potatoes[age=6]          # 借用的原版方块状态
+      crop: radish                         # 模型目录名
+      crop_item: example:radish          # 收获物
+      crop_seed: example:radish_seed     # 种子
+      visual_state: minecraft:potatoes[age=6]  # 借用的原版方块状态
       harvest_entries:
         - type: item
-          item: kaleidoscopecookery:eggplant
+          item: example:radish
 ```
 
 再往文件底部 `config_factory#crop_stage_displays` 的 `instances` 加一行（八个阶段的展示模型自动生成），种子往 `item/generated_full_items.yml` 的 `config_factory#crop_seeds` 加一行。
-可选参数：`grow_speed`（默认 0.125）、`light_requirement`（默认 9）、`bone_meal_min` / `bone_meal_max`（骨粉催熟的随机阶段数，默认 2～5）、`harvest_reset_age`（右键收割后退回第几阶段，默认 5）。
+可选参数：`grow_speed`（默认 0.125）、`light_requirement`（默认 9）、`bone_meal_min` / `bone_meal_max`（骨粉催熟的随机阶段数，默认 2～5）、`hand_harvest`（允许手采，默认 true）、`harvest_reset_age`（右键收割后退回第几阶段，默认 5）。新作物还需由提供方声明产物与种子，单独添加 CE 方块不会自动进入平衡表。
 
 ### 改石磨能被哪些生物拉
 
@@ -866,7 +868,7 @@ KaleidoscopeCookeryAPI.recipeMenuHooks().provider(new RecipeMenuProvider() {
 | 核心类 | 包路径 | 职责与核心能力 |
 | --- | --- | --- |
 | `FeatureSwitches` | `net.kaleidoscope.lib.plugin` | 每个插件独立持有 `features()`；`enabled("key")` 缺项默认开启，`enabled("key", false)` 可指定缺省值，`bind("key")` 返回随热重载更新的 `BooleanSupplier`。在监听器创建时绑定，不要在每次 tick 重新绑定或缓存布尔值。 |
-| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 10`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
+| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 12`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
 | `AddonPlugin` | `net.kaleidoscope.lib.plugin` | 系列附属插件统一基类，封装托管资源包安装（`ContentInstaller`）、受管配置解析器生命周期（`ManagedConfigParser`）、Paper/Bukkit 命令注册、可选工作台/食谱书/效果配置/玩偶/菜刀/战利品装配、`ClientEnhancedHandshake` 握手及关服自动清理 |
 | `SourceFoodEffectProfiles` | `net.kaleidoscope.lib.effect` | 统一的 `<namespace>:food_effects` 配置段解析器（继承 `RetainingSectionParser`，重载失败自动保留旧快照），支持 `source_quality` 品质时长缩放（`SCALE_FINITE` / `STRICT`）、原版药水与 `EffectService` 本地优先效果分发及保鲜效果联动 |
 | `GridMultiBlockStructure` | `net.kaleidoscope.lib.block` | 共享水平多方块结构辅助（内置 2×2 餐桌 `TABLE_2X2_PARTS` 工厂），提供原子化多格破坏权限快照校验（同时拦截 `CustomBlockBreakEvent` 与 `BlockBreakEvent`）与 Folia 跨区域安全重验证 |
@@ -1241,6 +1243,7 @@ behaviors:
 ```yaml
 behaviors:
   - type: kaleidoscopecookery:crop_harvest
+    hand_harvest: true           # 生菜在出厂模板中为 false
     reset_age: 5                 # 收割后退回第几阶段
     sound: minecraft:block.crop.break
     blacklist:                   # 手持这些东西时不走右键收割 免得和范围收割掉两份
@@ -1255,7 +1258,7 @@ behaviors:
 
 ### 🌾 水稻 `kaleidoscopecookery:rice_crop`
 
-三段高的水稻，自带生长、夜间蛙鸣、水生生物加速与右键收割（收割部分的键与 `crop_harvest` 相同）。
+三段共用根部。手采默认只取一个稻穗，不给种子；镰刀使用成熟根部掉落表。生长倍率和手采数量请优先改 [crops.yml](CROPS.md)，以下为 CE 的底层行为示例。
 
 ```yaml
 behaviors:
@@ -1270,14 +1273,20 @@ behaviors:
     booster_entities:            # 附近有这些生物时加速生长
       - minecraft:cod
       - minecraft:axolotl
-    booster_radius: 4            # 加速生物的搜索半径
-    booster_cache_ticks: 40      # 生物扫描结果缓存多少 tick
+    booster_radius: 1            # 加速生物的搜索半径
+    booster_cache_ticks: 2000    # 生物扫描结果缓存多少 tick
     night_sound: kaleidoscopecookery:paddy   # 夜间蛙鸣音效 不写则不放
     night_sound_cell_size: 8     # 按多大的格子合并蛙鸣 避免一片稻田几百个声源
     night_sound_cooldown: 40     # 同一格子多少 tick 内只响一次
     night_sound_volume_step: 0.15  # 格子里每多一株音量加多少
     night_sound_max_bonus: 0.4     # 音量加成上限
-    harvest_reset_age: 1         # 右键收割后退回第几阶段
+    harvest_reset_age: 5         # 普通采摘回到 5/7；镰刀默认回到 0/7
+    loot:                        # 普通采摘表与方块破坏表分开，避免手采额外获得种子
+      pools:
+        - rolls: 1
+          entries:
+            - type: item
+              item: kaleidoscopecookery:rice_panicle
     harvest_blacklist:
       - "#kaleidoscopecookery:range_harvest_tool"
 ```

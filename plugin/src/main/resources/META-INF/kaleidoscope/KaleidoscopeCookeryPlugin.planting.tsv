@@ -1,0 +1,6 @@
+# block	name	produce	seed	reset-limit-exclusive	[additional block]
+tomato_crop	番茄	tomato	tomato_seed	7
+lettuce_crop	生菜	lettuce	lettuce_seed	7
+chili_crop	辣椒	red_chili,green_chili	chili_seed	7
+rice_crop	水稻	rice_panicle	wild_rice	7
+tea_tree	茶树	fresh_tea_leaves	tea_seed	5

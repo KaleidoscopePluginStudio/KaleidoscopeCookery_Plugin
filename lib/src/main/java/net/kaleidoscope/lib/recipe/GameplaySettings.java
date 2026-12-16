@@ -72,6 +72,7 @@ public final class GameplaySettings {
     public static synchronized void start(JavaPlugin owner) {
         Path file = owner.getDataFolder().toPath().resolve("gameplay.yml");
         if (Files.notExists(file)) owner.saveResource("gameplay.yml", false);
+        CropSettings.start(owner);
         source = file;
         logger = owner.getLogger();
         reload();
@@ -79,19 +80,25 @@ public final class GameplaySettings {
 
     static synchronized AutoCloseable registerModule(JavaPlugin owner, String namespace) {
         var module = new ModuleGameplayFiles(owner.getDataFolder().toPath(), owner.getLogger());
-        if (MODULES.putIfAbsent(namespace, module) != null) throw new IllegalStateException("Duplicate module: " + namespace);
+        if (MODULES.containsKey(namespace)) throw new IllegalStateException("Duplicate module: " + namespace);
+        CropSettings.register(owner, namespace);
+        MODULES.put(namespace, module);
         module.read();
         publish();
         return () -> unregisterModule(namespace, module);
     }
 
     private static synchronized void unregisterModule(String namespace, ModuleGameplayFiles module) {
-        if (MODULES.remove(namespace, module)) publish();
+        if (MODULES.remove(namespace, module)) {
+            CropSettings.unregister(namespace);
+            publish();
+        }
     }
 
     /** Adds neutral defaults only. The current CE generation already used the saved settings. */
     public static synchronized void completeCatalog() {
         try {
+            CropSettings.complete();
             if (!MODULES.isEmpty()) GameplayCatalog.complete(MODULES);
         } finally {
             GameplayCatalog.finish();
@@ -100,6 +107,7 @@ public final class GameplaySettings {
 
     public static synchronized void reload() {
         if (source == null) return;
+        CropSettings.reload();
         GameplayCatalog.begin();
         readGlobal();
         for (var module : MODULES.values()) module.read();
@@ -149,6 +157,7 @@ public final class GameplaySettings {
 
     public static synchronized void stop() {
         current = global = DEFAULT;
+        CropSettings.stop();
         MODULES.clear();
         GameplayCatalog.finish();
         accepted = null;
@@ -235,12 +244,12 @@ public final class GameplaySettings {
         if (value instanceof String text && ID.matcher(text).matches()) return text;
         throw new IllegalArgumentException("Expected namespace:id, got " + value);
     }
-    private static Integer integer(Object raw, int min, int max) {
+    static Integer integer(Object raw, int min, int max) {
         if (raw == null) return null;
         if (raw instanceof Integer n && n >= min && n <= max) return n;
         throw new IllegalArgumentException("Expected integer " + min + ".." + max + ", got " + raw);
     }
-    private static Double decimal(Object raw, double min, double max) {
+    static Double decimal(Object raw, double min, double max) {
         if (raw == null) return null;
         if (raw instanceof Number n && n.doubleValue() >= min && n.doubleValue() <= max) return n.doubleValue();
         throw new IllegalArgumentException("Expected number " + min + ".." + max + ", got " + raw);

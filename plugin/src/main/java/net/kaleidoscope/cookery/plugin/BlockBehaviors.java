@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.plugin;
 
+import net.kaleidoscope.cookery.block.behavior.FieldGrowthBehavior;
+import net.kaleidoscope.lib.recipe.CropLoot;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviorType;
 import net.momirealms.craftengine.core.util.Key;
 import net.kaleidoscope.cookery.block.behavior.HangingStringBehavior;
@@ -24,6 +26,7 @@ import net.kaleidoscope.cookery.block.behavior.KitchenShelfBehavior;
 
 // 方块行为注册
 public final class BlockBehaviors {
+    private static Object fieldGrowth;
     private static Object milkTea;
     private static Object longBench;
     private static Object oakTable;
@@ -55,6 +58,9 @@ public final class BlockBehaviors {
     private BlockBehaviors() {}
 
     public static void register() {
+        CropLoot.register("kaleidoscopecookery");
+        if (fieldGrowth == null) fieldGrowth = RegistryUtils.registerBlockBehavior(
+                Key.of("kaleidoscopecookery:field_growth"), FieldGrowthBehavior::create);
         if (bambooTray == null) bambooTray = RegistryUtils.registerBlockBehavior(ict.minesunshineone.cookery.bambootray.BambooTrayBehavior.TYPE,
                 (block, section) -> new ict.minesunshineone.cookery.bambootray.BambooTrayBehavior(block));
         ict.minesunshineone.cookery.bambootray.BambooTrayBehavior.registerLoot();
