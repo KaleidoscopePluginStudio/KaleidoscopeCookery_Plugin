@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.effect;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.lib.item.Items;
 import java.util.HashSet;
 import java.util.List;
@@ -7,7 +9,6 @@ import java.util.UUID;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.item.LunchBagContents;
 import net.kaleidoscope.cookery.recipe.DishCarriers;
-import net.kaleidoscope.lib.compat.DataComponentCompat;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.Key;
@@ -53,6 +54,12 @@ public final class KitchenLunchBag {
         EquipmentSlot hand = player.getActiveItemHand();
         boolean consumed = false;
         try {
+            // Never debit a detached snapshot after another listener swapped the hand.
+            ItemStack held = player.getInventory().getItem(hand);
+            if (!stack.equals(held)) return held;
+            if (!ItemPolicy.consumable(net.kaleidoscope.cookery.item.ItemKeys.TRANSMUTATION_LUNCH_BAG.asString())) {
+                return ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(bag));
+            }
             List<Item> contents = LunchBagContents.read(bag);
             if (contents.size() > LunchBagContents.MAX_SLOTS
                     || contents.stream().anyMatch(item -> item.count() > item.maxStackSize())) {
@@ -62,8 +69,8 @@ public final class KitchenLunchBag {
                 if (!LunchBagContents.canAdd(stored) || !LunchBagContents.canConsume(stored)) {
                     continue;
                 }
-                while (!stored.isEmpty()
-                        && (!DataComponentCompat.hasFood(ItemStackUtils.getBukkitStack(stored)) || player.getFoodLevel() < 20)) {
+                boolean needsHunger = LunchBagContents.needsHunger(stored);
+                while (!stored.isEmpty() && (!needsHunger || player.getFoodLevel() < 20)) {
                     if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid() || player.isDead()) {
                         return ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(bag));
                     }
@@ -77,7 +84,7 @@ public final class KitchenLunchBag {
                     if (!before.equals(player.getInventory().getItem(hand))) {
                         return player.getInventory().getItem(hand);
                     }
-                    if (event.isCancelled()) {
+                    if (event.isCancelled() || !ItemPolicy.consumable(event.getItem())) {
                         break;
                     }
                     stored.shrink(1);
@@ -97,7 +104,10 @@ public final class KitchenLunchBag {
                             }
                         }
                     }
-                    if (remainder != null && !remainder.isEmpty() && player.getGameMode() != GameMode.CREATIVE) {
+                    // Infinite-material actors can receive the original input from vanilla.
+                    // It isn't a container remainder. Respect explicit event replacements.
+                    if (remainder != null && !remainder.isEmpty() && player.getGameMode() != GameMode.CREATIVE
+                            && (event.getReplacement() != null || !remainder.isSimilar(event.getItem()))) {
                         give(player, remainder, hand);
                     }
                     consumed = true;

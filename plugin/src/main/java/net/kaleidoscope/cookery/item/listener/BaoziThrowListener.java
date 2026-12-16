@@ -1,8 +1,11 @@
 package net.kaleidoscope.cookery.item.listener;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.item.ItemKeys;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.util.Hands;
 import net.kaleidoscope.cookery.util.InteractGuard;
@@ -87,7 +90,8 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
     }
 
     private boolean eligible(Player player, EquipmentSlot hand) {
-        if (closed || !player.isSneaking() || player.getGameMode() == GameMode.SPECTATOR
+        if (closed || !player.isSneaking() || !ItemPolicy.special(ItemKeys.BAOZI.asString()) || !KaleidoscopeCookeryPlugin.instance().features().enabled("baozi-throwing")
+                || player.getGameMode() == GameMode.SPECTATOR
                 || (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND)) return false;
         if (!isBaozi(player.getInventory().getItem(hand))) return false;
         // When both hands hold baozi, the main hand owns the action.

@@ -18,15 +18,26 @@ import net.momirealms.craftengine.core.util.Key;
 /**
  * CraftEngine configuration section parser for workstation recipes with tag-resolution reload support.
  */
-public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBook.Snapshot> {
+public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBook.Snapshot> implements GameplayCatalog.Recipes {
     public record Status(int active, Map<String, Set<String>> inactive, Set<String> missing) { }
 
     record Snapshot(List<StationRecipe> all, Map<String, Set<String>> inactive,
                     Map<String, Map<Integer, StationCandidates>> byStation,
                     Map<String, Map<String, StationRecipe>> single,
                     Map<String, Set<String>> accepted,
-                    Map<String, List<StationRecipe>> inSourceOrder) {
+                    Map<String, List<StationRecipe>> inSourceOrder, Map<String, StationCandidates> denied) {
         static Snapshot build(List<StationRecipe> recipes, Map<String, Set<String>> inactive) {
+            Map<String, List<StationRecipe>> disabled = new HashMap<>();
+            if (CraftingPolicy.restricted()) {
+                var admitted = new ArrayList<StationRecipe>();
+                for (var recipe : recipes) {
+                    if (CraftingPolicy.allowed(recipe.id(), recipe.result())) admitted.add(recipe);
+                    else disabled.computeIfAbsent(recipe.station(), ignored -> new ArrayList<>()).add(recipe);
+                }
+                recipes = List.copyOf(admitted);
+            }
+            Map<String, StationCandidates> denied = new HashMap<>();
+            disabled.forEach((station, entries) -> denied.put(station, new StationCandidates(entries)));
             Map<String, Map<Integer, List<StationRecipe>>> buckets = new HashMap<>();
             Map<String, Set<String>> accepted = new HashMap<>();
             Map<String, List<StationRecipe>> ordered = new HashMap<>();
@@ -52,7 +63,7 @@ public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBoo
             });
             accepted.replaceAll((station, items) -> Set.copyOf(items));
             ordered.replaceAll((station, entries) -> List.copyOf(entries));
-            return new Snapshot(recipes, Map.copyOf(inactive), Map.copyOf(indexed), Map.copyOf(single), Map.copyOf(accepted), Map.copyOf(ordered));
+            return new Snapshot(recipes, Map.copyOf(inactive), Map.copyOf(indexed), Map.copyOf(single), Map.copyOf(accepted), Map.copyOf(ordered), Map.copyOf(denied));
         }
     }
 
@@ -142,6 +153,13 @@ public final class RecipeBook extends ItemRecipeCatalog<StationRecipe, RecipeBoo
         if (sizes == null) return null;
         StationCandidates candidates = sizes.get(items.size());
         return candidates == null ? null : candidates.match(items);
+    }
+
+    /** Distinguish an explicit opt-out from unknown input before a station tries a fallback. */
+    public boolean blocked(String station, List<String> items) {
+        if (station == null || items == null) return false;
+        var denied = index().denied().get(station);
+        return denied != null && denied.match(items) != null && match(station, items) == null;
     }
 
     public boolean accepts(String station, String item) {

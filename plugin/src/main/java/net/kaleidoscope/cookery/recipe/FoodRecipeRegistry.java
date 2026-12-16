@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.recipe;
 
 import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
+import net.kaleidoscope.lib.recipe.CraftingPolicy;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.AdventureHelper;
 import net.kaleidoscope.cookery.util.InventoryUtils;
@@ -383,6 +384,21 @@ public final class FoodRecipeRegistry {
         key = CookeryExtensionRegistry.instance().normalizeIngredient(key);
         State view = state();
         Set<Key> allowed = view.allowed.getOrDefault(type, Set.of());
+        if (CraftingPolicy.restricted()) {
+            if (!CraftingPolicy.allowed(null, null)) return false;
+            // Keep raw registrations for re-enabling and for devices with an explicit input whitelist.
+            if (type == ApplianceType.CHOPPING_BOARD && blocked(rawChopping(key))) return false;
+            if (type == ApplianceType.TEAPOT) {
+                boolean known = false;
+                for (TeapotRecipe tea : view.teapotRecipes) {
+                    if (!tea.input().equals(key)) continue;
+                    known = true;
+                    if (DeviceCrafting.allowed(tea)) return allowed.contains(key);
+                }
+                if (known) return false;
+            }
+            if (!type.usesFlexRecipes() && blocked(view.accurateIndex.get(new AccurateKey(type, key)))) return false;
+        }
         if (allowed.contains(key)) return true;
         FoodGroupView groups = writer.get() == null ? view.groups : FoodGroupView.capture();
         if (!type.usesFlexRecipes()) return false;
@@ -426,15 +442,30 @@ public final class FoodRecipeRegistry {
         return INSTANCE;
     }
 
+    // Resolve the original winner before checking policy. Removing disabled rows from the indexes
+    // would turn a denial into a lower-priority match, a failure dish or a mystery tea.
+    private static boolean blocked(Object recipe) {
+        return recipe != null && !DeviceCrafting.allowed(recipe);
+    }
+
+    private static <T> List<T> visible(List<T> recipes) {
+        return CraftingPolicy.restricted() ? recipes.stream().filter(DeviceCrafting::allowed).toList() : List.copyOf(recipes);
+    }
+
+    private static int visibleCount(List<?> recipes) {
+        return CraftingPolicy.restricted() ? (int) recipes.stream().filter(DeviceCrafting::allowed).count() : recipes.size();
+    }
+
     /** Metadata-only lookup; unlike findAccurate it neither rolls output nor creates an Item. */
     public AccurateFoodRecipe findAccurateRecipe(ApplianceType type, Key input) {
         State view = state();
-        return view.accurateIndex.get(new AccurateKey(type, input));
+        return DeviceCrafting.admitted(view.accurateIndex.get(new AccurateKey(type, input)));
     }
 
     public CookingPlan planAccurate(ApplianceType type, Key input, int defaultWork) {
         try {
-            AccurateFoodRecipe recipe = findAccurateRecipe(type, input);
+            AccurateFoodRecipe recipe = state().accurateIndex.get(new AccurateKey(type, input));
+            if (blocked(recipe) || (recipe == null && !CraftingPolicy.allowed(null, null))) return CookingPlan.invalid();
             if (recipe == null) return CookingPlan.unmatched(defaultWork);
             int configured = type == ApplianceType.MILLSTONE ? recipe.rotations() : recipe.cookingTime();
             WeightedResult chosen = WeightedPicker.pick(recipe.results(), WeightedResult::weight);
@@ -455,11 +486,14 @@ public final class FoodRecipeRegistry {
         try {
             List<Key> normalizedInputs = CookeryExtensionRegistry.instance().normalizeIngredients(inputs);
             State view = state();
-            ExactFoodRecipe exact = findExact(view, type, normalizedInputs, liquid);
+            ExactFoodRecipe exact = cookingCandidate(view, type, normalizedInputs, liquid);
+            if (blocked(exact)) return CookingPlan.invalid();
             if (exact != null) return stockVisuals(view, type, exact.plan(defaultWork, normalizedInputs, worldSeed));
             FlexMatcher.Match match = match(view, type, normalizedInputs, liquid);
-            if (match == null) return stockVisuals(view, type, CookingPlan.unmatched(defaultWork));
+            if (match == null) return CraftingPolicy.allowed(null, null)
+                    ? stockVisuals(view, type, CookingPlan.unmatched(defaultWork)) : CookingPlan.invalid();
             FlexFoodRecipe recipe = match.recipe();
+            if (blocked(recipe)) return CookingPlan.invalid();
             int configured = type == ApplianceType.POT ? recipe.stirFryCount() : recipe.cookingTime();
             return stockVisuals(view, type, new CookingPlan(true, true, recipe.id(), configured > 0 ? configured : Math.max(1, defaultWork),
                     1, recipe.carrier(), List.of(new CookingPlan.Output(recipe.result(), match.portions(), List.of(), match.quality())), List.of()));
@@ -477,8 +511,31 @@ public final class FoodRecipeRegistry {
         return null;
     }
 
+    private static ExactFoodRecipe cookingCandidate(State view, ApplianceType type, List<Key> inputs, Key liquid) {
+        ExactFoodRecipe first = findExact(view, type, inputs, liquid);
+        if (first == null || !first.syrup() || !blocked(first)) return first;
+        // A shared syrup batch may use another skewer as its preview, but never fall through
+        // to a different process. Keep a denied winner if no other carrier remains.
+        List<Key> normalized = CookeryExtensionRegistry.instance().normalizeIngredients(inputs);
+        for (ExactFoodRecipe other : view.exactRecipes) {
+            if (other.syrup() && !Objects.equals(first.carrier(), other.carrier())
+                    && other.matches(type, normalized, liquid) && DeviceCrafting.allowed(other)) return other;
+        }
+        return first;
+    }
+
     public Optional<ExactFoodRecipe> findExactRecipe(ApplianceType type, List<Key> inputs, Key liquid) {
-        return Optional.ofNullable(findExact(state(), type, inputs, liquid));
+        return Optional.ofNullable(DeviceCrafting.admitted(cookingCandidate(state(), type, inputs, liquid)));
+    }
+
+    /** Validate persisted cookbook metadata without admitting a new batch or creating an item. */
+    public boolean matchesCookingDefinition(ApplianceType type, List<Key> inputs, Key liquid, String result, int count) {
+        List<Key> normalized = CookeryExtensionRegistry.instance().normalizeIngredients(inputs);
+        State view = state();
+        ExactFoodRecipe exact = findExact(view, type, normalized, liquid);
+        if (exact != null) return exact.result().asString().equals(result) && exact.resultCount() == count;
+        FlexMatcher.Match match = match(view, type, normalized, liquid);
+        return match != null && match.recipe().result().asString().equals(result) && match.portions() == count;
     }
 
     /** One skipped recipe, with unmet requirements only (not absent alternatives). */
@@ -497,7 +554,7 @@ public final class FoodRecipeRegistry {
     }
 
     public List<ExactFoodRecipe> exactRecipes(ApplianceType type) {
-        return state().exactRecipes.stream().filter(recipe -> recipe.cook() == type).toList();
+        return state().exactRecipes.stream().filter(recipe -> recipe.cook() == type && DeviceCrafting.allowed(recipe)).toList();
     }
 
     /** Deduplicates syrup recipes sharing (result, carrier, liquids) so /kcfood shows one representative entry per skewer. */
@@ -524,14 +581,21 @@ public final class FoodRecipeRegistry {
 
     /** Finds a syrup stockpot recipe whose soup base and carrier match the finished pot and held item. */
     public Optional<ExactFoodRecipe> findSyrupRecipe(Key soupBase, Key carrier) {
+        return findSyrupRecipe(soupBase, carrier, List.of());
+    }
+
+    public Optional<ExactFoodRecipe> findSyrupRecipe(Key soupBase, Key carrier, List<Key> batchInputs) {
         if (carrier == null) return Optional.empty();
+        List<Key> inputs = CraftingPolicy.restricted() && !batchInputs.isEmpty()
+                ? CookeryExtensionRegistry.instance().normalizeIngredients(batchInputs) : List.of();
         Key normalizedCarrier = CookeryExtensionRegistry.instance().normalizeIngredient(carrier);
         State view = state();
         for (ExactFoodRecipe recipe : view.exactRecipes) {
             if (recipe.cook() != ApplianceType.STOCKPOT || !recipe.syrup()) continue;
             if (!recipe.liquids().isEmpty() && !recipe.liquids().contains(soupBase)) continue;
             if (recipe.carrier() != null && (recipe.carrier().equals(carrier) || recipe.carrier().equals(normalizedCarrier))) {
-                return Optional.of(recipe);
+                if (!inputs.isEmpty() && !recipe.matches(ApplianceType.STOCKPOT, inputs, soupBase)) continue;
+                return Optional.ofNullable(DeviceCrafting.admitted(recipe));
             }
         }
         return Optional.empty();
@@ -554,21 +618,26 @@ public final class FoodRecipeRegistry {
     }
 
     public CookingPlan planTeapot(Key fluid, Key input) {
-        return planTeapot(findTeapotForCooking(fluid, input));
+        return planTeapot(teapotCandidate(fluid, input));
     }
 
     public TeapotRecipe findTeapotForCooking(Key fluid, Key input) {
-        TeapotRecipe recipe = findTeapot(fluid, input);
+        return DeviceCrafting.admitted(teapotCandidate(fluid, input));
+    }
+
+    private TeapotRecipe teapotCandidate(Key fluid, Key input) {
+        TeapotRecipe recipe = rawTeapot(fluid, input);
         Key mystery = Key.of("kaleidoscopecookery:mystery_tea");
         if (recipe == null && fluid != null && input != null && !input.equals(Key.of("minecraft:air")) && getTeaCup(mystery) != null) {
             // The source fallback is four cups after the serializer's 2400-tick default, not a normal 12-cup recipe.
-            return new TeapotRecipe(Key.of("kaleidoscopecookery:source_mystery_tea"), fluid, input, 1, mystery, 1, 2400, 4);
+            recipe = new TeapotRecipe(Key.of("kaleidoscopecookery:source_mystery_tea"), fluid, input, 1, mystery, 1, 2400, 4);
         }
         return recipe;
     }
 
     public CookingPlan planTeapot(TeapotRecipe recipe) {
         try {
+            if (blocked(recipe) || (recipe == null && !CraftingPolicy.allowed(null, null))) return CookingPlan.invalid();
             if (recipe == null) return CookingPlan.unmatched(200);
             return new CookingPlan(true, true, recipe.id(), Math.max(1, recipe.time()), recipe.ingredientCount(), null,
                     List.of(new CookingPlan.Output(recipe.result(), recipe.resultCount(), List.of(), null)), List.of());
@@ -580,7 +649,8 @@ public final class FoodRecipeRegistry {
 
     public CookingPlan planChopping(Key input) {
         try {
-            ChoppingBoardRecipe recipe = findChoppingByInput(input);
+            ChoppingBoardRecipe recipe = rawChopping(input);
+            if (blocked(recipe) || (recipe == null && !CraftingPolicy.allowed(null, null))) return CookingPlan.invalid();
             if (recipe == null) return CookingPlan.unmatched(1);
             List<CookingPlan.Output> outputs = new ArrayList<>();
             switch (recipe.mode()) {
@@ -612,7 +682,7 @@ public final class FoodRecipeRegistry {
 
     public int recipeCount(ApplianceType cook) {
         int count = flexRecipeCount(cook) + accurateRecipeCount(cook);
-        for (ExactFoodRecipe recipe : state().exactRecipes) if (recipe.cook() == cook) count++;
+        for (ExactFoodRecipe recipe : state().exactRecipes) if (recipe.cook() == cook && DeviceCrafting.allowed(recipe)) count++;
         if (cook == ApplianceType.CHOPPING_BOARD) {
             count += choppingRecipeCount();
         } else if (cook == ApplianceType.TEAPOT) {
@@ -623,14 +693,14 @@ public final class FoodRecipeRegistry {
 
     public int flexRecipeCount() {
         State view = state();
-        return view.flexRecipes.size();
+        return visibleCount(view.flexRecipes);
     }
 
     public int flexRecipeCount(ApplianceType cook) {
         State view = state();
         int count = 0;
         for (FlexFoodRecipe recipe : view.flexRecipes) {
-            if (recipe.cook() == cook) {
+            if (recipe.cook() == cook && DeviceCrafting.allowed(recipe)) {
                 count++;
             }
         }
@@ -639,14 +709,14 @@ public final class FoodRecipeRegistry {
 
     public int accurateRecipeCount() {
         State view = state();
-        return view.accurateRecipes.size();
+        return visibleCount(view.accurateRecipes);
     }
 
     public int accurateRecipeCount(ApplianceType cook) {
         State view = state();
         int count = 0;
         for (AccurateFoodRecipe recipe : view.accurateRecipes) {
-            if (recipe.cook() == cook) {
+            if (recipe.cook() == cook && DeviceCrafting.allowed(recipe)) {
                 count++;
             }
         }
@@ -655,12 +725,12 @@ public final class FoodRecipeRegistry {
 
     public int choppingRecipeCount() {
         State view = state();
-        return view.choppingRecipes.size();
+        return visibleCount(view.choppingRecipes);
     }
 
     public int teapotRecipeCount() {
         State view = state();
-        return view.teapotRecipes.size();
+        return visibleCount(view.teapotRecipes);
     }
 
     public int teapotLiquidCount() {
@@ -776,7 +846,7 @@ public final class FoodRecipeRegistry {
         State view = state();
         List<AccurateFoodRecipe> out = new ArrayList<>();
         for (AccurateFoodRecipe r : view.menuAccurateRecipes) {
-            if (r.cook() == cook) {
+            if (r.cook() == cook && DeviceCrafting.allowed(r)) {
                 out.add(r);
             }
         }
@@ -787,7 +857,7 @@ public final class FoodRecipeRegistry {
         State view = state();
         List<FlexFoodRecipe> out = new ArrayList<>();
         for (FlexFoodRecipe r : view.menuFlexRecipes) {
-            if (r.cook() == cook) {
+            if (r.cook() == cook && DeviceCrafting.allowed(r)) {
                 out.add(r);
             }
         }
@@ -799,7 +869,7 @@ public final class FoodRecipeRegistry {
         State view = state();
         List<AccurateFoodRecipe> out = new ArrayList<>();
         for (AccurateFoodRecipe r : view.accurateRecipes) {
-            if (r.cook() == cook) {
+            if (r.cook() == cook && DeviceCrafting.allowed(r)) {
                 out.add(r);
             }
         }
@@ -810,7 +880,7 @@ public final class FoodRecipeRegistry {
         State view = state();
         List<FlexFoodRecipe> out = new ArrayList<>();
         for (FlexFoodRecipe r : view.flexRecipes) {
-            if (r.cook() == cook) {
+            if (r.cook() == cook && DeviceCrafting.allowed(r)) {
                 out.add(r);
             }
         }
@@ -860,22 +930,22 @@ public final class FoodRecipeRegistry {
 
     public List<ChoppingBoardRecipe> choppingRecipes() {
         State view = state();
-        return List.copyOf(view.choppingRecipes);
+        return visible(view.choppingRecipes);
     }
 
     public List<ChoppingBoardRecipe> menuChoppingRecipes() {
         State view = state();
-        return List.copyOf(view.menuChoppingRecipes);
+        return visible(view.menuChoppingRecipes);
     }
 
     public List<TeapotRecipe> teapotRecipes() {
         State view = state();
-        return List.copyOf(view.teapotRecipes);
+        return visible(view.teapotRecipes);
     }
 
     public List<TeapotRecipe> menuTeapotRecipes() {
         State view = state();
-        return List.copyOf(view.menuTeapotRecipes);
+        return visible(view.menuTeapotRecipes);
     }
 
     public void removeMenuAccurate(AccurateFoodRecipe recipe) {
@@ -914,7 +984,7 @@ public final class FoodRecipeRegistry {
         State view = state();
         for (ChoppingBoardRecipe r : view.choppingRecipes) {
             if (r.id().equals(id)) {
-                return r;
+                return DeviceCrafting.admitted(r);
             }
         }
         return null;
@@ -924,10 +994,20 @@ public final class FoodRecipeRegistry {
         State view = state();
         for (TeapotRecipe r : view.teapotRecipes) {
             if (r.id().equals(id)) {
-                return r;
+                return DeviceCrafting.admitted(r);
             }
         }
         return null;
+    }
+
+    /** Editor bookkeeping includes disabled definitions so re-enabling cannot lose their inputs. */
+    public boolean hasRegisteredInput(ApplianceType cook, Key input) {
+        State view = state();
+        return switch (cook) {
+            case CHOPPING_BOARD -> view.choppingRecipes.stream().anyMatch(r -> r.input().equals(input));
+            case TEAPOT -> view.teapotRecipes.stream().anyMatch(r -> r.input().equals(input));
+            default -> view.accurateRecipes.stream().anyMatch(r -> r.cook() == cook && r.input().equals(input));
+        };
     }
 
     private void rebuildAccurateIndex() {
@@ -1126,6 +1206,10 @@ public final class FoodRecipeRegistry {
 
     // 液体类型与原料共同匹配茶壶配方
     public TeapotRecipe findTeapot(Key fluid, Key input) {
+        return DeviceCrafting.admitted(rawTeapot(fluid, input));
+    }
+
+    private TeapotRecipe rawTeapot(Key fluid, Key input) {
         State view = state();
         if (writer.get() == null) return view.teapotIndex.get(new TeapotKey(fluid, input));
         for (TeapotRecipe r : view.teapotRecipes) {
@@ -1141,6 +1225,10 @@ public final class FoodRecipeRegistry {
     }
 
     public ChoppingBoardRecipe findChoppingByInput(Key input) {
+        return DeviceCrafting.admitted(rawChopping(input));
+    }
+
+    private ChoppingBoardRecipe rawChopping(Key input) {
         State view = state();
         if (writer.get() == null) return view.choppingIndex.get(input);
         for (ChoppingBoardRecipe r : view.choppingRecipes) {
@@ -1158,7 +1246,7 @@ public final class FoodRecipeRegistry {
     // 按配方模式产出成品 切完调用 返回需要掉落的物品列表 空列表表示无产出
     public List<Item> rollChoppingResults(ChoppingBoardRecipe recipe) {
         List<ChoppingResult> results = recipe.results();
-        if (results.isEmpty()) {
+        if (results.isEmpty() || !DeviceCrafting.allowed(recipe)) {
             return List.of();
         }
         List<Item> out = new ArrayList<>();
@@ -1194,8 +1282,7 @@ public final class FoodRecipeRegistry {
     }
 
     public Optional<FoodRecipeResult> findAccurate(ApplianceType type, Key inputItem) {
-        State view = state();
-        AccurateFoodRecipe recipe = view.accurateIndex.get(new AccurateKey(type, inputItem));
+        AccurateFoodRecipe recipe = findAccurateRecipe(type, inputItem);
         if (recipe == null) {
             return Optional.empty();
         }
@@ -1221,8 +1308,7 @@ public final class FoodRecipeRegistry {
 
     // 石磨研磨该输入所需圈数 配方未指定圈数或无对应配方时用传入的默认值
     public int findGrindRotations(Key inputItem, int defaultRotations) {
-        State view = state();
-        AccurateFoodRecipe recipe = view.accurateIndex.get(new AccurateKey(ApplianceType.MILLSTONE, inputItem));
+        AccurateFoodRecipe recipe = findAccurateRecipe(ApplianceType.MILLSTONE, inputItem);
         if (recipe == null || recipe.rotations() <= 0) {
             return defaultRotations;
         }
@@ -1243,10 +1329,11 @@ public final class FoodRecipeRegistry {
     public Optional<FoodRecipeResult> cookFlex(ApplianceType type, List<Key> ingredientIds, Key liquid) {
         List<Key> normalized = CookeryExtensionRegistry.instance().normalizeIngredients(ingredientIds);
         State view = state();
-        ExactFoodRecipe exact = findExact(view, type, normalized, liquid);
+        ExactFoodRecipe exact = cookingCandidate(view, type, normalized, liquid);
+        if (blocked(exact)) return Optional.empty();
         if (exact != null) return exact.plan(1, normalized, 0).buildResult();
         FlexMatcher.Match match = match(view, type, normalized, liquid);
-        if (match == null) {
+        if (match == null || blocked(match.recipe())) {
             return Optional.empty();
         }
         Item dish = FlexMatcher.buildDish(match);
@@ -1264,15 +1351,16 @@ public final class FoodRecipeRegistry {
     public Optional<FlexFoodRecipe> findBestFlexRecipe(ApplianceType type, List<Key> ingredientIds, Key liquid) {
         List<Key> normalized = CookeryExtensionRegistry.instance().normalizeIngredients(ingredientIds);
         State view = state();
+        if (CraftingPolicy.restricted() && blocked(findExact(view, type, normalized, liquid))) return Optional.empty();
         FlexMatcher.Match match = match(view, type, normalized, liquid);
-        return Optional.ofNullable(match == null ? null : match.recipe());
+        return Optional.ofNullable(match == null ? null : DeviceCrafting.admitted(match.recipe()));
     }
 
     public AccurateFoodRecipe findAccurateById(Key id) {
         State view = state();
         for (AccurateFoodRecipe r : view.accurateRecipes) {
             if (r.id().equals(id)) {
-                return r;
+                return DeviceCrafting.admitted(r);
             }
         }
         return null;
@@ -1286,7 +1374,7 @@ public final class FoodRecipeRegistry {
         State view = state();
         for (FlexFoodRecipe r : view.flexRecipes) {
             if (r.id().equals(id)) {
-                return r;
+                return DeviceCrafting.admitted(r);
             }
         }
         return null;

@@ -2,6 +2,7 @@ package net.kaleidoscope.cookery.block.listener;
 
 import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.api.MillstoneAnimals;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.block.entity.MillstoneController;
 import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.item.ItemMatch;
@@ -57,6 +58,8 @@ public class MillstoneAnimalListener implements Listener {
             event.setCancelled(true);
             return;
         }
+        if (!MillstoneAnimals.instance().pullingEnabled()
+                || !KaleidoscopeCookeryPlugin.instance().features().enabled("millstone-force-leash")) return;
         MillstoneAnimals.Profile profile = MillstoneAnimals.instance().resolve(living);
         if (profile == null || !profile.allowed() || !profile.forceLeash()) {
             return;
@@ -72,7 +75,7 @@ public class MillstoneAnimalListener implements Listener {
             return;
         }
         // Paper 对原版不可拴生物的 setLeashHolder 支持因实体类型而异
-        living.setLeashHolder(event.getPlayer());
+        if (!living.setLeashHolder(event.getPlayer())) return;
         // 走轮子 内部已判 canInstabuild 别手写 GameMode 判定 那样会漏掉旁观等情况
         InventoryUtils.shrinkHeld(cePlayer, lead, 1);
         event.setCancelled(true);

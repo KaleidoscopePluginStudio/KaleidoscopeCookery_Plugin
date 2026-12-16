@@ -41,19 +41,21 @@ public final class VillageKitchenActivation implements AutoCloseable {
     /** Must be called from the server lifecycle when neither native resources nor the CE recipe registry is reloading. */
     public static VillageKitchenActivation enable(Instrumentation agent,byte[] manifest,byte[] originalProfile,ResourceStack resources,
             Map<String,?> installedHouses,Object cropProcessors,Object ordinaryTable,Object hiddenTable) throws IOException {
-        return enable(agent,manifest,originalProfile,resources,installedHouses,cropProcessors,ordinaryTable,hiddenTable,()->{});
+        return enable(agent,manifest,originalProfile,resources,installedHouses,cropProcessors,ordinaryTable,hiddenTable,true,()->{});
     }
 
     static VillageKitchenActivation enable(Instrumentation agent,byte[] manifest,byte[] originalProfile,ResourceStack resources,
-            Map<String,?> installedHouses,Object cropProcessors,Object ordinaryTable,Object hiddenTable,Runnable beforePublish) throws IOException {
+            Map<String,?> installedHouses,Object cropProcessors,Object ordinaryTable,Object hiddenTable,
+            boolean generate,Runnable beforePublish) throws IOException {
         var data = inspect(manifest,originalProfile,resources);
         verifyHidden(ordinaryTable,hiddenTable);
         var rejected = blockedRecipes(data.recipes());
         if (!rejected.isEmpty()) throw new IllegalStateException("Village kitchen native recipes not admitted: "+rejected);
-        return new VillageKitchenActivation(agent,data,installedHouses,cropProcessors,ordinaryTable,beforePublish);
+        return new VillageKitchenActivation(agent,data,installedHouses,cropProcessors,ordinaryTable,generate,beforePublish);
     }
 
-    private VillageKitchenActivation(Instrumentation agent,Parsed data,Map<String,?> houses,Object processor,Object ordinary,Runnable beforePublish) {
+    private VillageKitchenActivation(Instrumentation agent,Parsed data,Map<String,?> houses,Object processor,Object ordinary,
+                                     boolean generate,Runnable beforePublish) {
         var cleanups = new ArrayList<AutoCloseable>();
         try {
             placement = new VillageKitchenPlacement(agent,data.layouts());
@@ -61,7 +63,8 @@ public final class VillageKitchenActivation implements AutoCloseable {
             loot = new VillageCookbookLoot(agent,ordinary,data.selector());
             cleanups.add(loot);
             beforePublish.run();
-            pools = new VillageKitchenPools(agent,houses,processor); // last operation to publish reachability
+            // Never publish even a transient pool overlay in preservation-only mode.
+            pools = generate ? new VillageKitchenPools(agent,houses,processor) : null;
         } catch (RuntimeException|Error failure) {
             for (var prior:cleanups.reversed()) try{prior.close();}catch(Exception cleanup){failure.addSuppressed(cleanup);}
             throw failure;
@@ -69,7 +72,7 @@ public final class VillageKitchenActivation implements AutoCloseable {
     }
 
     /** Stop creating new starts, but keep existing undecorated starts and unopened village chests functional. */
-    public synchronized void stopStarting() { pools.close(); }
+    public synchronized void stopStarting() { if (pools != null) pools.close(); }
 
     /** Only for fully stopped gameplay. Persisted starts and unopened chests still need the two callbacks. */
     @Override public synchronized void close() {
@@ -164,9 +167,9 @@ public final class VillageKitchenActivation implements AutoCloseable {
                 var book=entry.book();var recipe=book.recipe();
                 var appliance=book.station()==VillageCookbookSelector.Station.POT?ApplianceType.POT:ApplianceType.STOCKPOT;
                 var inputs=recipe.ingredients().stream().map(Key::of).toList();
-                var plan=recipes.planFlex(appliance,inputs,entry.liquid()==null?null:Key.of(entry.liquid()),1,960228493L);
-                if(!plan.matched() || plan.outputs().size()!=1 || !plan.outputs().getFirst().key().asString().equals(recipe.result())
-                        || plan.outputs().getFirst().count()!=recipe.resultCount()) {bad.add(recipe.id());continue;}
+                // Stored books and world fences require the definition, not permission to start a batch.
+                if(!recipes.matchesCookingDefinition(appliance,inputs,entry.liquid()==null?null:Key.of(entry.liquid()),
+                        recipe.result(),recipe.resultCount())) {bad.add(recipe.id());continue;}
                 var blank=InventoryUtils.createOrEmpty(ItemKeys.RECIPE_ITEM_NO_RECIPE).platformItem();
                 if(!(blank instanceof ItemStack b) || !RecipeUtils.hasRecipe(VillageCookbookItem.materialize(b,Optional.of(book)))) bad.add(recipe.id());
             }

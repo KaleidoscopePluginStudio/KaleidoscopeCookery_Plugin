@@ -6,6 +6,7 @@ import net.kaleidoscope.cookery.item.LunchBagContents;
 import net.kaleidoscope.cookery.item.LunchBagEating;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
+import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.entity.player.Player;
@@ -44,13 +45,20 @@ public class LunchBagListener implements Listener {
     }
 
     // 进食态被原版吃完 扣内容物并换回收纳态 不走原版扣物品
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onConsume(PlayerItemConsumeEvent event) {
         Item eating = wrap(event.getItem());
         if (!LunchBagContents.isEatingForm(eating)) {
             return;
         }
         if (net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin.instance().effectRuntime() != null) {
+            // Paper applies an explicit event replacement AFTER finishUsingItem. A copy of
+            // the pre-meal bag would undo every debit but leave nutrition and effects intact.
+            ItemStack replacement = event.getReplacement();
+            if (replacement != null && (replacement.equals(event.getItem()) || isLunchBag(replacement)
+                    && replacement.equals(ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(eating))))) {
+                event.setReplacement(null);
+            }
             return;
         }
         event.setCancelled(true);

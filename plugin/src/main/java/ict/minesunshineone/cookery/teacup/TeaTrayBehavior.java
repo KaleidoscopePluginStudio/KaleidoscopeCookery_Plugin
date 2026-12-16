@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.teacup;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.cookery.item.behavior.TeapotItemBehavior;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
@@ -106,7 +108,7 @@ public final class TeaTrayBehavior extends BukkitBlockBehavior {
             }
         }
         if (consume) {
-            if (!change(context, state, next, before)) return InteractionResult.FAIL;
+            if (!ItemPolicy.placeable(before) || !change(context, state, next, before)) return InteractionResult.FAIL;
             held.shrink(1); context.getPlayer().setItemInHand(context.getHand(), held);
             sound(context, Sound.BLOCK_WOOD_PLACE); return InteractionResult.SUCCESS_AND_CANCEL;
         }

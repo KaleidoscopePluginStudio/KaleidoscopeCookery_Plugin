@@ -126,6 +126,12 @@ public final class EffectService {
                 && BuiltInRegistries.COMMON_FUNCTION_TYPE.getValue(Key.of(id)) != null;
     }
 
+    /** Unknown, vanilla and external CE effects have no local opt-out. */
+    public boolean effectEnabled(String id) {
+        Entry entry = entries.get(id);
+        return entry == null || entry.backend() == null || entry.backend().effectEnabled(id);
+    }
+
     public EffectDefinition definition(String id) {
         Entry entry = id == null ? null : this.entries.get(id);
         return entry == null ? null : entry.definition();

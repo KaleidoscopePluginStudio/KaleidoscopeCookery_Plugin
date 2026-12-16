@@ -357,8 +357,7 @@ public final class RecipeHub {
     private static final String GLOBAL_SEARCH_TITLE = "全局搜索";
 
     private static boolean hasBrowsePermission(org.bukkit.entity.Player player, AddonEntry addon) {
-        return player.hasPermission(addon.id() + ".recipe.browse")
-                || player.hasPermission(addon.id() + ".recipe.edit");
+        return RecipePermissions.canBrowse(player, addon.id(), true);
     }
 
     private static boolean canBrowse(org.bukkit.entity.Player player, AddonEntry addon) {

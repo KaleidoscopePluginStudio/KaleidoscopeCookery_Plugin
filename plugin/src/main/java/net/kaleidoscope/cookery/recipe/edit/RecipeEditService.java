@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.recipe.edit;
 
 import net.kaleidoscope.cookery.api.ItemTags;
+import net.kaleidoscope.lib.recipe.CraftingPolicy;
 import net.kaleidoscope.cookery.recipe.AccurateFoodRecipe;
 import net.kaleidoscope.cookery.recipe.ApplianceFoodRegistry;
 import net.kaleidoscope.cookery.recipe.FoodGroups;
@@ -10,6 +11,7 @@ import net.kaleidoscope.cookery.recipe.ChoppingMode;
 import net.kaleidoscope.cookery.recipe.ChoppingResult;
 import net.kaleidoscope.cookery.recipe.FlexFoodRecipe;
 import net.kaleidoscope.cookery.recipe.TeapotRecipe;
+import net.kaleidoscope.cookery.recipe.DeviceCrafting;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.SoupBaseRegistry;
 import net.kaleidoscope.cookery.recipe.WeightedResult;
@@ -32,6 +34,7 @@ import java.util.function.Supplier;
 
 // UI 编辑配方的落地点 保存与删除均先落盘再更新运行时
 public final class RecipeEditService {
+    static final String DISABLED = "该配方或产物已禁用，未保存修改";
     private static final String SAVE_FAILED = "配置文件写入失败，原食谱未修改";
     private static final String HOT_UPDATE_FAILED = "配置文件已写入，运行时更新失败，请重载配置";
     private static final ConcurrentLinkedQueue<Runnable> IO_QUEUE = new ConcurrentLinkedQueue<>();
@@ -64,7 +67,7 @@ public final class RecipeEditService {
                 k -> RecipeSourceIndex.instance().hasSource(RecipeSourceIndex.Kind.ACCURATE, k))) {
             return "该 id 已被占用";
         }
-        return null;
+        return CraftingPolicy.restricted() && !DeviceCrafting.allowed(draft.toRecipe()) ? DISABLED : null;
     }
 
     public static String validate(FlexRecipeDraft draft) {
@@ -84,7 +87,7 @@ public final class RecipeEditService {
                                 ? RecipeSourceIndex.Kind.STOCK_FLEX : RecipeSourceIndex.Kind.POT_FLEX, k))) {
             return "该 id 已被占用";
         }
-        return null;
+        return CraftingPolicy.restricted() && !DeviceCrafting.allowed(draft.toRecipe()) ? DISABLED : null;
     }
 
     // 改 id 时才查重 沿用原 id 的情况跳过 否则编辑时保存自己就会撞上自己
@@ -164,7 +167,7 @@ public final class RecipeEditService {
         if (draft.results().isEmpty()) {
             return "至少要有一个成品";
         }
-        return null;
+        return CraftingPolicy.restricted() && !DeviceCrafting.allowed(draft.toRecipe()) ? DISABLED : null;
     }
 
     public static String validate(TeapotRecipeDraft draft) {
@@ -192,7 +195,7 @@ public final class RecipeEditService {
         if (!FoodRecipeRegistry.instance().hasTeaCup(draft.result())) {
             return "该成品没在 tea_cup 里定义模型";
         }
-        return null;
+        return CraftingPolicy.restricted() && !DeviceCrafting.allowed(draft.toRecipe()) ? DISABLED : null;
     }
 
     public static CompletableFuture<String> saveChopping(ChoppingRecipeDraft draft) {
@@ -224,6 +227,9 @@ public final class RecipeEditService {
                                                         RecipeSourceIndex.Kind kind, String[] sections,
                                                         Supplier<Path> defaultFile,
                                                         Map<String, Object> node) {
+        if (!DeviceCrafting.allowed(recipe) || (old != null && !DeviceCrafting.allowed(old))) {
+            return CompletableFuture.completedFuture(DISABLED);
+        }
         if (old != null && RecipeSourceIndex.instance().target(old) == null) {
             return CompletableFuture.completedFuture("食谱已被修改或重载，请重新打开编辑菜单");
         }
@@ -243,7 +249,9 @@ public final class RecipeEditService {
         return persistThenApply(id, kind,
                 afterSave -> {
                     saved.set(RecipeFileStore.patchTarget(file, oldTarget, nodePath, id, changes,
-                            () -> CraftEngine.instance().isReloading()));
+                            () -> CraftEngine.instance().isReloading(),
+                            expanded -> !CraftingPolicy.restricted() || ((old == null || DeviceCrafting.allowed(old))
+                                    && DeviceCrafting.allowed(savedRecipe(recipe, expanded)))));
                     relocate.set(index.prepareRelocations(file));
                     afterSave.run();
                 },
@@ -268,7 +276,7 @@ public final class RecipeEditService {
                     if (!duplicate) {
                         registerRuntime(effectiveRecipe, kind);
                     }
-                    // 放在重新登记之后 原料没变时新配方已占着它 stillUsed 恒真 不会误摘
+                    // 先重新登记，再核对原料是否还有配方使用。
                     if (old != null) {
                         dropInputIfUnused(old);
                     }
@@ -324,6 +332,7 @@ public final class RecipeEditService {
 
     // YAML 写盘成功才整理运行时 因此失败时玩家看到的食谱与配置都保持原状
     private static CompletableFuture<Boolean> deleteRecipe(Object recipe, Key id) {
+        if (!DeviceCrafting.allowed(recipe)) return CompletableFuture.completedFuture(false);
         Path file = RecipeSourceIndex.instance().get(recipe);
         RecipeFileStore.SourceTarget target = RecipeSourceIndex.instance().target(recipe);
         RecipeSourceIndex.Kind kind = RecipeSourceIndex.instance().kind(recipe);
@@ -333,6 +342,10 @@ public final class RecipeEditService {
         CompletableFuture<Boolean> result = pendingResult();
         runAsync(() -> {
             try {
+                if (!DeviceCrafting.allowed(recipe)) {
+                    result.complete(false);
+                    return;
+                }
                 if (!RecipeFileStore.deleteTarget(file, target)) {
                     RecipeFileStore.logFailure("删除", id,
                             new IllegalStateException("找不到该食谱在配置中的真实来源"));
@@ -455,52 +468,21 @@ public final class RecipeEditService {
         }
     }
 
-    // 模糊配方没有单一原料这一维 它的白名单是从 perfect 整体反推的 这里不参与
+    // Keep the whitelist until the last definition is removed, including currently disabled recipes.
     private static void dropInputIfUnused(Object recipe) {
         if (recipe instanceof AccurateFoodRecipe accurate) {
-            dropInputIfUnused(accurate.cook(), accurate.input(),
-                    input -> accurateUses(accurate.cook(), input));
+            dropInputIfUnused(accurate.cook(), accurate.input());
         } else if (recipe instanceof ChoppingBoardRecipe chopping) {
-            dropInputIfUnused(ApplianceType.CHOPPING_BOARD, chopping.input(), RecipeEditService::choppingUses);
+            dropInputIfUnused(ApplianceType.CHOPPING_BOARD, chopping.input());
         } else if (recipe instanceof TeapotRecipe teapot) {
-            dropInputIfUnused(ApplianceType.TEAPOT, teapot.input(), RecipeEditService::teapotUses);
+            dropInputIfUnused(ApplianceType.TEAPOT, teapot.input());
         }
     }
 
-    // 同一原料可能被同器具的多条配方共用 还有人用就不能摘白名单
-    // 换了原料时 旧原料若没有同类配方再用 就从下锅白名单里摘掉
-    // stillUsed 只查本类配方 各厨具的白名单互相独立
-    private static void dropInputIfUnused(ApplianceType cook, Key input, Predicate<Key> stillUsed) {
-        if (!stillUsed.test(input)) {
+    private static void dropInputIfUnused(ApplianceType cook, Key input) {
+        if (!FoodRecipeRegistry.instance().hasRegisteredInput(cook, input)) {
             ApplianceFoodRegistry.instance().unregister(cook, input);
         }
-    }
-
-    private static boolean accurateUses(ApplianceType cook, Key input) {
-        for (AccurateFoodRecipe r : FoodRecipeRegistry.instance().accurateRecipes(cook)) {
-            if (r.input().equals(input)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean choppingUses(Key input) {
-        for (ChoppingBoardRecipe r : FoodRecipeRegistry.instance().choppingRecipes()) {
-            if (r.input().equals(input)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean teapotUses(Key input) {
-        for (TeapotRecipe r : FoodRecipeRegistry.instance().teapotRecipes()) {
-            if (r.input().equals(input)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // 已有配方原地改写 新配方才去问 CE 要资源包目录 后者在没加载任何包时会抛

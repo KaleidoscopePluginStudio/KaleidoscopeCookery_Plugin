@@ -1,5 +1,7 @@
 package net.kaleidoscope.lib.consumption;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
@@ -26,6 +28,7 @@ public final class ConsumptionFunctions {
     private ConsumptionFunctions() { }
 
     public static boolean run(LivingEntity target, ItemStack food) {
+        if (!ItemPolicy.consumable(food)) return false;
         Item item = ItemStackUtils.wrap(food.clone());
         ItemDefinition definition = item.getDefinitionOrNull();
         if (definition == null) {

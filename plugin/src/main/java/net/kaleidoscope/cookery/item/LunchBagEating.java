@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.item;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 
 import net.kaleidoscope.cookery.util.FoliaUtil;
@@ -61,7 +63,11 @@ public final class LunchBagEating {
     // 吃完一口 扣掉第一格的一个并结算营养 直接把收纳态写回手上
     // 不走 restore 扫背包 免得和原版正在进行的物品栏改动抢同一个物品
     public static void finish(org.bukkit.entity.Player bukkitPlayer, EquipmentSlot hand, Item eating) {
-        Item food = LunchBagContents.removeOne(eating);
+        if (!ItemPolicy.consumable(ItemKeys.TRANSMUTATION_LUNCH_BAG.asString())) {
+            restore(bukkitPlayer);
+            return;
+        }
+        Item food = LunchBagContents.removeOneForEating(eating);
         if (!ItemUtils.isEmpty(food)) {
             applyNutrition(bukkitPlayer, food);
             KaleidoscopeAdvancements.recordEvent(bukkitPlayer, "use_transmutation_lunch_bag");

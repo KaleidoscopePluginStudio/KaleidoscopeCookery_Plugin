@@ -399,6 +399,12 @@ public final class RecipeFileStore {
     static PatchedRecipe patchTarget(Path file, SourceTarget source, String newNodePath,
                                      Key id, Map<String, Object> changes,
                                      java.util.function.BooleanSupplier reloadGuard) throws IOException {
+        return patchTarget(file, source, newNodePath, id, changes, reloadGuard, ignored -> true);
+    }
+
+    static PatchedRecipe patchTarget(Path file, SourceTarget source, String newNodePath,
+                                     Key id, Map<String, Object> changes, java.util.function.BooleanSupplier reloadGuard,
+                                     java.util.function.Predicate<Map<String, Object>> allowed) throws IOException {
         Path target = file.toAbsolutePath().normalize();
         synchronized (fileLock(target)) {
             if (reloadGuard.getAsBoolean()) throw new IOException("CraftEngine 正在重载，请稍后保存");
@@ -416,6 +422,8 @@ public final class RecipeFileStore {
             try { saved = RecipePatchWriter.apply(previous, source, newNodePath, id, changes); }
             catch (RuntimeException error) { throw new IOException("无法安全展开原配方，请手动编辑原文件", error); }
             if (reloadGuard.getAsBoolean()) throw new IOException("CraftEngine 正在重载，请稍后保存");
+            // A template can supply a different result from the draft. Validate before replacing the file.
+            if (!allowed.test(saved.expanded())) throw new IOException(RecipeEditService.DISABLED);
             if (previous.keySet().equals(saved.root().keySet())) {
                 applyTreeChanges(config, "", previous, saved.root());
             } else {

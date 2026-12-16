@@ -162,6 +162,11 @@ public abstract class LivingEffects implements Listener {
         return EffectCategory.NEUTRAL;
     }
 
+    /** Live gameplay policy, independent of effect registration and support diagnostics. */
+    public boolean effectEnabled(String id) {
+        return true;
+    }
+
     protected boolean supports(LivingEntity entity, String id) {
         return supported().contains(id);
     }
@@ -350,7 +355,7 @@ public abstract class LivingEffects implements Listener {
     }
 
     boolean applyInternal(LivingEntity entity, String id, int ticks, int amplifier) {
-        if (inactive()) {
+        if (inactive() || !effectEnabled(id)) {
             return false;
         }
         if (!supports(entity, id)) {
@@ -637,7 +642,7 @@ public abstract class LivingEffects implements Listener {
             }
             EffectClock clock = decodeSaved(stored, storedElapsed(entity));
             for (String id : clock.active().keySet()) {
-                if (!supports(entity, id)) {
+                if (!effectEnabled(id) || !supports(entity, id)) {
                     clock.remove(id);
                 }
             }

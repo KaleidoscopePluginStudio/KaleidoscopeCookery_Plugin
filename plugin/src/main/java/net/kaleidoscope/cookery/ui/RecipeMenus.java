@@ -111,7 +111,8 @@ public final class RecipeMenus {
                     MenuIcons.displayName(cook),
                     MenuIcons.iconOf(cook).asString(),
                     List.of("森罗厨房基础厨具"),
-                    RecipeHub.indexed(registry::generation, () -> snapshotApplianceEntries(cook)),
+                    RecipeHub.indexed(registry::generation,
+                            () -> snapshotApplianceEntries(cook)),
                     (player, back) -> RecipeListMenu.open(player, cook, false, back)
             ));
         }
@@ -200,7 +201,7 @@ public final class RecipeMenus {
     private static boolean canOpenHome(org.bukkit.entity.Player player, boolean editable) {
         Plugin owner = KaleidoscopeCookeryPlugin.instance();
         return owner != null && owner.isEnabled()
-                && player.hasPermission(editable ? RecipeCommand.PERMISSION_EDIT : RecipeCommand.PERMISSION_BROWSE);
+                && (editable ? player.hasPermission(RecipeCommand.PERMISSION_EDIT) : RecipeCommand.canBrowse(player));
     }
 
     private static Runnable homeAction(org.bukkit.entity.Player player, boolean editable, Runnable action) {

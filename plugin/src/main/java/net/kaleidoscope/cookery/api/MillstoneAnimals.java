@@ -147,7 +147,7 @@ public final class MillstoneAnimals {
 
     /** Original entity-inside admission, distinct from CE's explicit lead and spawn-egg actions. */
     public Profile sourceContactProfile(LivingEntity entity) {
-        if (entity instanceof Player || !entity.isValid() || entity.isDead() || entity.getHeight() < 1.0
+        if (!autoAttachEnabled() || entity instanceof Player || !entity.isValid() || entity.isDead() || entity.getHeight() < 1.0
                 || entity.isInsideVehicle()) return null;
         // Sitting on a saddled animal is not necessarily steering it (e.g. a strider without a fungus stick).
         if (!entity.getPassengers().isEmpty()
@@ -158,8 +158,17 @@ public final class MillstoneAnimals {
         return profile == null ? SOURCE_FALLBACK : profile.allowed() ? profile : null;
     }
 
+    /** Global admission gate; profiles remain registered so re-enabling needs no reparse. */
+    public boolean pullingEnabled() {
+        return KaleidoscopeCookeryPlugin.instance().features().enabled("millstone-animal-pulling");
+    }
+
+    public boolean autoAttachEnabled() {
+        return pullingEnabled() && KaleidoscopeCookeryPlugin.instance().features().enabled("millstone-auto-attach");
+    }
+
     public boolean canPull(Entity entity) {
-        if (!isAdult(entity)) {
+        if (!pullingEnabled() || !isAdult(entity)) {
             return false;
         }
         Profile profile = resolve(entity);

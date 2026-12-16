@@ -16,21 +16,24 @@ final class VillageKitchenLifecycle {
 
     private VillageKitchenLifecycle() {}
 
-    static void load(JavaPlugin owner) {
+    static void load(KaleidoscopeCookeryPlugin owner) {
         var root = owner.getDataFolder().toPath().resolve("village-kitchens");
         // A stray file or an empty directory is not an opt-in. Never bypass an existing world fence,
         // even if the administrator has removed part of its configuration or permissions changed.
         if (Files.notExists(root, LinkOption.NOFOLLOW_LINKS) || Files.isRegularFile(root, LinkOption.NOFOLLOW_LINKS)) return;
+        // Cold snapshot only. Existing starts and unopened chests still need the native handlers.
+        boolean generate = owner.features().enabled("village-kitchen-worldgen");
         if (Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
-                && Files.notExists(root.resolve("has-generated-village-kitchens.v1"), LinkOption.NOFOLLOW_LINKS)
-                && Files.notExists(root.resolve("contract.json"), LinkOption.NOFOLLOW_LINKS)
-                && Files.notExists(root.resolve("source-profile.json"), LinkOption.NOFOLLOW_LINKS)) return;
+                && Files.notExists(root.resolve("has-generated-village-kitchens.v1"), LinkOption.NOFOLLOW_LINKS)) {
+            if (!generate || (Files.notExists(root.resolve("contract.json"), LinkOption.NOFOLLOW_LINKS)
+                    && Files.notExists(root.resolve("source-profile.json"), LinkOption.NOFOLLOW_LINKS))) return;
+        }
         try {
             if (DatapackVersioner.parseMcVersion(owner.getServer().getMinecraftVersion()) < 260300) {
                 throw new IllegalStateException("Native village kitchens require Minecraft 26.3+");
             }
             AutoCloseable runtime = (AutoCloseable) Class.forName("ict.minesunshineone.cookery.worldgen.compat.VillageKitchenRuntime", true, owner.getClass().getClassLoader())
-                    .getConstructor(JavaPlugin.class).newInstance(owner);
+                    .getConstructor(JavaPlugin.class, boolean.class).newInstance(owner, generate);
             STARTED.put(owner, new Boot(runtime, null));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             var bootFailure = new IllegalStateException("Cannot protect an explicitly configured village kitchen installation", failure);

@@ -327,7 +327,7 @@ public class TrashCanController extends FurnitureController {
     public void enter(org.bukkit.entity.Player player) {
         if (seat != null || animating || !Bukkit.isOwnedByCurrentRegion(player)
                 || !Bukkit.isOwnedByCurrentRegion(topCenter()) || BY_BLOCK.get(myBlockKey()) != this
-                || player.getPersistentDataContainer().has(RESTORE_GAMEMODE_KEY)) {
+                || player.getPersistentDataContainer().has(RESTORE_GAMEMODE_KEY) || !canHide(player)) {
             return;
         }
         // 掉入也要校验 别让没有交互权限的玩家靠跳进去占用别人领地里的桶
@@ -348,6 +348,7 @@ public class TrashCanController extends FurnitureController {
         });
         if (!Bukkit.isOwnedByCurrentRegion(display) || !display.isValid() || !Bukkit.isOwnedByCurrentRegion(player)
                 || !player.isOnline() || player.getWorld() != world || seat != null || BY_BLOCK.get(myBlockKey()) != this
+                || !KaleidoscopeCookeryPlugin.instance().features().enabled("furniture-seating")
                 || BY_OCCUPANT.putIfAbsent(player.getUniqueId(), this) != null) {
             SafeScheduler.runEntity(KaleidoscopeCookeryPlugin.instance(), display, display::remove);
             return;
@@ -400,7 +401,7 @@ public class TrashCanController extends FurnitureController {
 
     // 躲桶是否开放 关掉后落到桶上只是普通落地
     public boolean canHide(org.bukkit.entity.Player player) {
-        if (!this.behavior.allowHiding) {
+        if (!this.behavior.allowHiding || !KaleidoscopeCookeryPlugin.instance().features().enabled("furniture-seating")) {
             return false;
         }
         String permission = this.behavior.hidePermission;
@@ -695,7 +696,7 @@ public class TrashCanController extends FurnitureController {
         }
         FoliaUtil.runLater(() -> {
             if (player.isOnline() && !player.isDead() && Bukkit.isOwnedByCurrentRegion(landing)
-                    && findUnder(player.getLocation()) == ctrl && ctrl.canHide(player)
+                    && findUnder(player.getLocation()) == ctrl
                     && !ctrl.isOccupied() && !ctrl.isAnimating()) {
                 ctrl.enter(player);
             }

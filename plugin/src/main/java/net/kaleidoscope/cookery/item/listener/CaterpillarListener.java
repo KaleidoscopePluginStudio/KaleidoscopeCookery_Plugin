@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.item.listener;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 
 import net.kaleidoscope.cookery.item.ItemKeys;
@@ -39,7 +41,7 @@ public final class CaterpillarListener implements Listener {
         InteractionHand hand = event.getHand() == EquipmentSlot.OFF_HAND
                 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         Item held = player.getItemInHand(hand);
-        if (!ItemMatch.is(held, ItemKeys.CATERPILLAR)) {
+        if (!ItemMatch.is(held, ItemKeys.CATERPILLAR) || !ItemPolicy.special(ItemKeys.CATERPILLAR.asString())) {
             return;
         }
         // 喂别人圈里的鸡也算改动实体 领地要拦

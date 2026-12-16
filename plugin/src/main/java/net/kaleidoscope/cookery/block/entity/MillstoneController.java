@@ -149,12 +149,18 @@ public class MillstoneController extends FurnitureController {
             if (!canGrind(item)) {
                 return false;
             }
+            // Validate every roll before publishing a slot or debiting a hopper/animal batch.
+            CookingPlan[] plans = new CookingPlan[count];
+            for (int i = 0; i < count; i++) {
+                plans[i] = FoodRecipeRegistry.instance().planAccurate(ApplianceType.MILLSTONE,
+                        item.id(), Math.max(1, this.behavior.grindRotations));
+                if (!plans[i].valid()) return false;
+            }
             this.animalDriver.sourceBatchPeriod = this.animalDriver.sourceWorkPeriod;
             for (int i = 0; i < count; i++) {
                 this.grindItems[i] = item.copyWithCount(1);
                 this.grindDegrees[i] = 0f;
-                this.cookingPlans[i] = FoodRecipeRegistry.instance().planAccurate(ApplianceType.MILLSTONE,
-                        item.id(), Math.max(1, this.behavior.grindRotations));
+                this.cookingPlans[i] = plans[i];
                 this.requiredRotations[i] = Math.max(1, this.cookingPlans[i].workRequired());
                 this.processingBlocked[i] = false;
                 this.filledSlots++;
@@ -616,7 +622,7 @@ public class MillstoneController extends FurnitureController {
     }
 
     private void grindEffects() {
-        if (this.rawTick % GRIND_PARTICLE_INTERVAL == GRIND_PARTICLE_PHASE) {
+        if (this.rawTick % GRIND_PARTICLE_INTERVAL == GRIND_PARTICLE_PHASE && Particles.applianceEnabled()) {
             grindParticles();
         }
         if (this.rawTick % GRIND_SOUND_INTERVAL == 0) {

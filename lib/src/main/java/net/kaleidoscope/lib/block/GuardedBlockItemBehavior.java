@@ -1,5 +1,7 @@
 package net.kaleidoscope.lib.block;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import java.util.List;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.item.behavior.BlockItemBehavior;
@@ -59,7 +61,7 @@ public class GuardedBlockItemBehavior extends BlockItemBehavior {
 
     @Override
     public InteractionResult place(BlockPlaceContext context) {
-        if (!known(context, context.getClickedPos())
+        if (!ItemPolicy.placeable(itemId) || !known(context, context.getClickedPos())
                 || !known(context, context.getAgainstPos())
                 || context.getPlayer() == null) {
             return InteractionResult.FAIL;

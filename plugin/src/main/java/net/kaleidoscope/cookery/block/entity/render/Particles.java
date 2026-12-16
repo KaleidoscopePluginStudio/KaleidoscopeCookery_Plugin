@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.block.entity.render;
 
 import com.destroystokyo.paper.ParticleBuilder;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.momirealms.craftengine.core.world.CEWorld;
 import org.bukkit.Particle;
@@ -10,6 +11,11 @@ import org.bukkit.World;
 // folia 不能用 receivers 它底下的 AABB 查询跨 region 会抛 退回 force 广播 收件人范围远大于 8 格
 public final class Particles {
     private Particles() {}
+
+    /** Gate ambient emissions before preparing positions, item copies or packets. */
+    public static boolean applianceEnabled() {
+        return KaleidoscopeCookeryPlugin.instance().features().enabled("appliance-particles");
+    }
 
     // 收件人过滤半径 仅 paper 生效
     public static final int RECEIVER_RADIUS = 8;

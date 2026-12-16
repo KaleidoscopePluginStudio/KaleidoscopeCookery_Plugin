@@ -67,6 +67,11 @@ public final class StoveController extends BlockEntityController {
         float volume = 0.5f + random.nextFloat();
         float pitch = random.nextFloat() * 0.7f + 0.6f;
 
+        if (!Particles.applianceEnabled()) {
+            if (crackle) FoliaUtil.run(() -> level.playSound(new Vec3d(x, y, z), CRACKLE, volume, pitch, SoundSource.BLOCK),
+                    level, chunkX, chunkZ);
+            return;
+        }
         double sx = x + random.nextDouble() / 3 * (random.nextBoolean() ? 1 : -1);
         double sy = y + 0.5 + random.nextDouble() / 3;
         double sz = z + random.nextDouble() / 3 * (random.nextBoolean() ? 1 : -1);

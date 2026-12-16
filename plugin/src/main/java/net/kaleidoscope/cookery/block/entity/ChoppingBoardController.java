@@ -147,7 +147,7 @@ public class ChoppingBoardController extends BlockEntityController {
             return false;
         }
         CookingPlan plan = FoodRecipeRegistry.instance().planChopping(food.id());
-        if (debitOne != null && (!plan.valid() || !plan.matched())) return false;
+        if (!plan.valid() || (debitOne != null && !plan.matched())) return false;
         Item placed = food.copyWithCount(1);
         if (debitOne != null) debitOne.run();
         this.placedItem = placed;

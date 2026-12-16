@@ -566,6 +566,14 @@ public final class GuiIcons {
         out.add(raw);
     }
 
+    /** A label for config comments without constructing CE items or running their processors. */
+    public static String chineseTranslation(String key) {
+        var locales = CraftEngine.instance().translationManager().clientLangData();
+        var chinese = locales == null ? null : locales.get("zh_cn");
+        String translated = chinese == null ? null : chinese.translate(key);
+        return translated == null || translated.equals(key) ? resourcePackTranslations().get(key) : translated;
+    }
+
     private static Map<String, String> resourcePackTranslations() {
         Map<String, String> cached = resourceLangCache;
         if (cached != null) {

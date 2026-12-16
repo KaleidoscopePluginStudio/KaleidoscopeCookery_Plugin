@@ -4,6 +4,7 @@ import net.kaleidoscope.cookery.block.listener.SteamerFallingBlockListener;
 import net.kaleidoscope.cookery.block.listener.SteamerTransientBlockListener;
 import net.kaleidoscope.cookery.block.listener.CustomBlockPlaceProtectionListener;
 import net.kaleidoscope.cookery.block.listener.DisplayTrackingListener;
+import net.kaleidoscope.cookery.block.listener.FurnitureSeatListener;
 import net.kaleidoscope.cookery.block.listener.MillstoneAnimalListener;
 import net.kaleidoscope.cookery.block.listener.MillstoneDamageListener;
 import net.kaleidoscope.cookery.block.listener.MillstonePlaceListener;
@@ -57,6 +58,7 @@ import net.kaleidoscope.lib.block.CropRegistry;
 import net.kaleidoscope.lib.plugin.KaleidoscopeLibVersion;
 import net.kaleidoscope.lib.plugin.KaleidoscopeMetrics;
 import net.kaleidoscope.lib.plugin.KaleidoscopeUpdateChecker;
+import net.kaleidoscope.lib.plugin.FeatureSwitches;
 import net.kaleidoscope.lib.plugin.ManagedConfigParser;
 import net.kaleidoscope.lib.plugin.SourceDataBootstrap;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
@@ -69,7 +71,13 @@ import net.kaleidoscope.cookery.advancement.AdvancementTracker;
 import net.kaleidoscope.cookery.advancement.AdvancementPlacementListener;
 import net.kaleidoscope.cookery.advancement.AdvancementGameplayListener;
 
-public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
+public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements FeatureSwitches.Provider {
+    private final FeatureSwitches features = new FeatureSwitches();
+
+    public final FeatureSwitches features() {
+        return features;
+    }
+
     // bStats 插件 ID：https://bstats.org/plugin/bukkit/KaleidoscopeCookeryLib/36055
     private static final int BSTATS_PLUGIN_ID = 36055;
     private static final String PLACEHOLDER_EXPANSION_CLASS =
@@ -88,6 +96,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     private net.kaleidoscope.lib.block.StateBlockShape steamerShapes;
     private final List<net.kaleidoscope.lib.block.StateBlockShape> blockShapes = new ArrayList<>();
     private net.kaleidoscope.lib.block.NativeShapeUnload shapeUnload;
+    private AutoCloseable recipePack;
     private volatile KitchenEffectRuntime effectRuntime;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
 
@@ -105,6 +114,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
     @Override
     public void reloadConfig() {
         super.reloadConfig();
+        features.reload(getConfig(), getLogger());
         KitchenEffectRuntime runtime = this.effectRuntime;
         if (runtime != null) {
             runtime.reload();
@@ -120,6 +130,10 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         instance = this;
         warmUpShutdownClasses();
         saveDefaultConfig();
+        net.kaleidoscope.lib.recipe.GameplaySettings.start(this);
+        this.recipePack = net.kaleidoscope.lib.recipe.CraftingPolicy.registerPack(this, "kaleidoscopecookery");
+        net.kaleidoscope.lib.recipe.CraftingRecipeGate.install();
+        getServer().getPluginManager().registerEvents(new net.kaleidoscope.lib.recipe.ItemPolicyListener(), this);
         this.effectRuntime = new KitchenEffectRuntime(this);
         ClientEnhancedHandshake.instance().ensureStarted(this);
         ClientShapes.instance().start(this);
@@ -153,6 +167,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new MillstoneDamageListener(), this);
         getServer().getPluginManager().registerEvents(new MillstoneAnimalListener(), this);
         getServer().getPluginManager().registerEvents(new MillstonePlaceListener(), this);
+        getServer().getPluginManager().registerEvents(new FurnitureSeatListener(), this);
         getServer().getPluginManager().registerEvents(new SteamerFallingBlockListener(), this);
         steamerTransients = new SteamerTransientBlockListener(this);
         getServer().getPluginManager().registerEvents(new CustomBlockPlaceProtectionListener(), this);
@@ -174,6 +189,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
         AnvilTextPrompt.ensureRegistered(this);
         RecipeMenus.registerInRecipeHub(this);
         LootFormulas.register();
+        net.kaleidoscope.lib.plugin.FeatureCondition.register("kaleidoscopecookery", getName());
         Conditions.register();
         BlockBehaviors.register();
         ItemBehaviors.register();
@@ -237,6 +253,9 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin {
             }
         }
         retireManagedParsers();
+        closeQuietly(this.recipePack);
+        this.recipePack = null;
+        net.kaleidoscope.lib.recipe.GameplaySettings.stop();
         net.kaleidoscope.cookery.recipe.edit.RecipeTemplateReplayGuard.deactivateTracker();
         CropRegistry.unregisterAll(this);
         net.kaleidoscope.lib.plugin.IntegrationStatus.unregisterAll(this);

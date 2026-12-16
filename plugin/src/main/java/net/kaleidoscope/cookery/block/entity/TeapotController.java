@@ -9,6 +9,7 @@ import net.kaleidoscope.cookery.block.entity.render.Particles;
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
 import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
+import net.kaleidoscope.lib.recipe.CraftingPolicy;
 import net.kaleidoscope.cookery.recipe.TeapotLiquid;
 import net.kaleidoscope.cookery.recipe.CookingPlan;
 import net.kaleidoscope.cookery.recipe.FoodRecipeResult;
@@ -322,6 +323,9 @@ public final class TeapotController extends BlockEntityController {
         if ((status == PUT_INGREDIENT || status == PROCESSING) && !input.isEmpty()
                 && cookingPlan == null && (status == PUT_INGREDIENT || result.isEmpty())) {
             var recipe = FoodRecipeRegistry.instance().findTeapotForCooking(fluid, input.id());
+            // Legacy processing slots may have neither a saved plan nor a result. Do not persist
+            // an unmatched placeholder during a temporary ban: retry once the recipe is available.
+            if (recipe == null && CraftingPolicy.restricted()) return;
             cookingPlan = FoodRecipeRegistry.instance().planTeapot(recipe);
             if (recipe != null && recipe.id().asString().equals("kaleidoscopecookery:source_mystery_tea")) fixedServings = recipe.fixedServings();
             if (status == PROCESSING) cookingPlan = cookingPlan.withWorkRequired(Math.max(1, currentTick));
@@ -339,7 +343,8 @@ public final class TeapotController extends BlockEntityController {
         }
         boolean heated = heatedCache;
 
-        if (heated && fluid != null && Math.floorMod(gameTime + posStagger(), behavior.particleInterval) == 0) {
+        if (heated && fluid != null && Math.floorMod(gameTime + posStagger(), behavior.particleInterval) == 0
+                && Particles.applianceEnabled()) {
             emitSteam(behavior.particleCount);
         }
 

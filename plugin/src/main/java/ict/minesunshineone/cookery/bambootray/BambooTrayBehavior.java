@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.bambootray;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.lib.block.BlockControllers;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
@@ -91,6 +93,7 @@ public final class BambooTrayBehavior extends BukkitBlockBehavior implements Ent
             var taken=c.take(slot,player.isSecondaryUseActive()?Integer.MAX_VALUE:1);if(taken.isEmpty())return InteractionResult.SUCCESS_AND_CANCEL;
             InventoryUtils.give(player,taken);sound=Sound.ENTITY_ITEM_FRAME_REMOVE_ITEM;
         }else{
+            if (!ItemPolicy.placeable(before)) return InteractionResult.FAIL;
             int n=c.put(slot,held);if(n==0)return InteractionResult.SUCCESS_AND_CANCEL;
             if(!player.canInstabuild()){held.shrink(n);player.setItemInHand(ctx.getHand(),held);} sound=Sound.ENTITY_ITEM_FRAME_ADD_ITEM;
         }

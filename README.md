@@ -56,7 +56,7 @@
 
 ## 常用指令与配置
 
-- `/kcrecipe` / `/kcrecipe edit`：打开游戏内食谱浏览器或配方编辑器（菜单外观与接管配置见手册）。
+- `/kcfood`（`/kcrecipe`）：授予 `kaleidoscopecookery.recipe.browse.all` 即可浏览厨房和所有已接入的附属配方。单个模块的 `.recipe.browse` 显式拒绝优先。`/kcrecipe edit` 仍需独立编辑权限，详见[配置手册](docs/CONFIGURATION_GUIDE.md)。
 - `kaleidoscopecookery.antigrief.bypass`：绕过领地保护交互检查的管理员权限节点。
 - 插件主配置位于 `plugins/KaleidoscopeCookeryPlugin/config.yml`，玩法配置位于 CraftEngine 资源包，修改后执行 `/ce reload all` 生效。
 

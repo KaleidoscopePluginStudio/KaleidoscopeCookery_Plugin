@@ -19,6 +19,9 @@ loot_sources:
     target:
       - minecraft:short_grass
     conditions:
+      - type: kaleidoscopecookery:feature_enabled
+        key: straw-hat-drops
+        default: true
       - type: kaleidoscopecookery:wearing
         slot: head
         items:

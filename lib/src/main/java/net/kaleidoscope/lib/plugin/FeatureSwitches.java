@@ -1,0 +1,53 @@
+package net.kaleidoscope.lib.plugin;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.logging.Logger;
+import org.bukkit.configuration.ConfigurationSection;
+
+/** Per-plugin gameplay switches. Only reload touches Bukkit configuration, never region ticks. */
+public final class FeatureSwitches {
+    public interface Provider {
+        FeatureSwitches features();
+    }
+
+    private volatile Map<String, Boolean> values = Map.of();
+
+    /** Existing gameplay stays enabled when an older config lacks the key. */
+    public boolean enabled(String key) {
+        return enabled(key, true);
+    }
+
+    public boolean enabled(String key, boolean fallback) {
+        return values.getOrDefault(key, fallback);
+    }
+
+    /** Bind once when creating a listener or CE behavior; the handle follows future reloads. */
+    public BooleanSupplier bind(String key) {
+        return () -> enabled(key);
+    }
+
+    public void reload(ConfigurationSection config, Logger log) {
+        Object raw = config.get("features");
+        if (raw == null) {
+            values = Map.of();
+            return;
+        }
+        if (!(raw instanceof ConfigurationSection section)) {
+            log.warning("config.yml: features 必须是开关列表，保留上次设置");
+            return;
+        }
+        Map<String, Boolean> previous = values;
+        Map<String, Boolean> next = new HashMap<>();
+        section.getValues(false).forEach((key, value) -> {
+            if (value instanceof Boolean flag) {
+                next.put(key, flag);
+            } else {
+                log.warning("config.yml: features." + key + " 必须为 true 或 false，保留上次设置");
+                if (previous.containsKey(key)) next.put(key, previous.get(key));
+            }
+        });
+        values = Map.copyOf(next);
+    }
+}

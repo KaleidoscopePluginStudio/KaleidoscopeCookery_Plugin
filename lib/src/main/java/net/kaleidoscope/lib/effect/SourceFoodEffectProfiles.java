@@ -12,6 +12,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.plugin.AddonPlugin;
 import net.kaleidoscope.lib.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.recipe.GameplaySettings;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.pack.Pack;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
@@ -31,7 +32,7 @@ import org.bukkit.potion.PotionEffectType;
  * Replaces duplicated food-effect profile parsers across addons with configurable quality scaling
  * and local-first custom effect dispatch.
  */
-public final class SourceFoodEffectProfiles extends RetainingSectionParser {
+public final class SourceFoodEffectProfiles extends RetainingSectionParser implements net.kaleidoscope.lib.recipe.GameplayCatalog.Effects {
     public enum QualityDurationPolicy {
         /** Scales finite positive ticks (clamped >= 1); keeps INFINITE_TICKS (-1) unchanged. */
         SCALE_FINITE,
@@ -117,7 +118,8 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
                     && (!sourceQuality || resolvePotion(effect) == null))) {
                 throw new IllegalArgumentException("Invalid source food effect profile");
             }
-            return new Effect(effect, ticks, amplifier, chance);
+            var tuned = GameplaySettings.tune(id.asString(), effect, ticks, amplifier, chance);
+            return new Effect(effect, tuned.ticks(), tuned.amplifier(), tuned.probability());
         });
         if (values.size() > 128) {
             throw new IllegalArgumentException("Too many food effects");
@@ -128,7 +130,10 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
         if (declared.size() > 128) {
             throw new IllegalArgumentException("Too many declared food effects");
         }
-        this.pending.put(id, new Profile(List.copyOf(values), List.copyOf(declared), sourceQuality));
+        if (GameplaySettings.foodEnabled(id.asString())) {
+            this.pending.put(id, new Profile(values.stream().filter(e -> GameplaySettings.effectAllowed(e.id())).toList(),
+                    declared.stream().filter(GameplaySettings::effectAllowed).toList(), sourceQuality));
+        }
     }
 
     @Override
@@ -142,6 +147,7 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
     }
 
     public void apply(LivingEntity actor, ItemStack food) {
+        if (!plugin.features().enabled("food-effects")) return;
         Profile profile = this.profiles.get(Items.key(food));
         if (profile == null) {
             return;
@@ -155,6 +161,7 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
     }
 
     public void apply(LivingEntity actor, String foodId) {
+        if (!plugin.features().enabled("food-effects")) return;
         Profile profile = this.profiles.get(Key.ofCached(foodId));
         if (profile != null) {
             apply(actor, profile, -1);
@@ -162,6 +169,7 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
     }
 
     public void finish(LivingEntity actor, ItemStack food) {
+        if (!plugin.features().enabled("food-effects")) return;
         Profile profile = this.profiles.get(Items.key(food));
         if (profile != null) {
             FoodPreservation.declaredEffects(actor, food, profile.declared());
@@ -226,7 +234,7 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser {
             if (local != null && local.supportedIds().contains(effect.id())) {
                 local.apply(actor, effect.id(), duration, effect.amplifier());
             } else if (!EffectService.instance().apply(actor, effect.id(), duration, effect.amplifier())
-                    && this.missing.add(effect.id())) {
+                    && !EffectService.instance().isRegistered(effect.id()) && this.missing.add(effect.id())) {
                 this.plugin.getLogger().warning("Custom food effect has no active provider: " + effect.id());
             }
         }
