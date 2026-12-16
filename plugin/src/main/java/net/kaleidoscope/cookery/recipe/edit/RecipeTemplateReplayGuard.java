@@ -142,6 +142,8 @@ public final class RecipeTemplateReplayGuard {
     private static void beginStagingIfCleared() {
         synchronized (TRACKING_LOCK) {
             if (!pendingNewGeneration) return;
+            // CE stages raw templates before launching any item/recipe/effect compilation tasks.
+            net.kaleidoscope.lib.recipe.GameplaySettings.reload();
             STAGED.clear();
             manifestReady = false;
             templateLoadFinished = false;

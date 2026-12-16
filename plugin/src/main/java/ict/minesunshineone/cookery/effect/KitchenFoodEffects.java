@@ -1,6 +1,9 @@
 package ict.minesunshineone.cookery.effect;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.lib.plugin.RetainingSectionParser;
+import net.kaleidoscope.lib.recipe.GameplaySettings;
 import net.kaleidoscope.lib.item.Items;
 import ict.minesunshineone.cookery.dish.SourceDishQuality;
 import java.nio.file.Path;
@@ -36,7 +39,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 /** Source defaults are CE data; successful native consumption applies one current immutable profile. */
-public final class KitchenFoodEffects extends RetainingSectionParser {
+public final class KitchenFoodEffects extends RetainingSectionParser implements net.kaleidoscope.lib.recipe.GameplayCatalog.Effects {
     private record Effect(String id, PotionEffectType vanilla, int duration, int amplifier, double probability) { }
 
     private record Profile(List<Effect> effects, List<String> declared, List<Effect> placed, List<String> placedDeclared,
@@ -46,6 +49,7 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
 
     private final JavaPlugin plugin;
     private final KitchenEffects effects;
+    private final java.util.function.BooleanSupplier enabled;
     private final LoadingStage stage = new LoadingStage("Kitchen source food effects");
     private final Map<Key, Profile> pending = new LinkedHashMap<>();
     private volatile Map<Key, Profile> profiles = Map.of();
@@ -53,6 +57,8 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
     public KitchenFoodEffects(JavaPlugin plugin, KitchenEffects effects) {
         this.plugin = plugin;
         this.effects = effects;
+        this.enabled = plugin instanceof net.kaleidoscope.lib.plugin.FeatureSwitches.Provider owner
+                ? owner.features().bind("food-effects") : () -> true;
     }
 
     @Override
@@ -89,10 +95,10 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
     @Override
     protected void parseSection(Pack pack, Path path, Key id, ConfigSection section) {
         List<Effect> values = section.get("effects") == null
-                ? List.of(this.effect(section.getNonNullIdentifier("effect").asString(), section))
+                ? List.of(this.effect(id, section.getNonNullIdentifier("effect").asString(), section))
                 : section.getList("effects", value -> {
                     ConfigSection data = value.getAsSection();
-                    return this.effect(data.getNonNullIdentifier("id").asString(), data);
+                    return this.effect(id, data.getNonNullIdentifier("id").asString(), data);
                 });
         int damage = section.getInt("magic_damage", 0);
         boolean clear = section.getBoolean("clear_harmful", false);
@@ -102,7 +108,7 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
         }
         List<Effect> placed = section.getList("placed_effects", value -> {
             ConfigSection data = value.getAsSection();
-            return this.effect(data.getNonNullIdentifier("id").asString(), data);
+            return this.effect(id, data.getNonNullIdentifier("id").asString(), data);
         });
         if (placed.size() > 128) {
             throw new IllegalArgumentException("Invalid Kitchen placed food effect count: " + id);
@@ -111,7 +117,14 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
         if (extra.size() > 128 || extra.stream().anyMatch(key -> Item.byId(key) == null)) {
             throw new IllegalArgumentException("Invalid Kitchen extra loot: " + id);
         }
-        this.pending.put(id, new Profile(List.copyOf(values), values.stream().map(Effect::id).toList(),
+        if (!GameplaySettings.foodEnabled(id.asString())) {
+            // Preserve container rewards even when the food's status effects are suppressed.
+            this.pending.put(id, new Profile(List.of(), List.of(), List.of(), List.of(), extra, 0, false, false));
+            return;
+        }
+        values = values.stream().filter(e -> GameplaySettings.effectAllowed(e.id())).toList();
+        placed = placed.stream().filter(e -> GameplaySettings.effectAllowed(e.id())).toList();
+        this.pending.put(id, new Profile(values, values.stream().map(Effect::id).toList(),
                 List.copyOf(placed), placed.stream().map(Effect::id).toList(), extra, damage, clear,
                 section.getBoolean("quality", false)));
     }
@@ -134,7 +147,7 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
         return resolved;
     }
 
-    private Effect effect(String id, ConfigSection data) {
+    private Effect effect(Key food, String id, ConfigSection data) {
         int duration = data.getInt("duration", 0);
         int amplifier = data.getInt("amplifier", 0);
         double probability = data.getDouble("probability", 1);
@@ -143,7 +156,8 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
                 || !Double.isFinite(probability) || probability < 0 || probability > 1) {
             throw new IllegalArgumentException("Invalid Kitchen food effect profile: " + id);
         }
-        return new Effect(id, vanilla, duration, amplifier, probability);
+        var tuned = GameplaySettings.tune(food.asString(), id, duration, amplifier, probability);
+        return new Effect(id, vanilla, tuned.ticks(), tuned.amplifier(), tuned.probability());
     }
 
     @Override
@@ -161,14 +175,14 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
         if (profile == null) {
             return;
         }
-        if (profile.clearHarmful) {
+        if (profile.clearHarmful && enabled.getAsBoolean() && ItemPolicy.special(food)) {
             clearHarmful(actor);
         }
         if (!DataComponentCompat.hasFood(food)) {
             return;
         }
         giveExtras(actor, profile.extraLoot);
-        this.apply(actor, item, profile.effects, profile.quality);
+        if (enabled.getAsBoolean()) this.apply(actor, item, profile.effects, profile.quality);
     }
 
     private static void clearHarmful(LivingEntity actor) {
@@ -188,7 +202,7 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
             return;
         }
         Profile profile = this.profiles.get(Items.key(food));
-        if (profile != null && profile.magicDamage > 0) {
+        if (profile != null && profile.magicDamage > 0 && enabled.getAsBoolean() && ItemPolicy.special(food)) {
             actor.damage(profile.magicDamage, MAGIC);
         }
     }
@@ -241,6 +255,7 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
     }
 
     public void placed(LivingEntity actor, ItemStack food) {
+        if (!enabled.getAsBoolean()) return;
         Item item = ItemStackUtils.wrap(food);
         Profile profile = this.profiles.get(item.id());
         if (profile == null) {
@@ -269,6 +284,7 @@ public final class KitchenFoodEffects extends RetainingSectionParser {
     }
 
     public void preserve(LivingEntity actor, ItemStack food) {
+        if (!enabled.getAsBoolean()) return;
         Profile profile = this.profiles.get(Items.key(food));
         if (profile != null) {
             FoodPreservation.declaredEffects(actor, food, profile.declared);

@@ -64,7 +64,7 @@ public abstract class RetainingSectionParser extends IdSectionConfigParser {
 
     // CE 26.11 returns from the entire IdSectionConfigParser batch on a disabled entry.
     // Strip only literal opt-outs. Keep templates, arguments and the shared CE source immutable.
-    static CachedConfigSection enabledEntries(CachedConfigSection section) {
+    public static CachedConfigSection enabledEntries(CachedConfigSection section) {
         Map<String, Object> values = section.config().values();
         Map<String, Object> enabled = null;
         for (var entry : values.entrySet()) {

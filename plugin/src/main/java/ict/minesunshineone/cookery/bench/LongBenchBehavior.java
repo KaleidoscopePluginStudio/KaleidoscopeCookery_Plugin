@@ -1,5 +1,6 @@
 package ict.minesunshineone.cookery.bench;
 
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.lib.block.BlockControllers;
 import net.kaleidoscope.lib.block.StructureBench;
 import net.kaleidoscope.lib.block.StructureNeighbors;
@@ -72,9 +73,17 @@ public final class LongBenchBehavior extends BukkitBlockBehavior implements Enti
         return args[0];
     }
 
+    @Override public InteractionResult useOnBlock(UseOnContext context, ImmutableBlockState state) {
+        // Disabled benches must still allow the held item to handle placement.
+        if (!KaleidoscopeCookeryPlugin.instance().features().enabled("furniture-seating")) return InteractionResult.PASS;
+        return super.useOnBlock(context, state);
+    }
+
     @Override public InteractionResult useWithoutItem(UseOnContext context, ImmutableBlockState state) {
         var player = context.getPlayer();
         if (player == null || player.isSecondaryUseActive() || context.getHand() != InteractionHand.MAIN_HAND) return InteractionResult.FAIL;
+        // PASS would delegate to the following CE seat_block behavior.
+        if (!KaleidoscopeCookeryPlugin.instance().features().enabled("furniture-seating")) return InteractionResult.FAIL;
         return StructureBench.sit(context, blockDefinition, InteractionResult.FAIL);
     }
 

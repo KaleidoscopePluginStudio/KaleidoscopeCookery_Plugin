@@ -41,6 +41,7 @@ public final class VillageKitchenRuntime implements Listener, Runnable, AutoClos
     private static final String HIDDEN = "kaleidoscope_cookery:chest/village_hide_chest";
     private static final int MAX_RESOURCE = 2_000_000;
     private final JavaPlugin owner;
+    private final boolean generate;
     private final Instrumentation agent;
     private final Path root;
     private final Path journal;
@@ -51,7 +52,12 @@ public final class VillageKitchenRuntime implements Listener, Runnable, AutoClos
     private boolean stopped;
 
     public VillageKitchenRuntime(JavaPlugin owner) throws IOException {
+        this(owner, true);
+    }
+
+    public VillageKitchenRuntime(JavaPlugin owner, boolean generate) throws IOException {
         this.owner = owner;
+        this.generate = generate;
         this.root = owner.getDataFolder().toPath().resolve("village-kitchens").toAbsolutePath().normalize();
         if (!Files.isDirectory(this.root, LinkOption.NOFOLLOW_LINKS) || !this.root.toRealPath().equals(this.root)) {
             throw new IOException("Village configuration folder must not be a symlink");
@@ -136,11 +142,14 @@ public final class VillageKitchenRuntime implements Listener, Runnable, AutoClos
                     processors,
                     ordinaryTable,
                     hiddenTable,
+                    this.generate,
                     () -> {
                         this.remember();
                         this.cold.ready(true);
                     });
-            this.owner.getLogger().info("Village kitchens ACTIVE (5 native house pools, 46 original cookbook records; cold-only)");
+            this.owner.getLogger().info(this.generate
+                    ? "Village kitchens ACTIVE (5 native house pools, 46 original cookbook records; cold-only)"
+                    : "Village kitchens preservation only (existing starts and loot; no new house pools; cold-only)");
         } catch (Exception | LinkageError failure) {
             this.cold.ready(false);
             this.stopped = true;

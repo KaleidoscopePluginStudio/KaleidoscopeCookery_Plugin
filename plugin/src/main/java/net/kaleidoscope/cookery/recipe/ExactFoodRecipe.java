@@ -70,6 +70,7 @@ public record ExactFoodRecipe(Key id, Key result, ApplianceType cook, List<Set<K
     }
 
     public CookingPlan plan(int defaultWork, List<Key> inputs, long worldSeed) {
+        if (!DeviceCrafting.allowed(this)) return CookingPlan.invalid();
         // The exact pot controller snapshots time and zero-stir recipes separately from the legacy work field.
         int work = cook == ApplianceType.POT ? stirFryCount : cookingTime;
         return new CookingPlan(true, true, id, work > 0 ? work : Math.max(1, defaultWork), ingredients.size(), carrier,

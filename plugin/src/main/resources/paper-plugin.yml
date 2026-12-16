@@ -34,7 +34,10 @@ permissions:
     description: 查询已加载附属和未满足的配方依赖
     default: op
   kaleidoscopecookery.recipe.browse:
-    description: 允许玩家用 /kcrecipe 浏览全部食谱
+    description: 允许玩家用 /kcrecipe 或 /kcfood 打开厨房食谱
+    default: op
+  kaleidoscopecookery.recipe.browse.all:
+    description: 允许浏览厨房和已接入附属的配方，单独拒绝的模块除外，不含编辑权限
     default: op
   kaleidoscopecookery.recipe.edit:
     description: 允许用 /kcrecipe edit 编辑食谱

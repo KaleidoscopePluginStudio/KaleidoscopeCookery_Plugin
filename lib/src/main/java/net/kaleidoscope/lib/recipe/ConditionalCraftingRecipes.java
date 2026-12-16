@@ -49,7 +49,7 @@ import org.bukkit.event.Listener;
 /**
  * Reload-time conditional crafting recipe parser & registrar safe across MC 1.21.1-26.3.
  */
-public class ConditionalCraftingRecipes extends RetainingSectionParser implements Listener, AutoCloseable {
+public class ConditionalCraftingRecipes extends RetainingSectionParser implements GameplayCatalog.Recipes, Listener, AutoCloseable {
     private record Owned(CustomCraftingTableRecipe recipe, Object holder) { }
 
     private final Key type;
@@ -177,7 +177,8 @@ public class ConditionalCraftingRecipes extends RetainingSectionParser implement
         if (recipe.getClass() != CustomShapelessRecipe.class && recipe.getClass() != CustomShapedRecipe.class) {
             throw new IllegalArgumentException("Unexpected conditional crafting serializer");
         }
-        this.pending.add((CustomCraftingTableRecipe) recipe);
+        var crafting = (CustomCraftingTableRecipe) recipe;
+        if (CraftingPolicy.allowed(id.asString(), crafting.result().item().id().asString())) this.pending.add(crafting);
     }
 
     private List<String> resolveIngredient(ConfigValue group) {

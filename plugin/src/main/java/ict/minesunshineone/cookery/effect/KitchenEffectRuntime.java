@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.effect;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import ict.minesunshineone.cookery.automation.ChoppingBoardDispenser;
 import ict.minesunshineone.cookery.recipe.KitchenTagShapelessSerializer;
 import ict.minesunshineone.cookery.recipe.StoveRecipeDiscovery;
@@ -62,6 +64,7 @@ public final class KitchenEffectRuntime implements AutoCloseable {
             plugin.getServer().getPluginManager().registerEvents(rice, plugin);
 
             ConsumptionService consumption = ConsumptionService.instance();
+            consumption.registerGate(plugin, 0, (actor, stack) -> ItemPolicy.consumable(stack));
             consumption.registerReplacement(plugin, 50, this.lunchBag::consume);
             consumption.registerBefore(plugin, 100, this.foods::before);
             consumption.registerConsume(plugin, 100, this::consume);

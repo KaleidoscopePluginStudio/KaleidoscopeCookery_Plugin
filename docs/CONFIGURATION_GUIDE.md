@@ -54,8 +54,38 @@
 
 ## 📁 配置目录结构
 
-插件本身只有一个 `plugins/KaleidoscopeCookeryPlugin/config.yml`（控制台语言 `console.language`、成就开关 `advancements`、食谱菜单外观 `recipe_menu`、bStats 开关 `metrics` 以及饱腹代偿参数 `satiated-shield`）。
-**玩法内容全部在 CraftEngine 资源包里**，仓库内主包位于 `Kaleidoscope/kaleidoscopecookery/`，部署到 `plugins/CraftEngine/resources/` 后目录名可以自定义，但包根必须有声明固定命名空间的 `pack.yml`：
+插件的常规配置为 `plugins/KaleidoscopeCookeryPlugin/config.yml`，跨模块制作和效果规则另见下文 `gameplay.yml`。常规配置包括：玩法开关 `features`、控制台语言 `console.language`、成就开关 `advancements`、食谱菜单外观 `recipe_menu`、bStats 开关 `metrics` 以及饱腹代偿参数 `satiated-shield`。
+
+`features` 是运行时玩法开关，旧配置缺项保持开启，不会改写已有配置文件。除村庄厨房生成需完整重启外，修改后执行 `/ce reload all`。
+
+```yaml
+features:
+  millstone-animal-pulling: true  # 动物拉磨总开关。关闭后释放已绑定动物、退还托管拴绳，仍可手推。
+  millstone-auto-attach: true  # 允许靠近磨盘的动物自动接杆；关闭后仍可用拴绳手动绑定。
+  millstone-auto-feed: true  # 拉磨时从驴骡箱子或磨盘上方的掉落物自动取料。
+  millstone-spawn-eggs: true  # 允许在石磨上用刷怪蛋直接绑定动物。
+  millstone-force-leash: true  # 允许按物种档案强制拴住原版不可拴的生物。
+  baozi-throwing: true  # 潜行右键投掷包子，不影响普通食用。
+  food-effects: true  # 厨房食用与摆盘的效果、魔法伤害和清除负面效果；不关闭营养、额外掉落及容器返还。
+  straw-hat-drops: true  # 戴草帽打草时额外获得厨房种子。
+  appliance-particles: true  # 炉灶、汤锅、蒸笼、茶壶与石磨的持续粒子；声音、动画和加工不变。
+  furniture-seating: true  # 厨房椅凳、长凳和垃圾桶藏身入口；不强制踢出已入座的玩家。
+  village-kitchen-worldgen: true  # 仅对已配置原生村庄厨房的 26.3 服生效。控制新增结构，需完整重启；不会自动安装或删除结构。
+```
+
+附加食物效果位于 `plugins/CraftEngine/resources/kaleidoscopecookery_effects/configuration/food/source_effects.yml`。原生食物组件、容器返还、动态配方算法与自定义状态实现不是同一条配置链。
+
+CE 战利品等支持通用条件 `<插件命名空间>:feature_enabled`。例如在厨房 `loot/straw_hat.yml` 的原有 `conditions` 中增加如下条件；`key` 对应本插件 `features` 下的单个键，`default` 指旧配置缺项的默认值。若已有自定义文件，请合并 `.new` 中的条件，不要删掉原有装备校验。
+
+```yaml
+- type: kaleidoscopecookery:feature_enabled
+  key: straw-hat-drops
+  default: true
+```
+
+只想阻止路过的动物自动拉磨，请仅关闭 `millstone-auto-attach`。若禁用 `millstone-animal-pulling`，将同时停用自动接杆、拴绳绑定、强制拴绳、刷怪蛋绑定和自动取料；已运行的石磨在所属区域下次更新时解绑，保留磨盘物料和进度，玩家仍能手推。每种生物的许可、速度和半径仍以 `millstone_animals` 档案为准。
+
+**物品定义和常规配方放在 CraftEngine 内容包里**，仓库内主包位于 `Kaleidoscope/kaleidoscopecookery/`，部署到 `plugins/CraftEngine/resources/` 后目录名可以自定义，但包根必须有声明固定命名空间的 `pack.yml`：
 
 ```yaml
 namespace: kaleidoscopecookery
@@ -715,6 +745,16 @@ KaleidoscopeCookeryAPI.entityProperties().register(
 
 > `itemTags()` 与配置文件里的 `item_tags` 段共用同一个注册表。执行 `/ce reload all` 会先清空再按配置重建，**代码里注册的内容会被冲掉**——所以要在重载后重新注册，或干脆写进 `configuration/tag/` 的 yml 里。
 
+### 普通玩家看不到附属配方？
+
+`/kcfood` 是 `/kcrecipe` 的别名。浏览权限默认仅 OP 拥有，不包含配方编辑或管理权限。
+
+- **一次开放全部：** `kaleidoscopecookery.recipe.browse.all` 允许浏览厨房及已接入配方中心的附属。后续接入的新模块也会自动可见。使用 LuckPerms 时可在控制台执行 `lp group default permission set kaleidoscopecookery.recipe.browse.all true`。
+- **按模块开放：** 只给 `kaleidoscopecookery.recipe.browse` 时只能看厨房；再给 `<附属命名空间>.recipe.browse` 才能从厨房首页进入该附属。没有可见附属时，不显示「附属配方」按钮。
+- **排除个别模块：** 给全局权限后，把相应 `<附属命名空间>.recipe.browse` 显式设为 `false`。取消此单独设置即可恢复继承；只把全局节点设为 `false` 不会撤销单独授予的模块权限。
+
+首页、全局查询、`/kcfood craft`、`/kcguide`、附属快捷命令与命令补全均按当前浏览权限过滤。更改授权后请重新打开菜单。编辑仍须单独授予 `kaleidoscopecookery.recipe.edit`。
+
 ### 🎨 改食谱菜单（`/kcrecipe`）
 
 有三种改法，从简单到彻底：**改配置** → **调 API 换皮** → **自己写整个界面**。三者可以混用。
@@ -825,7 +865,8 @@ KaleidoscopeCookeryAPI.recipeMenuHooks().provider(new RecipeMenuProvider() {
 
 | 核心类 | 包路径 | 职责与核心能力 |
 | --- | --- | --- |
-| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 5`、`VERSION = "26.12.14"`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
+| `FeatureSwitches` | `net.kaleidoscope.lib.plugin` | 每个插件独立持有 `features()`；`enabled("key")` 缺项默认开启，`enabled("key", false)` 可指定缺省值，`bind("key")` 返回随热重载更新的 `BooleanSupplier`。在监听器创建时绑定，不要在每次 tick 重新绑定或缓存布尔值。 |
+| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 10`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
 | `AddonPlugin` | `net.kaleidoscope.lib.plugin` | 系列附属插件统一基类，封装托管资源包安装（`ContentInstaller`）、受管配置解析器生命周期（`ManagedConfigParser`）、Paper/Bukkit 命令注册、可选工作台/食谱书/效果配置/玩偶/菜刀/战利品装配、`ClientEnhancedHandshake` 握手及关服自动清理 |
 | `SourceFoodEffectProfiles` | `net.kaleidoscope.lib.effect` | 统一的 `<namespace>:food_effects` 配置段解析器（继承 `RetainingSectionParser`，重载失败自动保留旧快照），支持 `source_quality` 品质时长缩放（`SCALE_FINITE` / `STRICT`）、原版药水与 `EffectService` 本地优先效果分发及保鲜效果联动 |
 | `GridMultiBlockStructure` | `net.kaleidoscope.lib.block` | 共享水平多方块结构辅助（内置 2×2 餐桌 `TABLE_2X2_PARTS` 工厂），提供原子化多格破坏权限快照校验（同时拦截 `CustomBlockBreakEvent` 与 `BlockBreakEvent`）与 Folia 跨区域安全重验证 |
@@ -1720,3 +1761,71 @@ teapot_result:
 随插件自动管理的 `kaleidoscopecookery_effects` 内容包虽使用 `kaleidoscopecookery` 命名空间提供效果与补充资源，但不会被选作生成物品图标或菜单写入新建食谱的目标主包目录。存在唯一可用主包时可自定义目录名；若同时存在多个同命名空间内容包，插件优先匹配标准目录名 `kaleidoscopecookery`，避免歧义。
 
 食谱提示直接使用 CraftEngine 注册字形组成图标（缺少索引或字体时自动回退显示物品名称）；新增物品贴图后重启并重新生成下发资源包即可更新图标映射。
+
+## 分模块物品、配方和效果开关
+
+CE 加载后，本插件目录自动生成三份文件。**优先在本插件目录改，执行 `/ce reload all`**。单独重载本插件的 `config.yml` 不会重新编译 CE 配方或食物表。
+
+| 文件 | 改法 |
+| --- | --- |
+| `items.yml` | 找到完整物品 ID，把 `craftable` 改为 `false` 禁止新制作；`food-effects: false` 禁用插件食用效果。不会创建原本不存在的配方，不回收库存。 |
+| `recipes.yml` | 找到完整配方 ID，把 `true` 改为 `false`，仅限制这条路线。若已有旧版 `recipes:` 工作站配置，原文件保留，开关写入 `recipe-switches.yml`。 |
+| `effects.yml` | 每个食品 ID 默认是 `[]`，沿用 CE。需要覆盖时替换成列表，字段为 `effect` 和 `duration-ticks`、`amplifier`、`probability` 中的至少一项；分档表可指定 `quality: 1..6`。支持的状态看条目前注释与原表。 |
+
+本地文件顶层直接写完整 ID，不要加 `items:` 等外层节点。新增 ID 在 CE 重新加载后自动追加，不重排旧项，不清除退役 ID。`items.yml` 旧条目会补齐缺少的开关（默认 `true`），保留原有值和注释。重载遇到非法字段或值时，只保留出错文件上次有效的规则；首次启动没有有效历史时按默认规则处理。删除整份文件会恢复该文件的默认值。不要把旧的全局列表格式直接复制到模块文件。
+
+### 单件物品的七个开关
+
+以下为格式示例，实际使用时修改已生成的对应 ID，不要重复添加同名条目：
+
+```yaml
+example:food:
+  enabled: true          # 整件物品的插件功能总开关
+  craftable: true        # 新制作，不影响库存
+  usable: true           # 手持右键使用，也控制下面的食用、放置、主动能力
+  consumable: true       # 允许食用或饮用
+  placeable: true        # 允许玩家放置方块、家具和已接入的摆盘
+  food-effects: true     # 插件食用效果，不改原版食物组件
+  special-effects: true  # 已接入的额外能力，不等同于食用效果表
+```
+
+所有字段默认 `true`。只禁制作时改 `craftable`；允许摆放但不准食用时只关 `consumable`；保留饮食和摆放、仅关闭额外能力时改 `special-effects`。`enabled: false` 同时关闭制作、右键、食用、摆放和插件效果，**不会**注销 CE 的 ID、清空库存、删除世界内已有方块或移除玩家已有状态。取回已有成品不属于新制作。通用开关不拦截第三方直接改世界、命令发放、原版装备属性、普通近战或全部自动化；没有对应能力的物品不会因为 `true` 得到新玩法。
+
+`special-effects` 只对使用了共享判定的特殊机制生效，例如包子投掷、烤串特殊被动、酒品溅射、玩偶投掷。已放置的容器与设备继续按各自规则处理库存与取回。`usable: false` 不会自动禁止新制作；不需要两个功能时请同时关闭 `craftable` 或使用 `enabled: false`。全局 `gameplay.yml` 的 `items` 列表也支持相同七项，但仍使用 `- id: ...` 列表格式。修改后执行 `/ce reload all`。
+
+厨房 `gameplay.yml` 中已有的全局配置不需要迁移。任一禁令都生效，`true` 不会重新开启另一个文件已禁止的功能。效果先匹配精确品质，再匹配无档位；完全相同的目标以全局覆盖为准。原料、产量、加工时间、原版食用组件和新增状态仍在 CE 修改。
+
+## 单件物品能否制作、食用效果怎么调
+
+从厨房插件首次启动释放的 `plugins/KaleidoscopeCookeryPlugin/gameplay.yml` 修改。已有文件不覆盖。**修改后执行 `/ce reload all`**，使 CE 注册、设备匹配、食物表和配方查询一起刷新；只重载单个附属不够。配置项使用完整 ID，不用显示名。以下是示例，不是默认禁用列表：
+
+```yaml
+items:
+  - id: kaleidoscopecookery:new_millstone
+    craftable: false
+  - id: kaleidoscopecookery:caterpillar
+    food-effects: false
+crafting:
+  enabled: true
+  disabled-results: ["kaleidoscopecookery:flour"]
+  disabled-recipes: []
+effects:
+  enabled: true
+  disabled-items: []
+  disabled-effects: []
+  duration-multiplier: 1.0
+  probability-multiplier: 1.0
+  amplifier-offset: 0
+  overrides:
+    - item: kaleidoscopecookery:caterpillar_skewer
+      effect: minecraft:nausea
+      duration-ticks: 100
+      amplifier: 0
+      probability: 0.25
+```
+
+- 默认 `items: []`，两项 `enabled` 均为 `true`，列表为空，倍率为 `1`，等级偏移为 `0`。每个物品只写一条记录，可同时指定物品的七个开关。`false` 等同加入相应禁用列表；`true` 不能越过禁令、模块开关或给没有配方的物品添加配方。
+- **禁用某条路线**：填 `crafting.disabled-recipes`（配方 ID）。**禁用某件产物**：填 `crafting.disabled-results` 或写 `craftable: false`（物品 ID）。针对本系列接入的 CE 配方、条件合成及设备加工；不禁止其他包的配方、交易、掉落、管理员发放或已有物品的使用。不是清除存档的工具，已完成的产物仍可取回。
+- **禁用某个状态**：`effects.disabled-effects` 填状态 ID；`effects.disabled-items` 填食品 ID。只针对插件管理的食用效果，不会清空玩家已有状态，也不关闭基础营养、退还容器、原生 `on_consume_effects`、技能或装备。新增状态、改原料及产量仍在对应的 CE 配置表编辑。
+- **改已有表项**：`overrides` 按物品和效果匹配，分档表可选 `quality: 1..6`。精确档整条优先于无档项；没填写的字段使用原表和全局倍率，显式填写的字段不再乘倍率。单位先换成 tick，食品自身的品质机制仍可能再次调整。时长 `1..20000000` tick，等级 `0..255`（0 表示 I），概率 `0..1`；全局倍率 `0..100`，等级偏移 `-255..255`。要彻底禁掉一个状态请用禁用列表。
+- 未知字段、重复记录、数值越界等校验失败时保留上一次成功加载的整份 `gameplay.yml`，首次启动无历史则使用默认规则。合法格式不代表目标 ID 一定存在；请对照实际加载的配置核查。旧 `config.yml` 不会被覆盖，新增键按默认值运行；合并时不要重复写顶层键。

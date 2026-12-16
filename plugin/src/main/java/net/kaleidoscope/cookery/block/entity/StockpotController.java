@@ -30,6 +30,7 @@ import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.block.entity.render.Particles;
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
+import net.kaleidoscope.cookery.recipe.DeviceCrafting;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.FoodRecipeResult;
 import net.kaleidoscope.cookery.recipe.CookingPlan;
@@ -239,7 +240,7 @@ public class StockpotController extends BlockEntityController {
 
         if (!hasLid) {
             flushProgress();
-            if (Math.floorMod(gameTime + posStagger(), behavior.particleInterval) == 0) {
+            if (Math.floorMod(gameTime + posStagger(), behavior.particleInterval) == 0 && Particles.applianceEnabled()) {
                 double bx = super.blockEntity.pos.x() + 0.3 + ThreadLocalRandom.current().nextDouble() * 0.4;
                 double by = super.blockEntity.pos.y() + 0.4;
                 double bz = super.blockEntity.pos.z() + 0.3 + ThreadLocalRandom.current().nextDouble() * 0.4;
@@ -257,7 +258,7 @@ public class StockpotController extends BlockEntityController {
             return;
         }
 
-        if (Math.floorMod(gameTime + posStagger(), behavior.particleInterval) == 0) {
+        if (Math.floorMod(gameTime + posStagger(), behavior.particleInterval) == 0 && Particles.applianceEnabled()) {
             int pc = behavior.particleCount;
             if (stage == StockpotStage.FINISHED) {
                 double bx = super.blockEntity.pos.x() + 0.5 + (ThreadLocalRandom.current().nextDouble() - 0.5) * 0.6;
@@ -274,7 +275,9 @@ public class StockpotController extends BlockEntityController {
         }
 
         if (stage == StockpotStage.PUT_INGREDIENT && !ingredients.isEmpty() && Math.floorMod(gameTime + posStagger(), 5) == 0) {
-            cookingPlan = buildCookingPlan();
+            CookingPlan next = buildCookingPlan();
+            if (!next.valid() || (!next.matched() && !DeviceCrafting.allowedResult(behavior.failedResultItem))) return;
+            cookingPlan = next;
             stage = StockpotStage.COOKING;
             currentTick = cookingPlan.workRequired();
             completionBlocked = false;
@@ -315,7 +318,19 @@ public class StockpotController extends BlockEntityController {
                     servings = Math.max(1, fr.count());
                 }
             } else {
-                this.result = InventoryUtils.createOrEmpty(behavior.failedResultItem).copyWithCount(1);
+                if (!DeviceCrafting.allowedResult(behavior.failedResultItem)) {
+                    stage = StockpotStage.PUT_INGREDIENT;
+                    cookingPlan = null;
+                    currentTick = -1;
+                    super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
+                    return;
+                }
+                Item failed = InventoryUtils.createOrEmpty(behavior.failedResultItem);
+                if (ItemUtils.isEmpty(failed)) {
+                    blockCompletion();
+                    return;
+                }
+                this.result = failed.copyWithCount(1);
                 this.resultCarrier = this.result.isEmpty() ? null : behavior.failedResultCarrier;
                 this.syrupUses = 0;
                 servings = 1;
@@ -461,7 +476,7 @@ public class StockpotController extends BlockEntityController {
         if (CookeryExtensionRegistry.instance().isStockpotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.ADD)) {
             return false;
         }
-        if (hasLid()) return false;
+        if (hasLid() || !DeviceCrafting.allowedResult(null)) return false;
         if (stage != StockpotStage.PUT_INGREDIENT && stage != StockpotStage.COOKING) return false;
         if (ingredients.size() >= MAX_INGREDIENTS || ItemUtils.isEmpty(item) || StockpotIngredientRules.blocks(item)) return false;
 
@@ -586,7 +601,7 @@ public class StockpotController extends BlockEntityController {
         if (stage != StockpotStage.FINISHED || hasLid() || syrupUses <= 0 || takeoutCount <= 0 || carrier == null) {
             return Item.empty();
         }
-        var recipe = FoodRecipeRegistry.instance().findSyrupRecipe(this.soupBaseId, carrier);
+        var recipe = FoodRecipeRegistry.instance().findSyrupRecipe(this.soupBaseId, carrier, lastCookedIngredients);
         if (recipe.isEmpty()) {
             return Item.empty();
         }

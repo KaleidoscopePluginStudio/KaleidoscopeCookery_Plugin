@@ -365,7 +365,7 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
                         player.sendActionBar(Localization.component(verdict.message()));
                     }
                 } else if (!RecipeUtils.tryAutoFill((org.bukkit.entity.Player) player.platformPlayer(), bukkitStack, ApplianceType.POT,
-                        item -> controller.addIngredient(item, hasHeatSource, player))) {
+                        null, failedResultItem, item -> controller.addIngredient(item, hasHeatSource, player))) {
                     player.sendActionBar(Localization.component(MessageKeys.POT_NOT_ENOUGH_INGREDIENTS));
                 } else {
                     player.swingHand(hand);
@@ -407,6 +407,7 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         Item recipeItem = InventoryUtils.createOrEmpty(recipeItemHasRecipe);
         ItemStack recorded = ItemStackUtils.getBukkitStack(recipeItem.minecraftItem());
         RecipeUtils.setRecipeItem(recorded, matchedRecipe.id(), "flex", ingredientIds, null);
+        if (!RecipeUtils.hasRecipe(recorded)) return InteractionResult.SUCCESS_AND_CANCEL;
         InventoryUtils.shrinkHeld(player, itemInHand, 1);
         InventoryUtils.giveOrHold(player, hand, BukkitItemManager.instance().wrap(recorded));
         player.swingHand(hand);

@@ -1,3 +1,30 @@
+# 本目录的 items.yml、effects.yml、recipes.yml 分别控制单件物品、食用效果和配方。
+# 首次加载 CE 后自动生成，升级只追加新 ID。修改这三份文件后执行 /ce reload all。
+# 玩法开关：旧配置缺项默认开启。除标明需重启的项目外，修改后执行 /ce reload all。
+features:
+  # 动物拉磨总开关。关闭后释放已绑定动物、退还托管拴绳，仍可手推。
+  millstone-animal-pulling: true
+  # 允许靠近磨盘的动物自动接杆；关闭后仍可用拴绳手动绑定。
+  millstone-auto-attach: true
+  # 拉磨时从驴骡箱子或磨盘上方的掉落物自动取料。
+  millstone-auto-feed: true
+  # 允许在石磨上用刷怪蛋直接绑定动物。
+  millstone-spawn-eggs: true
+  # 允许按物种档案强制拴住原版不可拴的生物。
+  millstone-force-leash: true
+  # 潜行右键投掷包子，不影响普通食用。
+  baozi-throwing: true
+  # 厨房食用与摆盘的效果、魔法伤害和清除负面效果；不关闭营养、额外掉落及容器返还。
+  food-effects: true
+  # 戴草帽打草时额外获得厨房种子。
+  straw-hat-drops: true
+  # 炉灶、汤锅、蒸笼、茶壶与石磨的持续粒子；声音、动画和加工不变。
+  appliance-particles: true
+  # 厨房椅凳、长凳和垃圾桶藏身入口；不强制踢出已入座的玩家。
+  furniture-seating: true
+  # 仅对已配置原生村庄厨房的 26.3 服生效。控制新增结构，需完整重启；不会自动安装或删除结构。
+  village-kitchen-worldgen: true
+
 # KaleidoscopeCookery 配置文件
 
 # 蒸笼默认共用两个外观载体。密集厨房可使用地形网格，代价是多用 30 个原版状态。

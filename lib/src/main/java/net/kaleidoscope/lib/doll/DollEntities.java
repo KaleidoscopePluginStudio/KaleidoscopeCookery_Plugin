@@ -1,5 +1,7 @@
 package net.kaleidoscope.lib.doll;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
@@ -573,7 +575,7 @@ public final class DollEntities implements Listener, AutoCloseable {
     }
 
     public boolean begin(Player player, EquipmentSlot slot, ItemStack before) {
-        if (this.closed || !this.forms.containsKey(Items.id(before))
+        if (this.closed || !ItemPolicy.special(before) || !ItemPolicy.placeable(before) || !this.forms.containsKey(Items.id(before))
                 || !Bukkit.isOwnedByCurrentRegion(player) || player.getGameMode() == GameMode.SPECTATOR) {
             return false;
         }
@@ -602,7 +604,7 @@ public final class DollEntities implements Listener, AutoCloseable {
     @EventHandler
     public void stop(PlayerStopUsingItemEvent event) {
         Use use = takeUse(event.getPlayer());
-        if (use == null || this.closed || event.getTicksHeldFor() < 5 || !use.before.equals(event.getItem())) {
+        if (use == null || this.closed || !ItemPolicy.special(use.before) || event.getTicksHeldFor() < 5 || !use.before.equals(event.getItem())) {
             return;
         }
         Player player = event.getPlayer();
@@ -653,7 +655,7 @@ public final class DollEntities implements Listener, AutoCloseable {
     private Interaction spawn(Player player, EquipmentSlot slot, ItemStack before, Location at,
                               Block clicked, BlockFace face, Entity mount, boolean collision) {
         String model = this.forms.get(Items.id(before));
-        if (model == null || !actor(player, slot, before, at) || !knownBox(at)) {
+        if (model == null || !ItemPolicy.placeable(before) || !actor(player, slot, before, at) || !knownBox(at)) {
             return null;
         }
         ItemStack held;

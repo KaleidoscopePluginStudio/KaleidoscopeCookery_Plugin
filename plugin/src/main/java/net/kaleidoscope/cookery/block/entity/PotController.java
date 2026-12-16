@@ -31,6 +31,7 @@ import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.ApplianceFoodRegistry;
+import net.kaleidoscope.cookery.recipe.DeviceCrafting;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.FoodRecipeResult;
 import net.kaleidoscope.cookery.recipe.CookingPlan;
@@ -307,8 +308,10 @@ public class PotController extends BlockEntityController {
         }
 
         ensureCookingPlan();
-        if (!cookingPlan.valid()) {
-            blockProcessing();
+        if (!cookingPlan.valid() || (!cookingPlan.matched() && !DeviceCrafting.allowedResult(behavior.failedResultItem))) {
+            // A denied start is not a corrupt saved batch. Leave the pot editable and retryable.
+            if (stage == PotStage.IDLE) cookingPlan = null;
+            else blockProcessing();
             return StirResult.DENIED;
         }
 
@@ -354,7 +357,9 @@ public class PotController extends BlockEntityController {
     }
 
     private void startExactCooking(ExactFoodRecipe recipe) {
-        cookingPlan = recipe.plan(behavior.stirFryCount, ingredients.stream().map(Item::id).toList(), ((org.bukkit.World) blockEntity.world.world().platformWorld()).getSeed());
+        CookingPlan plan = recipe.plan(behavior.stirFryCount, ingredients.stream().map(Item::id).toList(), ((org.bukkit.World) blockEntity.world.world().platformWorld()).getSeed());
+        cookingPlan = plan;
+        if (!plan.valid()) return;
         exactCooking = new ExactPotCooking(recipe.cookingTime(), recipe.stirFryCount());
         currentTick = 0;
         stage = PotStage.COOKING;
@@ -385,6 +390,18 @@ public class PotController extends BlockEntityController {
             return;
         }
 
+        if (fr == null && !DeviceCrafting.allowedResult(behavior.failedResultItem)) {
+            // Under-stirred exact recipes may fail even when their normal result was allowed.
+            stage = PotStage.IDLE;
+            exactCooking = null;
+            cookingPlan = null;
+            currentTick = 0;
+            stirFryCount = 0;
+            animating = false;
+            stirAnimationTicks = 0;
+            blockEntity.world.blockEntityChanged(blockEntity.pos);
+            return;
+        }
         Item failed;
         try {
             failed = fr == null ? InventoryUtils.createOrEmpty(behavior.failedResultItem) : Item.empty();

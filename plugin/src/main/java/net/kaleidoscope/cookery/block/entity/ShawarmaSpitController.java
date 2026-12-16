@@ -254,10 +254,11 @@ public class ShawarmaSpitController extends BlockEntityController {
         if (s < 0) {
             return false;
         }
+        CookingPlan plan = FoodRecipeRegistry.instance().planAccurate(ApplianceType.SHAWARMA, item.id(), behavior.grillTime);
+        if (!plan.valid()) return false;
         items[layer][s] = item.copyWithCount(1);
         cookingProgress[layer][s] = 0;
-        cookingPlans[layer][s] = FoodRecipeRegistry.instance()
-                .planAccurate(ApplianceType.SHAWARMA, item.id(), behavior.grillTime);
+        cookingPlans[layer][s] = plan;
         cookingTime[layer][s] = cookingPlans[layer][s].workRequired();
         completionBlocked[layer][s] = false;
         element.spawnSlot(layer, s, items[layer][s]);

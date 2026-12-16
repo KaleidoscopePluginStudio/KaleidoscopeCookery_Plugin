@@ -9,6 +9,7 @@ import java.util.Locale;
 import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.ui.RecipeMenus;
 import net.kaleidoscope.lib.recipe.CraftCatalog;
+import net.kaleidoscope.lib.recipe.RecipePermissions;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -20,6 +21,10 @@ public final class RecipeCommand implements BasicCommand {
     private static final String SUB_EDIT = "edit";
     private static final String SUB_CRAFT = "craft";
 
+    public static boolean canBrowse(CommandSender sender) {
+        return RecipePermissions.canBrowse(sender, ItemKeys.NAMESPACE);
+    }
+
     @Override
     public void execute(CommandSourceStack source, String[] args) {
         CommandSender sender = source.getSender();
@@ -27,11 +32,12 @@ public final class RecipeCommand implements BasicCommand {
             sender.sendMessage("该指令只能由玩家执行");
             return;
         }
+        boolean edit = args.length > 0 && SUB_EDIT.equalsIgnoreCase(args[0]);
+        if (edit ? !player.hasPermission(PERMISSION_EDIT) : !canBrowse(player)) {
+            player.sendMessage("你没有权限使用该指令，缺少 " + (edit ? PERMISSION_EDIT : PERMISSION_BROWSE));
+            return;
+        }
         if (args.length > 0 && SUB_CRAFT.equalsIgnoreCase(args[0])) {
-            if (!player.hasPermission(PERMISSION_BROWSE)) {
-                player.sendMessage("你没有权限使用该指令 缺少 " + PERMISSION_BROWSE);
-                return;
-            }
             if (args.length == 1 || args[1].isBlank()) {
                 CraftCatalog.openAddonCatalog(player, ItemKeys.NAMESPACE, null);
                 return;
@@ -46,12 +52,6 @@ public final class RecipeCommand implements BasicCommand {
             CraftCatalog.openAddonCatalog(player, addonId, null);
             return;
         }
-        boolean edit = args.length > 0 && SUB_EDIT.equalsIgnoreCase(args[0]);
-        String permission = edit ? PERMISSION_EDIT : PERMISSION_BROWSE;
-        if (!player.hasPermission(permission)) {
-            player.sendMessage("你没有权限使用该指令 缺少 " + permission);
-            return;
-        }
         // 指令本身就跑在该玩家所属的 region 线程上 直接开容器即可
         RecipeMenus.openHome(player, edit);
     }
@@ -62,7 +62,7 @@ public final class RecipeCommand implements BasicCommand {
         if (args.length <= 1) {
             String prefix = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
             List<String> out = new ArrayList<>(2);
-            if (sender.hasPermission(PERMISSION_BROWSE) && SUB_CRAFT.startsWith(prefix)) {
+            if (canBrowse(sender) && SUB_CRAFT.startsWith(prefix)) {
                 out.add(SUB_CRAFT);
             }
             if (sender.hasPermission(PERMISSION_EDIT) && SUB_EDIT.startsWith(prefix)) {
@@ -71,7 +71,7 @@ public final class RecipeCommand implements BasicCommand {
             return out;
         }
         if (args.length == 2 && SUB_CRAFT.equalsIgnoreCase(args[0])
-                && sender instanceof Player player && player.hasPermission(PERMISSION_BROWSE)) {
+                && sender instanceof Player player && canBrowse(player)) {
             return CraftCatalog.catalogSuggestions(player, args[1]);
         }
         return List.of();

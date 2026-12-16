@@ -28,7 +28,8 @@ public final class FlexMatcher {
     // 必需食材齐全后优先覆盖种类最多的配方 同组再按理想比例取最近邻
     public static Match bestMatch(List<FlexFoodRecipe> recipes, double minScore,
                                   ApplianceType type, List<Key> ingredientIds, Key liquid) {
-        return bestMatch(recipes, minScore, type, ingredientIds, liquid, FoodGroupView.capture(), Map.of());
+        Match match = bestMatch(recipes, minScore, type, ingredientIds, liquid, FoodGroupView.capture(), Map.of());
+        return match != null && DeviceCrafting.allowed(match.recipe()) ? match : null;
     }
 
     static Match bestMatch(List<FlexFoodRecipe> recipes, double minScore,

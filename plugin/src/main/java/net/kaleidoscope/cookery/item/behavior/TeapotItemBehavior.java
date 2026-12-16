@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.item.behavior;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.cookery.block.entity.TeacupCoasterController;
 import net.kaleidoscope.cookery.block.entity.TeapotBar;
 import net.kaleidoscope.cookery.block.entity.TeapotController;
@@ -48,6 +50,7 @@ public class TeapotItemBehavior extends BlockItemBehavior {
 
     @Override
     public InteractionResult use(World world, @Nullable Player player, InteractionHand hand) {
+        if (player != null && !ItemPolicy.usable(player.getItemInHand(hand).id().asString())) return InteractionResult.FAIL;
         if (player != null && tryFill(player, hand)) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }

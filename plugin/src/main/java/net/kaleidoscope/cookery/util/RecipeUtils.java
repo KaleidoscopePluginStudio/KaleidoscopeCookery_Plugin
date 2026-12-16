@@ -17,11 +17,13 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import net.kaleidoscope.lib.item.PlacementTooltips;
+import net.kaleidoscope.lib.recipe.CraftingPolicy;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.CookingPlan;
 import net.kaleidoscope.cookery.recipe.AccurateFoodRecipe;
 import net.kaleidoscope.cookery.recipe.FlexFoodRecipe;
+import net.kaleidoscope.cookery.recipe.DeviceCrafting;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.FoodRecipeResult;
 import net.kaleidoscope.cookery.item.ItemKeys;
@@ -99,6 +101,11 @@ public final class RecipeUtils {
 
     public static boolean tryAutoFill(Player player, ItemStack recipeStack, ApplianceType appliance,
                                       Predicate<Item> addIngredient) {
+        return tryAutoFill(player, recipeStack, appliance, null, null, addIngredient);
+    }
+
+    public static boolean tryAutoFill(Player player, ItemStack recipeStack, ApplianceType appliance,
+                                      Key liquid, Key failedDish, Predicate<Item> addIngredient) {
         ItemMeta meta = recipeStack.getItemMeta();
         if (meta == null) {
             return false;
@@ -129,6 +136,19 @@ public final class RecipeUtils {
             }
         }
 
+        if (CraftingPolicy.restricted()) {
+            // Source records store a result ID, whereas editable records store the recipe ID.
+            String stored = meta.getPersistentDataContainer().get(RECIPE_ID_KEY, PersistentDataType.STRING);
+            if (stored == null || stored.isBlank()) return false;
+            String id;
+            try { id = Key.of(stored).asString(); }
+            catch (IllegalArgumentException malformed) { return false; }
+            if (sourceRecord ? !CraftingPolicy.allowedResult(id) : !CraftingPolicy.allowed(id, null)) return false;
+            if (appliance != null && appliance.usesFlexRecipes()) {
+                CookingPlan plan = FoodRecipeRegistry.instance().planFlex(appliance, needed, liquid, 1);
+                if (!plan.valid() || (!plan.matched() && !DeviceCrafting.allowedResult(failedDish))) return false;
+            }
+        }
         boolean creative = player.getGameMode() == GameMode.CREATIVE;
         if (!creative && sourceRecord) {
             java.util.Map<Key, Integer> missing = new java.util.HashMap<>();
@@ -193,12 +213,14 @@ public final class RecipeUtils {
 
         if ("accurate".equals(recipeType)) {
             AccurateFoodRecipe r = FoodRecipeRegistry.instance().findAccurateById(recipeId);
+            if (r == null) return;
             resultKey = r.primaryResult();
             ingredients = actualIngredients;
             applianceName = applianceDisplayName(r.cook());
             applianceType = r.cook();
         } else {
             FlexFoodRecipe r = FoodRecipeRegistry.instance().findFlexById(recipeId);
+            if (r == null) return;
             resultKey = r.result();
             ingredients = actualIngredients;
             applianceName = applianceDisplayName(r.cook());
@@ -253,6 +275,9 @@ public final class RecipeUtils {
         if (!plan.matched()) output = new CookingPlan.Output(failedDish, 1, List.of(), null);
         else if (plan.outputs().size() == 1) output = plan.outputs().getFirst();
         else return Optional.empty();
+        if (!CraftingPolicy.allowed(plan.recipeId() == null ? null : plan.recipeId().asString(), output.key().asString())) {
+            return Optional.empty();
+        }
         Item result = Item.byId(output.key());
         if (ItemUtils.isEmpty(result)) return Optional.empty();
         ItemStack stack = (ItemStack) target.platformItem();

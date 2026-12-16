@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.bambootray;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.lib.item.Items;
 import io.papermc.paper.event.block.BlockPreDispenseEvent;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
@@ -33,6 +35,7 @@ public final class BambooTrayDispenser {
         Block source=event.getBlock();
         if(!known(source)||source.getType()!=Material.DISPENSER)return;
         event.setCancelled(true);
+        if (!ItemPolicy.placeable(event.getItemStack())) return;
         var state=(Directional)source.getBlockData();var target=source.getRelative(state.getFacing());
         if(!known(target)||!(source.getState() instanceof Dispenser dispenser))return;
         var inv=dispenser.getInventory();var snapshot=Arrays.stream(inv.getContents()).map(s->s==null?null:s.clone()).toArray(ItemStack[]::new);
@@ -43,7 +46,7 @@ public final class BambooTrayDispenser {
             if(!event.isCancelled()||!known(source)||!known(target)||!state.equals(source.getBlockData())||!expected.equals(target.getBlockData())
                     ||sourceTile!=tile(source)||!Arrays.equals(snapshot,inv.getContents()))return;
             var item=snapshot[slot].asOne();var action=new BlockDispenseEvent(source,item.clone(),target.getLocation().toVector());
-            if(!action.callEvent()||!item.equals(action.getItem())||!known(source)||!known(target)||!state.equals(source.getBlockData())
+            if(!action.callEvent()||!ItemPolicy.placeable(item)||!item.equals(action.getItem())||!known(source)||!known(target)||!state.equals(source.getBlockData())
                     ||!expected.equals(target.getBlockData())||sourceTile!=tile(source)||!Arrays.equals(snapshot,inv.getContents()))return;
             var world=BukkitAdaptor.adapt(source.getWorld());var p=new BlockPos(target.getX(),target.getY(),target.getZ());
             var ctx=new BlockPlaceContext(world,null,InteractionHand.MAIN_HAND,ItemStackUtils.wrap(item),

@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.item;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
@@ -66,7 +68,20 @@ public final class LunchBagContents {
     }
 
     public static boolean canConsume(Item food) {
-        return !ItemUtils.isEmpty(food)&&(FOOD!=null&&food.hasComponent(FOOD)||food.vanillaId().equals(Key.of("minecraft:potion")));
+        return !ItemUtils.isEmpty(food)&&ItemPolicy.consumable(food.id().asString())&&(FOOD!=null&&food.hasComponent(FOOD)||food.vanillaId().equals(Key.of("minecraft:potion")));
+    }
+
+    public static boolean needsHunger(Item stored) {
+        return FOOD != null && stored.hasComponent(FOOD);
+    }
+
+    /** Don't start a fake eating animation when no stored item can be consumed. */
+    public static boolean canUse(Item bag, int hunger) {
+        for (Item stored : read(bag)) {
+            if (canAdd(stored) && canConsume(stored)
+                    && (hunger < 20 || !needsHunger(stored))) return true;
+        }
+        return false;
     }
 
     // 底材是原版 minecraft:bundle 原版有多条塞入路径 逐个事件去拦容易漏
@@ -173,6 +188,18 @@ public final class LunchBagContents {
             remaining -= toRemove;
         }
         write(bag, items);
+    }
+
+    static Item removeOneForEating(Item bag) {
+        List<Item> items = read(bag);
+        for (Item food : items) {
+            if (!canConsume(food)) continue;
+            Item taken = food.copyWithCount(1);
+            food.shrink(1);
+            write(bag, items);
+            return taken;
+        }
+        return Item.empty();
     }
 
     public static Item removeOne(Item bag) {

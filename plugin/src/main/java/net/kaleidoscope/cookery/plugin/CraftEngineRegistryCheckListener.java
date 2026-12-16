@@ -55,11 +55,11 @@ public final class CraftEngineRegistryCheckListener implements Listener {
         ItemNames.clearCache();
         if (!event.isFirstReload()) net.kaleidoscope.cookery.item.ItemIcons.reload();
         GuiIcons.clearNameCache();
-        // 顺带重读 config.yml 的菜单外观 改完图标标题不必重启
-        plugin.reloadConfig();
+        // ConsoleMessages.reloadFromDisk already reloaded the plugin config.
         RecipeMenuConfig.load();
         plugin.reloadAdvancements();
         checkLoadedBlocks(event.isFirstReload());
+        net.kaleidoscope.lib.recipe.GameplaySettings.completeCatalog();
     }
 
     private void checkLoadedBlocks(boolean firstReload) {

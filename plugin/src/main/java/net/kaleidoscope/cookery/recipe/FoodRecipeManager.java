@@ -188,7 +188,7 @@ public final class FoodRecipeManager {
         protected abstract int parseAndCount(Pack pack, Path path, ConfigSection section);
     }
 
-    private abstract static class CookeryIdParser extends IdSectionConfigParser {
+    private abstract static class CookeryIdParser extends IdSectionConfigParser implements net.kaleidoscope.lib.recipe.GameplayCatalog.Recipes {
         private record ClaimedTarget(Path file, RecipeFileStore.SourceTarget target) {
             private ClaimedTarget {
                 file = file.toAbsolutePath().normalize();
@@ -327,6 +327,7 @@ public final class FoodRecipeManager {
             if (RecipeSourceIndex.instance().isDeleted(kind, id, path, target)) {
                 return;
             }
+            if (!duplicated(id)) idToPath.put(id, path);
             RecipeFileStore.SourceTarget selectedTarget = target;
             FoodRecipeRegistry.instance().configurationUpdate(() ->
                     count += parseAndCount(pack, path, id, section, selectedTarget));
@@ -502,7 +503,7 @@ public final class FoodRecipeManager {
         }
     }
 
-    private abstract static class CookingParser extends IdSectionConfigParser {
+    private abstract static class CookingParser extends IdSectionConfigParser implements net.kaleidoscope.lib.recipe.GameplayCatalog.Recipes {
         private int count;
         private AvailableIngredients ingredients;
 
@@ -573,11 +574,14 @@ public final class FoodRecipeManager {
             if (!(section.get("enabled") instanceof Boolean active)) {
                 throw new IllegalArgumentException(section.path() + ".enabled requires a boolean");
             }
+            // The outer entry is a group, not a recipe ID.
+            idToPath.remove(id);
             if (!active) return;
             ConfigSection recipes = section.getNonNullSection("recipes");
             for (String key : recipes.keySet()) {
                 ConfigSection recipe = recipes.getNonNullSection(key);
                 register(Key.of(key), recipe, appliance(recipe), true);
+                idToPath.put(Key.of(key), path);
             }
         }
     }

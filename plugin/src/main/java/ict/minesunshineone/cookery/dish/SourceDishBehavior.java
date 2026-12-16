@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.dish;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
@@ -101,12 +103,14 @@ public class SourceDishBehavior extends BukkitBlockBehavior implements EntityBlo
         if (!ready(player, at, state) || !canInteract(context, at, state) || !ready(player, at, state)) return InteractionResult.FAIL;
         int bites = state.get(state.<Integer>getProperty("bites"));
         if (bites >= maxBites) return clear(context, player, at, state);
+        String dishId = state.owner().value().id().asString();
+        if (!ItemPolicy.consumable(dishId)) return InteractionResult.FAIL;
         if (!always && player.getFoodLevel() >= 20 && player.getGameMode() != GameMode.CREATIVE) return InteractionResult.PASS;
         int quality = SourceDishController.qualityAt(at);
         int oldFood = player.getFoodLevel(); float oldSaturation = player.getSaturation();
         FoodLevelChangeEvent event = new FoodLevelChangeEvent(player, Math.min(20, oldFood + SourceDishRules.scaled(nutrition, quality)));
         Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled() || !ready(player, at, state) || player.getFoodLevel() != oldFood || player.getSaturation() != oldSaturation) return InteractionResult.FAIL;
+        if (event.isCancelled() || !ItemPolicy.consumable(dishId) || !ready(player, at, state) || player.getFoodLevel() != oldFood || player.getSaturation() != oldSaturation) return InteractionResult.FAIL;
         var next = state.with(state.<Integer>getProperty("bites"), bites + 1);
         if (!change(at, state, next)) return InteractionResult.FAIL;
         if (!ready(player, at, next) || player.getFoodLevel() != oldFood || player.getSaturation() != oldSaturation) {
@@ -115,8 +119,10 @@ public class SourceDishBehavior extends BukkitBlockBehavior implements EntityBlo
         }
         player.setFoodLevel(Math.max(0, Math.min(20, event.getFoodLevel())));
         player.setSaturation(Math.min(player.getFoodLevel(), oldSaturation + SourceDishRules.saturationGain(nutrition, saturation, quality)));
-        var effectContext = PlayerOptionalContext.of(context.getPlayer());
-        for (var effect : effects) if (ThreadLocalRandom.current().nextFloat() < effect.probability()) effect.qualities().get(quality).run(effectContext);
+        if (net.kaleidoscope.lib.recipe.GameplaySettings.foodEnabled(dishId)) {
+            var effectContext = PlayerOptionalContext.of(context.getPlayer());
+            for (var effect : effects) if (ThreadLocalRandom.current().nextFloat() < effect.probability()) effect.qualities().get(quality).run(effectContext);
+        }
         at.getWorld().playSound(at, Sound.ENTITY_GENERIC_EAT, SoundCategory.PLAYERS, .5f, .9f + ThreadLocalRandom.current().nextFloat() * .1f);
         at.getWorld().sendGameEvent(player, GameEvent.EAT, at.toVector());
         return InteractionResult.SUCCESS_AND_CANCEL;

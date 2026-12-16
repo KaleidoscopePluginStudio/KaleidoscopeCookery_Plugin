@@ -1,0 +1,45 @@
+# 全局规则：各插件目录另有 items.yml（物品）、effects.yml（效果）、recipes.yml（配方）。
+# 日常调整优先改各插件文件。任一禁令都有效；同一效果同一档位以本文件覆盖为准。
+# 森罗物语全套插件共用。修改后执行 /ce reload all（不是只重载附属）。
+# 使用完整命名空间 ID，不要填写显示名称。禁止制作不删除物品、不回收库存，不阻止管理员发放。
+# 旧文件不会自动补写新键。配置有误时保留上次加载成功的规则，首次启动出错则使用默认值。
+# 同一物品只写一次，可同时填写以下七项，缺项默认 true：
+# enabled 总开关；craftable 制作；usable 右键使用（也控制食用、放置与主动特殊能力）。
+# consumable 食用；placeable 放置；food-effects 插件食用效果；special-effects 已接入的特殊能力。
+# 逐件开关。把 items: [] 替换为以下示例即可。false 优先，true 不会覆盖总开关或禁用列表。
+# items:
+#   - id: kaleidoscopecookery:new_millstone
+#     craftable: false
+#   - id: kaleidoscopecookery:caterpillar
+#     food-effects: false
+items: []
+
+crafting:
+  # 制作总开关。false 暂停本系列接入的合成、酿造和设备加工，不是禁用所有原版配方。
+  # 只禁止一种产物用 disabled-results；只关闭其中一条制作路线用 disabled-recipes。
+  enabled: true
+  # 按最终产物禁用多条制作路线；例：["kaleidoscopecookery:new_millstone"]
+  disabled-results: []
+  # 只关闭指定配方；例：["kaleidoscopecookery:craft_millstone"]
+  disabled-recipes: []
+
+effects:
+  # 仅控制插件食物表，不改原生物品组件、基础营养和返还物。
+  enabled: true
+  disabled-items: []     # 不从指定食品获得表内效果
+  disabled-effects: []   # 在全部食物表中屏蔽指定状态 ID
+  duration-multiplier: 1.0     # 时长倍率 0~100；1 为原时长，0.5 为减半。
+  probability-multiplier: 1.0  # 触发概率倍率 0~100；最终概率不超过 100%。
+  amplifier-offset: 0          # 等级增减 -255~255；0 保持原等级，1 提升一级。
+  # 按“物品 + 状态”覆盖已有表项，优先于全局倍率。时长统一用 tick，等级从 0 开始。
+  # 分档效果可额外指定 quality: 1..6。精确档位整行优先，不会给原本不存在的效果建新条目。
+  # 下例把原有反胃效果改为 5 秒、I 级、25% 概率。未写的字段继续按原表及上方倍率计算。
+  # duration-ticks: 1~20000000（20 tick 约 1 秒）；amplifier: 0~255；probability: 0~1。
+  # 使用时将末行 overrides: [] 换成下面的列表，不要重复声明 overrides。
+  # overrides:
+  #   - item: kaleidoscopecookery:caterpillar
+  #     effect: minecraft:nausea
+  #     duration-ticks: 100
+  #     amplifier: 0
+  #     probability: 0.25
+  overrides: []

@@ -50,6 +50,7 @@ import net.kaleidoscope.lib.recipe.RecipeBook;
 import net.kaleidoscope.lib.recipe.RecipeEntry;
 import net.kaleidoscope.lib.recipe.RecipeGuide;
 import net.kaleidoscope.lib.recipe.RecipeHub;
+import net.kaleidoscope.lib.recipe.RecipePermissions;
 import net.kaleidoscope.lib.recipe.SourceLoot;
 import net.kaleidoscope.lib.recipe.StationRecipe;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
@@ -93,7 +94,19 @@ import org.bukkit.plugin.java.JavaPlugin;
  * optional workstation/recipe-book/effect-profile/doll/knife/loot wiring, and automatic service
  * cleanup on plugin disable with zero cross-plugin reflection.
  */
-public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
+public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, FeatureSwitches.Provider {
+    private final FeatureSwitches features = new FeatureSwitches();
+
+    public final FeatureSwitches features() {
+        return features;
+    }
+
+    @Override
+    public void reloadConfig() {
+        super.reloadConfig();
+        features.reload(getConfig(), getLogger());
+    }
+
     private volatile long activation;
     private volatile long contentGeneration;
     private RecipeBook recipes;
@@ -369,16 +382,19 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
                 event.registrar().register(commandName() + "recipe", recipeBrowserCommand()));
     }
 
+    private boolean canBrowseRecipes(CommandSender sender) {
+        return RecipePermissions.canBrowse(sender, namespace());
+    }
+
     /** Shared by standalone recipe commands and the main command's recipes subcommand. */
     public final BasicCommand recipeBrowserCommand() {
-        String permission = namespace() + ".recipe.browse";
         return new BasicCommand() {
-            @Override public String permission() { return permission; }
+            @Override public boolean canUse(CommandSender sender) { return canBrowseRecipes(sender); }
 
             @Override
             public void execute(CommandSourceStack source, String[] args) {
                 CommandSender sender = source.getSender();
-                if (!sender.hasPermission(permission)) {
+                if (!canUse(sender)) {
                     sender.sendMessage("没有配方浏览权限");
                 } else if (sender instanceof Player player) {
                     openBrowser(player, args.length == 0 ? "" : args[0]);
@@ -389,7 +405,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
             @Override
             public Collection<String> suggest(CommandSourceStack source, String[] args) {
-                if (args.length > 1 || !source.getSender().hasPermission(permission)) return List.of();
+                if (args.length > 1 || !canUse(source.getSender())) return List.of();
                 return stationSuggestions(args.length == 0 ? "" : args[0]);
             }
         };
@@ -397,7 +413,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     private void openBrowser(Player player, String station) {
         Runnable open = () -> {
-            if (!isEnabled() || !player.isOnline() || !player.hasPermission(namespace() + ".recipe.browse")) return;
+            if (!isEnabled() || !player.isOnline() || !canBrowseRecipes(player)) return;
             if ("craft".equalsIgnoreCase(station) || "guide".equalsIgnoreCase(station)) {
                 CraftCatalog.openAddonCatalog(player, namespace(), null);
             } else if (!station.isEmpty() && !"all".equalsIgnoreCase(station) && RecipeHub.hasStation(namespace(), station)) {
@@ -437,15 +453,15 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
                         }
 
                         @Override
-                        public String permission() {
-                            return namespace() + ".recipe.browse";
+                        public boolean canUse(CommandSender sender) {
+                            return canBrowseRecipes(sender);
                         }
                     }));
         }
     }
 
     private void openRecipeGuide(CommandSender sender, Supplier<List<RecipeGuide.Entry>> recipeSupplier) {
-        if (!sender.hasPermission(namespace() + ".recipe.browse")) {
+        if (!canBrowseRecipes(sender)) {
             sender.sendMessage("没有配方浏览权限");
             return;
         }
@@ -454,7 +470,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             return;
         }
         Runnable open = () -> {
-            if (isEnabled() && this.recipeGuide != null) {
+            if (isEnabled() && this.recipeGuide != null && player.isOnline() && canBrowseRecipes(player)) {
                 this.recipeGuide.open(player, recipeSupplier.get());
             }
         };
@@ -548,6 +564,8 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
             }
         }
         if (!this.hasDollProfile) saveDefaultConfig();
+        FeatureCondition.register(namespace(), getName());
+        manage(net.kaleidoscope.lib.recipe.CraftingPolicy.registerPack(this, namespace()));
         int metricsId = bstatsPluginId();
         if (metricsId > 0) {
             if (getConfig().getBoolean("metrics.enabled", true)) {
@@ -585,6 +603,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
             @EventHandler(priority = EventPriority.MONITOR)
             public void reload(CraftEngineReloadEvent event) {
+                if (!event.isFirstReload()) AddonPlugin.this.reloadConfig();
                 AddonPlugin.this.contentGeneration++;
                 AddonPlugin.this.verifyBlockRegistry();
                 GuiIcons.clearNameCache();
@@ -768,7 +787,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
                 }
             }
             Path legacy = getDataFolder().toPath().resolve("recipes.yml");
-            if (!hadWorkstationFile && Files.exists(legacy)) {
+            if (!hadWorkstationFile && Files.exists(legacy) && CeYaml.load(Files.readString(legacy)).isConfigurationSection("recipes")) {
                 migrateLegacyRecipes(legacy, workstationFile);
             }
             Path compat = root.resolve("compat");
@@ -831,7 +850,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
         try {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "recipes" -> {
-                    if (!sender.hasPermission(namespace() + ".recipe.browse")) {
+                    if (!canBrowseRecipes(sender)) {
                         sender.sendMessage("没有配方浏览权限");
                         return true;
                     }
@@ -952,13 +971,13 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter {
 
     protected List<String> completeCommand(CommandSender sender, String[] args) {
         if (args.length == 1) {
-            Stream<String> subs = sender.hasPermission(namespace() + ".recipe.browse")
+            Stream<String> subs = canBrowseRecipes(sender)
                     ? Stream.of("recipes", "status", "give", "reload")
                     : Stream.of("status", "give", "reload");
             return subs.filter(s -> s.startsWith(args[0])).toList();
         }
         if (args.length == 2 && "recipes".equals(args[0])) {
-            if (!sender.hasPermission(namespace() + ".recipe.browse")) {
+            if (!canBrowseRecipes(sender)) {
                 return List.of();
             }
             return stationSuggestions(args[1]);

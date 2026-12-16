@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.item.listener;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.cookery.item.behavior.CandiedSkewerItemBehavior;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.core.item.Item;
@@ -49,7 +51,7 @@ public final class CandiedSkewerCombatListener implements Listener {
             return;
         }
         CandiedSkewerItemBehavior behavior = definition.behavior().getFirst(CandiedSkewerItemBehavior.class);
-        if (behavior == null) {
+        if (behavior == null || !ItemPolicy.special(wrapped.id().asString())) {
             return;
         }
         PotionEffectType effect = behavior.attackEffect();

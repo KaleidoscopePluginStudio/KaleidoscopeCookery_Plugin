@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.item.behavior;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.item.LunchBagContents;
 import net.kaleidoscope.cookery.item.LunchBagEating;
@@ -38,10 +40,12 @@ public class TransmutationLunchBagBehavior extends ItemBehavior {
         if (!LunchBagContents.isLunchBag(bag)) {
             return InteractionResult.PASS;
         }
+        if (!ItemPolicy.usable(bag.id().asString())) return InteractionResult.FAIL;
         if (player.isSecondaryUseActive()) {
             return fill(player, hand, bag);
         }
-        if (LunchBagContents.isEmpty(bag)) {
+        if (!ItemPolicy.consumable(bag.id().asString())) return InteractionResult.FAIL;
+        if (!LunchBagContents.canUse(bag, player.foodLevel())) {
             return InteractionResult.PASS;
         }
         LunchBagEating.begin(player, hand, bag);

@@ -3,6 +3,7 @@ package net.kaleidoscope.lib.world;
 import java.lang.reflect.Constructor;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.core.util.Key;
@@ -25,10 +26,15 @@ public final class SourceFeatureDecoration implements AutoCloseable, Listener {
     private final Runnable onReload;
 
     public SourceFeatureDecoration(ClassLoader loader, List<Profile> profiles) {
+        this(loader, profiles, () -> true);
+    }
+
+    /** The switch controls placement, never CE registration or ownership of the default pass. */
+    public SourceFeatureDecoration(ClassLoader loader, List<Profile> profiles, BooleanSupplier enabled) {
         try {
             Class<?> compat = Class.forName("net.kaleidoscope.lib.world.compat.SourceFeatureDecorationCompat");
-            Constructor<?> ctor = compat.getConstructor(ClassLoader.class, List.class);
-            Object instance = ctor.newInstance(loader, List.copyOf(profiles));
+            Constructor<?> ctor = compat.getConstructor(ClassLoader.class, List.class, BooleanSupplier.class);
+            Object instance = ctor.newInstance(loader, List.copyOf(profiles), Objects.requireNonNull(enabled, "enabled"));
             this.delegate = (AutoCloseable) instance;
             this.onReload = (Runnable) instance;
         } catch (ReflectiveOperationException error) {

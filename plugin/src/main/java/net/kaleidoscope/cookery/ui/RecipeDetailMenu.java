@@ -7,6 +7,7 @@ import net.kaleidoscope.cookery.api.ui.MenuScreen;
 import net.kaleidoscope.cookery.api.ui.RecipeMenuStyle;
 
 import net.kaleidoscope.cookery.recipe.AccurateFoodRecipe;
+import net.kaleidoscope.cookery.recipe.DeviceCrafting;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.ChoppingBoardRecipe;
 import net.kaleidoscope.cookery.recipe.ChoppingResult;
@@ -48,6 +49,7 @@ public final class RecipeDetailMenu {
     private static final int MAX_SLOTS = 7;
 
     public static void openExact(org.bukkit.entity.Player bukkitPlayer, ExactFoodRecipe recipe, Runnable back) {
+        if (!DeviceCrafting.allowed(recipe)) return;
         if (RecipeMenuHooks.instance().dispatchDetail(bukkitPlayer, recipe.cook(), recipe.id())) return;
         Player viewer = RecipeMenus.adapt(bukkitPlayer); if (viewer == null) return;
         Runnable reopen = () -> openExact(bukkitPlayer, recipe, back);
@@ -87,6 +89,7 @@ public final class RecipeDetailMenu {
 
     public static void openAccurate(org.bukkit.entity.Player bukkitPlayer, AccurateFoodRecipe recipe,
                                     Runnable back) {
+        if (!DeviceCrafting.allowed(recipe)) return;
         if (RecipeMenuHooks.instance().dispatchDetail(bukkitPlayer, recipe.cook(), recipe.id())) {
             return;
         }
@@ -110,6 +113,7 @@ public final class RecipeDetailMenu {
     }
 
     public static void openFlex(org.bukkit.entity.Player bukkitPlayer, FlexFoodRecipe recipe, Runnable back) {
+        if (!DeviceCrafting.allowed(recipe)) return;
         if (RecipeMenuHooks.instance().dispatchDetail(bukkitPlayer, recipe.cook(), recipe.id())) {
             return;
         }
@@ -135,6 +139,7 @@ public final class RecipeDetailMenu {
 
     public static void openChopping(org.bukkit.entity.Player bukkitPlayer,
                                     ChoppingBoardRecipe recipe, Runnable back) {
+        if (!DeviceCrafting.allowed(recipe)) return;
         if (RecipeMenuHooks.instance().dispatchDetail(bukkitPlayer, ApplianceType.CHOPPING_BOARD, recipe.id())) {
             return;
         }
@@ -159,6 +164,7 @@ public final class RecipeDetailMenu {
 
     public static void openTeapot(org.bukkit.entity.Player bukkitPlayer,
                                   TeapotRecipe recipe, Runnable back) {
+        if (!DeviceCrafting.allowed(recipe)) return;
         if (RecipeMenuHooks.instance().dispatchDetail(bukkitPlayer, ApplianceType.TEAPOT, recipe.id())) {
             return;
         }

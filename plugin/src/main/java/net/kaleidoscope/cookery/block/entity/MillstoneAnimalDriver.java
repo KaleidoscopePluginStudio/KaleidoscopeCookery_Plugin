@@ -4,6 +4,7 @@ import java.util.UUID;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.api.MillstoneAnimals;
 import net.kaleidoscope.cookery.item.ItemKeys;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
@@ -107,7 +108,17 @@ final class MillstoneAnimalDriver {
         return this.pullingAnimal != null && Bukkit.isOwnedByCurrentRegion(this.pullingAnimal) && this.pullingAnimal.isValid();
     }
 
+    private boolean allowed(boolean automatic) {
+        var animals = MillstoneAnimals.instance();
+        return automatic ? animals.autoAttachEnabled() : animals.pullingEnabled();
+    }
+
     boolean tick() {
+        // Release on the furniture's region, not on the thread that reloaded config.yml.
+        if (this.pullingAnimal != null && !allowed(this.sourceOrbit)) {
+            stopSpinning(null);
+            return false;
+        }
         if (this.controller.animating && this.pullingAnimal == null && this.pendingAnimalUUID != null) {
             if (this.controller.rawTick++ % RESTORE_INTERVAL == 0) {
                 restoreAnimal();
@@ -117,11 +128,13 @@ final class MillstoneAnimalDriver {
         if (this.animalMovement != null && !consumeAnimalMovement()) {
             return true;
         }
-        if (!this.controller.animating) {
+        if (!this.controller.animating && allowed(true)) {
             acquireSourceContact();
         }
         if (this.controller.animating && this.pullingAnimal != null) {
-            tryFeedAnimalBatch();
+            if (KaleidoscopeCookeryPlugin.instance().features().enabled("millstone-auto-feed")) {
+                tryFeedAnimalBatch();
+            }
             if (this.sourceOrbit || (this.controller.outputs.isEmpty() && this.controller.hasProcessableGrind())) {
                 tickAnimalDriven();
             }
@@ -212,6 +225,7 @@ final class MillstoneAnimalDriver {
         if (this.controller.isAnimating()) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
+        if (!allowed(false)) return InteractionResult.PASS;
         LivingEntity target = findLeashedAnimal(bukkitPlayer);
         if (target == null || !MillstoneAnimals.isAdult(target)) {
             return InteractionResult.PASS;
@@ -230,6 +244,9 @@ final class MillstoneAnimalDriver {
     InteractionResult handleSpawnEgg(Player player, Material mat, Item eggItem) {
         if (this.controller.isAnimating()) {
             return InteractionResult.SUCCESS_AND_CANCEL;
+        }
+        if (!allowed(false) || !KaleidoscopeCookeryPlugin.instance().features().enabled("millstone-spawn-eggs")) {
+            return InteractionResult.PASS;
         }
         EntityType type = spawnEggType(mat);
         if (type == null) {
@@ -508,7 +525,7 @@ final class MillstoneAnimalDriver {
     private boolean bindAnimal(LivingEntity animal, boolean escrowLead, boolean doInitialTeleport, boolean source,
                                MillstoneAnimals.Profile profile) {
         World world = this.controller.getBukkitWorld();
-        if (this.controller.animating || !this.controller.ownsFurniture() || !Bukkit.isOwnedByCurrentRegion(animal)
+        if (!allowed(source) || this.controller.animating || !this.controller.ownsFurniture() || !Bukkit.isOwnedByCurrentRegion(animal)
                 || animal.getWorld() != world || !animal.isValid() || animal.isDead()
                 || (profile != null && !profile.allowed())) {
             return false;
@@ -581,6 +598,12 @@ final class MillstoneAnimalDriver {
         }
         Entity entity = Bukkit.getEntity(this.pendingAnimalUUID);
         if (!(entity instanceof LivingEntity living)) {
+            abortRestore();
+            return;
+        }
+        if (!allowed(this.sourceOrbit)) {
+            // A saved puller may still have AI and gravity suppressed after a server shutdown.
+            restoreReleasedAnimal(living, this.savedAnimalWasAI, this.savedAnimalHadGravity);
             abortRestore();
             return;
         }

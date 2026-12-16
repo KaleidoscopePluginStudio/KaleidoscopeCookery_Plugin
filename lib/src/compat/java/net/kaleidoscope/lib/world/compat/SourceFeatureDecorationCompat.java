@@ -4,6 +4,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import net.kaleidoscope.lib.world.SourceFeatureDecoration;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
@@ -29,11 +30,18 @@ public final class SourceFeatureDecorationCompat implements AutoCloseable, Runna
     private record ResolvedProfile(SourceFeatureDecoration.Profile source, int step) { }
 
     private final NativeFeatureWeave hook;
+    private final BooleanSupplier enabled;
     private final List<ResolvedProfile> profiles;
     private volatile boolean closed;
     private volatile Object[][] published;
 
     public SourceFeatureDecorationCompat(ClassLoader loader, List<SourceFeatureDecoration.Profile> profiles) {
+        this(loader, profiles, () -> true);
+    }
+
+    public SourceFeatureDecorationCompat(ClassLoader loader, List<SourceFeatureDecoration.Profile> profiles,
+                                         BooleanSupplier enabled) {
+        this.enabled = enabled;
         List<ResolvedProfile> resolved = new ArrayList<>(profiles.size());
         for (SourceFeatureDecoration.Profile profile : profiles) {
             int ordinal = GenerationStep.Decoration.valueOf(profile.decorationStepName()).ordinal();
@@ -102,7 +110,8 @@ public final class SourceFeatureDecorationCompat implements AutoCloseable, Runna
                 break;
             }
         }
-        if (!relevant) {
+        // resolve() must still claim disabled features so CE's fallback cannot place them.
+        if (!relevant || this.closed || !this.enabled.getAsBoolean()) {
             return;
         }
         List<FeatureSorter.StepFeatureData> featuresByStep = (List<FeatureSorter.StepFeatureData>) args[2];

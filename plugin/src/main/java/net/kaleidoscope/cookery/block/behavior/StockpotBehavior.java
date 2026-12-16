@@ -280,7 +280,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
                 boolean filled = RecipeUtils.tryAutoFill(
                         (org.bukkit.entity.Player) player.platformPlayer(),
                         bukkitStack,
-                        ApplianceType.STOCKPOT,
+                        ApplianceType.STOCKPOT, controller.soupBaseId(), failedResultItem,
                         controller::addIngredient
                 );
                 if (filled) {
@@ -327,6 +327,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         Item hasRecipeItem = InventoryUtils.createOrEmpty(recipeItemHasRecipe);
         ItemStack recorded = ItemStackUtils.getBukkitStack(hasRecipeItem.minecraftItem());
         RecipeUtils.setRecipeItem(recorded, matchedRecipe.id(), "flex", ingredientIds, controller.soupBaseId());
+        if (!RecipeUtils.hasRecipe(recorded)) return InteractionResult.SUCCESS_AND_CANCEL;
         InventoryUtils.shrinkHeld(player, itemInHand, 1);
         Item ceRecorded = BukkitItemManager.instance().wrap(recorded);
         InventoryUtils.giveOrHold(player, hand, ceRecorded);

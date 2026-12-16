@@ -1,6 +1,7 @@
 package ict.minesunshineone.cookery.bambootray;
 
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
+import net.kaleidoscope.cookery.recipe.DeviceCrafting;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -92,6 +93,8 @@ final class BambooTrayController extends BlockEntityController implements Invent
         for(int s=0;s<items.length;s++){
             Item before=items[s];if(before.isEmpty()||mode==stages[s])continue;
             var recipe=BambooTrayRecipes.find(mode,before.id());
+            // The fixed tray table has no recipe IDs. Pause instead of resetting progress or removing cargo.
+            if (recipe != null && !DeviceCrafting.allowedResult(recipe.output())) continue;
             var result=BambooTrayRules.advance(stages[s],ticks[s],mode,recipe==null?0:recipe.duration());
             if(result.converted()){
                 var output=InventoryUtils.createOrEmpty(recipe.output());

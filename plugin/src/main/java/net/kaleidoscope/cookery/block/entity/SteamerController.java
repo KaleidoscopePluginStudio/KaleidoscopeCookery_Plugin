@@ -151,7 +151,7 @@ public class SteamerController extends BlockEntityController {
         }
 
         particleTick++;
-        if (particleTick % behavior.particleInterval == 0) {
+        if (particleTick % behavior.particleInterval == 0 && Particles.applianceEnabled()) {
             for (int i = 0; i < SLOTS; i++) {
                 if (cookingTime[i] == -1) {
                     makeRipeParticles();
@@ -320,6 +320,7 @@ public class SteamerController extends BlockEntityController {
         int slot = emptySlot();
         if (slot < 0 || !canSteam(food)) return false;
         var plan = FoodRecipeRegistry.instance().planAccurate(ApplianceType.STEAMER, food.id(), behavior.cookingTime);
+        if (!plan.valid()) return false;
         setCookingSlot(slot, food.copyWithCount(1), plan);
         contentsChanged();
         return true;
@@ -428,7 +429,7 @@ public class SteamerController extends BlockEntityController {
     }
 
     private void makeCookingParticles() {
-        if (particleTick % behavior.particleInterval != 0) {
+        if (particleTick % behavior.particleInterval != 0 || !Particles.applianceEnabled()) {
             return;
         }
         double yOffset = !isDouble(super.blockEntity.blockState) ? 0.5 : 1.0;

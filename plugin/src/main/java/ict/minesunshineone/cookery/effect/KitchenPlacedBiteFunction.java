@@ -1,5 +1,7 @@
 package ict.minesunshineone.cookery.effect;
 
+import net.kaleidoscope.lib.recipe.ItemPolicy;
+
 import ict.minesunshineone.cookery.dish.SourceDishQuality;
 import ict.minesunshineone.cookery.dish.SourceDishRules;
 import java.util.List;
@@ -107,6 +109,8 @@ public final class KitchenPlacedBiteFunction implements Function<Context> {
             }
             return;
         }
+        String dishId = source == null ? furniture.config().id().asString() : source.id().asString();
+        if (!ItemPolicy.consumable(dishId)) return;
         if (!this.always && actor.getFoodLevel() >= 20 && actor.getGameMode() != GameMode.CREATIVE) {
             return;
         }
@@ -119,7 +123,7 @@ public final class KitchenPlacedBiteFunction implements Function<Context> {
         float previous = actor.getSaturation();
         FoodLevelChangeEvent eating = new FoodLevelChangeEvent(actor, Math.min(20, food + SourceDishRules.scaled(this.nutrition, quality)));
         Bukkit.getPluginManager().callEvent(eating);
-        if (eating.isCancelled() || !ready(actor, furniture, variant, source)
+        if (eating.isCancelled() || !ItemPolicy.consumable(dishId) || !ready(actor, furniture, variant, source)
                 || actor.getFoodLevel() != food || actor.getSaturation() != previous) {
             return;
         }

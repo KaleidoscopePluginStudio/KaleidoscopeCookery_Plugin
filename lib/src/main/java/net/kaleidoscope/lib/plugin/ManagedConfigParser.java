@@ -80,6 +80,11 @@ public final class ManagedConfigParser extends IdConfigParser implements AutoClo
         parsers.clear();
     }
 
+    /** Query opt-in interfaces without exposing or retaining the live delegate. */
+    public synchronized boolean implementsContract(Class<?> contract) {
+        return contract.isInstance(this.delegate);
+    }
+
     public String owner() {
         return this.owner;
     }
