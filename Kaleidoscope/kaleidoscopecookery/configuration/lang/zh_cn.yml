@@ -280,6 +280,11 @@ lang#items:
     tooltip.kaleidoscopecookery.recipe_item.use: "右键炒锅/煮锅记录食材，下次可右键一键投入"
     tooltip.kaleidoscopecookery.sickle: "右键收割作物、清除杂草"
     tooltip.kaleidoscopecookery.stockpot_lid: "汤锅的盖子，也是可靠盾牌"
+    gui.kaleidoscopecookery.browser.prev: "上一页"
+    gui.kaleidoscopecookery.browser.next: "下一页"
+    gui.kaleidoscopecookery.browser.back: "返回上级"
+    gui.kaleidoscopecookery.browser.search: "搜索"
+    gui.kaleidoscopecookery.browser.quality_hint: "注意：料理品质"
 
 translations#categories:
   zh_cn:

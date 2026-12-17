@@ -12,27 +12,27 @@ items:
     material: minecraft:paper
     texture: kaleidoscopecookery:gui/browser_prev
     data:
-      item_name: <!i><gold>上一页
+      item_name: <!i><gold><lang:gui.kaleidoscopecookery.browser.prev>
   kaleidoscopecookery:browser_prev_off:
     material: minecraft:paper
     texture: kaleidoscopecookery:gui/browser_prev_off
     data:
-      item_name: <!i><gray>上一页
+      item_name: <!i><gray><lang:gui.kaleidoscopecookery.browser.prev>
   kaleidoscopecookery:browser_next:
     material: minecraft:paper
     texture: kaleidoscopecookery:gui/browser_next
     data:
-      item_name: <!i><gold>下一页
+      item_name: <!i><gold><lang:gui.kaleidoscopecookery.browser.next>
   kaleidoscopecookery:browser_next_off:
     material: minecraft:paper
     texture: kaleidoscopecookery:gui/browser_next_off
     data:
-      item_name: <!i><gray>下一页
+      item_name: <!i><gray><lang:gui.kaleidoscopecookery.browser.next>
   kaleidoscopecookery:browser_back:
     material: minecraft:paper
     texture: kaleidoscopecookery:gui/browser_back
     data:
-      item_name: <!i><yellow>返回上级
+      item_name: <!i><yellow><lang:gui.kaleidoscopecookery.browser.back>
   kaleidoscopecookery:browser_blank:
     material: minecraft:paper
     texture: kaleidoscopecookery:gui/browser_blank
@@ -42,4 +42,4 @@ items:
     material: minecraft:paper
     texture: kaleidoscopecookery:gui/browser_search
     data:
-      item_name: <!i><aqua>搜索
+      item_name: <!i><aqua><lang:gui.kaleidoscopecookery.browser.search>

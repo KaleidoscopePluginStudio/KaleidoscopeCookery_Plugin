@@ -275,6 +275,16 @@ lang#items:
     tooltip.kaleidoscopecookery.recipe_item.output: "輸出："
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "所需湯底："
     tooltip.kaleidoscopecookery.recipe_item.use: "右鍵炒鍋/煮鍋記錄食材，下次可右鍵一鍵投入"
+    gui.kaleidoscopecookery.browser.prev: "上一頁"
+    gui.kaleidoscopecookery.browser.next: "下一頁"
+    gui.kaleidoscopecookery.browser.back: "回到上一層"
+    gui.kaleidoscopecookery.browser.search: "搜尋"
+    gui.kaleidoscopecookery.browser.quality_hint: "注意：料理品質"
+    tooltip.kaleidoscopecookery.cold_cut_ham_slices: "鹹香醇厚有嚼勁的厚切火腿片"
+    tooltip.kaleidoscopecookery.kitchen_knife: "擊殺豬/豬布林/豬布獸獲得油脂"
+    tooltip.kaleidoscopecookery.kitchen_shovel: "炒菜的工具，也可作為鏟子使用"
+    tooltip.kaleidoscopecookery.sickle: "右鍵收割作物、清除雜草"
+    tooltip.kaleidoscopecookery.stockpot_lid: "湯鍋的蓋子，也是可靠的盾牌"
 
 translations#categories:
   zh_tw:

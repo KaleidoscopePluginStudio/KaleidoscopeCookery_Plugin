@@ -280,6 +280,11 @@ lang#items:
     tooltip.kaleidoscopecookery.recipe_item.use: "Right-click a wok/stockpot to record ingredients, then right-click to add them next time"
     tooltip.kaleidoscopecookery.sickle: "Right click to harvest crops and remove weeds."
     tooltip.kaleidoscopecookery.stockpot_lid: "Used on stockpots; also usable as a shield."
+    gui.kaleidoscopecookery.browser.prev: "Previous Page"
+    gui.kaleidoscopecookery.browser.next: "Next Page"
+    gui.kaleidoscopecookery.browser.back: "Back"
+    gui.kaleidoscopecookery.browser.search: "Search"
+    gui.kaleidoscopecookery.browser.quality_hint: "Note: Dish Quality"
 
 translations#categories:
   en_us:
