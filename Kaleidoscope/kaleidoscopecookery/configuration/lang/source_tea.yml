@@ -14,4 +14,7 @@ lang#source_tea:
     item.kaleidoscopecookery.fresh_tea_leaves: 鲜茶叶
     item.kaleidoscopecookery.dried_tea_leaves: 干茶叶
     item.kaleidoscopecookery.tea_seed: 茶籽
-  zh_tw: {}
+  zh_tw:
+    item.kaleidoscopecookery.fresh_tea_leaves: "鮮茶葉"
+    item.kaleidoscopecookery.dried_tea_leaves: "乾茶葉"
+    item.kaleidoscopecookery.tea_seed: "茶籽"
