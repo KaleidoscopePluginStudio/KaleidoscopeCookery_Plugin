@@ -56,9 +56,11 @@
 
 ## 常用指令与配置
 
-- `/kcfood`（`/kcrecipe`）：授予 `kaleidoscopecookery.recipe.browse.all` 即可浏览厨房和所有已接入的附属配方。单个模块的 `.recipe.browse` 显式拒绝优先。`/kcrecipe edit` 仍需独立编辑权限，详见[配置手册](docs/CONFIGURATION_GUIDE.md)。
-- `kaleidoscopecookery.antigrief.bypass`：绕过领地保护交互检查的管理员权限节点。
-- 插件主配置位于 `plugins/KaleidoscopeCookeryPlugin/config.yml`，玩法配置位于 CraftEngine 资源包，修改后执行 `/ce reload all` 生效。
+- `/kcfood`（`/kcrecipe [edit|craft [module]]`）：打开总食谱中心、可视化配方编辑器（需 `kaleidoscopecookery.recipe.edit`）或工作台合成图鉴。授予 `kaleidoscopecookery.recipe.browse.all` 即可浏览厨房和所有已接入附属的配方（单个模块的 `<命名空间>.recipe.browse` 显式拒绝优先）。
+- `/kcguide [module]`（别名 `/kguide`、`/kccraft`）：直接打开工作台合成图鉴（`CraftCatalog`）。
+- `/kc integrations`：只读诊断已加载附属模块、工坊配方数、作物状态与缺失依赖（需 `kaleidoscopecookery.admin.integrations`，默认 `op`）。
+- `kaleidoscopecookery.antigrief.bypass`：绕过领地保护交互检查的权限节点；`kaleidoscope.update.notify`：接收套件版本更新提醒的权限节点。
+- 插件主配置位于 `plugins/KaleidoscopeCookeryPlugin/config.yml`，全局制作与效果规则位于 `gameplay.yml`，统一种植配置位于 `crops.yml`，修改后执行 `/ce reload all` 生效。
 
 ## 版本与构建
 
@@ -76,8 +78,10 @@
 
 ## 进阶文档
 
-- [服主配置字段表](docs/SETTINGS.md) —— 默认值、取值范围、生效方式、逐件开关与本模块作物设置。
-- [配置与开发手册（`docs/CONFIGURATION_GUIDE.md`）](docs/CONFIGURATION_GUIDE.md) —— 目录结构、方块状态契约、模板与工厂、标签、行为参数、配方规则、PAPI、`kaleidoscope-lib` 与 `/kcrecipe` 菜单 API
+- [服主配置字段表（`docs/SETTINGS.md`）](docs/SETTINGS.md) —— `config.yml` 默认值、取值范围、命令权限速查、逐件开关与作物设置
+- [作物平衡与种植参数（`docs/CROPS.md`）](docs/CROPS.md) —— 全服共用 `crops.yml` 所有字段、倍率叠乘顺序与数值范围
+- [配置与开发手册（`docs/CONFIGURATION_GUIDE.md`）](docs/CONFIGURATION_GUIDE.md) —— CE 目录结构、方块状态契约、模板与工厂、标签、行为参数、配方规则与 PAPI 变量
+- [开发者 API 手册（`docs/DEVELOPER_API.md`）](docs/DEVELOPER_API.md) —— `kaleidoscope-lib`（API 14）核心服务、`AddonPlugin`、`KaleidoscopeCookeryAPI`、`CookeryExtensionRegistry`、菜单扩展与 Bukkit 事件参考
 - [多原料精确配方（`docs/EXACT_RECIPES.md`）](docs/EXACT_RECIPES.md) —— `pot_exact_foods` / `stock_exact_foods`、糖浆锅配方与原版配方数据说明
 - [炉灶与被动悬挂串（`docs/BLOCK_COMPAT.md`）](docs/BLOCK_COMPAT.md) —— 炉灶与 `hanging_string` 通用扩展行为说明
 - [原版分口盘菜与茶杯托盘（`docs/source-dishes.md`](docs/source-dishes.md) · [`docs/source-tea-trays.md`）](docs/source-tea-trays.md) —— `source_dish`（NBT 品质）、`source_teacup`（`cups` / `cup_count`）与旧档升级说明

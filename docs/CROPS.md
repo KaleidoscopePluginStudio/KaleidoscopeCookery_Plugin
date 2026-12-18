@@ -1,6 +1,6 @@
-# 作物平衡与种植参数（共享库 API 12）
+# 作物平衡与种植参数（共享库 API 12+，当前 API 14）
 
-全服只需要一份 `plugins/KaleidoscopeCookeryPlugin/crops.yml`。第一次安装这套构建时，请先停服、备份并同步更新厨房与各种植附属，然后完整启动一次。旧版同名 `26.12.19` 产物不一定有 API 12。以后只改本文件，执行 `/ce reload all`，等待配置与资源包工作流完成。不要用 Bukkit `/reload`。
+全服只需要一份 `plugins/KaleidoscopeCookeryPlugin/crops.yml`（自共享库 API 12 起引入，当前 `26.12.20` 构建提供 API 14）。第一次安装或跨版本升级时，请先停服、备份并同步更新厨房与各种植附属，然后完整启动一次。以后只改本文件，执行 `/ce reload all`，等待配置与资源包工作流完成。不要用 Bukkit `/reload`。
 
 ## 快速调整
 

@@ -1,10 +1,10 @@
 # 厨房 · 服主配置字段表
 
-[返回首页](../README.md) · [默认 config.yml](../plugin/src/main/resources/config.yml) · [CE 内容、配方、权限与开发手册](CONFIGURATION_GUIDE.md)
+[返回首页](../README.md) · [默认 config.yml](../plugin/src/main/resources/config.yml) · [CE 内容、配方、权限与开发手册](CONFIGURATION_GUIDE.md) · [开发者 API 手册](DEVELOPER_API.md)
 
 编辑 **`plugins/KaleidoscopeCookeryPlugin/config.yml`**。表中点号表示 YAML 层级，例如 `features.food-effects` 是 `features:` 下的 `food-effects:`，不是带点号的键。布尔值写 `true` 或 `false`，不要加引号。20 tick 约为 1 秒。
 
-这份说明对应共享库 **API 12** 的 `26.12.19` 同版本更新。首次升级请停服备份，配套更换核心和所用附属，完整重启。旧版同名文件不保证包含种植配置。日常修改执行 `/ce reload all` 并等待工作流完成；表中注明重启的设置除外。旧配置不会自动补齐所有新键；缺项可对照上方默认文件手动合并。
+这份说明对应共享库 **API 14** 的 `26.12.20` 同版本更新。首次升级请停服备份，配套更换核心和所用附属，完整重启。旧版同名文件不保证包含种植配置。日常修改执行 `/ce reload all` 并等待工作流完成；表中注明重启的设置除外。旧配置不会自动补齐所有新键；缺项可对照上方默认文件手动合并。
 
 **只想调产量？** 请改厨房目录的 [crops.yml](#planting)，不是本模块的 CE 模型或配方文件。
 
@@ -72,7 +72,7 @@
 |---|---|---|---|
 | `metrics.enabled` | `true` | 布尔 | 是否在启用插件时启动 bStats 匿名统计。改后重启。 |
 | `update-checker.enabled` | `true` | 布尔 | 整个套件的版本检查总开关。只查询和提示，不下载或安装。改后重启。 |
-| `update-checker.notify-op` | `true` | 布尔 | 整个套件的管理员更新通知总开关；不影响控制台提示。改后重启。 |
+| `update-checker.notify-op` | `true` | 布尔 | 整个套件的管理员更新通知总开关（面向 OP 或拥有 `kaleidoscope.update.notify` 权限的玩家）；不影响控制台提示。改后重启。 |
 
 ### `satiated-shield`
 
@@ -88,9 +88,29 @@
 | `satiated-shield.min-damage` | `0.0` | 数值 0～2147483647 | 原伤害高于此值时，减免后至少保留的伤害；不会把小伤害补到这个值。 |
 | `satiated-shield.weakness-multiplier` | `2.0` | 数值 1～2147483647 | 虚弱时增加消耗，并在不吸收超额时降低可抵消容量。 |
 
+### `effect-stacking`
+
+| 字段路径 | 出厂值 | 类型或范围 | 作用与限制 |
+|---|---|---|---|
+| `effect-stacking.multiply-reductions` | `false` | 布尔 | 多个已接入百分比减伤同时命中时是否连乘；`false` 仅取减伤最强一项，`true` 各自连乘。 |
+
 活力只免除疾跑及疾跑跳跃产生的消耗，不会清空已有消耗或抵消饱腹代偿、自然回血等消耗。饱腹代偿按实际抵消的伤害增加消耗度，保留小数，由原版累计后优先消耗饱和度，因此受伤时饥饿条不一定立刻下降。关闭 `absorb-excess` 时，单次可用额度按当前食物值 × 4 计算，虚弱倍率计入每点抵伤的成本。
 
 `/minecraft:effect clear <目标>` 会同时清除原版及本系列插件的自定义状态；指定单个原版效果时不会清除其他状态。牛奶仍遵守各效果的可治愈规则。
+
+## 命令与权限速查
+
+| 命令 / 权限节点 | 默认归属 | 说明 |
+|---|---|---|
+| `/kcrecipe [edit\|craft [module]]`（别名 `/kcfood`） | OP | 打开总食谱中心、GUI 配方编辑器（`edit`）或工作台合成图鉴（`craft`）。 |
+| `/kcguide [module]`（别名 `/kguide`、`/kccraft`） | OP | 直接打开指定模块或汇总的工作台合成图鉴（`CraftCatalog`）。 |
+| `/kc integrations` | OP | 只读诊断已接入附属模块、工坊注册数量、作物状态与缺失配方。 |
+| `kaleidoscopecookery.recipe.browse` | OP | 允许浏览厨房食谱与合成图鉴（各附属独立浏览权限为 `<附属命名空间>.recipe.browse`）。 |
+| `kaleidoscopecookery.recipe.browse.all` | OP | 允许浏览已安装的全部模块食谱与合成图鉴。 |
+| `kaleidoscopecookery.recipe.edit` | OP | 允许使用 `/kcrecipe edit` 在游戏内可视化增删改查食谱并落盘。 |
+| `kaleidoscopecookery.admin.integrations` | OP | 允许执行 `/kc integrations` 查看联动诊断摘要。 |
+| `kaleidoscopecookery.antigrief.bypass` | 无（需显式授予） | 绕过厨具、餐桌、摆盘、镰刀等交互的 AntiGriefLib 领地保护检查。 |
+| `kaleidoscope.update.notify` | OP | 登录时接收套件版本更新提醒（需 `update-checker.notify-op: true`）。 |
 
 ## 菜单、语言和渲染
 

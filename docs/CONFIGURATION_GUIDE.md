@@ -2,7 +2,7 @@
 
 > **服主入口**：[配置字段表、默认值、范围与重载方式](SETTINGS.md) · [本模块作物 ID 与产量设置](SETTINGS.md#planting)。下文保留 CE 行为与配方的详细写法。
 
-> 返回主说明文档：[README.md](../README.md) · 相关技术文档：[多原料精确配方](EXACT_RECIPES.md) · [炉灶与悬挂串兼容](BLOCK_COMPAT.md) · [分口盘菜](source-dishes.md) · [茶杯托盘](source-tea-trays.md) · [石磨出料契约](MILLSTONE_OUTPUT_CONTRACT.md) · [镰刀区域安全](sickle-region-safety.md)
+> 返回主说明文档：[README.md](../README.md) · [开发者 API 手册](DEVELOPER_API.md) · 相关技术文档：[多原料精确配方](EXACT_RECIPES.md) · [炉灶与悬挂串兼容](BLOCK_COMPAT.md) · [分口盘菜](source-dishes.md) · [茶杯托盘](source-tea-trays.md) · [石磨出料契约](MILLSTONE_OUTPUT_CONTRACT.md) · [镰刀区域安全](sickle-region-safety.md)
 
 ## 基本标识与权限
 
@@ -11,7 +11,7 @@
 | **包名** | `net.kaleidoscope.cookery` |
 | **主类** | `net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin`（Paper Bootstrap：`KitchenBootstrap`） |
 | **运行环境** | Minecraft **`1.21.1–26.3`**（Paper / Folia）、**CraftEngine `26.11`**、Java **21+**（构建使用 **JDK 25**，统一输出 Java 21 字节码） |
-| **共享核心库** | `net.kaleidoscope:kaleidoscope-lib`（API 级别 **`12`** / 版本 `26.12.19`，随主插件内置且不重定位，供全部森罗系列附属插件共用） |
+| **共享核心库** | `net.kaleidoscope:kaleidoscope-lib`（API 级别 **`14`** / 版本 `26.12.20`，随主插件内置且不重定位，供全部森罗系列附属插件共用） |
 | **客户端增强** | 可选安装统一开源模组 [`KaleidoscopeClientEnhanced_Mod`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod)（MC `1.21–26.3`，整合状态效果 HUD、注视方块 HUD 卡片 `ict_kaleidoscope:block_hud/v1` 与客户端表现预测，替代旧版单一用途配套模组） |
 | **物品命名空间** | 主物品 `kaleidoscopecookery:` · 纯展示模型 `show:` |
 | **行为类型命名空间** | `kaleidoscopecookery:` |
@@ -35,10 +35,19 @@
 | 🎋 竹匾 | `kaleidoscopecookery:bamboo_tray` | 四槽晾晒与发射器交互 |
 | 🍡 裹糖水果串 | `kaleidoscopecookery:candied_skewer_block` | 立式 / 侧式可堆叠摆放的糖葫芦与水果串 |
 
-### 🛡️ 领地保护与权限
+### 🛡️ 指令、领地保护与权限
 
-- 插件内置重定位后的 [AntiGriefLib](https://github.com/Xiao-MoMi/AntiGriefLib)（`net.kaleidoscope.cookery.libs.antigrieflib`），自动复用服务器上的 Dominion、WorldGuard 等领地/保护插件进行交互与破坏判定。
-- 拥有权限节点 `kaleidoscopecookery.antigrief.bypass` 的玩家可绕过该判定。
+| 指令 / 权限节点 | 默认值 | 说明 |
+| --- | --- | --- |
+| `/kcrecipe [edit\|craft [module]]`（别名 `/kcfood`） | `op` | 打开总食谱中心、GUI 配方编辑器（`edit`）或工作台合成图鉴（`craft`） |
+| `/kcguide [module]`（别名 `/kguide`、`/kccraft`） | `op` | 直接打开指定模块或全套工作台合成图鉴（`CraftCatalog`） |
+| `/kc integrations` | `op` | 只读查看已接入附属模块、工坊注册数量、作物注册状态与缺失配方诊断 |
+| `kaleidoscopecookery.recipe.browse` | `op` | 浏览厨房食谱与工作台合成图鉴 |
+| `kaleidoscopecookery.recipe.browse.all` | `op` | 浏览厨房及全部已接入附属的食谱与图鉴（被单独显式拒绝 `<命名空间>.recipe.browse` 的模块除外） |
+| `kaleidoscopecookery.recipe.edit` | `op` | 使用 `/kcrecipe edit` 在游戏内可视化增删改查配方 |
+| `kaleidoscopecookery.admin.integrations` | `op` | 执行 `/kc integrations` 查看联动与缺失依赖诊断 |
+| `kaleidoscopecookery.antigrief.bypass` | 无（显式授予） | 绕过内置 AntiGriefLib（Dominion、WorldGuard 等）领地交互与破坏保护 |
+| `kaleidoscope.update.notify` | `op` | 在 `update-checker.notify-op: true` 时接收套件版本更新提醒 |
 
 ### 🏆 成就系统集成（UltimateAdvancementAPI）
 
@@ -56,7 +65,7 @@
 
 ## 📁 配置目录结构
 
-插件的常规配置为 `plugins/KaleidoscopeCookeryPlugin/config.yml`，跨模块制作和效果规则另见下文 `gameplay.yml`。常规配置包括：玩法开关 `features`、控制台语言 `console.language`、成就开关 `advancements`、食谱菜单外观 `recipe_menu`、bStats 开关 `metrics` 以及饱腹代偿参数 `satiated-shield`。
+插件的常规配置为 `plugins/KaleidoscopeCookeryPlugin/config.yml`，跨模块制作和效果规则另见下文 `gameplay.yml`，统一种植产量另见 `crops.yml`。常规配置包括：玩法开关 `features`、区块/展示渲染 `rendering`、界面与控制台语言 `language` / `console.language`、成就开关 `advancements`、食谱菜单外观 `recipe_menu`、统计与更新检查 `metrics` / `update-checker`、饱腹代偿参数 `satiated-shield` 以及百分比减伤叠加规则 `effect-stacking`。
 
 `features` 是运行时玩法开关，旧配置缺项保持开启，不会改写已有配置文件。除村庄厨房生成需完整重启外，修改后执行 `/ce reload all`。
 
@@ -794,9 +803,9 @@ recipe_menu:
 
 | 类别 | 可用名 |
 | ---- | ------ |
-| `buttons` | `filler` `invalid` `back` `previous_page` `next_page` `create` `save` `delete` `add` `count` `mode` `rotation` `liquid` `carrier_none` `quality_hint` |
+| `buttons` | `filler` `invalid` `back` `previous_page` `next_page` `create` `save` `delete` `add` `count` `mode` `rotation` `liquid` `carrier_none` `equivalent_foods` `seasonings` `quality_hint` |
 | `appliances` | `pot` `stockpot` `steamer` `shawarma` `millstone` `chopping_board` `teapot` |
-| `titles` | `home_browse` `home_edit` `list_browse` `list_edit` `create_pick_type` `detail_accurate` `detail_flex` `detail_chopping` `detail_teapot` `soup_base` |
+| `titles` | `home_browse` `home_edit` `list_browse` `list_edit` `create_pick_type` `detail_accurate` `detail_flex` `detail_chopping` `detail_teapot` `soup_base` `food_group` |
 
 标题占位符：`<appliance>` 厨具名、`<count>` 条目数、`<recipe>` 成品物品名。不写颜色标签时保持内置的深灰色。键名同时支持下划线与连字符（`next_page` 与 `next-page` 等价）。
 
@@ -863,12 +872,12 @@ KaleidoscopeCookeryAPI.recipeMenuHooks().provider(new RecipeMenuProvider() {
 
 ### 📚 共享核心库 `kaleidoscope-lib` 与扩展 SPI
 
-`KaleidoscopeCookeryPlugin` 内置共享运行库 **`net.kaleidoscope:kaleidoscope-lib`**（不进行包名重定位），所有森罗系列附属插件在编译期以 `compileOnly` 依赖、运行期直接共享以下核心契约：
+`KaleidoscopeCookeryPlugin` 内置共享运行库 **`net.kaleidoscope:kaleidoscope-lib`**（不进行包名重定位，完整接口签名与接入示例详见 **[开发者 API 手册](DEVELOPER_API.md)**），所有森罗系列附属插件在编译期以 `compileOnly` 依赖、运行期直接共享以下核心契约：
 
 | 核心类 | 包路径 | 职责与核心能力 |
 | --- | --- | --- |
 | `FeatureSwitches` | `net.kaleidoscope.lib.plugin` | 每个插件独立持有 `features()`；`enabled("key")` 缺项默认开启，`enabled("key", false)` 可指定缺省值，`bind("key")` 返回随热重载更新的 `BooleanSupplier`。在监听器创建时绑定，不要在每次 tick 重新绑定或缓存布尔值。 |
-| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 12`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
+| `KaleidoscopeLibVersion` | `net.kaleidoscope.lib.plugin` | 运行时 ABI 契约（当前 `API_LEVEL = 14`、`VERSION = "26.12.20"`、`RECOMMENDED_SERVER_SIDE_BLOCKS = 16000`），提供 `check(...)`、`requireApiLevel(...)` 与 `warnIfServerSideBlocksLow(...)` 容量自检 |
 | `AddonPlugin` | `net.kaleidoscope.lib.plugin` | 系列附属插件统一基类，封装托管资源包安装（`ContentInstaller`）、受管配置解析器生命周期（`ManagedConfigParser`）、Paper/Bukkit 命令注册、可选工作台/食谱书/效果配置/玩偶/菜刀/战利品装配、`ClientEnhancedHandshake` 握手及关服自动清理 |
 | `SourceFoodEffectProfiles` | `net.kaleidoscope.lib.effect` | 统一的 `<namespace>:food_effects` 配置段解析器（继承 `RetainingSectionParser`，重载失败自动保留旧快照），支持 `source_quality` 品质时长缩放（`SCALE_FINITE` / `STRICT`）、原版药水与 `EffectService` 本地优先效果分发及保鲜效果联动 |
 | `GridMultiBlockStructure` | `net.kaleidoscope.lib.block` | 共享水平多方块结构辅助（内置 2×2 餐桌 `TABLE_2X2_PARTS` 工厂），提供原子化多格破坏权限快照校验（同时拦截 `CustomBlockBreakEvent` 与 `BlockBreakEvent`）与 Folia 跨区域安全重验证 |
