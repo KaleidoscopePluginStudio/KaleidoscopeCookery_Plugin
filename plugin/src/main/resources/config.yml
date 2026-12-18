@@ -144,3 +144,7 @@ satiated-shield:
   max-reduction: 64.0
   min-damage: 0.0
   weakness-multiplier: 2.0
+
+# 仅处理多个已接入的百分比减伤同时生效的情况。单独效果的数值不变。
+effect-stacking:
+  multiply-reductions: false  # false 取最强一项；true 按原有倍率连乘

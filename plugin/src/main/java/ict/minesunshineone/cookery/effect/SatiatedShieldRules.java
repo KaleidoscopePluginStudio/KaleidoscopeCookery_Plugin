@@ -79,21 +79,12 @@ public final class SatiatedShieldRules {
             reduced = (float) settings.maximum;
         }
         float result = original - reduced;
-        if (original > settings.minimum) {
-            result = (float) Math.max(result, settings.minimum);
-            reduced = original - result;
+        result = (float) Math.min(original, Math.max(result, settings.minimum));
+        double cost = settings.exhaustionPerDamage * (weakness ? settings.weaknessMultiplier : 1.0);
+        if (!settings.absorbExcess && cost > 0) {
+            result = Math.max(result, original - (float) (food * 4.0 / cost));
         }
-        int exhaustion = (int) Math.min(Integer.MAX_VALUE, Math.round(reduced * settings.exhaustionPerDamage));
-        if (weakness) {
-            exhaustion *= settings.weaknessMultiplier;
-        }
-        if (!settings.absorbExcess) {
-            float capacity = (float) (food * 4 / settings.percent);
-            if (weakness) {
-                capacity /= settings.weaknessMultiplier;
-            }
-            result += Math.max(0, reduced - capacity);
-        }
-        return new Result(result, Math.max(0, exhaustion));
+        // FoodData accumulates fractional exhaustion. Charge only damage actually absorbed.
+        return new Result(result, (float) ((original - result) * cost));
     }
 }

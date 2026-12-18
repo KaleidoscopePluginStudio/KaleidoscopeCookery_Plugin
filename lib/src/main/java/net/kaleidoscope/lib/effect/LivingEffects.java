@@ -195,6 +195,15 @@ public abstract class LivingEffects implements Listener {
         return true;
     }
 
+    /** Per-effect lifetime ceiling, including hidden layers, hot-food bonuses and saved clocks. */
+    protected int maximumDuration(String id) {
+        return EffectClock.MAX_TICKS;
+    }
+
+    private void limitDurations(EffectClock clock) {
+        for (String id : clock.active().keySet()) clock.limitDuration(id, maximumDuration(id));
+    }
+
     protected Set<String> boostExcludedIds() {
         return Set.of();
     }
@@ -264,6 +273,20 @@ public abstract class LivingEffects implements Listener {
         return session != null && session.entity == entity ? session : null;
     }
 
+    /** Refresh live, region-owned effects after a policy reload, including non-player carriers. */
+    protected final void refreshActiveEffects() {
+        for (Session session : this.sessions.values()) {
+            SafeScheduler.runEntity(this.plugin, session.entity, () -> {
+                if (inactive() || this.sessions.get(session.entity.getUniqueId()) != session
+                        || !currentEntity(session.entity) || session.clock.isEmpty()) return;
+                limitDurations(session.clock);
+                save(session);
+                changed(session.entity);
+                if (session.entity instanceof Player player) refreshHud(player);
+            });
+        }
+    }
+
     public void refreshHud(Player player) {
         if (!inactive() && Bukkit.isOwnedByCurrentRegion(player)) {
             this.hud.update(player, this);
@@ -299,6 +322,12 @@ public abstract class LivingEffects implements Listener {
         this.particles.update(entity, colors == null ? List.of() : colors);
     }
 
+    /** Re-publish a changed classification without restarting the clock or listeners. */
+    protected final void registerDefinition(String id) {
+        EffectService.instance().register(this.plugin, new EffectDefinition(Key.of(id), effectCategory(id),
+                effectColor(id), curable(id), hudVisible(id), instant(id)), this);
+    }
+
     public void start() {
         if (inactive()) {
             throw new IllegalStateException("Cannot restart an inactive effect service");
@@ -309,18 +338,7 @@ public abstract class LivingEffects implements Listener {
                 break;
             }
         }
-        EffectService service = EffectService.instance();
-        for (String id : supported()) {
-            EffectDefinition definition = new EffectDefinition(
-                    Key.of(id),
-                    effectCategory(id),
-                    effectColor(id),
-                    curable(id),
-                    hudVisible(id),
-                    instant(id)
-            );
-            service.register(this.plugin, definition, this);
-        }
+        for (String id : supported()) registerDefinition(id);
         this.plugin.getServer().getPluginManager().registerEvents(this, this.plugin);
         // Do not defer online player restoration by an extra global tick for batching.
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -390,9 +408,10 @@ public abstract class LivingEffects implements Listener {
             session.frame.defer(() -> applyInternal(entity, id, ticks, amplifier));
             return true;
         }
+        int boundedTicks = Math.min(ticks, maximumDuration(id));
         boolean first = !session.active.containsKey(id);
-        boolean refreshed = session.active.getOrDefault(id, -1) == amplifier && ticks > session.clock.remaining(id);
-        session.clock.add(id, ticks, amplifier);
+        boolean refreshed = session.active.getOrDefault(id, -1) == amplifier && boundedTicks > session.clock.remaining(id);
+        session.clock.add(id, boundedTicks, amplifier);
         if (!publish(session) && refreshed) {
             changed(entity);
         }
@@ -437,6 +456,7 @@ public abstract class LivingEffects implements Listener {
             return;
         }
         if (session.clock.boostNew(before, boostExcludedIds())) {
+            limitDurations(session.clock);
             if (!publish(session)) {
                 changed(entity);
             }
@@ -641,6 +661,7 @@ public abstract class LivingEffects implements Listener {
                 throw new IllegalArgumentException("Oversized saved custom effects");
             }
             EffectClock clock = decodeSaved(stored, storedElapsed(entity));
+            limitDurations(clock);
             for (String id : clock.active().keySet()) {
                 if (!effectEnabled(id) || !supports(entity, id)) {
                     clock.remove(id);

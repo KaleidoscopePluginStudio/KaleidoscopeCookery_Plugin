@@ -5,6 +5,7 @@ import ict.minesunshineone.cookery.effect.KitchenCompatBridge;
 import ict.minesunshineone.cookery.effect.KitchenEffects;
 import ict.minesunshineone.cookery.effect.compat.DodgeLanding;
 import ict.minesunshineone.cookery.effect.compat.InstantSmelting;
+import ict.minesunshineone.cookery.effect.compat.EffectClearHook;
 import ict.minesunshineone.cookery.effect.compat.SatiatedShield;
 import ict.minesunshineone.cookery.effect.compat.SatiatedShieldHooks;
 import ict.minesunshineone.cookery.effect.compat.SulfurHooks;
@@ -314,6 +315,7 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
             SatiatedShieldHooks satiated = new SatiatedShieldHooks(plugin, satiatedFn);
             this.satiatedShieldHooks = satiated;
             hooks.add(satiated);
+            hooks.add(EffectClearHook.install());
             hooks.add(new VillagerWantedHooks());
             hooks.add(new OakTablePistonSync(plugin));
             hooks.add(new KitchenEnchantmentTable(plugin));
