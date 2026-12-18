@@ -142,7 +142,21 @@ public final class KitchenShelfController extends BlockEntityController {
         this.dispenseDelay = Math.max(1, delayTicks);
     }
 
+    private boolean isShelfRegionReady() {
+        if (super.blockEntity.world == null) {
+            return false;
+        }
+        World world = (World) super.blockEntity.world.world().platformWorld();
+        BlockPos pos = super.blockEntity.pos;
+        int chunkX = pos.x() >> 4;
+        int chunkZ = pos.z() >> 4;
+        return world.isChunkLoaded(chunkX, chunkZ) && Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ);
+    }
+
     public boolean interact(Player player, boolean all) {
+        if (!isShelfRegionReady()) {
+            return false;
+        }
         Item held = player.getItemInHand(InteractionHand.MAIN_HAND);
         if (held.isEmpty()) {
             if (this.storedCount <= 0 || this.storedItem.isEmpty()) {
@@ -171,13 +185,14 @@ public final class KitchenShelfController extends BlockEntityController {
         if (amount <= 0) {
             return false;
         }
-        if (this.storedCount == 0) {
-            this.storedItem = held.copyWithCount(1);
-        }
-        this.storedCount += amount;
+        Item prototype = held.copyWithCount(1);
         if (!player.canInstabuild()) {
             InventoryUtils.shrinkHeld(player, held, amount);
         }
+        if (this.storedCount == 0) {
+            this.storedItem = prototype;
+        }
+        this.storedCount += amount;
         refresh();
         return true;
     }
@@ -187,7 +202,7 @@ public final class KitchenShelfController extends BlockEntityController {
     }
 
     public int dispense(int requested) {
-        if (requested <= 0 || this.storedCount <= 0 || this.storedItem.isEmpty()) {
+        if (requested <= 0 || this.storedCount <= 0 || this.storedItem.isEmpty() || !isShelfRegionReady()) {
             return 0;
         }
         int amount = Math.min(requested, this.storedCount);
@@ -203,7 +218,7 @@ public final class KitchenShelfController extends BlockEntityController {
     }
 
     public boolean dispenseMatching(List<Key> ingredients) {
-        if (super.blockEntity.world == null || ingredients == null || ingredients.isEmpty()) {
+        if (!isShelfRegionReady() || ingredients == null || ingredients.isEmpty()) {
             return false;
         }
         World world = (World) super.blockEntity.world.world().platformWorld();
@@ -211,6 +226,13 @@ public final class KitchenShelfController extends BlockEntityController {
         List<KitchenShelfController> shelves = new ArrayList<>(connected.size());
         List<KitchenShelfDispense.ShelfStock> stocks = new ArrayList<>(connected.size());
         for (BlockPos shelfPos : connected) {
+            int chunkX = shelfPos.x() >> 4;
+            int chunkZ = shelfPos.z() >> 4;
+            if (!world.isChunkLoaded(chunkX, chunkZ) || !Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ)) {
+                shelves.add(null);
+                stocks.add(null);
+                continue;
+            }
             BlockEntity be = super.blockEntity.world.getBlockEntityAtIfLoaded(shelfPos);
             KitchenShelfController shelf = be == null
                     ? null
@@ -266,6 +288,11 @@ public final class KitchenShelfController extends BlockEntityController {
         List<BlockPos> group = this.behavior.getConnectedShelves(world, pos);
         BlockPos leader = null;
         for (BlockPos candidate : group) {
+            int cx = candidate.x() >> 4;
+            int cz = candidate.z() >> 4;
+            if (!world.isChunkLoaded(cx, cz) || !Bukkit.isOwnedByCurrentRegion(world, cx, cz)) {
+                continue;
+            }
             if (KitchenShelfBehavior.isPowered(world, candidate)) {
                 if (leader == null || BLOCK_POS_ORDER.compare(candidate, leader) < 0) {
                     leader = candidate;
@@ -274,6 +301,11 @@ public final class KitchenShelfController extends BlockEntityController {
         }
         if (pos.equals(leader)) {
             for (BlockPos shelfPos : group) {
+                int cx = shelfPos.x() >> 4;
+                int cz = shelfPos.z() >> 4;
+                if (!world.isChunkLoaded(cx, cz) || !Bukkit.isOwnedByCurrentRegion(world, cx, cz)) {
+                    continue;
+                }
                 BlockEntity be = super.blockEntity.world.getBlockEntityAtIfLoaded(shelfPos);
                 if (be == null) {
                     continue;
@@ -351,37 +383,50 @@ public final class KitchenShelfController extends BlockEntityController {
         }
     }
 
+    private static Location frontSpawnLocation(World world, BlockPos pos, Direction front) {
+        double x = pos.x() + 0.5 + front.stepX() * 0.65;
+        double y = pos.y() + 0.45;
+        double z = pos.z() + 0.5 + front.stepZ() * 0.65;
+        int targetChunkX = Location.locToBlock(x) >> 4;
+        int targetChunkZ = Location.locToBlock(z) >> 4;
+        if (!world.isChunkLoaded(targetChunkX, targetChunkZ)
+                || !Bukkit.isOwnedByCurrentRegion(world, targetChunkX, targetChunkZ)) {
+            // Keep spawn coordinates inside the shelf's own owned chunk while preserving outward velocity.
+            x = pos.x() + 0.5 + front.stepX() * 0.45;
+            z = pos.z() + 0.5 + front.stepZ() * 0.45;
+        }
+        return new Location(world, x, y, z);
+    }
+
     private void dispenseItems(Item prototype, int totalCount) {
         if (super.blockEntity.world == null || ItemUtils.isEmpty(prototype) || totalCount <= 0) {
             return;
         }
-        dropToFront(prototype, totalCount);
+        Location spawnLoc = dropToFront(prototype, totalCount);
+        if (spawnLoc == null) {
+            return;
+        }
         BlockPos pos = super.blockEntity.pos;
-        Direction front = facing();
-        double x = pos.x() + 0.5 + front.stepX() * 0.65;
-        double y = pos.y() + 0.45;
-        double z = pos.z() + 0.5 + front.stepZ() * 0.65;
         super.blockEntity.world.world().playSound(
                 Vec3d.atCenterOf(pos), SOUND_DISPENSE, 1.0f, 1.0f, SoundSource.BLOCK);
-        Particles.emit(super.blockEntity.world, Particle.CLOUD, x, y, z, 6, 0.12, 0.08, 0.12, 0.01, null);
+        Particles.emit(super.blockEntity.world, Particle.CLOUD,
+                spawnLoc.getX(), spawnLoc.getY(), spawnLoc.getZ(), 6, 0.12, 0.08, 0.12, 0.01, null);
     }
 
-    private void dropToFront(Item prototype, int totalCount) {
-        if (super.blockEntity.world == null || ItemUtils.isEmpty(prototype) || totalCount <= 0) {
-            return;
+    private Location dropToFront(Item prototype, int totalCount) {
+        if (!isShelfRegionReady() || ItemUtils.isEmpty(prototype) || totalCount <= 0) {
+            return null;
         }
         World world = (World) super.blockEntity.world.world().platformWorld();
         BlockPos pos = super.blockEntity.pos;
         Direction front = facing();
-        double x = pos.x() + 0.5 + front.stepX() * 0.65;
-        double y = pos.y() + 0.45;
-        double z = pos.z() + 0.5 + front.stepZ() * 0.65;
-        Location spawnLoc = new Location(world, x, y, z);
+        Location spawnLoc = frontSpawnLocation(world, pos, front);
         for (int count : KitchenShelfDispense.splitStackCounts(totalCount, prototype.maxStackSize())) {
             ItemStack bukkitStack = ItemStackUtils.getBukkitStack(prototype.copyWithCount(count));
             org.bukkit.entity.Item entity = world.dropItem(spawnLoc, bukkitStack);
             entity.setVelocity(new Vector(front.stepX() * 0.2, 0.15, front.stepZ() * 0.2));
         }
+        return spawnLoc;
     }
 
     public void refresh() {

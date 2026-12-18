@@ -25,9 +25,9 @@ public final class LunchBagContents {
     private LunchBagContents() {}
 
     public static final int MAX_SLOTS = 24;
+    private static final Key POTION_ID = Key.of("minecraft:potion");
     private static final Object FOOD = DataComponentTypes.byId(net.momirealms.craftengine.core.item.component.DataComponentKeys.FOOD);
     private static final Object CONSUMABLE = DataComponentTypes.byId(net.momirealms.craftengine.core.item.component.DataComponentKeys.CONSUMABLE);
-    private static final Object POTION = DataComponentTypes.byId(Key.of("minecraft:potion_contents"));
 
     public static boolean isLunchBag(Item item) {
         return ItemMatch.is(item, ItemKeys.TRANSMUTATION_LUNCH_BAG);
@@ -62,13 +62,18 @@ public final class LunchBagContents {
     }
 
     public static boolean canAdd(Item food) {
-        if(ItemUtils.isEmpty(food)||isLunchBag(food)||isEatingForm(food))return false;
-        String material=ItemStackUtils.getBukkitStack(food).getType().name();
-        return !material.endsWith("SHULKER_BOX")&&(FOOD!=null&&food.hasComponent(FOOD)||POTION!=null&&food.hasComponent(POTION));
+        if (ItemUtils.isEmpty(food) || isLunchBag(food) || isEatingForm(food)) {
+            return false;
+        }
+        String material = ItemStackUtils.getBukkitStack(food).getType().name();
+        return !material.endsWith("SHULKER_BOX")
+                && ((FOOD != null && food.hasComponent(FOOD)) || POTION_ID.equals(food.vanillaId()));
     }
 
     public static boolean canConsume(Item food) {
-        return !ItemUtils.isEmpty(food)&&ItemPolicy.consumable(food.id().asString())&&(FOOD!=null&&food.hasComponent(FOOD)||food.vanillaId().equals(Key.of("minecraft:potion")));
+        return !ItemUtils.isEmpty(food)
+                && ItemPolicy.consumable(food.id().asString())
+                && ((FOOD != null && food.hasComponent(FOOD)) || POTION_ID.equals(food.vanillaId()));
     }
 
     public static boolean needsHunger(Item stored) {

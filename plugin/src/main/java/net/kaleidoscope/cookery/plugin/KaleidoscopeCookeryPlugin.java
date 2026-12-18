@@ -293,6 +293,9 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         this.updateChecker = null;
         closeQuietly(this.metrics);
         this.metrics = null;
+        if (instance == this) {
+            instance = null;
+        }
     }
 
     private void closeQuietly(AutoCloseable resource) {

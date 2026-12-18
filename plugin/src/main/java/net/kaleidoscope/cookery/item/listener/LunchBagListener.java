@@ -6,11 +6,12 @@ import net.kaleidoscope.cookery.item.LunchBagContents;
 import net.kaleidoscope.cookery.item.LunchBagEating;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
+import net.momirealms.craftengine.bukkit.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.item.Item;
-import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.util.ItemUtils;
+import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -19,6 +20,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -26,6 +28,7 @@ import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 
@@ -99,9 +102,9 @@ public class LunchBagListener implements Listener {
         LunchBagEating.restore(event.getPlayer());
     }
 
-    // 底材是原版 minecraft:bundle 原版右键既能往里塞也能往外取 用的是同一个操作
-    // 只拦塞入不该收的东西 无差别取消右键会让玩家连自己的牛排都取不出来
-    @EventHandler(ignoreCancelled = true)
+    // 底材是原版 minecraft:bundle 原版右键既能往里塞也能往外取
+    // 置为 HIGH 配合 ignoreCancelled=true 让第三方菜单插件优先取消事件 并严格限定可改写的真实存储容器槽位
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         ItemStack current = event.getCurrentItem();
         ItemStack cursor = event.getCursor();
@@ -110,34 +113,67 @@ public class LunchBagListener implements Listener {
         if (!bagInSlot && !bagOnCursor) {
             return;
         }
-        if(event.getClick()==ClickType.RIGHT) {
+        if (event.getClick() == ClickType.RIGHT) {
             event.setCancelled(true);
-            if(!(event.getWhoClicked() instanceof org.bukkit.entity.Player owner)||!org.bukkit.Bukkit.isOwnedByCurrentRegion(owner)
-                    ||event.getClickedInventory()==null||event.getSlotType()!=org.bukkit.event.inventory.InventoryType.SlotType.CONTAINER&&event.getSlotType()!=org.bukkit.event.inventory.InventoryType.SlotType.QUICKBAR)return;
-            Item bag=wrap(bagInSlot?current:cursor);if(bag.count()!=1)return;
-            Item incoming=wrap(bagInSlot?cursor:current);
-            if(!incoming.isEmpty()) {
-                int moved=LunchBagContents.add(bag,incoming);if(moved==0)return;incoming.shrink(moved);
-                if(bagInSlot){event.setCurrentItem(net.momirealms.craftengine.bukkit.util.ItemStackUtils.getBukkitStack(bag));event.getView().setCursor(net.momirealms.craftengine.bukkit.util.ItemStackUtils.getBukkitStack(incoming));}
-                else{event.getView().setCursor(net.momirealms.craftengine.bukkit.util.ItemStackUtils.getBukkitStack(bag));event.setCurrentItem(net.momirealms.craftengine.bukkit.util.ItemStackUtils.getBukkitStack(incoming));}
-            }else {
-                var contents=LunchBagContents.read(bag);if(contents.isEmpty())return;
-                Item extracted=contents.remove(0);LunchBagContents.write(bag,contents);
-                if(bagInSlot){event.setCurrentItem(net.momirealms.craftengine.bukkit.util.ItemStackUtils.getBukkitStack(bag));event.getView().setCursor(net.momirealms.craftengine.bukkit.util.ItemStackUtils.getBukkitStack(extracted));}
-                else{event.getView().setCursor(net.momirealms.craftengine.bukkit.util.ItemStackUtils.getBukkitStack(bag));event.setCurrentItem(net.momirealms.craftengine.bukkit.util.ItemStackUtils.getBukkitStack(extracted));}
+            if (!(event.getWhoClicked() instanceof org.bukkit.entity.Player owner)
+                    || !Bukkit.isOwnedByCurrentRegion(owner)
+                    || !isModifiableStorageSlot(event.getClickedInventory(), event.getSlotType())) {
+                return;
+            }
+            Item bag = wrap(bagInSlot ? current : cursor);
+            if (bag.count() != 1) {
+                return;
+            }
+            Item incoming = wrap(bagInSlot ? cursor : current);
+            if (!incoming.isEmpty()) {
+                int moved = LunchBagContents.add(bag, incoming);
+                if (moved == 0) {
+                    return;
+                }
+                incoming.shrink(moved);
+                ItemStack bagStack = ItemStackUtils.getBukkitStack(bag);
+                ItemStack remainderStack = ItemUtils.isEmpty(incoming) ? null : ItemStackUtils.getBukkitStack(incoming);
+                if (bagInSlot) {
+                    event.setCurrentItem(bagStack);
+                    event.getView().setCursor(remainderStack);
+                } else {
+                    event.getView().setCursor(bagStack);
+                    event.setCurrentItem(remainderStack);
+                }
+            } else {
+                var contents = LunchBagContents.read(bag);
+                if (contents.isEmpty()) {
+                    return;
+                }
+                Item extracted = contents.remove(0);
+                LunchBagContents.write(bag, contents);
+                ItemStack bagStack = ItemStackUtils.getBukkitStack(bag);
+                ItemStack extractedStack = ItemStackUtils.getBukkitStack(extracted);
+                if (bagInSlot) {
+                    event.setCurrentItem(bagStack);
+                    event.getView().setCursor(extractedStack);
+                } else {
+                    event.getView().setCursor(bagStack);
+                    event.setCurrentItem(extractedStack);
+                }
             }
             return;
         }
-
-        // 光标空 = 从袋里取出 放行 光标有东西 = 往袋里塞 交给领域类判
-        // 手持袋子点别的物品 也是塞入
-        boolean inserting = (bagInSlot && LunchBagContents.rejectsInsert(cursor))
-                || (bagOnCursor && LunchBagContents.rejectsInsert(current));
-        if (event.getClick() == ClickType.RIGHT && inserting) {
-            event.setCancelled(true);
-            return;
-        }
         scheduleSanitize(event.getWhoClicked());
+    }
+
+    private static boolean isModifiableStorageSlot(Inventory clicked, InventoryType.SlotType slotType) {
+        if (clicked == null || (slotType != InventoryType.SlotType.CONTAINER && slotType != InventoryType.SlotType.QUICKBAR)) {
+            return false;
+        }
+        if (InventoryUtils.isCustomContainer(clicked)) {
+            return false;
+        }
+        return switch (clicked.getType()) {
+            case PLAYER, ENDER_CHEST -> true;
+            case CHEST, BARREL, SHULKER_BOX, DISPENSER, DROPPER, HOPPER -> clicked.getLocation() != null;
+            default -> false;
+        };
     }
 
     // 右键拖拽也能往收纳袋里塞
