@@ -421,7 +421,7 @@ public record BlockHudSnapshot(
         }
     }
 
-    private static String resolveSingleLocaleTranslation(String key, String fallback, String code) {
+    public static String resolveSingleLocaleTranslation(String key, String fallback, String code) {
         if (key != null && !key.isEmpty()) {
             try {
                 CraftEngine engine = CraftEngine.instance();

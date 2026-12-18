@@ -19,11 +19,13 @@ import net.kaleidoscope.cookery.block.entity.StockpotStage;
 import net.kaleidoscope.cookery.block.entity.TeacupCoasterController;
 import net.kaleidoscope.cookery.block.entity.TeapotController;
 import net.kaleidoscope.cookery.block.entity.TrashCanController;
-import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.TeapotLiquid;
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.effect.EffectHud;
+import net.kaleidoscope.lib.lang.LanguageBundle;
+import net.kaleidoscope.lib.lang.LibLang;
 import net.kaleidoscope.lib.hud.BlockHudProvider;
 import net.kaleidoscope.lib.hud.BlockHudAccess;
 import net.kaleidoscope.lib.hud.BlockHudSnapshot;
@@ -366,10 +368,11 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
         boolean heated = controller.isHeated();
         boolean hasLid = !controller.lidItem().isEmpty();
         String subtitle = switch (stage) {
-            case PUT_SOUP_BASE -> "需加汤底";
-            case PUT_INGREDIENT -> hasLid ? "待投料" : "待投料 / 未盖盖";
-            case COOKING -> heated && hasLid ? "炖煮中" : (!heated ? "缺少热源" : "需盖锅盖");
-            case FINISHED -> "已煮好";
+            case PUT_SOUP_BASE -> LibLang.text(viewer, "hud.cookery.need_broth");
+            case PUT_INGREDIENT -> LibLang.text(viewer, hasLid ? "hud.cookery.ready" : "hud.cookery.open");
+            case COOKING -> LibLang.text(viewer, !heated ? "hud.cookery.cold"
+                    : hasLid ? "hud.cookery.cooking" : "hud.cookery.lid");
+            case FINISHED -> LibLang.text(viewer, "hud.cookery.done");
         };
         BlockHudSnapshot.Builder builder = BlockHudSnapshot.builder(
                 BlockHudSnapshot.tr("block.kaleidoscope_cookery.stockpot", "汤锅"))
@@ -386,12 +389,11 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
             }
             int max = Math.max(1, controller.finishedMax());
             String servings = controller.takeoutCount() + " / " + max;
-            builder.bar("剩余份数", (float) controller.takeoutCount() / max, COLOR_OK, servings);
+            builder.bar(LibLang.text(viewer, "hud.cookery.servings"), (float) controller.takeoutCount() / max, COLOR_OK, servings);
             builder.bottomCounter(servings);
         } else {
             if (stage != StockpotStage.PUT_SOUP_BASE) {
-                builder.line("汤底: " + friendlyFluid(controller.soupBaseId())
-                        + (heated ? " · 热源 ✓" : " · 无热源"), heated ? COLOR_OK : COLOR_WARN);
+                builder.line(liquidLine(viewer, controller.soupBaseId(), heated, false), heated ? COLOR_OK : COLOR_WARN);
             }
             for (Item item : controller.ingredients()) {
                 if (item == null || item.isEmpty()) {
@@ -407,7 +409,7 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
                 int remaining = Math.max(0, controller.currentTick());
                 if (total > 0) {
                     float progress = Math.max(0f, Math.min(1f, (float) (total - remaining) / total));
-                    builder.bar("炖煮进度", progress, SOUP_ACCENT, formatSeconds(remaining));
+                    builder.bar(LibLang.text(viewer, "hud.cookery.progress"), progress, SOUP_ACCENT, formatSeconds(remaining));
                 }
             }
         }
@@ -420,15 +422,15 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
         boolean heated = controller.isHeated();
         String subtitle;
         if (status == TeapotController.FINISHED) {
-            subtitle = "已泡好";
+            subtitle = LibLang.text(viewer, "hud.cookery.brewed");
         } else if (status == TeapotController.PROCESSING) {
-            subtitle = heated ? "煮茶中" : "暂停 (无热源)";
+            subtitle = heated ? LibLang.text(viewer, "hud.cookery.brewing") : LibLang.text(viewer, "hud.cookery.paused");
         } else if (fluid == null) {
-            subtitle = "需加液体";
+            subtitle = LibLang.text(viewer, "hud.cookery.need_liquid");
         } else if (controller.input().isEmpty()) {
-            subtitle = "需加茶底";
+            subtitle = LibLang.text(viewer, "hud.cookery.need_tea");
         } else {
-            subtitle = heated ? "准备煮茶" : "缺少热源";
+            subtitle = heated ? LibLang.text(viewer, "hud.cookery.prepared") : LibLang.text(viewer, "hud.cookery.cold");
         }
         BlockHudSnapshot.Builder builder = BlockHudSnapshot.builder(
                 BlockHudSnapshot.tr("block.kaleidoscope_cookery.teapot", "茶壶"))
@@ -445,11 +447,11 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
             }
             int max = Math.max(1, controller.maxServings());
             String servings = controller.servings() + " / " + max;
-            builder.bar("茶水余量", (float) controller.servings() / max, TEA_ACCENT, servings);
+            builder.bar(LibLang.text(viewer, "hud.cookery.tea_left"), (float) controller.servings() / max, TEA_ACCENT, servings);
             builder.bottomCounter(servings);
         } else {
             if (fluid != null) {
-                builder.line("液体: " + friendlyTeapotFluid(fluid) + (heated ? " · 热源 ✓" : " · 无热源"),
+                builder.line(liquidLine(viewer, fluid, heated, true),
                         heated ? COLOR_OK : COLOR_WARN);
             }
             Item input = controller.input();
@@ -464,7 +466,7 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
                 int remaining = Math.max(0, controller.currentTick());
                 if (total > 0) {
                     float progress = Math.max(0f, Math.min(1f, (float) (total - remaining) / total));
-                    builder.bar("煮茶进度", progress, TEA_ACCENT, formatSeconds(remaining));
+                    builder.bar(LibLang.text(viewer, "hud.cookery.tea_progress"), progress, TEA_ACCENT, formatSeconds(remaining));
                 }
             }
         }
@@ -717,32 +719,30 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
         return stack == null || stack.isEmpty() ? null : stack;
     }
 
-    private static String friendlyFluid(Key fluid) {
-        if (fluid == null || fluid.equals(ItemKeys.WATER)) {
-            return "清水";
-        }
-        if (fluid.equals(ItemKeys.LAVA)) {
-            return "岩浆";
-        }
-        if (fluid.equals(ItemKeys.MILK)) {
-            return "牛奶";
-        }
-        return fluid.value();
+    private static String liquidLine(Player viewer, Key fluid, boolean heated, boolean teapot) {
+        String locale = LanguageBundle.localeFor(viewer);
+        TeapotLiquid liquid = teapot && fluid != null ? FoodRecipeRegistry.instance().getTeapotLiquid(fluid) : null;
+        String name = fluidName(locale, fluid, liquid == null ? null : liquid.displayName());
+        String heat = LibLang.textFor(locale, heated ? "hud.cookery.heat" : "hud.cookery.no_heat");
+        return LibLang.textFor(locale, teapot ? "hud.cookery.liquid" : "hud.cookery.broth", name, heat);
     }
 
-    private static String friendlyTeapotFluid(Key fluid) {
-        if (fluid == null) {
-            return "空";
-        }
-        TeapotLiquid liquid = FoodRecipeRegistry.instance().getTeapotLiquid(fluid);
-        if (liquid != null && liquid.displayName() != null && !liquid.displayName().isEmpty()) {
-            String name = liquid.displayName();
-            if (name.indexOf(' ') < 0 && name.contains(".")) {
-                return BlockHudSnapshot.tr(name, friendlyFluid(fluid));
-            }
-            return name;
-        }
-        return friendlyFluid(fluid);
+    static String fluidName(String locale, Key fluid, String displayName) {
+        // Stockpots save the input bucket; teapots save a fluid. Never embed a wire @tr token in a literal line.
+        String key = fluid == null ? "minecraft:water" : fluid.asString();
+        String builtIn = switch (key) {
+            case "minecraft:water", "minecraft:water_bucket", "minecraft:cod_bucket", "minecraft:salmon_bucket",
+                    "minecraft:tropical_fish_bucket", "minecraft:pufferfish_bucket", "minecraft:axolotl_bucket",
+                    "minecraft:tadpole_bucket" -> "hud.cookery.water";
+            case "minecraft:lava", "minecraft:lava_bucket" -> "hud.cookery.lava";
+            case "minecraft:milk", "minecraft:milk_bucket" -> "hud.cookery.milk";
+            default -> null;
+        };
+        if (displayName != null && !displayName.isBlank() && !displayName.contains(".")) return displayName;
+        String fallback = builtIn == null ? EffectHud.humanize(fluid.value()) : LibLang.textFor(locale, builtIn);
+        if (displayName == null || displayName.isBlank() || displayName.equals("item.minecraft.milk_bucket")) return fallback;
+        if (displayName.contains(" ")) return displayName;
+        return BlockHudSnapshot.resolveSingleLocaleTranslation(displayName, fallback, locale);
     }
 
     private static String formatSeconds(int ticks) {

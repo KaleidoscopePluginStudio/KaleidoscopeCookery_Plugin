@@ -33,6 +33,7 @@ import net.momirealms.craftengine.core.registry.WritableRegistry;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.util.ResourceKey;
 import org.bukkit.Bukkit;
+import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -52,6 +53,9 @@ public final class EffectService {
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
     private final Set<LivingEffects> backends = ConcurrentHashMap.newKeySet();
     private final CopyOnWriteArrayList<InterceptorEntry> interceptors = new CopyOnWriteArrayList<>();
+    private record Reduction(Plugin owner, String id, DamageReduction rule) { }
+    private final CopyOnWriteArrayList<Reduction> reductions = new CopyOnWriteArrayList<>();
+    private volatile boolean stackReductions;
     private final Set<String> registeredCeKeys = ConcurrentHashMap.newKeySet();
 
     private EffectService() { }
@@ -93,6 +97,32 @@ public final class EffectService {
         this.entries.put(definition.idString(), new Entry(owner, definition, EffectHandler.NOOP, null));
     }
 
+    @FunctionalInterface
+    public interface DamageReduction {
+        /** Fraction of damage retained, or 1 when this source is not covered. */
+        float multiplier(DamageSource source);
+    }
+
+    public void stackReductions(boolean enabled) {
+        this.stackReductions = enabled;
+    }
+
+    public void registerReduction(Plugin owner, String id, DamageReduction rule) {
+        this.reductions.add(new Reduction(owner, id, rule));
+    }
+
+    /** Select exactly one applicable reduction, breaking ties independently of listener order.
+     * Only the defensive factor participates; offensive bonuses and absorption stay with the caller. */
+    public float reduction(LivingEntity target, DamageSource source, String id, float own) {
+        if (this.stackReductions || own >= 1f) return own;
+        for (Reduction candidate : this.reductions) {
+            if (id.equals(candidate.id()) || !candidate.owner().isEnabled() || !has(target, candidate.id())) continue;
+            float other = candidate.rule().multiplier(source);
+            if (other < own || (other == own && candidate.id().compareTo(id) < 0)) return 1f;
+        }
+        return own;
+    }
+
     public void registerInterceptor(Plugin owner, EffectApplyInterceptor interceptor) {
         Objects.requireNonNull(interceptor, "interceptor");
         this.interceptors.add(new InterceptorEntry(owner, interceptor));
@@ -105,6 +135,7 @@ public final class EffectService {
         this.entries.entrySet().removeIf(e -> e.getValue().owner() == owner);
         this.backends.removeIf(backend -> backend.plugin() == owner);
         this.interceptors.removeIf(e -> e.owner() == owner);
+        this.reductions.removeIf(e -> e.owner() == owner);
     }
 
     /** Clears all entries (for isolated unit tests). */
@@ -112,6 +143,8 @@ public final class EffectService {
         this.entries.clear();
         this.backends.clear();
         this.interceptors.clear();
+        this.reductions.clear();
+        this.stackReductions = false;
     }
 
     public boolean isRegistered(String id) {
@@ -251,6 +284,23 @@ public final class EffectService {
                 entry.backend().remove(entity, item.getKey());
             }
         }
+    }
+
+    /** Vanilla command clear, including effects that cannot be cured by milk. */
+    public boolean clearByCommand(LivingEntity entity) {
+        if (!Bukkit.isOwnedByCurrentRegion(entity)) {
+            throw new IllegalStateException("Effect removal requires the entity region");
+        }
+        boolean removed = false;
+        for (LivingEffects backend : this.backends) {
+            if (backend.plugin().isEnabled()) {
+                for (String id : backend.durations(entity).keySet()) {
+                    backend.remove(entity, id);
+                    removed = true;
+                }
+            }
+        }
+        return removed;
     }
 
     public void cureAll(LivingEntity entity) {

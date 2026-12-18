@@ -6,6 +6,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.kaleidoscope.lib.combat.RangedActors;
 import net.kaleidoscope.lib.compat.InputCompat;
 import net.kaleidoscope.lib.effect.EffectCategory;
+import net.kaleidoscope.lib.effect.EffectService;
+import net.kaleidoscope.lib.plugin.ConfigValues;
 import net.kaleidoscope.lib.effect.LivingEffects;
 import net.kaleidoscope.lib.effect.TrackedLivingEffect;
 import net.kaleidoscope.lib.plugin.LegacyMigrationRegistry;
@@ -18,6 +20,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -60,6 +63,7 @@ public final class KitchenEffects extends LivingEffects {
     private final Set<UUID> coldUsers = ConcurrentHashMap.newKeySet();
     private boolean tundraHookActive;
     private AutoCloseable sneakListener;
+    private boolean stackReductions;
 
     public KitchenEffects(JavaPlugin plugin, KitchenCompatBridge compat) {
         super(plugin, "kaleidoscopecookery");
@@ -70,6 +74,7 @@ public final class KitchenEffects extends LivingEffects {
         this.vitality = new VitalityRebirth(id -> this.has(id, VITALITY), compat);
         this.smelting = compat.startInstantSmelting(plugin, actor -> this.amplifier(actor, SMELTING));
         this.satiated = compat.createSatiatedShield(plugin.getConfig());
+        reloadStacking();
         this.dodge = new ProjectileDodge(plugin, compat);
         this.mustard = new MustardRepulsion(plugin, compat);
         this.sulfur = new SulfurRepulsion(compat);
@@ -176,7 +181,14 @@ public final class KitchenEffects extends LivingEffects {
         });
     }
 
+    private void reloadStacking() {
+        stackReductions = ConfigValues.flag(plugin.getConfig(), plugin.getLogger(),
+                "effect-stacking.multiply-reductions", false, stackReductions);
+        EffectService.instance().stackReductions(stackReductions);
+    }
+
     public void reloadSettings() {
+        reloadStacking();
         this.compat.reloadSatiatedShield(this.satiated, this.plugin.getConfig());
         syncSatiatedActive();
     }
@@ -256,18 +268,20 @@ public final class KitchenEffects extends LivingEffects {
         if (sulfurTicks > 0 && sulfurTicks % 5 == 0) {
             this.sulfur.pulse(actor);
         }
-        if (this.has(actor, VIGOR)) {
-            clearSprintExhaustion(actor);
-        }
         int remaining = this.remaining(actor, WARMTH);
         if (remaining > 0 && remaining % 20 == 0) {
             this.compat.warmthTick(actor);
         }
     }
 
-    static void clearSprintExhaustion(LivingEntity actor) {
-        if (actor instanceof Player player && player.isSprinting()) {
-            player.setExhaustion(0);
+    // Never reset the shared exhaustion balance: it also pays for shield absorption and regeneration.
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void vigor(EntityExhaustionEvent event) {
+        var reason = event.getExhaustionReason();
+        if ((reason == EntityExhaustionEvent.ExhaustionReason.SPRINT
+                || reason == EntityExhaustionEvent.ExhaustionReason.JUMP_SPRINT)
+                && event.getEntity() instanceof Player player && has(player.getUniqueId(), VIGOR)) {
+            event.setCancelled(true);
         }
     }
 

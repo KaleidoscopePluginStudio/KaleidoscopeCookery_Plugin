@@ -153,10 +153,20 @@ public final class EffectClock {
                 continue;
             }
             active.ticks = boosted;
-            this.layerCount -= entries.size() - 1;
-            entries.clear();
-            entries.add(active);
             changed = true;
+        }
+        return changed;
+    }
+
+    boolean limitDuration(String id, int maximum) {
+        List<Layer> entries = this.layers.get(id);
+        if (entries == null) return false;
+        boolean changed = false;
+        for (Layer layer : entries) {
+            if (layer.ticks > maximum) {
+                layer.ticks = maximum;
+                changed = true;
+            }
         }
         return changed;
     }
