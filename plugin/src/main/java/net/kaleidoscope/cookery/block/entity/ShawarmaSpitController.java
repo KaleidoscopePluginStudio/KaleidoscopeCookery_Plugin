@@ -24,6 +24,7 @@ import net.momirealms.craftengine.libraries.nbt.ListTag;
 import net.momirealms.craftengine.libraries.nbt.Tag;
 import net.momirealms.craftengine.core.plugin.config.Config;
 import net.momirealms.craftengine.core.util.VersionHelper;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.inventory.ItemStack;
 import net.kaleidoscope.cookery.api.event.ShawarmaExtractEvent;
@@ -291,7 +292,7 @@ public class ShawarmaSpitController extends BlockEntityController {
         } else {
             took = takeOneRaw(layer, player, hand);
         }
-        if (took) {
+        if (took && blockEntity.isValid() && blockEntity.world != null) {
             blockEntity.world.blockEntityChanged(blockEntity.pos);
         }
         return took;
@@ -300,23 +301,44 @@ public class ShawarmaSpitController extends BlockEntityController {
     // 取走该层全部成品 逐个触发 ShawarmaExtractEvent
     private boolean takeCookedProducts(int layer, Player player) {
         boolean took = false;
+        org.bukkit.entity.Player actor = (org.bukkit.entity.Player) player.platformPlayer();
+        Location loc = extractLocation();
         for (int s = 0; s < SLOTS; s++) {
+            if (!blockEntity.isValid() || blockEntity.world == null) {
+                break;
+            }
             if (items[layer][s].isEmpty() || cookingTime[layer][s] != -1) {
                 continue;
             }
-            Item it = items[layer][s].copy();
-            ItemStack product = ItemStackUtils.getBukkitStack(it);
-            ShawarmaExtractEvent event = new ShawarmaExtractEvent(
-                    (org.bukkit.entity.Player) player.platformPlayer(), extractLocation(), product);
+            Item expected = items[layer][s].copy();
+            ItemStack product = ItemStackUtils.getBukkitStack(expected);
+            ShawarmaExtractEvent event = new ShawarmaExtractEvent(actor, loc, product);
             if (EventUtils.fireAndCheckCancel(event)) {
                 continue;
             }
+            if (!Bukkit.isOwnedByCurrentRegion(actor) || !Bukkit.isOwnedByCurrentRegion(loc)
+                    || !actor.isOnline() || !actor.isValid() || actor.isDead()
+                    || !blockEntity.isValid() || blockEntity.world == null
+                    || blockEntity.world.getBlockEntityAtIfLoaded(blockEntity.pos, false) != blockEntity) {
+                break;
+            }
+            if (items[layer][s].isEmpty() || cookingTime[layer][s] != -1
+                    || !InventoryUtils.isSimilar(items[layer][s], expected)
+                    || items[layer][s].count() != expected.count()) {
+                continue;
+            }
+            if (event.product() == null || event.product().isEmpty()) {
+                continue;
+            }
             Item give = BukkitItemManager.instance().wrap(event.product());
+            if (give.isEmpty()) {
+                continue;
+            }
             if (!InventoryUtils.hasSpaceFor(player, give)) {
                 break;
             }
-            InventoryUtils.give(player, give);
             clearSlot(layer, s);
+            InventoryUtils.give(player, give);
             took = true;
         }
         return took;

@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.block.behavior;
 
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -42,7 +43,11 @@ public class StackedExtraDropBehavior extends BukkitBlockBehavior {
         if (state == null) {
             return;
         }
-        World world = BukkitAdaptor.adapt(LevelProxy.INSTANCE.getWorld(level));
+        org.bukkit.World bukkitWorld = LevelProxy.INSTANCE.getWorld(level);
+        if (bukkitWorld == null || !GameRuleCompat.blockDrops(bukkitWorld)) {
+            return;
+        }
+        World world = BukkitAdaptor.adapt(bukkitWorld);
         if (world == null) {
             return;
         }

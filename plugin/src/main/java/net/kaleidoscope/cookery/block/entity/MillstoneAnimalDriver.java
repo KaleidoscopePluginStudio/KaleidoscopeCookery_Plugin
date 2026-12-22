@@ -1,5 +1,8 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import java.lang.reflect.Method;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.api.MillstoneAnimals;
@@ -48,9 +51,12 @@ final class MillstoneAnimalDriver {
     private static final double STEP_FACTOR = 0.8;
     private static final double MAX_STEP = 0.25;
     private static final double YAW_UPDATE_EPSILON = 1e-6;
-    private static final double LEAD_DROP_SEARCH_RADIUS = 1;
+    private static final double LEAD_DROP_SEARCH_RADIUS = 2.0;
     private static final int LEAD_DROP_SEARCH_CHUNK_RADIUS = 1;
     private static final int FRESH_DROP_MAX_TICKS = 2;
+    private static volatile Method cachedDropLeash;
+    private static volatile Method cachedRemoveLeash;
+    private static volatile boolean leashMethodsResolved;
 
     static final class AnimalMovement {
         final float targetAngle;
@@ -230,12 +236,13 @@ final class MillstoneAnimalDriver {
         if (target == null || !MillstoneAnimals.isAdult(target)) {
             return InteractionResult.PASS;
         }
-        Location dropLoc = target.getLocation();
-        if (!spinWithAnimal(target, bukkitPlayer, true)) {
+        if (!spinWithAnimal(target, null, true)) {
             return InteractionResult.PASS;
         }
-        target.setLeashHolder(null);
-        FoliaUtil.run(() -> removeFreshLeadDrop(dropLoc), dropLoc);
+        if (unleashWithoutDrop(target, bukkitPlayer)) {
+            this.leadEscrowed = true;
+            this.controller.markUnsaved();
+        }
         player.sendActionBar(Localization.component(MessageKeys.MILLSTONE_STOP_ANIMAL_HINT));
         player.swingHand(InteractionHand.MAIN_HAND);
         return InteractionResult.SUCCESS_AND_CANCEL;
@@ -718,22 +725,98 @@ final class MillstoneAnimalDriver {
                 && !MillstoneController.ACTIVE_ANIMAL_PULLERS.containsKey(living.getUniqueId());
     }
 
-    private static void removeFreshLeadDrop(Location dropLoc) {
+    private static boolean unleashWithoutDrop(LivingEntity target, org.bukkit.entity.Player expectedHolder) {
+        if (!target.isValid() || !Bukkit.isOwnedByCurrentRegion(target)
+                || !target.isLeashed() || !expectedHolder.equals(target.getLeashHolder())) {
+            return false;
+        }
+        Location unleashLoc = target.getLocation();
+        if (trySilentNmsUnleash(target) && !target.isLeashed()) {
+            return true;
+        }
+        if (!target.isLeashed()) {
+            return false;
+        }
+        Set<UUID> existingLeads = snapshotNearbyLeads(unleashLoc);
+        target.setLeashHolder(null);
+        return removeFreshLeadDrop(unleashLoc, existingLeads);
+    }
+
+    private static boolean trySilentNmsUnleash(LivingEntity target) {
+        Object nms = CraftEntityProxy.INSTANCE.getEntity(target);
+        if (nms == null) {
+            return false;
+        }
+        if (!leashMethodsResolved) {
+            resolveLeashMethods(nms.getClass());
+        }
+        Method dropLeash = cachedDropLeash;
+        if (dropLeash != null && dropLeash.getDeclaringClass().isInstance(nms)) {
+            try {
+                dropLeash.invoke(nms, true, false);
+                return true;
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
+        Method removeLeash = cachedRemoveLeash;
+        if (removeLeash != null && removeLeash.getDeclaringClass().isInstance(nms)) {
+            try {
+                removeLeash.invoke(nms);
+                return true;
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
+        return false;
+    }
+
+    private static void resolveLeashMethods(Class<?> entityClass) {
+        Method twoArg = null;
+        Method zeroArg = null;
+        try {
+            twoArg = entityClass.getMethod("dropLeash", boolean.class, boolean.class);
+        } catch (NoSuchMethodException ignored) {
+        }
+        try {
+            zeroArg = entityClass.getMethod("removeLeash");
+        } catch (NoSuchMethodException ignored) {
+        }
+        cachedDropLeash = twoArg;
+        cachedRemoveLeash = zeroArg;
+        leashMethodsResolved = true;
+    }
+
+    private static Set<UUID> snapshotNearbyLeads(Location loc) {
+        Set<UUID> existing = new HashSet<>();
+        if (!Bukkit.isOwnedByCurrentRegion(loc, LEAD_DROP_SEARCH_CHUNK_RADIUS)) {
+            return existing;
+        }
+        for (Entity e : loc.getWorld().getNearbyEntities(
+                loc, LEAD_DROP_SEARCH_RADIUS, LEAD_DROP_SEARCH_RADIUS, LEAD_DROP_SEARCH_RADIUS)) {
+            if (e instanceof org.bukkit.entity.Item dropped && dropped.getItemStack().getType() == Material.LEAD) {
+                existing.add(dropped.getUniqueId());
+            }
+        }
+        return existing;
+    }
+
+    private static boolean removeFreshLeadDrop(Location dropLoc, Set<UUID> existingLeads) {
         if (!Bukkit.isOwnedByCurrentRegion(dropLoc, LEAD_DROP_SEARCH_CHUNK_RADIUS)) {
-            return;
+            return false;
         }
         for (Entity e : dropLoc.getWorld().getNearbyEntities(
                 dropLoc, LEAD_DROP_SEARCH_RADIUS, LEAD_DROP_SEARCH_RADIUS, LEAD_DROP_SEARCH_RADIUS)) {
             if (!(e instanceof org.bukkit.entity.Item dropped) || !Bukkit.isOwnedByCurrentRegion(dropped)
-                    || dropped.getTicksLived() > FRESH_DROP_MAX_TICKS) {
+                    || dropped.getTicksLived() > FRESH_DROP_MAX_TICKS
+                    || existingLeads.contains(dropped.getUniqueId())) {
                 continue;
             }
             ItemStack stack = dropped.getItemStack();
             if (stack.getType() == Material.LEAD && stack.getAmount() == 1) {
                 dropped.remove();
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     private static EntityType spawnEggType(Material mat) {

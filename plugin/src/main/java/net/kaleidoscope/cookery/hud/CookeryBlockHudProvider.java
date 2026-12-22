@@ -304,7 +304,9 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
         boolean oiled = controller.hasOil();
         String subtitle = switch (stage) {
             case IDLE -> !heated ? "缺少热源" : (!oiled ? "需先倒油" : "待投料");
-            case COOKING -> "翻炒中";
+            case COOKING -> LibLang.text(viewer, !heated ? "hud.cookery.cold"
+                    : controller.isExactCooking() && controller.stirFryCount() >= controller.workRequired()
+                    ? "hud.cookery.simmer" : "hud.cookery.stir");
             case DONE -> "已出锅";
             case BURNT -> "已烧焦";
         };
@@ -351,7 +353,8 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
                 int req = controller.workRequired();
                 if (controller.isExactCooking()) {
                     int remaining = controller.currentTick();
-                    builder.line("翻炒: " + stirs + " / " + req + " · 剩余 " + formatSeconds(remaining), COLOR_WARN);
+                    builder.line(LibLang.text(viewer, "hud.cookery.stir_count", stirs, req, formatSeconds(remaining)),
+                            heated && stirs >= req ? COLOR_OK : COLOR_WARN);
                 } else {
                     builder.bar("翻炒进度", (float) stirs / req, FIRE_ACCENT, stirs + " / " + req);
                 }

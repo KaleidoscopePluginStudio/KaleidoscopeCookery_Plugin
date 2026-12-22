@@ -81,17 +81,17 @@ public final class HangingStringBehavior extends BukkitBlockBehavior {
             return InteractionResult.PASS;
         }
 
-        Item drop = InventoryUtils.createOrEmpty(harvestItem);
-        if (!ItemUtils.isEmpty(drop)) {
-            InventoryUtils.giveOrHold(player, InteractionHand.MAIN_HAND, drop.copyWithCount(harvestAmount));
-        }
-        // 未剪过先掉一层外观 已剪过的再摘整段拿走
+        // 先变更方块状态再发放产物，避免发物前状态未落盘造成重复采摘
         if (state.get(shearedProperty)) {
             removeAt(world, pos);
         } else {
             LevelWriterProxy.INSTANCE.setBlock(world.minecraftWorld(), LocationUtils.toBlockPos(pos),
                     state.with(shearedProperty, true).customBlockState().minecraftState(),
                     UpdateFlags.UPDATE_ALL);
+        }
+        Item drop = InventoryUtils.createOrEmpty(harvestItem);
+        if (!ItemUtils.isEmpty(drop)) {
+            InventoryUtils.giveOrHold(player, InteractionHand.MAIN_HAND, drop.copyWithCount(harvestAmount));
         }
         world.playSound(Vec3d.atCenterOf(pos), harvestSound, 1.0f, 0.8f + (float) Math.random() * 0.4f, SoundSource.BLOCK);
         player.swingHand(InteractionHand.MAIN_HAND);

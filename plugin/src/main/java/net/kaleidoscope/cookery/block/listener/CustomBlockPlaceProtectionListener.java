@@ -22,6 +22,13 @@ public final class CustomBlockPlaceProtectionListener implements Listener {
                 && !OakTableStructure.canBreak(event.getPlayer(), event.location(), event.blockState())) event.setCancelled(true);
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTableBreakMonitor(CustomBlockBreakEvent event) {
+        if (OakTableStructure.table(event.blockState())) {
+            OakTableStructure.delegate().recordPlayerBreak(event);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTrayDispense(BlockPreDispenseEvent event) {
         BambooTrayDispenser.onDispense(KaleidoscopeCookeryPlugin.instance(),event);

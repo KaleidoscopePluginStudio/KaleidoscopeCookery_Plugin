@@ -24,6 +24,7 @@ public final class ExactPotCooking {
 
     public boolean enoughStirs(int stirs) { return stirs >= requiredStirs; }
     public int remainingTicks() { return remainingTicks; }
+    public int requiredStirs() { return requiredStirs; }
 
     public CompoundTag save() {
         CompoundTag data = new CompoundTag();

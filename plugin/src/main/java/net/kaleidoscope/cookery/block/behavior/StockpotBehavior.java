@@ -62,6 +62,8 @@ import net.kaleidoscope.cookery.api.event.StockpotExtractDishEvent;
 import net.kaleidoscope.cookery.util.EventUtils;
 
 import java.util.List;
+import java.util.Objects;
+import org.bukkit.Bukkit;
 
 public final class StockpotBehavior extends BukkitBlockBehavior implements EntityBlock {
 
@@ -377,24 +379,36 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         if (controller.stage() != StockpotStage.FINISHED || state.get(hasLidProperty)) {
             return InteractionResult.PASS;
         }
+        BlockEntity owner = controller.blockEntity();
+        org.bukkit.entity.Player actor = (org.bukkit.entity.Player) player.platformPlayer();
+        Location loc = new Location((org.bukkit.World) world.world().platformWorld(), pos.x, pos.y, pos.z);
         if (controller.syrupUses() > 0) {
             Item preview = itemInHand.isEmpty() ? Item.empty() : controller.peekSyrupResult(itemInHand.id());
             if (preview.isEmpty()) {
                 player.sendActionBar(Localization.component(MessageKeys.STOCKPOT_NEED_FRUIT_SKEWER));
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
+            Key expectedCarrier = itemInHand.id();
             ItemStack dish = ItemStackUtils.getBukkitStack(preview.minecraftItem());
-            Location loc = new Location((org.bukkit.World) world.world().platformWorld(), pos.x, pos.y, pos.z);
-            StockpotExtractDishEvent event = new StockpotExtractDishEvent(
-                    (org.bukkit.entity.Player) player.platformPlayer(), loc, dish);
+            StockpotExtractDishEvent event = new StockpotExtractDishEvent(actor, loc, dish);
             if (EventUtils.fireAndCheckCancel(event)) {
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
-            if (controller.takeOutSyrupResult(itemInHand.id()).isEmpty()) {
+            if (!Bukkit.isOwnedByCurrentRegion(actor) || !Bukkit.isOwnedByCurrentRegion(loc)
+                    || !actor.isOnline() || !actor.isValid() || actor.isDead()
+                    || !owner.isValid() || world.getBlockEntityAtIfLoaded(pos, false) != owner
+                    || event.dish() == null || event.dish().isEmpty()) {
+                return InteractionResult.SUCCESS_AND_CANCEL;
+            }
+            Item liveHeld = player.getItemInHand(hand);
+            if (liveHeld.isEmpty() || !liveHeld.id().equals(expectedCarrier)) {
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
             Item finalResult = BukkitItemManager.instance().wrap(event.dish());
-            InventoryUtils.shrinkHeld(player, itemInHand, 1);
+            if (finalResult.isEmpty() || controller.takeOutSyrupResult(expectedCarrier).isEmpty()) {
+                return InteractionResult.SUCCESS_AND_CANCEL;
+            }
+            InventoryUtils.shrinkHeld(player, liveHeld, 1);
             InventoryUtils.giveOrHold(player, hand, finalResult);
             world.world().playBlockSound(Vec3d.atCenterOf(pos), SOUND_EXTRACT_SOUP, 0.8f, 1.0f);
             player.swingHand(hand);
@@ -417,18 +431,31 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         }
 
         ItemStack dish = ItemStackUtils.getBukkitStack(preview.minecraftItem());
-        Location loc = new Location((org.bukkit.World) world.world().platformWorld(), pos.x, pos.y, pos.z);
-        StockpotExtractDishEvent event = new StockpotExtractDishEvent(
-                (org.bukkit.entity.Player) player.platformPlayer(), loc, dish);
+        StockpotExtractDishEvent event = new StockpotExtractDishEvent(actor, loc, dish);
         if (EventUtils.fireAndCheckCancel(event)) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
-        // 事件已经发出去了 监听器可能已有副作用 这里不能再返回 PASS 让原版接管
-        controller.takeOutResult();
+        // 事件回调可能破坏汤锅、清空结果或替换玩家手持物品，提交前必须全量复验快照
+        if (!Bukkit.isOwnedByCurrentRegion(actor) || !Bukkit.isOwnedByCurrentRegion(loc)
+                || !actor.isOnline() || !actor.isValid() || actor.isDead()
+                || !owner.isValid() || world.getBlockEntityAtIfLoaded(pos, false) != owner
+                || !Objects.equals(controller.resultCarrier(), carrier)
+                || !ItemMatch.is(controller.peekResult(), preview.id())
+                || event.dish() == null || event.dish().isEmpty()) {
+            return InteractionResult.SUCCESS_AND_CANCEL;
+        }
+        Item liveHeld = player.getItemInHand(hand);
+        boolean stillHolding = carrier == null ? liveHeld.isEmpty() : ItemMatch.is(liveHeld, carrier);
+        if (!stillHolding) {
+            return InteractionResult.SUCCESS_AND_CANCEL;
+        }
         Item finalResult = BukkitItemManager.instance().wrap(event.dish());
+        if (finalResult.isEmpty() || controller.takeOutResult().isEmpty()) {
+            return InteractionResult.SUCCESS_AND_CANCEL;
+        }
         // 空手盛出的菜不扣任何东西
         if (carrier != null) {
-            InventoryUtils.shrinkHeld(player, itemInHand, 1);
+            InventoryUtils.shrinkHeld(player, liveHeld, 1);
         }
         InventoryUtils.giveOrHold(player, hand, finalResult);
         world.world().playBlockSound(Vec3d.atCenterOf(pos), SOUND_EXTRACT_SOUP, 0.8f, 1.0f);

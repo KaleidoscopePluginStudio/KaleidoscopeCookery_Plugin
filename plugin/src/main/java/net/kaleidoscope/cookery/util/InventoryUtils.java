@@ -82,17 +82,17 @@ public final class InventoryUtils {
         int maxStack = item.maxStackSize();
 
         ItemStack[] contents = bukkitPlayer.getInventory().getStorageContents();
-        for (ItemStack slot : contents) {
+        for (int slotIndex = 0; slotIndex < contents.length && remaining > 0; slotIndex++) {
+            ItemStack slot = contents[slotIndex];
             if (slot != null && slot.isSimilar(bukkitStack) && slot.getAmount() < maxStack) {
                 int space = maxStack - slot.getAmount();
                 int toAdd = Math.min(space, remaining);
 
                 slot.setAmount(slot.getAmount() + toAdd);
+                // getStorageContents may be a defensive array on some Bukkit implementations;
+                // write the merged stack back explicitly so a successful merge cannot disappear.
+                bukkitPlayer.getInventory().setItem(slotIndex, slot);
                 remaining -= toAdd;
-
-                if (remaining <= 0) {
-                    break;
-                }
             }
         }
 
@@ -142,5 +142,15 @@ public final class InventoryUtils {
             return false;
         }
         return a.id().equals(b.id());
+    }
+
+    public static boolean isSimilar(Item a, Item b) {
+        if (ItemUtils.isEmpty(a) || ItemUtils.isEmpty(b)) {
+            return false;
+        }
+        if (!a.id().equals(b.id())) {
+            return false;
+        }
+        return ItemStackUtils.getBukkitStack(a).isSimilar(ItemStackUtils.getBukkitStack(b));
     }
 }

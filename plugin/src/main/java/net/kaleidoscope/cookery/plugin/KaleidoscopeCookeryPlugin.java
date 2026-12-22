@@ -12,6 +12,7 @@ import net.kaleidoscope.cookery.block.listener.TrashCanLandListener;
 import net.kaleidoscope.cookery.block.listener.TrashCanListener;
 import net.kaleidoscope.cookery.block.listener.ScarecrowTrampleListener;
 import net.kaleidoscope.cookery.block.listener.PaddyTillListener;
+import net.kaleidoscope.cookery.block.listener.PotStirListener;
 import net.kaleidoscope.cookery.block.listener.TrashCanRespawnListener;
 import net.kaleidoscope.cookery.block.behavior.RecipeDisplayBehavior;
 import net.kaleidoscope.cookery.block.behavior.SteamerBehavior;
@@ -130,6 +131,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         warmUpShutdownClasses();
         saveDefaultConfig();
         reloadConfig();
+        net.kaleidoscope.lib.plugin.EnchantmentSettings.appendDefaults(getDataFolder().toPath(), getLogger());
         KaleidoscopeLibVersion.warnIfServerSideBlocksLow(this);
         SourceDataBootstrap.warnPendingManualDatapacks(this);
         net.kaleidoscope.lib.recipe.GameplaySettings.start(this);
@@ -179,6 +181,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         }
         getServer().getPluginManager().registerEvents(new ScarecrowTrampleListener(), this);
         getServer().getPluginManager().registerEvents(new PaddyTillListener(), this);
+        getServer().getPluginManager().registerEvents(new PotStirListener(), this);
         getServer().getPluginManager().registerEvents(new DisplayTrackingListener(), this);
         getServer().getPluginManager().registerEvents(new LunchBagListener(), this);
         getServer().getPluginManager().registerEvents(new CraftEngineRegistryCheckListener(this), this);

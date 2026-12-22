@@ -21,6 +21,9 @@ public final class FeatureSwitches {
     }
 
     public boolean enabled(String key, boolean fallback) {
+        // These registry-backed keys intentionally stay fixed until the next server start.
+        if ("custom-enchantments".equals(key)) return EnchantmentSettings.enabled();
+        if (key.startsWith("enchantment:")) return EnchantmentSettings.enabled(key.substring("enchantment:".length()));
         return values.getOrDefault(key, fallback);
     }
 

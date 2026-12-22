@@ -11,12 +11,14 @@ import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.ItemUtils;
+import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -26,6 +28,8 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -85,6 +89,15 @@ public class LunchBagListener implements Listener {
         }
     }
 
+    // 吃到一半切主副手 取消并换回收纳态
+    @EventHandler(ignoreCancelled = true)
+    public void onSwapHandItems(PlayerSwapHandItemsEvent event) {
+        if (isEatingForm(event.getMainHandItem()) || isEatingForm(event.getOffHandItem())) {
+            event.setCancelled(true);
+            LunchBagEating.restore(event.getPlayer());
+        }
+    }
+
     // 进食态一律不许离手 取消掉落让它退回背包再换回收纳态
     // 若改成把掉落物换成收纳态 会和 restore 各自生成一个 直接刷物品
     @EventHandler(ignoreCancelled = true)
@@ -96,9 +109,33 @@ public class LunchBagListener implements Listener {
         LunchBagEating.restore(event.getPlayer());
     }
 
+    // 死亡时将掉落物或保留背包中的进食态换回收纳态
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent event) {
+        List<ItemStack> drops = event.getDrops();
+        for (int i = 0; i < drops.size(); i++) {
+            Item wrapped = wrap(drops.get(i));
+            if (!LunchBagContents.isEatingForm(wrapped)) {
+                continue;
+            }
+            Item restored = LunchBagContents.toBagForm(wrapped);
+            if (!ItemUtils.isEmpty(restored)) {
+                drops.set(i, ItemStackUtils.getBukkitStack(restored));
+            }
+        }
+        if (event.getKeepInventory()) {
+            LunchBagEating.restore(event.getEntity());
+        }
+    }
+
     // 硬崩溃时进食态会跟着背包落盘 重进服换回收纳态 内容物在组件里不会丢
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
+        LunchBagEating.restore(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
         LunchBagEating.restore(event.getPlayer());
     }
 
@@ -108,6 +145,20 @@ public class LunchBagListener implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         ItemStack current = event.getCurrentItem();
         ItemStack cursor = event.getCursor();
+        if (event.getWhoClicked() instanceof org.bukkit.entity.Player owner
+                && Bukkit.isOwnedByCurrentRegion(owner)) {
+            ItemStack hotbar = event.getClick() == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0
+                    ? owner.getInventory().getItem(event.getHotbarButton())
+                    : null;
+            ItemStack offhand = event.getClick() == ClickType.SWAP_OFFHAND
+                    ? owner.getInventory().getItemInOffHand()
+                    : null;
+            if (isEatingForm(current) || isEatingForm(cursor) || isEatingForm(hotbar) || isEatingForm(offhand)) {
+                event.setCancelled(true);
+                LunchBagEating.restore(owner);
+                return;
+            }
+        }
         boolean bagInSlot = isLunchBag(current);
         boolean bagOnCursor = isLunchBag(cursor);
         if (!bagInSlot && !bagOnCursor) {
@@ -179,6 +230,13 @@ public class LunchBagListener implements Listener {
     // 右键拖拽也能往收纳袋里塞
     @EventHandler(ignoreCancelled = true)
     public void onInventoryDrag(InventoryDragEvent event) {
+        if (isEatingForm(event.getOldCursor()) || isEatingForm(event.getCursor())) {
+            event.setCancelled(true);
+            if (event.getWhoClicked() instanceof org.bukkit.entity.Player owner) {
+                LunchBagEating.restore(owner);
+            }
+            return;
+        }
         if (isLunchBag(event.getOldCursor()) || isLunchBag(event.getCursor())) {
             event.setCancelled(true);
             return;
@@ -220,6 +278,10 @@ public class LunchBagListener implements Listener {
 
     private boolean isLunchBag(ItemStack stack) {
         return LunchBagContents.isLunchBag(wrap(stack));
+    }
+
+    private boolean isEatingForm(ItemStack stack) {
+        return LunchBagContents.isEatingForm(wrap(stack));
     }
 
     private Item wrap(ItemStack stack) {

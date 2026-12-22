@@ -224,7 +224,10 @@ public final class KitchenEnchantmentAnvil implements Listener, AutoCloseable {
             Enchantment trait = enchant.value();
             int existing = combined.getLevel(enchant);
             int next = existing == entry.getIntValue() ? existing + 1 : Math.max(existing, entry.getIntValue());
-            boolean allowed = creative || (special(enchant) ? enchant.is(leftTool) : trait.canEnchant(eligibility));
+            boolean allowed = special(enchant)
+                    ? KitchenEnchantmentTable.enabled(enchant.is(KitchenEnchantmentTable.SWEEP)
+                            ? KitchenEnchantmentTable.SWEEP : KitchenEnchantmentTable.QUICK_KNIFE) && (creative || enchant.is(leftTool))
+                    : creative || trait.canEnchant(eligibility);
             for (Holder<Enchantment> prior : combined.keySet()) {
                 if (!prior.equals(enchant) && !Enchantment.areCompatible(enchant, prior)) {
                     allowed = false;

@@ -411,9 +411,7 @@ public class StockpotController extends BlockEntityController {
 
     public Item removeLid() {
         if (!hasLid()) return null;
-        Item lid = this.lidItem.isEmpty()
-                ? InventoryUtils.createOrEmpty(behavior.lidItem)
-                : this.lidItem.copy();
+        Item lid = this.lidItem.isEmpty() ? Item.empty() : this.lidItem.copy();
         this.lidItem = Item.empty();
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
@@ -721,6 +719,7 @@ public class StockpotController extends BlockEntityController {
         }
         if (!lidItem.isEmpty()) {
             DropUtils.dropOnRemove(super.blockEntity, lidItem);
+            lidItem = Item.empty();
         }
         super.onRemove();
     }
@@ -749,6 +748,7 @@ public class StockpotController extends BlockEntityController {
             data.putString(K_CARRIER, resultCarrier.asString());
         }
         BlockEntityNbt.putItem(data, K_LID_ITEM, lidItem);
+        data.putBoolean("lid_tracked", true);
         tag.put(DATA_KEY, data);
         if (this.preservedExtensionTags != null && !this.preservedExtensionTags.isEmpty()) {
             for (Map.Entry<String, CompoundTag> entry : this.preservedExtensionTags.entrySet()) {
@@ -806,6 +806,9 @@ public class StockpotController extends BlockEntityController {
         String carrier = data.getString(K_CARRIER, null);
         this.resultCarrier = carrier == null || carrier.isEmpty() ? null : Key.of(carrier);
         this.lidItem = BlockEntityNbt.getItem(data, K_LID_ITEM, dataVersion);
+        if (this.lidItem.isEmpty() && !data.getBoolean("lid_tracked", false) && hasLid()) {
+            this.lidItem = InventoryUtils.createOrEmpty(behavior.lidItem);
+        }
 
         this.refreshRendering();
         CookeryExtensionRegistry.instance().loadStockpotCustomData(this, tag);
@@ -861,6 +864,10 @@ public class StockpotController extends BlockEntityController {
 
     public long seed() {
         return seed;
+    }
+
+    public BlockEntity blockEntity() {
+        return super.blockEntity;
     }
 
     public RenderTracker renderTracker() {

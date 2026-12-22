@@ -6,6 +6,7 @@ blocks:
       hardness: 1
       resistance: 1
       map_color: red
+      push_reaction: immoveable
       can_occlude: false
       is_suffocating: false
       is_view_blocking: false
@@ -55,6 +56,8 @@ items:
       item_name: "<!i><lang:block.kaleidoscopecookery.tea_banner>"
       lore:
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
+      components:
+        minecraft:max_stack_size: 1
     behavior:
       type: kaleidoscopecookery:tea_banner
   show:kaleidoscopecookery/tea_banner/floor/base/white:

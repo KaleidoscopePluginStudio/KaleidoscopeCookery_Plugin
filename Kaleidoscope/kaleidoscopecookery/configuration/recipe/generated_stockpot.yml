@@ -18,14 +18,14 @@ config_factory#stockpot_flex_recipes:
         kaleidoscopecookery:rice_panicle: 1
     - id: dumpling_count_1to9
       result: kaleidoscopecookery:dumpling
-      carrier: minecraft:bowl
+      carrier: minecraft:air
       liquid:
         - minecraft:water_bucket
       perfect:
         kaleidoscopecookery:stuffed_dough_food: 1
     - id: shengjian_mantou_count_1to9
       result: kaleidoscopecookery:shengjian_mantou
-      carrier: minecraft:bowl
+      carrier: minecraft:air
       liquid:
         - minecraft:lava_bucket
       perfect:
@@ -157,7 +157,7 @@ config_factory#stockpot_flex_recipes:
     #腊八粥
     - id: laba_congee
       result: kaleidoscopecookery:laba_congee
-      carrier: minecraft:air
+      carrier: minecraft:bowl
       liquid:
         - minecraft:water_bucket
       perfect:
@@ -194,7 +194,7 @@ config_factory#stockpot_flex_recipes:
     #热干面
     - id: hot_dry_noodles
       result: kaleidoscopecookery:hot_dry_noodles
-      carrier: minecraft:air
+      carrier: minecraft:bowl
       liquid:
         - minecraft:lava_bucket
       perfect:

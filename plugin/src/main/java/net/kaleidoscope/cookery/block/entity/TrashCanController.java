@@ -240,7 +240,7 @@ public class TrashCanController extends FurnitureController {
         int before = held.count();
         Item remaining = held.copy();
         for (int i = 0; i < SLOTS && !remaining.isEmpty(); i++) {
-            if (!storage[i].isEmpty() && InventoryUtils.isSameType(storage[i], remaining)) {
+            if (!storage[i].isEmpty() && InventoryUtils.isSimilar(storage[i], remaining)) {
                 int room = storage[i].maxStackSize() - storage[i].count();
                 if (room > 0) {
                     int move = Math.min(room, remaining.count());

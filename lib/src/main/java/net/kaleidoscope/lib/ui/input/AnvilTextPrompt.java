@@ -22,6 +22,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.Plugin;
 
 /**
@@ -37,12 +38,14 @@ public final class AnvilTextPrompt implements Listener {
     private static volatile Plugin registeredOwner;
 
     private static final class Session {
+        private final Inventory inventory;
         private final Consumer<String> onConfirm;
         private final Runnable onCancel;
         private final String initial;
         private boolean finished;
 
-        private Session(String initial, Consumer<String> onConfirm, Runnable onCancel) {
+        private Session(Inventory inventory, String initial, Consumer<String> onConfirm, Runnable onCancel) {
+            this.inventory = inventory;
             this.initial = initial;
             this.onConfirm = onConfirm;
             this.onCancel = onCancel;
@@ -72,15 +75,20 @@ public final class AnvilTextPrompt implements Listener {
         ensureRegistered(null);
         if (registeredOwner == null || !registeredOwner.isEnabled()) return;
         String safeInitial = initial == null ? "" : initial;
-        SESSIONS.put(player.getUniqueId(), new Session(safeInitial, onConfirm, onCancel));
+        Session previous = SESSIONS.remove(player.getUniqueId());
+        if (previous != null) {
+            previous.finished = true;
+            clear(previous.inventory);
+        }
         InventoryView view = player.openAnvil(null, true);
         if (view == null) {
-            SESSIONS.remove(player.getUniqueId());
             onCancel.run();
             return;
         }
+        Inventory top = view.getTopInventory();
+        SESSIONS.put(player.getUniqueId(), new Session(top, safeInitial, onConfirm, onCancel));
         view.setTitle(title);
-        view.getTopInventory().setItem(SLOT_INPUT, namedPaper(safeInitial));
+        top.setItem(SLOT_INPUT, namedPaper(safeInitial));
     }
 
     private static ItemStack namedPaper(String name) {
@@ -91,13 +99,14 @@ public final class AnvilTextPrompt implements Listener {
         return stack;
     }
 
-    private static Session sessionOf(HumanEntity human) {
-        return SESSIONS.get(human.getUniqueId());
+    private static Session sessionOf(HumanEntity human, Inventory inventory) {
+        Session session = SESSIONS.get(human.getUniqueId());
+        return session != null && session.inventory == inventory ? session : null;
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPrepareAnvil(PrepareAnvilEvent event) {
-        if (sessionOf(event.getView().getPlayer()) == null) {
+        if (sessionOf(event.getView().getPlayer(), event.getInventory()) == null) {
             return;
         }
         AnvilInventory inventory = event.getInventory();
@@ -108,7 +117,7 @@ public final class AnvilTextPrompt implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onClick(InventoryClickEvent event) {
-        Session session = sessionOf(event.getWhoClicked());
+        Session session = sessionOf(event.getWhoClicked(), event.getInventory());
         if (session == null || !(event.getInventory() instanceof AnvilInventory anvil)) {
             return;
         }
@@ -123,19 +132,19 @@ public final class AnvilTextPrompt implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onDrag(InventoryDragEvent event) {
-        if (sessionOf(event.getWhoClicked()) != null && event.getInventory() instanceof AnvilInventory) {
+        if (sessionOf(event.getWhoClicked(), event.getInventory()) != null && event.getInventory() instanceof AnvilInventory) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler
     public void onClose(InventoryCloseEvent event) {
-        Session session = SESSIONS.get(event.getPlayer().getUniqueId());
+        Session session = sessionOf(event.getPlayer(), event.getInventory());
         if (session == null || !(event.getInventory() instanceof AnvilInventory)) {
             return;
         }
         clear(event.getInventory());
-        SESSIONS.remove(event.getPlayer().getUniqueId());
+        SESSIONS.remove(event.getPlayer().getUniqueId(), session);
         if (session.finished) {
             return;
         }
@@ -144,16 +153,25 @@ public final class AnvilTextPrompt implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        SESSIONS.remove(event.getPlayer().getUniqueId());
+        Session session = SESSIONS.remove(event.getPlayer().getUniqueId());
+        if (session != null) {
+            session.finished = true;
+            clear(session.inventory);
+            event.getPlayer().closeInventory();
+        }
     }
 
     private void finish(HumanEntity human, Session session, Runnable action) {
         session.finished = true;
+        clear(session.inventory);
         human.closeInventory();
         MenuTasks.reopenFor(registeredOwner, (org.bukkit.entity.Player) human, action);
     }
 
     private static void clear(Inventory inventory) {
+        if (inventory == null) {
+            return;
+        }
         for (int i = 0; i < inventory.getSize(); i++) {
             inventory.setItem(i, null);
         }
@@ -161,15 +179,57 @@ public final class AnvilTextPrompt implements Listener {
 
     @EventHandler
     public void onDisable(org.bukkit.event.server.PluginDisableEvent event) {
+        Plugin owner = null;
         synchronized (REGISTER_LOCK) {
             if (event.getPlugin() == registeredOwner) {
+                owner = registeredOwner;
                 registeredOwner = null;
-                clearAll();
             }
+        }
+        if (owner != null) {
+            clearAll(owner);
         }
     }
 
     public static void clearAll() {
+        Plugin owner = registeredOwner;
+        if (owner == null || !owner.isEnabled()) {
+            owner = MenuTasks.resolveHostPlugin();
+        }
+        clearAll(owner);
+    }
+
+    private static void clearAll(Plugin owner) {
+        for (Map.Entry<UUID, Session> entry : Map.copyOf(SESSIONS).entrySet()) {
+            if (SESSIONS.remove(entry.getKey(), entry.getValue())) {
+                Session session = entry.getValue();
+                session.finished = true;
+                org.bukkit.entity.Player player = Bukkit.getPlayer(entry.getKey());
+                if (player == null || !player.isOnline()) {
+                    continue;
+                }
+                if (Bukkit.isOwnedByCurrentRegion(player)) {
+                    clearAndClose(player, session);
+                } else if (!Bukkit.isStopping() && owner != null && owner.isEnabled()) {
+                    try {
+                        player.getScheduler().run(owner, ignored -> {
+                            if (player.isOnline()) {
+                                clearAndClose(player, session);
+                            }
+                        }, null);
+                    } catch (IllegalPluginAccessException ignored) {
+                        // Plugin is disabling; session has already been detached.
+                    }
+                }
+            }
+        }
         SESSIONS.clear();
+    }
+
+    private static void clearAndClose(org.bukkit.entity.Player player, Session session) {
+        clear(session.inventory);
+        if (player.getOpenInventory().getTopInventory() == session.inventory) {
+            player.closeInventory();
+        }
     }
 }

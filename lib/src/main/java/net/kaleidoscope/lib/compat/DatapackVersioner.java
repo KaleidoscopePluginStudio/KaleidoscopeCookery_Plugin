@@ -13,6 +13,10 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -24,6 +28,7 @@ import java.util.zip.ZipOutputStream;
  * 3. Strips 1.21.2+ minecraft:item_model from advancement display.icon.components on <1.21.2.
  */
 public final class DatapackVersioner {
+    private static final Pattern ENCHANTMENT = Pattern.compile("data/([a-z0-9_.-]+)/enchantment/([a-z0-9_./-]+)\\.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final System.Logger LOGGER = System.getLogger(DatapackVersioner.class.getName());
     private static volatile boolean warnedVersionFallback;
@@ -214,10 +219,10 @@ public final class DatapackVersioner {
     }
 
     public static byte[] transformZip(byte[] sourceZip, int mcVersion) throws IOException {
-        return transformZip(sourceZip, mcVersion, -1);
+        return transformZip(sourceZip, mcVersion, -1, Set.of());
     }
 
-    private static byte[] transformZip(byte[] sourceZip, int mcVersion, int runtimeMajor) throws IOException {
+    private static byte[] transformZip(byte[] sourceZip, int mcVersion, int runtimeMajor, Set<String> disabled) throws IOException {
         ByteArrayOutputStream outBytes = new ByteArrayOutputStream(sourceZip.length);
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(sourceZip));
              ZipOutputStream out = new ZipOutputStream(outBytes)) {
@@ -230,6 +235,9 @@ public final class DatapackVersioner {
                 name = selectPath(name, mcVersion);
                 if (name == null) continue;
                 byte[] content = in.readAllBytes();
+                if (!disabled.isEmpty() && name.endsWith(".json")) {
+                    content = filterEnchantments(name, content, disabled);
+                }
                 String mappedPath = remapEntryPath(name, mcVersion);
                 byte[] transformed = transformEntryContent(name, content, mcVersion, runtimeMajor);
                 ZipEntry next = new ZipEntry(mappedPath);
@@ -301,9 +309,56 @@ public final class DatapackVersioner {
     }
 
     public static void prepareZip(byte[] sourceZip, Path targetZip) throws IOException {
-        byte[] adapted = transformZip(sourceZip, detectCurrentMcVersion(), detectRuntimePackMajor());
+        prepareZip(sourceZip, targetZip, id -> true);
+    }
+
+    public static Set<String> prepareZip(byte[] sourceZip, Path targetZip, Predicate<String> enabled) throws IOException {
+        int version = detectCurrentMcVersion();
+        Set<String> owned = new HashSet<>();
+        // Tags can precede definitions in the ZIP. Only filter enchantments actually defined by this pack.
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(sourceZip))) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                String path = selectPath(entry.getName().replace('\\', '/'), version);
+                if (path == null) continue;
+                var match = ENCHANTMENT.matcher(path);
+                if (match.matches() && !match.group(1).equals("minecraft")) {
+                    owned.add(match.group(1) + ":" + match.group(2));
+                }
+            }
+        }
+        Set<String> disabled = new HashSet<>(owned);
+        disabled.removeIf(enabled);
+        byte[] adapted = transformZip(sourceZip, version, detectRuntimePackMajor(), disabled);
         Files.createDirectories(targetZip.getParent());
         Files.write(targetZip, adapted);
+        return owned;
+    }
+
+    private static byte[] filterEnchantments(String path, byte[] original, Set<String> disabled) {
+        var definition = ENCHANTMENT.matcher(path);
+        boolean blocked = definition.matches() && disabled.contains(definition.group(1) + ":" + definition.group(2));
+        if (!blocked && !path.contains("/tags/enchantment/")) return original;
+        JsonObject root = JsonParser.parseString(new String(original, StandardCharsets.UTF_8)).getAsJsonObject();
+        if (blocked) {
+            // Keep the key decodable on existing gear, but don't let an old book enchant new equipment.
+            root.add("supported_items", new JsonArray());
+            if (root.has("primary_items")) root.add("primary_items", new JsonArray());
+        } else {
+            var values = root.getAsJsonArray("values");
+            if (values == null) return original;
+            boolean changed = false;
+            for (int i = values.size() - 1; i >= 0; i--) {
+                JsonElement value = values.get(i);
+                JsonElement id = value.isJsonObject() ? value.getAsJsonObject().get("id") : value;
+                if (id != null && id.isJsonPrimitive() && disabled.contains(id.getAsString())) {
+                    values.remove(i);
+                    changed = true;
+                }
+            }
+            if (!changed) return original;
+        }
+        return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
     }
 
     public static void writeVersionedZip(InputStream sourceZip, Path targetZip, int mcVersion) throws IOException {

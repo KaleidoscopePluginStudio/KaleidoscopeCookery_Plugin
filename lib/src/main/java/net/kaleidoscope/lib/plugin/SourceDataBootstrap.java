@@ -90,7 +90,7 @@ public class SourceDataBootstrap implements PluginBootstrap {
                     zipBytes = fallback.readAllBytes();
                 }
             }
-            DatapackVersioner.prepareZip(zipBytes, target);
+            EnchantmentSettings.discover(DatapackVersioner.prepareZip(zipBytes, target, EnchantmentSettings::enabled));
             if (!supportsDiscovery()) {
                 adapter.adapt(target);
                 // Explicit opt-in only: Paper may override the world directory on the command line.

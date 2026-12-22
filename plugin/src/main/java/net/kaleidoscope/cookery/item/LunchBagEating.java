@@ -17,6 +17,7 @@ import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.item.component.DataComponentKeys;
 import net.momirealms.craftengine.core.util.ItemUtils;
+import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Sound;
@@ -82,6 +83,9 @@ public final class LunchBagEating {
 
     // 把玩家身上所有进食态换回收纳态 松手 切槽 重进服都走这里
     public static void restore(org.bukkit.entity.Player bukkitPlayer) {
+        if (!Bukkit.isOwnedByCurrentRegion(bukkitPlayer)) {
+            return;
+        }
         PlayerInventory inventory = bukkitPlayer.getInventory();
         ItemStack[] contents = inventory.getContents();
         boolean changed = false;
@@ -101,6 +105,18 @@ public final class LunchBagEating {
             }
             inventory.setItem(slot, ItemStackUtils.getBukkitStack(bag));
             changed = true;
+        }
+
+        ItemStack cursor = bukkitPlayer.getItemOnCursor();
+        if (cursor != null && !cursor.getType().isAir()) {
+            Item wrappedCursor = BukkitItemManager.instance().wrap(cursor);
+            if (LunchBagContents.isEatingForm(wrappedCursor)) {
+                Item bag = LunchBagContents.toBagForm(wrappedCursor);
+                if (!ItemUtils.isEmpty(bag)) {
+                    bukkitPlayer.setItemOnCursor(ItemStackUtils.getBukkitStack(bag));
+                    changed = true;
+                }
+            }
         }
 
         if (changed) {

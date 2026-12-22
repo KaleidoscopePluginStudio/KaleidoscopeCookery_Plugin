@@ -8,8 +8,8 @@ import org.bukkit.event.player.PlayerEvent;
 
 /**
  * Fired each time a player stirs a cooking pot.
- * Cancelling makes the stir play its animation without counting towards
- * progress, so the dish never finishes on that stir.
+ * Cancelling consumes the interaction without stirring, damaging the tool,
+ * or falling through to ingredient transfer.
  */
 public class PotStirFryEvent extends PlayerEvent implements Cancellable {
     private static final HandlerList HANDLER_LIST = new HandlerList();

@@ -41,6 +41,10 @@
 | --- | --- | --- |
 | `/kcrecipe [edit\|craft [module]]`（别名 `/kcfood`） | `op` | 打开总食谱中心、GUI 配方编辑器（`edit`）或工作台合成图鉴（`craft`） |
 | `/kcguide [module]`（别名 `/kguide`、`/kccraft`） | `op` | 直接打开指定模块或全套工作台合成图鉴（`CraftCatalog`） |
+| `/kc effect list <玩家>` | OP | 列出当前森罗效果的完整 ID、有效等级和剩余秒数。 |
+| `/kc effect give <玩家> <效果ID> <秒数> <等级>` | OP | 使用在线玩家名与完整效果 ID；秒数 1–1000000，等级 1–256（1 是 I 级）。沿用效果开关、免疫、叠加和时长限制。 |
+| `/kc effect clear <玩家> [效果ID]` | OP | 清除指定森罗效果及隐藏层；省略 ID 清除全部森罗效果，保留原版药水。 |
+| `kaleidoscopecookery.admin.effect` | OP | 管理在线玩家的森罗效果，独立于联动诊断权限。 |
 | `/kc integrations` | `op` | 只读查看已接入附属模块、工坊注册数量、作物注册状态与缺失配方诊断 |
 | `kaleidoscopecookery.recipe.browse` | `op` | 浏览厨房食谱与工作台合成图鉴 |
 | `kaleidoscopecookery.recipe.browse.all` | `op` | 浏览厨房及全部已接入附属的食谱与图鉴（被单独显式拒绝 `<命名空间>.recipe.browse` 的模块除外） |
@@ -67,10 +71,11 @@
 
 插件的常规配置为 `plugins/KaleidoscopeCookeryPlugin/config.yml`，跨模块制作和效果规则另见下文 `gameplay.yml`，统一种植产量另见 `crops.yml`。常规配置包括：玩法开关 `features`、区块/展示渲染 `rendering`、界面与控制台语言 `language` / `console.language`、成就开关 `advancements`、食谱菜单外观 `recipe_menu`、统计与更新检查 `metrics` / `update-checker`、饱腹代偿参数 `satiated-shield` 以及百分比减伤叠加规则 `effect-stacking`。
 
-`features` 是运行时玩法开关，旧配置缺项保持开启，不会改写已有配置文件。除村庄厨房生成需完整重启外，修改后执行 `/ce reload all`。
+`features` 是运行时玩法开关，旧配置缺项保持开启，不会改写已有配置文件。除自定义附魔和村庄厨房生成需完整重启外，修改后执行 `/ce reload all`。
 
 ```yaml
 features:
+  custom-enchantments: true  # 森罗全系列自定义附魔；完整重启生效，保留已有附魔数据。
   millstone-animal-pulling: true  # 动物拉磨总开关。关闭后释放已绑定动物、退还托管拴绳，仍可手推。
   millstone-auto-attach: true  # 允许靠近磨盘的动物自动接杆；关闭后仍可用拴绳手动绑定。
   millstone-auto-feed: true  # 拉磨时从驴骡箱子或磨盘上方的掉落物自动取料。
@@ -142,7 +147,7 @@ Kaleidoscope/kaleidoscopecookery/
 
 此外，插件启动时自动托管一份内置补充包 `kaleidoscopecookery_effects`（源码位于 `plugin/src/effects/v26_3/pack`）及厨具附魔数据包 `kaleido-kitchen-tool-enchantments.zip`（提供 `quick_knife` / `sweep` 附魔），承载 12 种内置厨房效果、糖葫芦/水果串与糖浆配方、厨架、竹匾、八仙桌、长板凳、茶旗、红灯笼、附加茶饮、砂锅奶茶与高汤锅阶段液面模型。
 
-改完任何 yml，服务器里执行 `/ce reload all` 即可生效，不用重启。
+普通 CE 内容改完执行 `/ce reload all`。自定义附魔的总开关和逐项开关均需**完整重启**。在厨房插件目录的 `enchantments.yml` 中分别控制 `kaleidoscope_cookery:quick_knife` 和 `kaleidoscope_cookery:sweep`，详情见[服主手册](SETTINGS.md#自定义附魔)。
 
 ---
 
@@ -970,7 +975,9 @@ dish_carrier:
 
 ### 🥘 炒锅 `kaleidoscopecookery:cooking_pot`
 
-倒油、翻炒、投料、盛出、记录食谱。
+倒油、翻炒、投料、盛出、记录食谱。长按锅铲可以连续翻炒，翻炒动画期间不会重复计次或扣耐久。定时配方达到所需次数后仍需保持热源，等待倒计时结束；出锅后按配方空手或用容器盛出。
+
+空手取回锅里的原料与盛出成品是两种操作。炒锅已有油时取回原料会尝试造成 2 点伤害，不是随机触发；正常盛出成品不会触发这段伤害。
 
 ```yaml
 behaviors:

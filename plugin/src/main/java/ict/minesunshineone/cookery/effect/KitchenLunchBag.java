@@ -1,6 +1,7 @@
 package ict.minesunshineone.cookery.effect;
 
 import net.kaleidoscope.lib.recipe.ItemPolicy;
+import net.kaleidoscope.lib.consumption.ConsumptionService;
 
 import net.kaleidoscope.lib.item.Items;
 import java.util.HashSet;
@@ -44,8 +45,11 @@ public final class KitchenLunchBag {
             return null;
         }
         if (!(entity instanceof Player player) || !Bukkit.isOwnedByCurrentRegion(player)
-                || !player.isValid() || player.isDead()) {
+                || !player.isValid()) {
             return stack;
+        }
+        if (player.isDead()) {
+            return ItemStack.empty();
         }
         HashSet<UUID> executing = this.active.get();
         if (!executing.add(player.getUniqueId())) {
@@ -53,6 +57,7 @@ public final class KitchenLunchBag {
         }
         EquipmentSlot hand = player.getActiveItemHand();
         boolean consumed = false;
+        AutoCloseable containerScope = ConsumptionService.instance().beginContainerManaged(player);
         try {
             // Never debit a detached snapshot after another listener swapped the hand.
             ItemStack held = player.getInventory().getItem(hand);
@@ -72,14 +77,14 @@ public final class KitchenLunchBag {
                 boolean needsHunger = LunchBagContents.needsHunger(stored);
                 while (!stored.isEmpty() && (!needsHunger || player.getFoodLevel() < 20)) {
                     if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid() || player.isDead()) {
-                        return ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(bag));
+                        return deadOrDetachedReturn(player, hand, bag);
                     }
                     Item one = stored.copyWithCount(1);
                     ItemStack before = player.getInventory().getItem(hand).clone();
                     PlayerItemConsumeEvent event = new PlayerItemConsumeEvent(player, ItemStackUtils.getBukkitStack(one), hand);
                     Bukkit.getPluginManager().callEvent(event);
                     if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid() || player.isDead()) {
-                        return ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(bag));
+                        return deadOrDetachedReturn(player, hand, bag);
                     }
                     if (!before.equals(player.getInventory().getItem(hand))) {
                         return player.getInventory().getItem(hand);
@@ -91,8 +96,8 @@ public final class KitchenLunchBag {
                     LunchBagContents.write(bag, contents);
                     player.getInventory().setItem(hand, ItemStackUtils.getBukkitStack(bag));
                     ItemStack result = this.compat.finishUsingItem(player, event.getItem().asOne());
-                    if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid()) {
-                        return ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(bag));
+                    if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid() || player.isDead()) {
+                        return deadOrDetachedReturn(player, hand, bag);
                     }
                     ItemStack remainder = event.getReplacement() != null ? event.getReplacement() : result;
                     if ((remainder == null || remainder.isEmpty()) && event.getReplacement() == null) {
@@ -116,13 +121,38 @@ public final class KitchenLunchBag {
             if (consumed) {
                 KaleidoscopeAdvancements.recordEvent(player, "use_transmutation_lunch_bag");
             }
+            if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid() || player.isDead()) {
+                return deadOrDetachedReturn(player, hand, bag);
+            }
             return ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(bag));
         } finally {
+            try {
+                containerScope.close();
+            } catch (Exception ignored) {
+                // ThreadLocal cleanup is best-effort and does not throw in normal operation.
+            }
             executing.remove(player.getUniqueId());
             if (executing.isEmpty()) {
                 this.active.remove();
             }
         }
+    }
+
+    private static ItemStack deadOrDetachedReturn(Player player, EquipmentSlot hand, Item bag) {
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            return ItemStack.empty();
+        }
+        if (player.isDead()) {
+            ItemStack currentHand = player.getInventory().getItem(hand);
+            if (currentHand == null || currentHand.isEmpty()) {
+                return ItemStack.empty();
+            }
+            Item wrapped = ItemStackUtils.wrap(currentHand);
+            return LunchBagContents.isEatingForm(wrapped)
+                    ? ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(wrapped))
+                    : currentHand;
+        }
+        return ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(bag));
     }
 
     private static void give(Player player, ItemStack value, EquipmentSlot hand) {

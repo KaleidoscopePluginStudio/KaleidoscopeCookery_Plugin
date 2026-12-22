@@ -233,9 +233,8 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         if (intercepted != null) {
             return intercepted;
         }
-        Item extracted = controller.extractItem(player);
-        if (extracted == null || extracted.isEmpty()) return InteractionResult.PASS;
-        InventoryUtils.giveOrHold(player, hand, extracted);
+        Item extracted = controller.extractItem(player, item -> InventoryUtils.giveOrHold(player, hand, item));
+        if (extracted == null) return InteractionResult.PASS;
         context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
         player.swingHand(hand);
         return InteractionResult.SUCCESS_AND_CANCEL;
@@ -327,13 +326,14 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         }
     }
 
-    // 翻炒 锅里翻炒不了(空/已完成/动画中)就不挥手 返回 PASS 让调用方继续走主手逻辑
+    // 空锅或已出锅仍允许主手投料、盛出；翻炒冷却与等火候期间不能把长按转为其他交互。
     // 起炒条件没满足时已经提示过玩家 这里吞掉这次右键但不挥手 别让人以为炒了一下
     private InteractionResult handleStirFry(UseOnContext context, PotController controller, Player player,
                                             InteractionHand hand, Item shovel, boolean hasHeatSource) {
         PotController.StirResult result = controller.stirFry(hasHeatSource, player);
         if (result == PotController.StirResult.IDLE) {
-            return InteractionResult.PASS;
+            return controller.stage() == PotStage.COOKING && !controller.ingredients().isEmpty()
+                    ? InteractionResult.SUCCESS_AND_CANCEL : InteractionResult.PASS;
         }
         if (result == PotController.StirResult.DENIED) {
             return InteractionResult.SUCCESS_AND_CANCEL;
@@ -471,6 +471,13 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
     @Override
     public void initControllerId(int id) {
         this.controllerId = id;
+    }
+
+    public boolean hasIngredients(CEWorld world, BlockPos pos) {
+        BlockEntity block = world.getBlockEntityAtIfLoaded(pos, false);
+        if (block == null || !block.isValid()) return false;
+        PotController controller = block.controller.get(PotController.class, this.controllerId);
+        return controller != null && !controller.ingredients().isEmpty();
     }
 
     public Property<Boolean> getHasBaseProperty() {

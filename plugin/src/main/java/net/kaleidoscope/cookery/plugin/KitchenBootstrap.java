@@ -5,8 +5,9 @@ import io.papermc.paper.plugin.bootstrap.PluginBootstrap;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.List;
 import net.kaleidoscope.cookery.command.CraftGuideCommand;
-import net.kaleidoscope.cookery.command.IntegrationsCommand;
+import net.kaleidoscope.cookery.command.KitchenAdminCommand;
 import net.kaleidoscope.cookery.command.RecipeCommand;
+import net.kaleidoscope.lib.plugin.EnchantmentSettings;
 import net.kaleidoscope.lib.plugin.SourceDataBootstrap;
 
 /**
@@ -16,6 +17,7 @@ import net.kaleidoscope.lib.plugin.SourceDataBootstrap;
 public final class KitchenBootstrap implements PluginBootstrap {
     @Override
     public void bootstrap(BootstrapContext context) {
+        EnchantmentSettings.load(context.getDataDirectory(), context.getLogger()::warn);
         SourceDataBootstrap.register(context, "kaleido-kitchen-tool-enchantments.zip", "tool_enchantments");
         context.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(
@@ -30,7 +32,7 @@ public final class KitchenBootstrap implements PluginBootstrap {
                     List.of("kguide", "kccraft"),
                     new CraftGuideCommand()
             );
-            event.registrar().register("kc", "检查当前已加载的附属联动", List.of(), new IntegrationsCommand());
+            event.registrar().register("kc", "管理森罗效果与查询附属联动", List.of(), new KitchenAdminCommand());
         });
     }
 }

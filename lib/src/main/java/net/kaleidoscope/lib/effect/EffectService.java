@@ -207,6 +207,17 @@ public final class EffectService {
         if (entry == null || (entry.owner() != null && !entry.owner().isEnabled())) {
             return applyExternalCeFunction(entity, id, ticks, amplifier);
         }
+        return applyEntry(entry, entity, id, ticks, amplifier);
+    }
+
+    /** Commands may only dispatch to a live registered effect, never to an external CE function. */
+    public boolean applyRegistered(LivingEntity entity, String id, int ticks, int amplifier) {
+        Entry entry = id == null ? null : entries.get(id);
+        return entity != null && entry != null && (entry.owner() == null || entry.owner().isEnabled())
+                && applyEntry(entry, entity, id, ticks, amplifier);
+    }
+
+    private boolean applyEntry(Entry entry, LivingEntity entity, String id, int ticks, int amplifier) {
         if (!allowApply(entity, entry.definition().id(), ticks, amplifier)) {
             return false;
         }

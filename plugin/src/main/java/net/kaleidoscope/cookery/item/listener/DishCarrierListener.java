@@ -4,6 +4,7 @@ import net.kaleidoscope.cookery.recipe.DishCarriers;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.util.DropUtils;
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.consumption.ConsumptionService;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.item.DataComponentTypes;
@@ -60,6 +61,9 @@ public final class DishCarrierListener implements Listener {
     }
 
     private static boolean lunchBagActive(PlayerItemConsumeEvent event) {
+        if (ConsumptionService.instance().isContainerManaged(event.getPlayer())) {
+            return true;
+        }
         KaleidoscopeCookeryPlugin plugin = KaleidoscopeCookeryPlugin.instance();
         KitchenEffectRuntime runtime = plugin == null ? null : plugin.effectRuntime();
         return runtime != null && runtime.isLunchBagActive(event.getPlayer());

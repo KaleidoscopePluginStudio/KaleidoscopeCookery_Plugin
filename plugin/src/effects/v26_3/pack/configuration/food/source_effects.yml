@@ -567,9 +567,9 @@ kaleidoscopecookery:source_food_effects:
       always-edible: true
     loot_items:
       - minecraft:bowl
-      - minecraft:blaze_rod
+      - minecraft:blaze_powder
     extra_loot:
-      - minecraft:blaze_rod
+      - minecraft:blaze_powder
     placed_effects:
       - id: minecraft:fire_resistance
         duration: 1600

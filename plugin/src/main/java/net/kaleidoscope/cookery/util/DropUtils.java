@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.util;
 
+import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -17,6 +18,11 @@ public final class DropUtils {
     // 方块实体被移除时掉落 放置被领地插件回滚而触发的那次移除绝不能掉 见 PlacementGuard
     public static void dropOnRemove(BlockEntity blockEntity, Item item) {
         if (PlacementGuard.isPlacing(blockEntity)) {
+            return;
+        }
+        if (blockEntity == null || blockEntity.world == null
+                || !(blockEntity.world.world().platformWorld() instanceof org.bukkit.World bukkitWorld)
+                || !GameRuleCompat.blockDrops(bukkitWorld)) {
             return;
         }
         dropAtCenter(blockEntity, item);

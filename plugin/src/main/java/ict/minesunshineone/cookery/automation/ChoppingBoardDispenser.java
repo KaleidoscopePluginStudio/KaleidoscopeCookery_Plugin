@@ -1,5 +1,6 @@
 package ict.minesunshineone.cookery.automation;
 
+import net.kaleidoscope.lib.plugin.EnchantmentSettings;
 import io.papermc.paper.event.block.BlockPreDispenseEvent;
 import net.kaleidoscope.cookery.block.behavior.ChoppingBoardBehavior;
 import net.kaleidoscope.cookery.block.entity.ChoppingBoardController;
@@ -90,7 +91,8 @@ public final class ChoppingBoardDispenser implements Listener, AutoCloseable {
             boolean accepted;
             if (knife) {
                 // Source dispenser cutting does not damage the knife or shrink its stack.
-                int level = ItemStackUtils.wrap(input).getEnchantment(QUICK_KNIFE).map(e -> e.level()).orElse(0);
+                int level = EnchantmentSettings.enabled(QUICK_KNIFE.asString())
+                        ? ItemStackUtils.wrap(input).getEnchantment(QUICK_KNIFE).map(e -> e.level()).orElse(0) : 0;
                 accepted = board.cut(KitchenToolEnchantments.chopStep(level)) != ChoppingBoardController.CutResult.NOTHING;
             } else {
                 // Debit and commit together on the same region. No inventory writes on a rejected recipe.

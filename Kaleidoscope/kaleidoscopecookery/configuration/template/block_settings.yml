@@ -7,6 +7,7 @@ templates:
     overrides:
       hardness: ${hardness:-1.0}
       resistance: ${resistance:-4.5}
+      push_reaction: immoveable
       replaceable: false
       is_redstone_conductor: ${solid:-true}
       is_suffocating: ${solid:-true}
@@ -22,6 +23,7 @@ templates:
     overrides:
       hardness: ${hardness:-1.0}
       resistance: ${resistance:-1.0}
+      push_reaction: immoveable
       replaceable: false
       is_redstone_conductor: false
       is_suffocating: false
@@ -41,6 +43,7 @@ templates:
       item: "${item}"
       hardness: ${hardness:-2.0}
       resistance: ${resistance:-3.0}
+      push_reaction: immoveable
       burnable: true
       is_suffocating: false
       is_redstone_conductor: false

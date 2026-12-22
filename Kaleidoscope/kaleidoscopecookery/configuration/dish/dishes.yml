@@ -102,7 +102,7 @@ items:
                         - rolls: 1
                           entries:
                             - type: item
-                              item: minecraft:blaze_rod
+                              item: minecraft:blaze_powder
                   - type: remove_furniture
                     drop_loot: false
     # source-whole-food
@@ -137,7 +137,7 @@ items:
       broken_pools:
         - template: kaleidoscopecookery:dish/byproduct_when_bitten
           arguments:
-            byproduct: minecraft:blaze_rod
+            byproduct: minecraft:blaze_powder
 
   #红烧鱼
   kaleidoscopecookery:braised_fish:
@@ -1968,7 +1968,7 @@ items:
       hit_times: 3
       food: 4
       saturation: 2.0
-      leftover: minecraft:bowl
+      loot_pools: kaleidoscopecookery:dish/no_leftover_pools
       width: 0.875
       h0: 0.625
       h1: 0.375

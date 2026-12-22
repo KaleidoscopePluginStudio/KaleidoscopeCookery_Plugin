@@ -6,7 +6,10 @@ import net.kaleidoscope.cookery.item.ItemMatch;
 import net.kaleidoscope.cookery.util.BehaviorConfig;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.compat.NmsCompat;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
+import net.momirealms.craftengine.bukkit.util.LocationUtils;
+import net.momirealms.craftengine.bukkit.world.BukkitWorldManager;
 import net.momirealms.craftengine.core.block.BlockDefinition;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviorFactory;
@@ -22,9 +25,12 @@ import net.momirealms.craftengine.core.sound.SoundSource;
 import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.world.BlockPos;
+import net.momirealms.craftengine.core.world.CEWorld;
 import net.momirealms.craftengine.core.world.Vec3d;
 import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
+import net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy;
+import org.bukkit.GameMode;
 
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -112,6 +118,31 @@ public final class OilPotBehavior extends BukkitBlockBehavior implements EntityB
     private void playSound(World world, BlockPos pos, float basePitch) {
         float pitch = basePitch + ThreadLocalRandom.current().nextFloat() * PITCH_RANGE;
         world.playSound(Vec3d.atCenterOf(pos), SOUND, VOLUME, pitch, SoundSource.BLOCK);
+    }
+
+    @Override
+    public Object playerWillDestroy(Object thisBlock, Object[] args) {
+        Object nmsPlayer = args.length > 3 ? args[3] : null;
+        if (isCreativePlayer(nmsPlayer)) {
+            org.bukkit.World bukkitWorld = LevelProxy.INSTANCE.getWorld(args[0]);
+            var ceWorldWrapper = bukkitWorld == null ? null : BukkitWorldManager.instance().getWorld(bukkitWorld.getUID());
+            if (ceWorldWrapper != null) {
+                CEWorld ceWorld = ceWorldWrapper.storageWorld();
+                BlockEntity be = ceWorld.getBlockEntityAtIfLoaded(LocationUtils.fromBlockPos(args[1]));
+                if (be != null) {
+                    be.controller.let(OilPotController.class, this.controllerId, OilPotController::markCreativeBreak);
+                }
+            }
+        }
+        return args[2];
+    }
+
+    private static boolean isCreativePlayer(Object nmsPlayer) {
+        if (nmsPlayer == null) {
+            return false;
+        }
+        org.bukkit.entity.Player player = NmsCompat.bukkitPlayer(nmsPlayer);
+        return player != null && player.getGameMode() == GameMode.CREATIVE;
     }
 
     @Override

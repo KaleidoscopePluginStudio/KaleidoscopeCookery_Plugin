@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.lib.plugin.EnchantmentSettings;
 import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 
@@ -101,7 +102,9 @@ public final class ChoppingBoardBehavior extends BukkitBlockBehavior implements 
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
 
         boolean knife = isKnife(held);
-        int step = knife ? KitchenToolEnchantments.chopStep(held.getEnchantment(QUICK_KNIFE).map(e -> e.level()).orElse(0)) : 0;
+        int knifeLevel = knife && EnchantmentSettings.enabled(QUICK_KNIFE.asString())
+                ? held.getEnchantment(QUICK_KNIFE).map(e -> e.level()).orElse(0) : 0;
+        int step = knife ? KitchenToolEnchantments.chopStep(knifeLevel) : 0;
         InteractionResult cut = handleCut(context, controller, step);
         if (cut != InteractionResult.PASS) return cut;
 

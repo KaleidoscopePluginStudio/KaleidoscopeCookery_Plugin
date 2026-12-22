@@ -151,17 +151,28 @@ public class TeapotItemBehavior extends BlockItemBehavior {
         if (result == null || result.getHitBlock() == null) {
             return false;
         }
-        if (!InteractGuard.canInteract(player, player.world(),
-                new BlockPos(result.getHitBlock().getX(), result.getHitBlock().getY(), result.getHitBlock().getZ()))) {
-            return false;
-        }
-        Material type = result.getHitBlock().getType();
+        org.bukkit.block.Block hitBlock = result.getHitBlock();
+        Material type = hitBlock.getType();
         Key fluid;
         if (type == Material.WATER) {
             fluid = ItemKeys.WATER;
         } else if (type == Material.LAVA) {
+            if (hitBlock.getBlockData() instanceof org.bukkit.block.data.Levelled levelled && levelled.getLevel() != 0) {
+                return false;
+            }
             fluid = ItemKeys.LAVA;
         } else {
+            return false;
+        }
+        if (!InteractGuard.canInteract(player, player.world(),
+                new BlockPos(hitBlock.getX(), hitBlock.getY(), hitBlock.getZ()))) {
+            return false;
+        }
+        if (type == Material.LAVA && !InteractGuard.canBreak(player, player.world(),
+                hitBlock.getX(), hitBlock.getY(), hitBlock.getZ())) {
+            return false;
+        }
+        if (hitBlock.getType() != type) {
             return false;
         }
         Item held = player.getItemInHand(hand);
@@ -175,6 +186,9 @@ public class TeapotItemBehavior extends BlockItemBehavior {
             if ((had != null && !had.isEmpty()) || tag.containsKey("result")) {
                 return false;
             }
+        }
+        if (type == Material.LAVA) {
+            hitBlock.setType(Material.AIR, true);
         }
         CompoundTag data = new CompoundTag();
         data.putString("fluid", fluid.asString());

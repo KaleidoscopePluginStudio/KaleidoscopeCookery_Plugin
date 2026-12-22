@@ -272,7 +272,7 @@ public final class PreparedPlayerOutput {
 
     public static void commitInventory(PlayerInventory inventory, List<ItemStack> before,
                                        List<ItemStack> after, BooleanSupplier owned) {
-        if (before.size() != 41 || after.size() != 41 || !owned.getAsBoolean()) {
+        if (before.size() < 41 || after.size() != before.size() || !owned.getAsBoolean()) {
             throw new IllegalStateException("Output inventory commit requires its owner region");
         }
         List<Integer> applied = new ArrayList<>();

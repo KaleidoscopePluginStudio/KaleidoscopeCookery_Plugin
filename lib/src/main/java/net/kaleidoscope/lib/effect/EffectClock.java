@@ -37,6 +37,10 @@ public final class EffectClock {
         }
     }
 
+    public static final class LayerLimitException extends IllegalArgumentException {
+        private LayerLimitException() { super("Too many effect layers"); }
+    }
+
     public void add(String id, int ticks, int amplifier) {
         validate(id, ticks, amplifier);
         List<Layer> entries = this.layers.get(id);
@@ -49,7 +53,7 @@ public final class EffectClock {
             }
         }
         if (this.layerCount >= 128) {
-            throw new IllegalArgumentException("Too many effect layers");
+            throw new LayerLimitException();
         }
         if (entries == null) {
             entries = new ArrayList<>();

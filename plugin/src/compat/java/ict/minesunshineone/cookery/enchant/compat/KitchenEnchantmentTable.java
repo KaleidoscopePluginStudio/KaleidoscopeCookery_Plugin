@@ -6,7 +6,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import net.kaleidoscope.cookery.api.ItemTags;
 import net.kaleidoscope.lib.compat.EnchantmentCompat;
 import net.kaleidoscope.lib.compat.IdentifierCompat;
 import net.minecraft.core.Holder;
@@ -49,11 +49,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
     static final ResourceKey<Enchantment> QUICK_KNIFE = key("quick_knife");
     static final ResourceKey<Enchantment> SWEEP = key("sweep");
-    private static final Set<String> KNIVES = Set.of(
-            "kaleidoscopecookery:iron_kitchen_knife",
-            "kaleidoscopecookery:gold_kitchen_knife",
-            "kaleidoscopecookery:diamond_kitchen_knife",
-            "kaleidoscopecookery:netherite_kitchen_knife");
+    private static final Key ENCHANTABLE_KNIVES = Key.of("kaleidoscopecookery:enchantable/kitchen_knives");
     private static final String SICKLE = "kaleidoscopecookery:sickle";
     private static final EnchantmentCompat.Values VALUES = EnchantmentCompat.Values.INSTANCE;
     private static final MethodHandle ENCHANTABLE_CTOR = resolveEnchantableCtor();
@@ -118,12 +114,19 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
         if (SICKLE.equals(id)) {
             return SWEEP;
         }
-        return id != null && KNIVES.contains(id) ? QUICK_KNIFE : null;
+        // Match the exact CE identity, never the underlying sword or the broader chopping-board tag.
+        return id != null && ItemTags.instance().matchesId(ENCHANTABLE_KNIVES, Key.of(id)) ? QUICK_KNIFE : null;
     }
 
     private static ResourceKey<Enchantment> allowed(org.bukkit.inventory.ItemStack stack) {
         Key id = BukkitItemManager.instance().customId(stack);
-        return id == null ? null : allowed(id.asString());
+        ResourceKey<Enchantment> key = id == null ? null : allowed(id.asString());
+        return key != null && enabled(key) ? key : null;
+    }
+
+    static boolean enabled(ResourceKey<Enchantment> key) {
+        return net.kaleidoscope.lib.plugin.EnchantmentSettings.enabled(key == SWEEP
+                ? "kaleidoscope_cookery:sweep" : "kaleidoscope_cookery:quick_knife");
     }
 
     private static EnchantmentMenu menu(Player player, InventoryView view) {
@@ -134,10 +137,15 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
         return craft.getHandle().containerMenu instanceof EnchantmentMenu menu && menu.getBukkitView() == view ? menu : null;
     }
 
+    private static boolean customFuel(InventoryView view) {
+        var fuel = view.getTopInventory().getItem(1);
+        return fuel != null && !fuel.isEmpty() && BukkitItemManager.instance().customId(fuel) != null;
+    }
+
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void prepare(PrepareItemEnchantEvent event) {
         ResourceKey<Enchantment> key = allowed(event.getItem());
-        if (key == null) {
+        if (key == null || (key == QUICK_KNIFE && customFuel(event.getView()))) {
             return;
         }
         EnchantmentMenu menu = menu(event.getEnchanter(), event.getView());
@@ -176,11 +184,21 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
             return;
         }
         Roll roll = projected.roll(menu.getEnchantmentSeed(), slot, menu.costs[slot]);
+        Map<org.bukkit.enchantments.Enchantment, Integer> result = event.getEnchantsToAdd();
+        if (key == QUICK_KNIFE && customFuel(event.getView())) {
+            // The fuel provider owns the native roll. Add only the virtual knife enchantment.
+            for (EnchantmentInstance choice : roll.enchantments()) {
+                Holder<Enchantment> enchantment = VALUES.enchantmentOf(choice);
+                if (enchantment.is(key)) {
+                    result.merge(CraftEnchantment.minecraftHolderToBukkit(enchantment), VALUES.levelOf(choice), Math::max);
+                }
+            }
+            return;
+        }
         if (roll.enchantments().isEmpty()) {
             event.setCancelled(true);
             return;
         }
-        Map<org.bukkit.enchantments.Enchantment, Integer> result = event.getEnchantsToAdd();
         result.clear();
         for (EnchantmentInstance choice : roll.enchantments()) {
             result.put(CraftEnchantment.minecraftHolderToBukkit(VALUES.enchantmentOf(choice)), VALUES.levelOf(choice));

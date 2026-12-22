@@ -58,6 +58,7 @@
 
 - `/kcfood`（`/kcrecipe [edit|craft [module]]`）：打开总食谱中心、可视化配方编辑器（需 `kaleidoscopecookery.recipe.edit`）或工作台合成图鉴。授予 `kaleidoscopecookery.recipe.browse.all` 即可浏览厨房和所有已接入附属的配方（单个模块的 `<命名空间>.recipe.browse` 显式拒绝优先）。
 - `/kcguide [module]`（别名 `/kguide`、`/kccraft`）：直接打开工作台合成图鉴（`CraftCatalog`）。
+- `/kc effect list|give|clear`：查看、发放或清除在线玩家的自定义效果，保留原版药水（需 `kaleidoscopecookery.admin.effect`，默认 `op`），参数见[配置手册](docs/SETTINGS.md)。
 - `/kc integrations`：只读诊断已加载附属模块、工坊配方数、作物状态与缺失依赖（需 `kaleidoscopecookery.admin.integrations`，默认 `op`）。
 - `kaleidoscopecookery.antigrief.bypass`：绕过领地保护交互检查的权限节点；`kaleidoscope.update.notify`：接收套件版本更新提醒的权限节点。
 - 插件主配置位于 `plugins/KaleidoscopeCookeryPlugin/config.yml`，全局制作与效果规则位于 `gameplay.yml`，统一种植配置位于 `crops.yml`，修改后执行 `/ce reload all` 生效。

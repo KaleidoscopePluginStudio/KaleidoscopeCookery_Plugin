@@ -1,7 +1,6 @@
 package net.kaleidoscope.cookery.block.listener;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 
-import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.papermc.paper.event.player.PlayerTrackEntityEvent;
 import io.papermc.paper.event.player.PlayerUntrackEntityEvent;
 import net.kaleidoscope.cookery.block.behavior.SteamerBehavior;
@@ -18,6 +17,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityPortalEvent;
+import org.bukkit.event.entity.EntityRemoveEvent;
 
 
 public class SteamerFallingBlockListener implements Listener {
@@ -36,6 +37,15 @@ public class SteamerFallingBlockListener implements Listener {
         if (data != null && data.flight != null) data.flight.untrack(event.getPlayer());
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntityPortal(EntityPortalEvent event) {
+        if (!(event.getEntity() instanceof FallingBlock fb) || SteamerBehavior.pendingData.isEmpty()) return;
+        Object handle = getNmsHandle(fb);
+        if (handle != null && SteamerBehavior.pendingData.containsKey(handle)) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void preventVanillaCarrierDrop(EntityChangeBlockEvent event) {
         if (!(event.getEntity() instanceof FallingBlock fb)) return;
@@ -46,7 +56,7 @@ public class SteamerFallingBlockListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onEntityRemove(EntityRemoveFromWorldEvent event) {
+    public void onEntityRemove(EntityRemoveEvent event) {
         if (!(event.getEntity() instanceof FallingBlock fb)) return;
         Object nmsEntity = getNmsHandle(fb);
         if (nmsEntity == null) return;
@@ -54,6 +64,11 @@ public class SteamerFallingBlockListener implements Listener {
         // 此时 CE 的 onLand 与 onBrokenAfterFall 都不会触发 且 dropItem 已关闭 必须手动掉落以免凭空消失
         var data = SteamerBehavior.pendingData.get(nmsEntity);
         if (data == null) return;
+        // 区块卸载、跨维变换等非销毁移除绝不能触发补偿掉落，否则实体重载/落地后会双倍复制
+        if (isNonDestructiveCause(event.getCause())) {
+            SteamerBehavior.takePending(nmsEntity);
+            return;
+        }
         if (data.flight != null) data.flight.close();
         Location loc = fb.getLocation();
         World bukkitWorld = loc.getWorld();
@@ -72,6 +87,19 @@ public class SteamerFallingBlockListener implements Listener {
                 SteamerBehavior.dropPendingSteamer(level, blockPos, nmsEntity);
             }
         }, 1L, ceWorld.world(), loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
+    }
+
+    private static boolean isNonDestructiveCause(EntityRemoveEvent.Cause cause) {
+        if (cause == null) {
+            return true;
+        }
+        return switch (cause) {
+            case UNLOAD, PLAYER_QUIT, TRANSFORMATION, OUT_OF_WORLD -> true;
+            default -> {
+                String name = cause.name();
+                yield name.startsWith("UNLOAD") || name.equals("CHANGED_DIMENSION");
+            }
+        };
     }
 
     private static Object getNmsHandle(Entity entity) {

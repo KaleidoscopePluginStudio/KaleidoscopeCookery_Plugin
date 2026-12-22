@@ -16,6 +16,8 @@ items:
       item_name: <!i><lang:item.kaleidoscopecookery.fruit_basket>
       lore:
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
+      components:
+        minecraft:max_stack_size: 1
     texture: minecraft:item/custom/cook/fruit_basket
     behavior:
       type: block_item

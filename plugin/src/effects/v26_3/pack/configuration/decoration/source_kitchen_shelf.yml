@@ -6,7 +6,7 @@ blocks:
       hardness: 2.0
       resistance: 2.0
       map_color: wood
-      push_reaction: normal
+      push_reaction: immoveable
       can_occlude: false
       is_suffocating: false
       is_view_blocking: false

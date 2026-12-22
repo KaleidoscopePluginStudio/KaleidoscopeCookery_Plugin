@@ -2,6 +2,7 @@ package net.kaleidoscope.cookery.item;
 
 import net.kaleidoscope.lib.recipe.ItemPolicy;
 
+import net.kaleidoscope.cookery.api.ItemTags;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
@@ -25,6 +26,7 @@ public final class LunchBagContents {
     private LunchBagContents() {}
 
     public static final int MAX_SLOTS = 24;
+    public static final Key BLACKLIST_TAG = Key.of("kaleidoscopecookery:lunch_bag_blacklist");
     private static final Key POTION_ID = Key.of("minecraft:potion");
     private static final Object FOOD = DataComponentTypes.byId(net.momirealms.craftengine.core.item.component.DataComponentKeys.FOOD);
     private static final Object CONSUMABLE = DataComponentTypes.byId(net.momirealms.craftengine.core.item.component.DataComponentKeys.CONSUMABLE);
@@ -63,6 +65,13 @@ public final class LunchBagContents {
 
     public static boolean canAdd(Item food) {
         if (ItemUtils.isEmpty(food) || isLunchBag(food) || isEatingForm(food)) {
+            return false;
+        }
+        if (food.hasComponent(DataComponentTypes.CONTAINER)
+                || food.hasComponent(DataComponentTypes.BUNDLE_CONTENTS)) {
+            return false;
+        }
+        if (ItemTags.instance().matchesId(BLACKLIST_TAG, food.id())) {
             return false;
         }
         String material = ItemStackUtils.getBukkitStack(food).getType().name();

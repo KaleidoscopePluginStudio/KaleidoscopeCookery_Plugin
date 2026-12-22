@@ -1,0 +1,7 @@
+item_tags:
+  # 快刀手的附魔台与铁砧资格。仅填入具体的自定义物品，不按原版剑材质匹配。
+  kaleidoscopecookery:enchantable/kitchen_knives:
+    - craftengine:kaleidoscopecookery:iron_kitchen_knife
+    - craftengine:kaleidoscopecookery:gold_kitchen_knife
+    - craftengine:kaleidoscopecookery:diamond_kitchen_knife
+    - craftengine:kaleidoscopecookery:netherite_kitchen_knife

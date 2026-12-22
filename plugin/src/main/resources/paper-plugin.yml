@@ -30,6 +30,9 @@ dependencies:
       required: false
       join-classpath: true
 permissions:
+  kaleidoscopecookery.admin.effect:
+    description: 查看、发放和清除在线玩家的森罗自定义状态
+    default: op
   kaleidoscopecookery.admin.integrations:
     description: 查询已加载附属和未满足的配方依赖
     default: op

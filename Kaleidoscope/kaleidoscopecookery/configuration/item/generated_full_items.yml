@@ -68,7 +68,26 @@ items:
       type: block_item
       block:
         loot:
-          template: default:loot_table/self
+          pools:
+            - rolls: 1
+              conditions:
+                - type: match_block_property
+                  properties:
+                    sheared: "false"
+              entries:
+                - type: item
+                  item: kaleidoscopecookery:chili_ristra
+            - rolls: 1
+              conditions:
+                - type: match_block_property
+                  properties:
+                    sheared: "true"
+              entries:
+                - type: item
+                  item: kaleidoscopecookery:red_chili
+                  functions:
+                    - type: set_count
+                      count: 3
         settings:
           template: kaleidoscopecookery:settings/hanging_string
         behaviors:
@@ -122,7 +141,26 @@ items:
       type: block_item
       block:
         loot:
-          template: default:loot_table/self
+          pools:
+            - rolls: 1
+              conditions:
+                - type: match_block_property
+                  properties:
+                    sheared: "false"
+              entries:
+                - type: item
+                  item: kaleidoscopecookery:strung_mushrooms
+            - rolls: 1
+              conditions:
+                - type: match_block_property
+                  properties:
+                    sheared: "true"
+              entries:
+                - type: item
+                  item: minecraft:brown_mushroom
+                  functions:
+                    - type: set_count
+                      count: 3
         settings:
           template: kaleidoscopecookery:settings/hanging_string
           arguments:

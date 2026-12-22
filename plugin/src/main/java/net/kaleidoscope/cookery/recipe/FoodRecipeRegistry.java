@@ -143,10 +143,19 @@ public final class FoodRecipeRegistry {
             ingredientModels.forEach((context, values) -> models.put(context, Map.copyOf(values)));
             ingredientModels = Collections.unmodifiableMap(models);
             Map<Key, Key> carrierMap = new LinkedHashMap<>();
+            Map<Key, Optional<Key>> seenCarriers = new LinkedHashMap<>();
+            Set<Key> airConflicted = new LinkedHashSet<>();
             for (FlexFoodRecipe recipe : carrierRecipes == null ? flexRecipes : carrierRecipes) {
-                if (recipe.carrier() != null) carrierMap.putIfAbsent(recipe.result(), recipe.carrier());
+                recordCarrier(recipe.id(), recipe.result(), recipe.carrier(), carrierMap, seenCarriers, airConflicted);
             }
-            for (ExactFoodRecipe recipe : exactRecipes) if (!recipe.syrup() && recipe.carrier() != null) carrierMap.putIfAbsent(recipe.result(), recipe.carrier());
+            for (ExactFoodRecipe recipe : exactRecipes) {
+                if (!recipe.syrup()) {
+                    recordCarrier(recipe.id(), recipe.result(), recipe.carrier(), carrierMap, seenCarriers, airConflicted);
+                }
+            }
+            for (Key conflicted : airConflicted) {
+                carrierMap.remove(conflicted);
+            }
             carrierMap.putAll(configuredCarriers); carriers = Map.copyOf(carrierMap);
             groups = matchingGroups;
             Map<FlexFoodRecipe, FlexMatcher.Ideal> ideals = new IdentityHashMap<>();
@@ -162,6 +171,29 @@ public final class FoodRecipeRegistry {
             compiled = Collections.unmodifiableMap(ideals); flexAnchors = Map.copyOf(anchors);
             frozen = true;
             return this;
+        }
+
+        private static void recordCarrier(Key recipeId, Key result, Key carrier,
+                                          Map<Key, Key> carrierMap,
+                                          Map<Key, Optional<Key>> seenCarriers,
+                                          Set<Key> airConflicted) {
+            Optional<Key> current = Optional.ofNullable(carrier);
+            Optional<Key> previous = seenCarriers.putIfAbsent(result, current);
+            if (previous != null && !previous.equals(current)) {
+                var plugin = net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin.instance();
+                if (plugin != null) {
+                    plugin.getLogger().warning("Conflicting dish carrier for " + result.asString()
+                            + " in recipe " + recipeId.asString()
+                            + ": existing=" + previous.map(Key::asString).orElse("minecraft:air")
+                            + ", incoming=" + current.map(Key::asString).orElse("minecraft:air"));
+                }
+                if (previous.isEmpty() || current.isEmpty()) {
+                    airConflicted.add(result);
+                }
+            }
+            if (carrier != null) {
+                carrierMap.putIfAbsent(result, carrier);
+            }
         }
     }
 

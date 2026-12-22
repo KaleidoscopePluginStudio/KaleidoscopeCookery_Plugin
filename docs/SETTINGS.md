@@ -14,6 +14,7 @@
 
 | 字段路径 | 出厂值 | 类型或范围 | 作用与限制 |
 |---|---|---|---|
+| `features.custom-enchantments` | `true` | 布尔 | 全系列自定义附魔总开关。关闭后停用森罗附魔效果和内置获取途径，保留注册 ID、已有装备和附魔书，不影响原版附魔。需完整重启。 |
 | `features.millstone-animal-pulling` | `true` | 布尔 | 动物拉磨总开关。关闭后释放已绑定动物、退还托管拴绳，仍可手推。 |
 | `features.millstone-auto-attach` | `true` | 布尔 | 允许靠近磨盘的动物自动接杆；关闭后仍可用拴绳手动绑定。 |
 | `features.millstone-auto-feed` | `true` | 布尔 | 拉磨时从驴骡箱子或磨盘上方的掉落物自动取料。 |
@@ -98,12 +99,36 @@
 
 `/minecraft:effect clear <目标>` 会同时清除原版及本系列插件的自定义状态；指定单个原版效果时不会清除其他状态。牛奶仍遵守各效果的可治愈规则。
 
+只想清除森罗状态时用 `/kc effect clear 玩家名`。例如 `/kc effect give Steve kaleidoscopecookery:warmth 60 2` 施加 60 秒温暖 II，`/kc effect clear Steve kaleidoscopecookery:warmth` 只清除温暖。用 Tab 补全本服已注册的效果 ID。瞬时效果只触发一次，不出现在持续状态列表中。
+
+## 自定义附魔
+
+在厨房主配置 `features:` 下设置 `custom-enchantments: false`，配套更新所有已安装模块后完整重启。关闭后不再向原版附魔台、随机战利品和村民交易池追加森罗附魔，厨房刀具与镰刀不再获得额外附魔加成。已生成的物品和交易不回收，管理员指令或外部数据包仍可写入附魔 ID。重新开启后已有装备能再次生效。
+
+只关某一项时，保留总开关为 `true`，修改 `plugins/KaleidoscopeCookeryPlugin/enchantments.yml`。每个完整 ID 独占一行，**没有 `features:` 外层**。例如只禁用快刀手、保留清扫：
+
+```yaml
+kaleidoscope_cookery:quick_knife: false
+kaleidoscope_cookery:sweep: true
+```
+
+- 首次启动按已安装的森罗数据包生成，后续只追加缺少的 ID，保留原值与注释。所有开关默认开启；总开关关闭时，单项 `true` 不能强制开启。改动后请完整重启。
+- 快刀手的附魔台与铁砧共用 `kaleidoscopecookery:enchantable/kitchen_knives` 物品标签。自定义菜刀可在自己的 `item_tags` 下向该标签追加 `craftengine:命名空间:物品ID`。切菜资格由 `kaleidoscopecookery:kitchen_knife` 等规则单独决定，不会因共用原版剑材质而获得附魔资格。
+- 快刀手影响手动和发射器切菜；清扫影响范围与额外磨损。关闭其中之一不会移除同一附魔池内的另一项。
+- 附魔值须为布尔值，不要加引号。非法值会记录警告并停用对应项；无法解析整个文件时本次启动停用自定义附魔，保留注册 ID 及原文件。修正后重启。
+
+旧版 Paper 若使用手动安装的世界数据包，插件不会覆盖已有文件。请停服备份，对照插件 `.generated` 中新生成的对应数据包手动更新后再启动，以同步获取池。
+
 ## 命令与权限速查
 
 | 命令 / 权限节点 | 默认归属 | 说明 |
 |---|---|---|
 | `/kcrecipe [edit\|craft [module]]`（别名 `/kcfood`） | OP | 打开总食谱中心、GUI 配方编辑器（`edit`）或工作台合成图鉴（`craft`）。 |
 | `/kcguide [module]`（别名 `/kguide`、`/kccraft`） | OP | 直接打开指定模块或汇总的工作台合成图鉴（`CraftCatalog`）。 |
+| `/kc effect list <玩家>` | OP | 列出当前森罗效果的完整 ID、有效等级和剩余秒数。 |
+| `/kc effect give <玩家> <效果ID> <秒数> <等级>` | OP | 使用在线玩家名与完整效果 ID；秒数 1–1000000，等级 1–256（1 是 I 级）。沿用效果开关、免疫、叠加和时长限制。 |
+| `/kc effect clear <玩家> [效果ID]` | OP | 清除指定森罗效果及隐藏层；省略 ID 清除全部森罗效果，保留原版药水。 |
+| `kaleidoscopecookery.admin.effect` | OP | 管理在线玩家的森罗效果，独立于联动诊断权限。 |
 | `/kc integrations` | OP | 只读诊断已接入附属模块、工坊注册数量、作物状态与缺失配方。 |
 | `kaleidoscopecookery.recipe.browse` | OP | 允许浏览厨房食谱与合成图鉴（各附属独立浏览权限为 `<附属命名空间>.recipe.browse`）。 |
 | `kaleidoscopecookery.recipe.browse.all` | OP | 允许浏览已安装的全部模块食谱与合成图鉴。 |

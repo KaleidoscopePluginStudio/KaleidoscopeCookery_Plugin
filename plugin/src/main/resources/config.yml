@@ -3,6 +3,9 @@
 # 首次加载 CE 后自动生成，升级只追加新 ID。修改这三份文件后执行 /ce reload all。
 # 玩法开关：旧配置缺项默认开启。除标明需重启的项目外，修改后执行 /ce reload all。
 features:
+  # 全系列森罗自定义附魔总开关（完整重启生效）。关闭后停止内置获取和效果，保留已有装备、附魔书及注册 ID。
+  # 逐项开关见本目录 enchantments.yml，启动时按已安装的数据包自动追加附魔 ID。
+  custom-enchantments: true
   # 动物拉磨总开关。关闭后释放已绑定动物、退还托管拴绳，仍可手推。
   millstone-animal-pulling: true
   # 允许靠近磨盘的动物自动接杆；关闭后仍可用拴绳手动绑定。

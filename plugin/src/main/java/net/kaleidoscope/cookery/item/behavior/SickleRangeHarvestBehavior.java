@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.item.behavior;
 
+import net.kaleidoscope.lib.plugin.EnchantmentSettings;
 import net.kaleidoscope.lib.recipe.CropSettings;
 import net.kaleidoscope.lib.recipe.CropLoot;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -107,7 +108,8 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior implements Cr
         Sweep sweep = new Sweep(level, world, player, bukkitPlayer, heldStack, new LongOpenHashSet(),
                 this.chainSameCrop && tools.chainLimit() > 0 ? new ArrayDeque<>() : null);
         if (!available(sweep)) return InteractionResult.FAIL;
-        int enchantment = held == null ? 0 : held.getEnchantment(SWEEP).map(e -> e.level()).orElse(0);
+        int enchantment = held != null && EnchantmentSettings.enabled(SWEEP.asString())
+                ? held.getEnchantment(SWEEP).map(e -> e.level()).orElse(0) : 0;
         int radius = KitchenToolEnchantments.sweepRadius(this.horizontalRadius, MAX_HORIZONTAL_RADIUS, enchantment);
         for (int x = -radius; x <= radius; x++) {
             for (int z = -radius; z <= radius; z++) {
@@ -384,9 +386,7 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior implements Cr
             "minecraft:beetroots",
             "minecraft:nether_wart",
             "minecraft:cocoa",
-            "minecraft:sweet_berry_bush",
-            "minecraft:torchflower_crop",
-            "minecraft:pitcher_crop"
+            "minecraft:sweet_berry_bush"
     );
 
     private static final List<String> DEFAULT_BUSHES = List.of(

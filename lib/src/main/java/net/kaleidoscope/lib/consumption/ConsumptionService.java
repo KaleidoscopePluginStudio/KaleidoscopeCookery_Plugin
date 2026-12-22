@@ -40,6 +40,7 @@ public final class ConsumptionService {
     private final CopyOnWriteArrayList<ConsumerEntry> afterHandlers = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<ConsumerEntry> nestedHandlers = new CopyOnWriteArrayList<>();
     private final ThreadLocal<Set<UUID>> processing = ThreadLocal.withInitial(HashSet::new);
+    private final ThreadLocal<Set<UUID>> containerManaged = ThreadLocal.withInitial(HashSet::new);
     private AutoCloseable nativeHook;
 
     private ConsumptionService() { }
@@ -156,6 +157,33 @@ public final class ConsumptionService {
                 this.processing.remove();
             }
         };
+    }
+
+    /** Marks an actor as undergoing container-managed consumption so external carrier listeners skip duplicate returns. */
+    public AutoCloseable beginContainerManaged(LivingEntity actor) {
+        UUID id = actor.getUniqueId();
+        Set<UUID> active = this.containerManaged.get();
+        boolean added = active.add(id);
+        return () -> {
+            if (added) {
+                active.remove(id);
+            }
+            if (active.isEmpty()) {
+                this.containerManaged.remove();
+            }
+        };
+    }
+
+    public boolean isContainerManaged(LivingEntity actor) {
+        if (actor == null) {
+            return false;
+        }
+        Set<UUID> active = this.containerManaged.get();
+        boolean result = active.contains(actor.getUniqueId());
+        if (active.isEmpty()) {
+            this.containerManaged.remove();
+        }
+        return result;
     }
 
     public void dispatchNested(LivingEntity actor, ItemStack food) {
