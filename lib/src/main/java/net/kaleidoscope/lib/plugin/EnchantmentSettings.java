@@ -65,6 +65,10 @@ public final class EnchantmentSettings {
         return snapshot.enabled() && !snapshot.disabled().contains(id);
     }
 
+    public static synchronized Set<String> discoveredIds() {
+        return Set.copyOf(discovered);
+    }
+
     static synchronized void discover(Set<String> ids) {
         discovered.addAll(ids);
     }

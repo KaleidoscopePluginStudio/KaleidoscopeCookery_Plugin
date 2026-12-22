@@ -56,14 +56,24 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
     private static final DataComponentType<?> ENCHANTABLE_TYPE = resolveEnchantableType();
     private static final EnchantmentCompat.Lookup LOOKUP = EnchantmentCompat.Lookup.INSTANCE;
 
+    // Addons opt in with an exact CE item tag <namespace>:enchantable/<enchantment>.
+    private record Binding(String id, Key tag, ResourceKey<Enchantment> key) { }
+    private static volatile List<Binding> bindings = List.of();
+
     public KitchenEnchantmentTable(JavaPlugin owner) {
+        bindings = net.kaleidoscope.lib.plugin.EnchantmentSettings.discoveredIds().stream().sorted()
+                .filter(id -> !id.startsWith("kaleidoscope_cookery:"))
+                .map(id -> {
+                    Key name = Key.of(id);
+                    return new Binding(id, Key.of(name.namespace(), "enchantable/" + name.value()), key(id));
+                }).toList();
         Bukkit.getPluginManager().registerEvents(this, owner);
     }
 
     @SuppressWarnings("unchecked")
     static ResourceKey<Enchantment> key(String path) {
         try {
-            Object id = IdentifierCompat.of("kaleidoscope_cookery", path);
+            Object id = path.contains(":") ? IdentifierCompat.parse(path) : IdentifierCompat.of("kaleidoscope_cookery", path);
             Method create = ResourceKey.class.getMethod("create", ResourceKey.class, IdentifierCompat.nativeClass());
             return (ResourceKey<Enchantment>) create.invoke(null, Registries.ENCHANTMENT, id);
         } catch (ReflectiveOperationException error) {
@@ -115,7 +125,13 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
             return SWEEP;
         }
         // Match the exact CE identity, never the underlying sword or the broader chopping-board tag.
-        return id != null && ItemTags.instance().matchesId(ENCHANTABLE_KNIVES, Key.of(id)) ? QUICK_KNIFE : null;
+        if (id == null) return null;
+        Key item = Key.of(id);
+        if (ItemTags.instance().matchesId(ENCHANTABLE_KNIVES, item)) return QUICK_KNIFE;
+        for (Binding binding : bindings) {
+            if (ItemTags.instance().matchesId(binding.tag(), item)) return binding.key();
+        }
+        return null;
     }
 
     private static ResourceKey<Enchantment> allowed(org.bukkit.inventory.ItemStack stack) {
@@ -125,8 +141,20 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
     }
 
     static boolean enabled(ResourceKey<Enchantment> key) {
+        for (Binding binding : bindings) {
+            if (binding.key().equals(key)) return net.kaleidoscope.lib.plugin.EnchantmentSettings.enabled(binding.id());
+        }
         return net.kaleidoscope.lib.plugin.EnchantmentSettings.enabled(key == SWEEP
                 ? "kaleidoscope_cookery:sweep" : "kaleidoscope_cookery:quick_knife");
+    }
+
+    static ResourceKey<Enchantment> specialKey(Holder<Enchantment> enchant) {
+        if (enchant.is(SWEEP)) return SWEEP;
+        if (enchant.is(QUICK_KNIFE)) return QUICK_KNIFE;
+        for (Binding binding : bindings) {
+            if (enchant.is(binding.key()) && ItemTags.instance().exists(binding.tag())) return binding.key();
+        }
+        return null;
     }
 
     private static EnchantmentMenu menu(Player player, InventoryView view) {
@@ -145,7 +173,7 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void prepare(PrepareItemEnchantEvent event) {
         ResourceKey<Enchantment> key = allowed(event.getItem());
-        if (key == null || (key == QUICK_KNIFE && customFuel(event.getView()))) {
+        if (key == null || (key != SWEEP && customFuel(event.getView()))) {
             return;
         }
         EnchantmentMenu menu = menu(event.getEnchanter(), event.getView());
@@ -185,7 +213,7 @@ public final class KitchenEnchantmentTable implements Listener, AutoCloseable {
         }
         Roll roll = projected.roll(menu.getEnchantmentSeed(), slot, menu.costs[slot]);
         Map<org.bukkit.enchantments.Enchantment, Integer> result = event.getEnchantsToAdd();
-        if (key == QUICK_KNIFE && customFuel(event.getView())) {
+        if (key != SWEEP && customFuel(event.getView())) {
             // The fuel provider owns the native roll. Add only the virtual knife enchantment.
             for (EnchantmentInstance choice : roll.enchantments()) {
                 Holder<Enchantment> enchantment = VALUES.enchantmentOf(choice);

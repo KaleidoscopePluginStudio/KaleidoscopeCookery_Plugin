@@ -18,7 +18,7 @@ RELOCATOR_DEPS = [
     ("org/ow2/asm/asm-commons/9.8/asm-commons-9.8.jar", "asm-commons-9.8.jar"),
 ]
 
-# Exact Maven artifacts CraftEngine 26.11 relocates into plugins/CraftEngine/libs/*-remapped.jar
+# Exact Maven artifacts CraftEngine 26.12 relocates into plugins/CraftEngine/libs/*-remapped.jar
 CE_LIBS = [
     ("net/bytebuddy/byte-buddy/1.18.16/byte-buddy-1.18.16.jar",
      "net/bytebuddy/byte-buddy/1.18.16/byte-buddy-1.18.16-remapped.jar",
@@ -150,7 +150,7 @@ def main() -> None:
             subprocess.run(cmd, check=True)
         print(f"Relocated {len(CE_LIBS)} CraftEngine libraries into {ce_libs_root}")
 
-    marker.write_text("paper-26.3-273+ce-26.11\n", encoding="utf-8")
+    marker.write_text("paper-26.3-273+ce-26.12\n", encoding="utf-8")
     print(f"CI server ready at {target}")
 
 

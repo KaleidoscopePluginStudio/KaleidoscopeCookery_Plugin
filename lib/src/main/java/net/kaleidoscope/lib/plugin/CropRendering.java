@@ -26,7 +26,7 @@ import org.yaml.snakeyaml.nodes.Tag;
 
 /** Rewrites only embedded appearances, before managed file hashing. No work on game ticks or CE reload. */
 public final class CropRendering {
-    private record Entry(String file, String block, String group, String pool, Map<String, String> models) {
+    private record Entry(String file, String block, String group, String pool, String fallbackPool, Map<String, String> models) {
         String key(String model) { return pool + "[id=" + id(model) + "]"; }
         String id(String model) { return "kaleidoscope/crop/" + model; }
     }
@@ -71,7 +71,7 @@ public final class CropRendering {
                         var models = new LinkedHashMap<String, String>();
                         ((Map<?, ?>) row.get("models")).forEach((label, path) -> models.put(label.toString(), path.toString()));
                         entries.add(new Entry((String) row.get("file"), (String) row.get("block"),
-                                (String) row.get("group"), (String) row.get("pool"), models));
+                                (String) row.get("group"), (String) row.get("pool"), (String) row.get("fallback-pool"), models));
                     }
                     providers.put(name, entries);
                 }
@@ -101,6 +101,20 @@ public final class CropRendering {
                         keys.computeIfAbsent(entry.pool, ignored -> new HashSet<>()).add(entry.key(model));
                     }
                     var shortages = ledger.claim(keys);
+                    List<Entry> selected = batch.getValue();
+                    // Only opt-in, independent crops can change pools. Never split a multi-block group.
+                    if (!shortages.isEmpty() && selected.size() == 1) {
+                        Entry crop = selected.getFirst();
+                        if (crop.fallbackPool != null && !crop.fallbackPool.equals(crop.pool)) {
+                            Entry fallback = new Entry(crop.file, crop.block, crop.group, crop.fallbackPool, null, crop.models);
+                            var ids = new HashSet<String>();
+                            for (String model : fallback.models.values()) ids.add(fallback.key(model));
+                            if (ledger.claim(Map.of(fallback.pool, ids)).isEmpty()) {
+                                selected = List.of(fallback);
+                                shortages = Map.of();
+                            }
+                        }
+                    }
                     if (!shortages.isEmpty()) {
                         constrained.addAll(shortages.keySet());
                         var details = new ArrayList<String>();
@@ -111,7 +125,7 @@ public final class CropRendering {
                         continue;
                     }
                     var files = PLANS.computeIfAbsent(name, ignored -> new HashMap<>());
-                    for (Entry entry : batch.getValue()) files.computeIfAbsent(entry.file, ignored -> new ArrayList<>()).add(entry);
+                    for (Entry entry : selected) files.computeIfAbsent(entry.file, ignored -> new ArrayList<>()).add(entry);
                 }
             }
             constrainedPools = Set.copyOf(constrained);

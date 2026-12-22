@@ -10,7 +10,7 @@ import net.kaleidoscope.lib.ui.GuiIcons;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
 import net.momirealms.craftengine.bukkit.block.BukkitBlockManager;
-import net.momirealms.craftengine.core.block.AutoStateGroup;
+import net.momirealms.craftengine.core.block.AutoStateGroups;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -96,7 +96,7 @@ public final class CraftEngineRegistryCheckListener implements Listener {
             var cached = manager.visualBlockStateAllocator().cachedBlockStates().values();
             var unused = new TreeMap<String, Long>();
             for (String pool : CropRendering.constrainedPools()) {
-                var group = AutoStateGroup.byId(pool);
+                var group = AutoStateGroups.byId(Key.ce(pool));
                 if (group == null) continue;
                 long count = cached.stream().distinct().filter(group::test)
                         .filter(state -> manager.appearanceToRealStates(state.registryId()).isEmpty()).count();

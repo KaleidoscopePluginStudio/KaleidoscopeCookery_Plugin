@@ -257,7 +257,7 @@ def main() -> None:
 
 ## 运行环境 / Compatibility
 - **Minecraft**: `1.21.1 – 26.3`（Paper / Folia，Java 21 字节码 `major 65`）
-- **CraftEngine**: `26.11`（稳定编译基线）
+- **CraftEngine**: `26.12`（稳定编译基线）
 - **依赖说明**: {dep_note}
 
 ## 发布产物 / Artifacts

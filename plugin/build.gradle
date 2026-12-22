@@ -66,21 +66,21 @@ dependencies {
         compileOnly('com.frengor:ultimateadvancementapi:2.8.1') { transitive = false }
     }
 
-    // Main sourceSet strictly targets Paper 1.21.1 + CraftEngine 26.11 API (NO 26.3 server jar, NO ByteBuddy).
+    // Main sourceSet strictly targets Paper 1.21.1 + CraftEngine 26.12 API (NO 26.3 server jar, NO ByteBuddy).
     compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
     compileOnly("net.momirealms:craft-engine-bukkit:${craftEngineVersion}")
     compileOnly("net.momirealms:craft-engine-core:${craftEngineVersion}")
     compileOnly("net.momirealms:craft-engine-bukkit-proxy:${craftEngineVersion}")
     compileOnly("io.netty:netty-all:4.1.138.Final")
     compileOnly("com.mojang:datafixerupper:10.0.21")
-    compileOnly("net.momirealms:sparrow-util:0.130")
+    compileOnly("net.momirealms:sparrow-util:0.137")
     compileOnly("net.momirealms:sparrow-nbt:0.25")
     compileOnly("net.momirealms:sparrow-nbt-legacy-codec:0.25")
     compileOnly("net.momirealms:sparrow-nbt-codec:0.25")
     compileOnly("net.momirealms:sparrow-nbt-adventure:0.25")
     compileOnly("net.momirealms:sparrow-reflection:0.34")
     compileOnly("me.clip:placeholderapi:2.11.6")
-    implementation("net.momirealms:antigrieflib:1.0.19")
+    implementation("net.momirealms:antigrieflib:1.0.22")
     implementation("org.bstats:bstats-bukkit:3.2.1")
 
     // Compat sourceSet isolates 26.3 / ByteBuddy adapters while still emitting Java 21 bytecode (major 65).

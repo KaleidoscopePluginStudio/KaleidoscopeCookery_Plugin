@@ -70,7 +70,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/ci-server
-          key: ci-server-paper-26.3-273-ce-26.11-v1
+          key: ci-server-paper-26.3-273-ce-26.12-v1
 
       - name: Prepare Paper 26.3 + CraftEngine libs
         if: steps.cache-ci-server.outputs.cache-hit != 'true'
