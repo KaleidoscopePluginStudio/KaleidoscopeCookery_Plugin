@@ -11,6 +11,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
@@ -41,6 +42,8 @@ final class BambooTrayController extends BlockEntityController implements Invent
     private final BambooTrayElement element;
     private final Object container;
     private final Inventory inventory;
+    private final SleepingBlockEntityTicker<BambooTrayController> ticker =
+            new SleepingBlockEntityTicker<>((level, pos, state, controller) -> controller.tick());
     private boolean unavailable;
 
     BambooTrayController(BlockEntity entity) {
@@ -50,14 +53,19 @@ final class BambooTrayController extends BlockEntityController implements Invent
     }
     private World world(){return (World)blockEntity.world.world().platformWorld();}
     Location location(){var p=blockEntity.pos;return new Location(world(),p.x(),p.y(),p.z());}
-    private boolean owned(){return !unavailable && blockEntity.world!=null && Bukkit.isOwnedByCurrentRegion(location());}
+    private boolean owned(){return !unavailable && blockEntity.world!=null && Bukkit.isOwnedByCurrentRegion(world(), blockEntity.pos.x() >> 4, blockEntity.pos.z() >> 4);}
     Object container(){return owned()?container:null;}
     @Override public Inventory getInventory(){return inventory;}
     Item item(int slot){return items[slot];}
-    private boolean empty(){return Arrays.stream(items).allMatch(Item::isEmpty);}
+    private boolean empty(){
+        for (Item item : items) if (!item.isEmpty()) return false;
+        return true;
+    }
+    private void syncTicker(){ if (empty()) ticker.sleep(); else ticker.wakeUp(); }
     private static boolean same(Item a,Item b){return !a.isEmpty()&&!b.isEmpty()&&ItemStackUtils.getBukkitStack(a).isSimilar(ItemStackUtils.getBukkitStack(b));}
     private void reset(int slot){stages[slot]=Stage.NONE;ticks[slot]=0;}
     private void changed(boolean render){
+        if (render) syncTicker();
         blockEntity.world.blockEntityChanged(blockEntity.pos);
         if(render){element.refresh();TrackedPlayers.forEach(blockEntity,element::update);}
     }
@@ -82,10 +90,10 @@ final class BambooTrayController extends BlockEntityController implements Invent
         changed(true);return removed;
     }
     @Override public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld world,ImmutableBlockState state){
-        return createTickerHelper((w,pos,s,t)->tick());
+        return createTickerHelper(ticker);
     }
     private void tick(){
-        if(!owned()||empty())return;
+        if(!owned())return;
         var p=blockEntity.pos;
         if(!BambooTrayRules.due(world().getGameTime(),p.x(),p.y(),p.z()))return;
         Stage mode=BambooTrayWeather.at(blockEntity.world.world(),p);if(mode==Stage.NONE)return;
@@ -121,7 +129,7 @@ final class BambooTrayController extends BlockEntityController implements Invent
     }
     @Override public boolean hasElement(){return true;}
     @Override public void gatherElements(Consumer<BlockEntityElement> accept){accept.accept(element);}
-    @Override public void onLoad(){unavailable=false;}
+    @Override public void onLoad(){unavailable=false;syncTicker();}
     @Override public void onUnload(){unavailable=true;}
     @Override public void onRemove(){unavailable=true;}
 

@@ -35,9 +35,12 @@ features:
 # 修改后停服检查载体容量，重启并重新生成资源包。自定义 steamer.yml 不会被覆盖。
 rendering:
   steamer-terrain: false
-  # balanced：优先用区块模型，保留少量余量；terrain：允许用完可用槽；compact：原展示方案。
+  # balanced：优先保留密集作物的区块模型，吊灯用共享展示，给其他包留少量余量。
+  # performance（旧名 terrain）：不留额外余量，有空间时吊灯和受支持的整方块也用区块模型。
+  # compact：旧版展示方案，仍需部分绊线与甘蔗槽。
   # 只在启动时安装，修改后重启并重新生成资源包。以下分组可单独设 true / false。
   # 默认在 26.1+ 尝试干藤架；早期版本快速画质可能不支持镂空树叶。湿藤架始终保留展示。
+  # shared：与其他大型包混装、绊线或甘蔗槽不足时使用；复用已有透明载体，会增加展示实体。
   profile: balanced
   crops:
     farmland: auto

@@ -17,8 +17,9 @@ final class KitchenBasePackAssets {
             boolean terrain = plugin.getConfig().getBoolean("rendering.steamer-terrain", false);
             var conflicts = ContentInstaller.install(plugin.getResource("kitchen-base-pack.zip"), target, false,
                     CropRendering.wrap(plugin, terrain ? SteamerRenderProfile::terrain : ContentInstaller.EntryFilter.ALL));
-            for (String name : conflicts) if (name.startsWith("configuration/crop/")) {
-                plugin.getLogger().warning("Preserved customized crop file; compare " + name + ".new");
+            for (String name : conflicts) if (name.startsWith("configuration/crop/")
+                    || CropRendering.usesCarrier() && name.startsWith("configuration/")) {
+                plugin.getLogger().warning("Preserved customized pack file; compare " + name + ".new");
             }
             if (conflicts.contains("configuration/appliance/steamer.yml")) {
                 plugin.getLogger().warning("Preserved local steamer.yml; compare steamer.yml.new before switching rendering profiles.");

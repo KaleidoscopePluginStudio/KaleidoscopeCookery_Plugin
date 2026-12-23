@@ -15,6 +15,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -74,6 +75,8 @@ public final class KitchenShelfController extends BlockEntityController {
     private int storedCount = 0;
     private boolean wasPowered = false;
     private boolean sneakPlaced = false;
+    private final SleepingBlockEntityTicker<KitchenShelfController> ticker =
+            new SleepingBlockEntityTicker<>((level, pos, state, controller) -> controller.tick());
     private int dispenseDelay = -1;
 
     public KitchenShelfController(BlockEntity blockEntity, KitchenShelfBehavior behavior) {
@@ -84,6 +87,7 @@ public final class KitchenShelfController extends BlockEntityController {
 
     @Override
     public void onLoad() {
+        syncTicker();
         if (super.blockEntity.world != null) {
             World world = (World) super.blockEntity.world.world().platformWorld();
             if (this.behavior.consumePendingSneakPlaced(world.getUID(), super.blockEntity.pos)) {
@@ -100,7 +104,7 @@ public final class KitchenShelfController extends BlockEntityController {
     @Override
     public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(
             CEWorld world, ImmutableBlockState blockState) {
-        return createTickerHelper((w, pos, state, controller) -> this.tick());
+        return createTickerHelper(ticker);
     }
 
     @Override
@@ -140,6 +144,7 @@ public final class KitchenShelfController extends BlockEntityController {
 
     public void scheduleDispense(int delayTicks) {
         this.dispenseDelay = Math.max(1, delayTicks);
+        ticker.wakeUp();
     }
 
     private boolean isShelfRegionReady() {
@@ -271,6 +276,7 @@ public final class KitchenShelfController extends BlockEntityController {
             if (this.dispenseDelay == 0) {
                 this.dispenseDelay = -1;
                 executeGroupDispense(world, pos);
+                syncTicker();
             }
         }
 
@@ -435,7 +441,13 @@ public final class KitchenShelfController extends BlockEntityController {
         markChanged();
     }
 
+    private void syncTicker() {
+        if (storedCount >= CAPACITY && dispenseDelay <= 0) ticker.sleep();
+        else ticker.wakeUp();
+    }
+
     private void markChanged() {
+        syncTicker();
         if (super.blockEntity.world != null) {
             super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         }

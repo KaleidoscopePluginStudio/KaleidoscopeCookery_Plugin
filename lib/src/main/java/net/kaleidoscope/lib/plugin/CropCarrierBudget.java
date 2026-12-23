@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 import net.kaleidoscope.lib.compat.DatapackVersioner;
+import net.kaleidoscope.lib.util.CeYaml;
 import org.bukkit.configuration.ConfigurationSection;
 
 /** One startup ledger for all packs. CE keeps unused cached assignments occupied across restarts. */
@@ -21,8 +22,14 @@ final class CropCarrierBudget {
     private final Map<String, Integer> free = new HashMap<>();
     private final Map<String, Set<String>> occupied = new HashMap<>();
 
+    // A missing manifest is not evidence of an empty pool: CE may still unpack its samples.
+    static boolean samplesEnabled(Path ce) throws IOException {
+        Path manifest = ce.resolve("resources/default_assets/pack.yml");
+        return !Files.isRegularFile(manifest) || CeYaml.load(Files.readString(manifest)).getBoolean("enable", true);
+    }
+
     CropCarrierBudget(Path ce, ConfigurationSection config, int version, boolean balanced) throws IOException {
-        // Count the CE 26.11 stock mappings. A locally reduced pool must never be treated as stock.
+        // Count the CE stock mappings. A locally reduced pool must never be treated as stock.
         Path mappings = ce.resolve("resources/internal/configuration/mappings.yml");
         if (Files.isRegularFile(mappings)) {
             try (var lines = Files.lines(mappings)) {
@@ -40,11 +47,14 @@ final class CropCarrierBudget {
                     if (!match.find()) continue;
                     String pool = pool(match.group(1), match.group(2));
                     if (pool != null) free.merge(pool, 1, Integer::sum);
+                    if ("tripwire".equals(pool) && match.group(2).contains("attached=false"))
+                        free.merge("higher_tripwire", 1, Integer::sum);
                 }
             }
         } else {
             // On first boot CE may not have unpacked the internal pack yet.
-            free.putAll(Map.of("tripwire", 126, "sapling", version >= 12104 ? 8 : 7, "sugar_cane", 15,
+            free.putAll(Map.of("note_block", version >= 260100 ? 1300 : 1100, "tripwire", 126, "higher_tripwire", 63,
+                    "sapling", version >= 12104 ? 8 : 7, "sugar_cane", 15,
                     "kelp", 25, "twisting_vines", 25, "weeping_vines", 25, LEAVES, version >= 12104 ? 52 : 39));
         }
         for (var entry : free.entrySet()) {
@@ -61,6 +71,9 @@ final class CropCarrierBudget {
                     if (bracket < 0) continue;
                     String group = pool(state.substring(0, bracket).replaceFirst("^minecraft:", ""), state);
                     if (group != null) reserve(group, entry.getKey());
+                    // Higher wires are a subset, not a second independent pool.
+                    if ("tripwire".equals(group) && state.contains("attached=false"))
+                        reserve("higher_tripwire", entry.getKey());
                 }
             }
         }
@@ -70,7 +83,7 @@ final class CropCarrierBudget {
         if (LEAF_TYPES.contains(block) && raw.contains("waterlogged=false")) return LEAVES;
         if (block.endsWith("_sapling")) return "sapling";
         return switch (block) {
-            case "tripwire", "kelp", "sugar_cane", "twisting_vines", "weeping_vines" -> block;
+            case "note_block", "tripwire", "kelp", "sugar_cane", "twisting_vines", "weeping_vines" -> block;
             default -> null;
         };
     }

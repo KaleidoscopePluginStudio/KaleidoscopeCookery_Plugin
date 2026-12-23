@@ -168,6 +168,8 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         volatile boolean reset;
         // Region-thread confined, lazily allocated after both handshakes.
         private int[] cells, delta;
+        // Scratch belongs to one player and one section read. Never reuse a palette ID across scans.
+        private int[] shapeIds;
         private final Map<ShapeWire.Section, Sent> sent = new HashMap<>();
         private final Location cursor = new Location(null, 0, 0, 0);
         private ShapePalette known;
@@ -219,13 +221,25 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         private int read(CESection section, int x, int y, int z) {
             if (cells == null) { cells = new int[CAPACITY]; delta = new int[CAPACITY]; }
             var data = section.statesContainer.dataAcquire();
+            var palette = data.palette();
+            int entries = palette.getSize();
+            boolean localPalette = entries <= 256 && !(palette instanceof net.momirealms.craftengine.core.world.chunk.IdListPalette<?>);
+            if (localPalette) {
+                if (shapeIds == null) shapeIds = new int[256];
+                Arrays.fill(shapeIds, 0, entries, -1);
+            }
             int size = 0;
             for (int iy = Math.max(0,y-RADIUS); iy <= Math.min(15,y+RADIUS); iy++) {
                 for (int iz = Math.max(0,z-RADIUS); iz <= Math.min(15,z+RADIUS); iz++) {
                     int row = (iy<<8) | (iz<<4);
                     for (int ix = Math.max(0,x-RADIUS); ix <= Math.min(15,x+RADIUS); ix++) {
                         int local = row | ix;
-                        int id = known.id(data.get(local));
+                        int index = data.storage().get(local);
+                        int id;
+                        if (localPalette && index >= 0 && index < entries) {
+                            id = shapeIds[index];
+                            if (id < 0) shapeIds[index] = id = known.id(palette.get(index));
+                        } else id = known.id(palette.get(index));
                         if (id != 0) cells[size++] = (local << 16) | id;
                     }
                 }

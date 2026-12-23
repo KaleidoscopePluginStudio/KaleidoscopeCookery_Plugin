@@ -5,6 +5,7 @@ import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.world.CEWorld;
 import net.kaleidoscope.lib.block.BlockControllers;
 import net.kaleidoscope.lib.block.StructureNeighbors;
@@ -15,10 +16,12 @@ import org.bukkit.World;
 final class LongBenchController extends BlockEntityController {
     private final LongBenchBehavior behavior;
     private int retryTicks;
+    private final SleepingBlockEntityTicker<LongBenchController> ticker = new SleepingBlockEntityTicker<>(
+            (w, p, s, controller) -> { if (++controller.retryTicks >= 20) controller.refresh(); });
     LongBenchController(BlockEntity entity, LongBenchBehavior behavior) { super(entity); this.behavior = behavior; }
-    void retry() { retryTicks = 1; }
+    void retry() { retryTicks = 1; ticker.wakeUp(); }
     @Override public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld world, ImmutableBlockState state) {
-        return createTickerHelper((w,p,s,c) -> { if (retryTicks != 0 && ++retryTicks >= 20) refresh(); });
+        return createTickerHelper(ticker);
     }
     @Override public void onLoad() {
         refresh();
@@ -31,8 +34,9 @@ final class LongBenchController extends BlockEntityController {
         if (!BlockControllers.owned(here)) { retry(); return; }
         var state = blockEntity.blockState;
         var next = behavior.connected(here,state);
-        retryTicks = next == null ? 1 : 0;
-        if (next != null && next != state && CraftEngineBlocks.place(here,next,false)) {
+        if (next == null) { retry(); return; }
+        ticker.sleep();
+        if (next != state && CraftEngineBlocks.place(here,next,false)) {
             blockEntity.setBlockState(next);
             blockEntity.world.blockEntityChanged(p);
         }

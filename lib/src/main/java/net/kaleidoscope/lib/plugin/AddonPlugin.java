@@ -515,7 +515,8 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                         .filter(line -> !line.isBlank()).collect(java.util.stream.Collectors.toUnmodifiableSet());
             }
             Set<String> conflicts = ContentInstaller.install(getResource("pack.zip"), root, hasKitchen, CropRendering.wrap(this, filter), stockHashes, retired);
-            for (String path : conflicts) if (path.startsWith("configuration/crop/") || path.equals("configuration/block/kitchen_blocks.yml")) {
+            for (String path : conflicts) if (path.startsWith("configuration/crop/") || path.equals("configuration/block/kitchen_blocks.yml")
+                    || CropRendering.usesCarrier() && path.startsWith("configuration/")) {
                 getLogger().warning("Preserved customized block file; compare " + path + ".new");
             }
             for (String name : retired) {

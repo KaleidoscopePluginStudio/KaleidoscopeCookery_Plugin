@@ -1,5 +1,23 @@
 # Reserve exact CE cache keys before allocating new terrain models.
 reserve:
+  note_block:
+    - 'default:drawer_block[appearance=east]'
+    - 'default:drawer_block[appearance=north]'
+    - 'default:drawer_block[appearance=south]'
+    - 'default:drawer_block[appearance=west]'
+    - 'default:safe_block[appearance=east]'
+    - 'default:safe_block[appearance=east_open]'
+    - 'default:safe_block[appearance=north]'
+    - 'default:safe_block[appearance=north_open]'
+    - 'default:safe_block[appearance=south]'
+    - 'default:safe_block[appearance=south_open]'
+    - 'default:safe_block[appearance=west]'
+    - 'default:safe_block[appearance=west_open]'
+    - 'kaleidoscopecookery:oil_block'
+    - 'kaleidoscopecookery:straw_block[appearance=axisY]'
+    - 'kaleidoscopecookery:straw_block[appearance=axisX]'
+    - 'kaleidoscopecookery:straw_block[appearance=axisZ]'
+    - 'note_block[id=kaleidoscope/powder_snow_surface]'
   kelp:
     - 'kelp[id=kaleidoscope/hidden_kelp_wet]'
   sapling:
