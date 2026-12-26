@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.hud;
 
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import io.netty.buffer.Unpooled;
 import java.util.Map;
 import java.util.Objects;
@@ -24,7 +25,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 
@@ -193,8 +193,17 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void onRespawn(PlayerRespawnEvent event) {
-        BlockHudService.instance().invalidate(event.getPlayer());
+    public void onRespawn(PlayerPostRespawnEvent event) {
+        Player player = event.getPlayer();
+        Offer offer = this.offered.get(player.getUniqueId());
+        if (offer == null || offer.player != player || !isEnhanced(player)) return;
+        synchronized (offer) {
+            if (!Boolean.TRUE.equals(offer.requested)) return;
+        }
+        // Death can retire the entity task without ending the play connection or triggering a new ACK.
+        BlockHudService hud = BlockHudService.instance();
+        hud.disable(player);
+        hud.onPlayerEnhanced(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
