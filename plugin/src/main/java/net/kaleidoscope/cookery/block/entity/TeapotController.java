@@ -26,6 +26,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -92,6 +93,8 @@ public final class TeapotController extends BlockEntityController {
     private final TeapotBehavior behavior;
     private final TeapotElement element;
     private final int vanillaPositionHash;
+    private final SleepingBlockEntityTicker<TeapotController> ticker =
+            new SleepingBlockEntityTicker<>((w, pos, state, controller) -> controller.tick());
 
     private int status = PUT_INGREDIENT;
     private Direction facing = Direction.NORTH;
@@ -147,6 +150,7 @@ public final class TeapotController extends BlockEntityController {
                 markChanged();
             }
         }
+        this.ticker.wakeUp();
     }
 
     public Direction facing() {
@@ -212,6 +216,7 @@ public final class TeapotController extends BlockEntityController {
         markChanged();
         refreshDisplay();
         sendBar(player);
+        this.ticker.wakeUp();
         return true;
     }
 
@@ -243,6 +248,7 @@ public final class TeapotController extends BlockEntityController {
         markChanged();
         refreshDisplay();
         sendBar(player);
+        this.ticker.wakeUp();
         return true;
     }
 
@@ -269,6 +275,7 @@ public final class TeapotController extends BlockEntityController {
         InventoryUtils.shrinkHeld(player, held, added);
         markChanged();
         refreshDisplay();
+        this.ticker.wakeUp();
         return true;
     }
 
@@ -286,6 +293,7 @@ public final class TeapotController extends BlockEntityController {
         progressDirty = false;
         markChanged();
         refreshDisplay();
+        this.ticker.wakeUp();
         InventoryUtils.giveOrHold(player, hand, removedInput);
         return true;
     }
@@ -329,10 +337,15 @@ public final class TeapotController extends BlockEntityController {
 
     @Override
     public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld world, ImmutableBlockState blockState) {
-        return createTickerHelper((w, pos, state, controller) -> tick());
+        return createTickerHelper(this.ticker);
     }
 
     private void tick() {
+        if (status == PUT_INGREDIENT && fluid == null && input.isEmpty() && result.isEmpty() && animTick == 0) {
+            flushProgress();
+            this.ticker.sleep();
+            return;
+        }
         if ((status == PUT_INGREDIENT || status == PROCESSING) && !input.isEmpty()
                 && cookingPlan == null && (status == PUT_INGREDIENT || result.isEmpty())) {
             var recipe = FoodRecipeRegistry.instance().findTeapotForCooking(fluid, input.id());
@@ -695,6 +708,7 @@ public final class TeapotController extends BlockEntityController {
             }
         }
         initDisplay();
+        this.ticker.wakeUp();
     }
 
     @Override
@@ -751,5 +765,6 @@ public final class TeapotController extends BlockEntityController {
         input = BlockEntityNbt.getItem(data, K_INPUT, version);
         result = BlockEntityNbt.getItem(data, K_RESULT, version);
         initDisplay();
+        this.ticker.wakeUp();
     }
 }

@@ -98,6 +98,7 @@ final class MillstoneAnimalDriver {
     boolean animalWasAI = true;
     boolean animalHadGravity = true;
     private BoundingBox contactFootprint;
+    private BoundingBox feedBounds;
 
     MillstoneAnimalDriver(MillstoneController controller) {
         this.controller = controller;
@@ -296,11 +297,15 @@ final class MillstoneAnimalDriver {
         if (tryFeedFromChest()) {
             return;
         }
-        WorldPosition p = this.controller.position();
-        double x = Math.floor(p.x) + 0.5;
-        double y = Math.floor(p.y);
-        double z = Math.floor(p.z) + 0.5;
-        BoundingBox bounds = new BoundingBox(x - .8125, y + 1, z - .8125, x + .8125, y + 1.5, z + .8125);
+        BoundingBox bounds = this.feedBounds;
+        if (bounds == null) {
+            WorldPosition p = this.controller.position();
+            double x = Math.floor(p.x) + 0.5;
+            double y = Math.floor(p.y);
+            double z = Math.floor(p.z) + 0.5;
+            bounds = new BoundingBox(x - .8125, y + 1, z - .8125, x + .8125, y + 1.5, z + .8125);
+            this.feedBounds = bounds;
+        }
         if (!ownsLoadedBounds(bounds)) {
             return;
         }

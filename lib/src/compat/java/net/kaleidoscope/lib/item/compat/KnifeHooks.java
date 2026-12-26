@@ -34,14 +34,11 @@ public final class KnifeHooks implements AutoCloseable {
     @Target(ElementType.PARAMETER)
     public @interface HookKey { }
 
-    private final String hookKey;
-    private final ClassLoader serverLoader;
-    private final NativeHookInstaller.InstalledHook hook;
+    private final NativeHookInstaller.SlottedHook hook;
     private final Listener fallbackListener;
     private boolean closed;
 
     public KnifeHooks(Plugin plugin, String hookKey, Predicate<Object> noSweepPredicate) {
-        this.hookKey = hookKey;
         Class<?> playerClass;
         boolean hasIsSweepAttack = false;
         try {
@@ -56,25 +53,19 @@ public final class KnifeHooks implements AutoCloseable {
             throw new IllegalStateException("Native Player class unavailable", error);
         }
         if (hasIsSweepAttack) {
-            this.serverLoader = playerClass.getClassLoader();
-            NativeHookInstaller.bind(this.serverLoader, hookKey, noSweepPredicate);
-            try {
-                this.hook = NativeHookInstaller.retransform(
-                        "Native knife sweep",
-                        named("net.minecraft.world.entity.player.Player"),
-                        1,
-                        (builder, type, loader, module, domain) -> builder.visit(
-                                Advice.withCustomMapping().bind(HookKey.class, hookKey).to(SweepAdvice.class)
-                                        .on(named("isSweepAttack")
-                                                .and(takesArguments(boolean.class, boolean.class, boolean.class))
-                                                .and(returns(boolean.class)))));
-            } catch (RuntimeException | Error error) {
-                NativeHookInstaller.unbind(this.serverLoader, hookKey);
-                throw error;
-            }
+            this.hook = NativeHookInstaller.installSlotted(
+                    playerClass.getClassLoader(),
+                    hookKey,
+                    noSweepPredicate,
+                    named("net.minecraft.world.entity.player.Player"),
+                    1,
+                    slot -> (builder, type, loader, module, domain) -> builder.visit(
+                            NativeHookInstaller.adviceForSlot(SweepAdvice.class, slot)
+                                    .on(named("isSweepAttack")
+                                            .and(takesArguments(boolean.class, boolean.class, boolean.class))
+                                            .and(returns(boolean.class)))));
             this.fallbackListener = null;
         } else {
-            this.serverLoader = null;
             this.hook = null;
             this.fallbackListener = new Listener() {
                 @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -99,9 +90,6 @@ public final class KnifeHooks implements AutoCloseable {
         if (this.fallbackListener != null) {
             HandlerList.unregisterAll(this.fallbackListener);
         }
-        if (this.serverLoader != null) {
-            NativeHookInstaller.unbind(this.serverLoader, this.hookKey);
-        }
         if (this.hook != null) {
             this.hook.close();
         }
@@ -110,12 +98,12 @@ public final class KnifeHooks implements AutoCloseable {
     public static final class SweepAdvice {
         @Advice.OnMethodExit
         @SuppressWarnings({"rawtypes", "unchecked"})
-        public static void exit(@Advice.This Object actor, @HookKey String hookKey,
+        public static void exit(@Advice.This Object actor, @NativeHookInstaller.HookSlot int slot,
                                 @Advice.Return(readOnly = false) boolean result) {
-            if (!result) {
+            if (!result || (NativeHookRegistry.activeMask & (1L << slot)) == 0L) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(hookKey);
+            Object callback = NativeHookRegistry.getSlot(slot);
             if (callback instanceof Predicate predicate && predicate.test(actor)) {
                 result = false;
             }

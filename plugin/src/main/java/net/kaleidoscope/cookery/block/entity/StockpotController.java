@@ -13,6 +13,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.config.Config;
@@ -113,6 +114,8 @@ public class StockpotController extends BlockEntityController {
     private Map<String, CompoundTag> preservedExtensionTags;
 
     private final RenderTracker renderTracker = new RenderTracker();
+    private final SleepingBlockEntityTicker<StockpotController> ticker =
+            new SleepingBlockEntityTicker<>((w, pos, state, controller) -> controller.tick());
 
     // 上一次渲染时的状态快照 只由 controller 写 外部只读
     // 字段公开可变会让渲染方顺手改掉快照 下次差异比对就失真 该刷新的槽不刷新
@@ -147,7 +150,7 @@ public class StockpotController extends BlockEntityController {
     @Override
     public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(
             CEWorld world, ImmutableBlockState blockState) {
-        return createTickerHelper((w, pos, state, controller) -> this.tick());
+        return createTickerHelper(this.ticker);
     }
 
     private KitchenPort port;
@@ -204,6 +207,17 @@ public class StockpotController extends BlockEntityController {
     public void tick() {
         tickInternal();
         CookeryExtensionRegistry.instance().fireStockpotTick(this);
+        if (canSleep()) {
+            this.ticker.sleep();
+        }
+    }
+
+    private boolean canSleep() {
+        return stage == StockpotStage.PUT_SOUP_BASE
+                && ingredients.isEmpty()
+                && result.isEmpty()
+                && !animationRunning
+                && !progressDirty;
     }
 
     private void tickInternal() {
@@ -217,6 +231,7 @@ public class StockpotController extends BlockEntityController {
         }
         if (stage == StockpotStage.PUT_SOUP_BASE) {
             stopAnimation();
+            flushProgress();
             return;
         }
 
@@ -409,6 +424,7 @@ public class StockpotController extends BlockEntityController {
     public boolean addLid(Item lidItem) {
         if (hasLid()) return false;
         this.lidItem = lidItem.copyWithCount(1);
+        this.ticker.wakeUp();
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         FoliaUtil.runLater(() -> {
@@ -424,6 +440,7 @@ public class StockpotController extends BlockEntityController {
         if (!hasLid()) return null;
         Item lid = this.lidItem.isEmpty() ? Item.empty() : this.lidItem.copy();
         this.lidItem = Item.empty();
+        this.ticker.wakeUp();
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         refreshDynamicElement((element, p) -> {
@@ -443,6 +460,7 @@ public class StockpotController extends BlockEntityController {
         this.stage = StockpotStage.PUT_SOUP_BASE;
         this.seed = System.currentTimeMillis();
         this.renderTracker.snapshot(this.stage, this.ingredients.size(), this.soupBaseId);
+        this.ticker.wakeUp();
         updateBlockState();
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
@@ -470,6 +488,7 @@ public class StockpotController extends BlockEntityController {
         this.stage = StockpotStage.PUT_INGREDIENT;
         this.seed = System.currentTimeMillis();
         this.renderTracker.snapshot(this.stage, this.ingredients.size(), this.soupBaseId);
+        this.ticker.wakeUp();
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
 
@@ -504,6 +523,7 @@ public class StockpotController extends BlockEntityController {
             completionBlocked = false;
             progressDirty = false;
         }
+        this.ticker.wakeUp();
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
 
@@ -534,6 +554,7 @@ public class StockpotController extends BlockEntityController {
             progressDirty = false;
         }
 
+        this.ticker.wakeUp();
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         refreshDynamicElement((element, p) -> element.hideIndex(p, ingredients.size()));
@@ -569,6 +590,7 @@ public class StockpotController extends BlockEntityController {
     }
 
     public void markDirty() {
+        this.ticker.wakeUp();
         if (super.blockEntity.world != null) {
             super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         }
@@ -592,6 +614,7 @@ public class StockpotController extends BlockEntityController {
             this.extensionData = new HashMap<>(4);
         }
         this.extensionData.put(key, value);
+        this.ticker.wakeUp();
     }
 
     @SuppressWarnings("unchecked")
@@ -694,6 +717,7 @@ public class StockpotController extends BlockEntityController {
         refreshDynamicElement(StockpotElement::clearAll);
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         CookeryExtensionRegistry.instance().afterStockpotReset(this);
+        this.ticker.wakeUp();
     }
 
     private void updateBlockState() {
@@ -730,6 +754,7 @@ public class StockpotController extends BlockEntityController {
         super.onLoad();
         automation().samplePower();
         CookeryExtensionRegistry.instance().fireStockpotLoad(this);
+        this.ticker.wakeUp();
     }
 
     @Override
@@ -813,6 +838,7 @@ public class StockpotController extends BlockEntityController {
         CompoundTag data = tag.getCompound(DATA_KEY);
         if (data == null) {
             CookeryExtensionRegistry.instance().loadStockpotCustomData(this, tag);
+            this.ticker.wakeUp();
             return;
         }
 
@@ -846,6 +872,7 @@ public class StockpotController extends BlockEntityController {
 
         this.refreshRendering();
         CookeryExtensionRegistry.instance().loadStockpotCustomData(this, tag);
+        this.ticker.wakeUp();
     }
 
     public StockpotStage stage() {

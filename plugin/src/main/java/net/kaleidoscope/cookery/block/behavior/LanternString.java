@@ -16,6 +16,7 @@ import net.momirealms.craftengine.core.block.behavior.EntityBlock;
 import net.momirealms.craftengine.core.block.entity.*;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.entity.player.*;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.item.behavior.ItemBehavior;
@@ -179,6 +180,8 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
         }
         private boolean removing;
         private int ticks;
+        private final SleepingBlockEntityTicker<Knot> ticker =
+                new SleepingBlockEntityTicker<>((level, pos, raw, controller) -> controller.tick());
         Knot(BlockEntity be) { super(be); }
         World world() { return (World) blockEntity.world.world().platformWorld(); }
         void changed() {
@@ -186,6 +189,7 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
             TrackedPlayers.forEach(blockEntity,this::hide);
             activate();
             TrackedPlayers.forEach(blockEntity,this::show);
+            if (!links.isEmpty() && !removing) this.ticker.wakeUp();
         }
         void retireEmpty() {
             if (!removing && links.isEmpty() && blockEntity.isValid() && knot(world(),blockEntity.pos)==this)
@@ -217,6 +221,10 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
             });
             tag.put(DATA,data);
         }
+        @Override public void onLoad() {
+            super.onLoad();
+            if (!links.isEmpty() && !removing) this.ticker.wakeUp();
+        }
         @Override public void loadCustomData(CompoundTag tag) {
             links.clear(); lights.clear();
             var data = tag.getList(DATA);
@@ -235,12 +243,17 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
                     }
                 } catch (IllegalArgumentException ignored) { }
             }
+            if (!links.isEmpty()) this.ticker.wakeUp();
         }
         @Override public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld w, ImmutableBlockState state) {
-            return createTickerHelper((level,pos,raw,controller) -> tick());
+            return createTickerHelper(this.ticker);
         }
         void tick() {
-            if (removing || ++ticks % 10 != 0) return;
+            if (removing || links.isEmpty()) {
+                this.ticker.sleep();
+                return;
+            }
+            if (++ticks % 10 != 0) return;
             if (ticks % 100 == 0) {
                 // Repair the other half only when its chunk is already available on this region.
                 for (var pos : List.copyOf(links.keySet())) {
@@ -251,14 +264,21 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
                     unlight(pos);
                     if (link != null && link.origin) refund();
                     changed(); retireEmpty();
-                    if (removing) return;
+                    if (removing) {
+                        this.ticker.sleep();
+                        return;
+                    }
                 }
             }
             if (strands.isEmpty()) return;
             var viewers = TrackedPlayers.snapshotInRange(blockEntity,2);
             if (viewers.isEmpty()) return;
             float angle = world().isThundering() ? .21f : world().hasStorm() ? .13f : .05f;
-            for (var strand : strands) strand.swing(viewers, angle, ticks);
+            List<Object> packets = new ArrayList<>();
+            for (var strand : strands) strand.collectSwingPackets(packets, angle, ticks);
+            if (packets.isEmpty()) return;
+            Object packet = packets.size() == 1 ? packets.get(0) : PacketBundles.of(packets);
+            for (var viewer : viewers) viewer.sendPacket(packet, false);
         }
         @Override public boolean hasElement() { return true; }
         @Override public void gatherElements(Consumer<BlockEntityElement> sink) { sink.accept(this); }
@@ -314,11 +334,10 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
             return ItemDisplayPackets.at(new WorldPosition(null,p.getX(),p.getY(),p.getZ())).itemTransform((byte)0);
         }
         private void set(int i,ItemDisplayPackets p) { display.setPackets(i,p.spawn(display.id(i),display.uuid(i)),p.meta(display.id(i))); }
-        void swing(List<Player> viewers, float amount, int ticks) {
-            for (int j=cords;j<display.size();j++) {
-                float a = amount*(float)Math.sin(ticks*.115+j*.68);
-                var meta = ItemDisplayPackets.builder().interpolation(10,0).leftRotation(new Quaternionf().rotateZ(a)).meta(display.id(j));
-                for (var viewer : viewers) viewer.sendPacket(meta,false);
+        void collectSwingPackets(List<Object> sink, float amount, int ticks) {
+            for (int j = cords; j < display.size(); j++) {
+                float a = amount * (float) Math.sin(ticks * .115 + j * .68);
+                sink.add(ItemDisplayPackets.builder().interpolation(10, 0).leftRotation(new Quaternionf().rotateZ(a)).meta(display.id(j)));
             }
         }
     }

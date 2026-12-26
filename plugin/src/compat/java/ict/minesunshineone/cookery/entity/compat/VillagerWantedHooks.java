@@ -1,5 +1,8 @@
 package ict.minesunshineone.cookery.entity.compat;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.util.Set;
 import java.util.function.BiPredicate;
@@ -23,32 +26,36 @@ public final class VillagerWantedHooks implements AutoCloseable {
             "tomato", "tomato_seed", "red_chili", "green_chili", "chili_seed", "lettuce", "lettuce_seed")
             .stream().map(id -> Key.of("kaleidoscopecookery:" + id)).collect(Collectors.toUnmodifiableSet());
 
-    private final ClassLoader serverLoader;
-    private final Method getInventoryMethod;
-    private final Method canAddItemMethod;
-    private final BiPredicate<Object, Object> callback;
-    private final NativeHookInstaller.InstalledHook hook;
+    private final MethodHandle getInventoryHandle;
+    private final MethodHandle canAddItemHandle;
+    private final NativeHookInstaller.SlottedHook hook;
 
     public VillagerWantedHooks() {
         Class<?> villagerClass = resolveVillagerClass();
-        this.serverLoader = villagerClass.getClassLoader();
-        this.getInventoryMethod = resolveGetInventory(villagerClass);
-        this.canAddItemMethod = resolveCanAddItem(this.getInventoryMethod.getReturnType());
-        this.callback = this::wantedForVillager;
+        Method getInventoryMethod = resolveGetInventory(villagerClass);
+        Method canAddItemMethod = resolveCanAddItem(getInventoryMethod.getReturnType());
+        try {
+            MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+            this.getInventoryHandle = lookup.unreflect(getInventoryMethod)
+                    .asType(MethodType.methodType(Object.class, Object.class));
+            this.canAddItemHandle = lookup.unreflect(canAddItemMethod)
+                    .asType(MethodType.methodType(boolean.class, Object.class, ItemStack.class));
+        } catch (IllegalAccessException error) {
+            throw new IllegalStateException("Cannot unreflect villager inventory methods", error);
+        }
+        BiPredicate<Object, Object> callback = this::wantedForVillager;
         Method targetMethod = resolveWantsToPickUp(villagerClass);
         int argCount = targetMethod.getParameterCount();
         Class<?> adviceClass = argCount == 2 ? WantedTwoArg.class : WantedOneArg.class;
-        NativeHookInstaller.bind(this.serverLoader, HOOK_KEY, this.callback);
-        try {
-            this.hook = NativeHookInstaller.retransform(
-                    "Villager source pickup",
-                    Set.of(villagerClass.getName()),
-                    (builder, type, loader, module, domain) ->
-                            builder.visit(Advice.to(adviceClass).on(named("wantsToPickUp").and(takesArguments(argCount)))));
-        } catch (Throwable error) {
-            NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
-            throw error;
-        }
+        this.hook = NativeHookInstaller.installSlotted(
+                villagerClass.getClassLoader(),
+                HOOK_KEY,
+                callback,
+                named(villagerClass.getName()),
+                1,
+                slot -> (builder, type, loader, module, domain) ->
+                        builder.visit(NativeHookInstaller.adviceForSlot(adviceClass, slot)
+                                .on(named("wantsToPickUp").and(takesArguments(argCount)))));
     }
 
     private static Class<?> resolveVillagerClass() {
@@ -110,16 +117,18 @@ public final class VillagerWantedHooks implements AutoCloseable {
             return false;
         }
         try {
-            Object inventory = this.getInventoryMethod.invoke(villager);
-            return inventory != null && Boolean.TRUE.equals(this.canAddItemMethod.invoke(inventory, nms));
-        } catch (ReflectiveOperationException error) {
+            Object inventory = this.getInventoryHandle.invokeExact(villager);
+            return inventory != null && (boolean) this.canAddItemHandle.invokeExact(inventory, nms);
+        } catch (Throwable error) {
+            if (error instanceof Error err) {
+                throw err;
+            }
             return false;
         }
     }
 
     @Override
     public void close() {
-        NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
         this.hook.close();
     }
 
@@ -128,9 +137,10 @@ public final class VillagerWantedHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.This Object villager,
                                 @Advice.Argument(1) Object stack,
+                                @NativeHookInstaller.HookSlot int slot,
                                 @Advice.Return(readOnly = false) boolean result) {
-            if (!result) {
-                Object callback = NativeHookRegistry.get(HOOK_KEY);
+            if (!result && (NativeHookRegistry.activeMask & (1L << slot)) != 0L) {
+                Object callback = NativeHookRegistry.getSlot(slot);
                 if (callback instanceof BiPredicate predicate && predicate.test(villager, stack)) {
                     result = true;
                 }
@@ -143,9 +153,10 @@ public final class VillagerWantedHooks implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.This Object villager,
                                 @Advice.Argument(0) Object stack,
+                                @NativeHookInstaller.HookSlot int slot,
                                 @Advice.Return(readOnly = false) boolean result) {
-            if (!result) {
-                Object callback = NativeHookRegistry.get(HOOK_KEY);
+            if (!result && (NativeHookRegistry.activeMask & (1L << slot)) != 0L) {
+                Object callback = NativeHookRegistry.getSlot(slot);
                 if (callback instanceof BiPredicate predicate && predicate.test(villager, stack)) {
                     result = true;
                 }

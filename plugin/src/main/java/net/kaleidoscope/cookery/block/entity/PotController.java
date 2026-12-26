@@ -13,6 +13,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.config.Config;
@@ -115,6 +116,8 @@ public class PotController extends BlockEntityController {
     private Map<String, CompoundTag> preservedExtensionTags;
 
     private final PotBehavior behavior;
+    private final SleepingBlockEntityTicker<PotController> ticker =
+            new SleepingBlockEntityTicker<>((w, pos, state, controller) -> controller.tick());
 
     private KitchenPort port;
     public KitchenPort automation() {
@@ -133,7 +136,7 @@ public class PotController extends BlockEntityController {
 
     @Override
     public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld world, ImmutableBlockState blockState) {
-        return createTickerHelper((w, pos, state, controller) -> this.tick());
+        return createTickerHelper(this.ticker);
     }
 
     public int animChunkRadius() {
@@ -154,6 +157,26 @@ public class PotController extends BlockEntityController {
     public void tick() {
         tickInternal();
         CookeryExtensionRegistry.instance().firePotTick(this);
+        if (canSleep()) {
+            this.ticker.sleep();
+        }
+    }
+
+    private boolean canSleep() {
+        if (animating || stirAnimationTicks > 0) {
+            return false;
+        }
+        if (processingBlocked) {
+            return true;
+        }
+        if (stage == PotStage.IDLE) {
+            return (!hasOil || ingredients.isEmpty() || currentTick <= 0) && result.isEmpty();
+        }
+        if (stage == PotStage.COOKING && exactCooking == null) {
+            return stirFryCount == 0
+                    || (cookingPlan != null && cookingPlan.valid() && stirFryCount < cookingPlan.workRequired());
+        }
+        return false;
     }
 
     private void tickInternal() {
@@ -362,6 +385,7 @@ public class PotController extends BlockEntityController {
 
         element.refreshPackets();
         element.playStirFryAnimation();
+        this.ticker.wakeUp();
         blockEntity.world.blockEntityChanged(blockEntity.pos);
         return StirResult.OK;
     }
@@ -396,6 +420,7 @@ public class PotController extends BlockEntityController {
         currentTick = 0;
         stage = PotStage.COOKING;
         KitchenPort.notifyComparators(this);
+        this.ticker.wakeUp();
         blockEntity.world.blockEntityChanged(blockEntity.pos);
     }
 
@@ -539,6 +564,7 @@ public class PotController extends BlockEntityController {
         }
         element.refreshSlotPacket(index);
         refreshDynamicElement((el, p) -> el.showIndex(p, index));
+        this.ticker.wakeUp();
         blockEntity.world.blockEntityChanged(blockEntity.pos);
         return true;
     }
@@ -563,6 +589,7 @@ public class PotController extends BlockEntityController {
         }
         element.refreshSlotPacket(index);
         refreshDynamicElement((el, p) -> el.hideIndex(p, index));
+        this.ticker.wakeUp();
         blockEntity.world.blockEntityChanged(blockEntity.pos);
         // Commit removal and hand over the item before damage listeners can kill the player or change the pot.
         if (deliver != null) deliver.accept(extracted);
@@ -617,6 +644,7 @@ public class PotController extends BlockEntityController {
         refreshDynamicElement(PotElement::hideAll);
         blockEntity.world.blockEntityChanged(blockEntity.pos);
         CookeryExtensionRegistry.instance().afterPotReset(this);
+        this.ticker.wakeUp();
     }
 
     // 盛出后按剩余份数等比例回收食材 无论食材有没有跟着减都必须落盘
@@ -647,6 +675,7 @@ public class PotController extends BlockEntityController {
             this.hasOil = hasOil;
             if (stage == PotStage.IDLE) currentTick = (hasOil && !ingredients.isEmpty()) ? ExactPotCooking.PREPARATION_TICKS : 0;
             updateBlockState();
+            this.ticker.wakeUp();
             blockEntity.world.blockEntityChanged(blockEntity.pos);
         }
     }
@@ -747,6 +776,7 @@ public class PotController extends BlockEntityController {
     }
 
     public void markDirty() {
+        this.ticker.wakeUp();
         if (this.blockEntity.world != null) {
             this.blockEntity.world.blockEntityChanged(this.blockEntity.pos);
         }
@@ -770,6 +800,7 @@ public class PotController extends BlockEntityController {
             this.extensionData = new HashMap<>(4);
         }
         this.extensionData.put(key, value);
+        this.ticker.wakeUp();
     }
 
     @SuppressWarnings("unchecked")
@@ -808,6 +839,7 @@ public class PotController extends BlockEntityController {
             return;
         }
         result.shrink(Math.min(amount, result.count()));
+        this.ticker.wakeUp();
         syncIngredientsToResult();
     }
 
@@ -842,6 +874,7 @@ public class PotController extends BlockEntityController {
         super.onLoad();
         automation().samplePower();
         CookeryExtensionRegistry.instance().firePotLoad(this);
+        this.ticker.wakeUp();
     }
 
     @Override
@@ -924,6 +957,7 @@ public class PotController extends BlockEntityController {
         CompoundTag data = tag.getCompound(DATA_KEY);
         if (data == null) {
             CookeryExtensionRegistry.instance().loadPotCustomData(this, tag);
+            this.ticker.wakeUp();
             return;
         }
 
@@ -987,5 +1021,6 @@ public class PotController extends BlockEntityController {
         }
         element.refreshPackets();
         CookeryExtensionRegistry.instance().loadPotCustomData(this, tag);
+        this.ticker.wakeUp();
     }
 }

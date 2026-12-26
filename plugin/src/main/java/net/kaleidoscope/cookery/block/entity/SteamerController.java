@@ -12,6 +12,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.block.property.Property;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -79,6 +80,8 @@ public class SteamerController extends BlockEntityController {
     private int litLevel = 0;
     private boolean fallingAway = false;
     private boolean skipFoodDrop = false;
+    private final SleepingBlockEntityTicker<SteamerController> ticker =
+            new SleepingBlockEntityTicker<>((w, pos, state, controller) -> controller.tick());
 
     public SteamerController(BlockEntity blockEntity, SteamerBehavior behavior) {
         super(blockEntity);
@@ -107,18 +110,29 @@ public class SteamerController extends BlockEntityController {
         }
         hasLid = BlockStates.value(state, behavior.getHasLidProperty(), hasLid);
         if (itemCount > 0) refreshElementState();
+        this.ticker.wakeUp();
     }
 
     @Override
     public void preBlockStateChange(ImmutableBlockState newState) {
         // Neighbor updates can fold the lid without going through the player's lid action.
+        boolean wasDouble = isDouble(blockEntity.blockState);
         hasLid = BlockStates.value(newState, behavior.getHasLidProperty(), hasLid);
+        onEnvironmentChanged();
+        if (wasDouble != isDouble(newState)) {
+            wakeAbove();
+        }
+    }
+
+    public void onEnvironmentChanged() {
+        this.environmentInitialized = false;
+        this.ticker.wakeUp();
     }
 
     @Override
     public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(
             CEWorld world, ImmutableBlockState blockState) {
-        return createTickerHelper((w, pos, state, controller) -> this.tick());
+        return createTickerHelper(this.ticker);
     }
 
     public void refreshDynamicElement(BiConsumer<SteamerElement, Player> consumer) {
@@ -170,6 +184,35 @@ public class SteamerController extends BlockEntityController {
                 flushProgress();
             }
         }
+        if (canSleep()) {
+            this.ticker.sleep();
+        }
+    }
+
+    private boolean canSleep() {
+        if (!environmentInitialized || litLevel > 0 || needsPlanHydration || progressDirty) {
+            return false;
+        }
+        for (int i = 0; i < SLOTS; i++) {
+            if (cookingProgress[i] > 0 || cookingTime[i] == -1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void wakeAbove() {
+        if (super.blockEntity.world == null) {
+            return;
+        }
+        BlockPos abovePos = new BlockPos(super.blockEntity.pos.x, super.blockEntity.pos.y + 1, super.blockEntity.pos.z);
+        BlockEntity aboveEntity = super.blockEntity.world.getBlockEntityAtIfLoaded(abovePos);
+        if (aboveEntity != null) {
+            SteamerController aboveController = aboveEntity.controller.get(SteamerController.class, this.behavior.getControllerId());
+            if (aboveController != null) {
+                aboveController.onEnvironmentChanged();
+            }
+        }
     }
 
     private void hydrateLegacyPlans() {
@@ -191,9 +234,10 @@ public class SteamerController extends BlockEntityController {
         int previousLitLevel = this.litLevel;
         Object level = super.blockEntity.world.world().minecraftWorld();
         Object belowPos = LocationUtils.below(LocationUtils.toBlockPos(super.blockEntity.pos));
+        int nextLitLevel = 0;
 
         if (HeatSourceUtils.isHeatSource(level, belowPos)) {
-            this.litLevel = MAX_LIT_LEVEL;
+            nextLitLevel = MAX_LIT_LEVEL;
         } else {
             Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
             Optional<ImmutableBlockState> optionalCustomState = BlockStateUtils.getOptionalCustomBlockState(belowState);
@@ -202,28 +246,28 @@ public class SteamerController extends BlockEntityController {
                 ImmutableBlockState belowCustomState = optionalCustomState.get();
                 if (belowCustomState.owner().value() == super.blockEntity.blockState.owner().value()) {
                     SteamerBehavior belowBehavior = belowCustomState.behavior().getFirst(SteamerBehavior.class);
-                    if (belowBehavior != null) {
+                    if (belowBehavior != null && isDouble(belowCustomState)) {
                         // 下层是双层蒸笼时 火力按层向上递减传导
-                        if (isDouble(belowCustomState)) {
-                            BlockPos ceBelowPos = new BlockPos(
-                                    super.blockEntity.pos.x, super.blockEntity.pos.y - 1, super.blockEntity.pos.z);
-                            BlockEntity belowEntity = super.blockEntity.world.getBlockEntityAtIfLoaded(ceBelowPos);
-
-                            if (belowEntity != null) {
-                                SteamerController belowController = belowEntity.controller.get(SteamerController.class, belowBehavior.getControllerId());
-                                if (belowController != null) {
-                                    this.litLevel = Math.max(belowController.getLitLevel() - 1, 0);
-                                    if (previousLitLevel > 0 && this.litLevel == 0) flushProgress();
-                                    return;
-                                }
+                        BlockPos ceBelowPos = new BlockPos(
+                                super.blockEntity.pos.x, super.blockEntity.pos.y - 1, super.blockEntity.pos.z);
+                        BlockEntity belowEntity = super.blockEntity.world.getBlockEntityAtIfLoaded(ceBelowPos);
+                        if (belowEntity != null) {
+                            SteamerController belowController = belowEntity.controller.get(SteamerController.class, belowBehavior.getControllerId());
+                            if (belowController != null) {
+                                nextLitLevel = Math.max(belowController.getLitLevel() - 1, 0);
                             }
                         }
                     }
                 }
             }
-            this.litLevel = 0;
         }
-        if (previousLitLevel > 0 && this.litLevel == 0) flushProgress();
+        this.litLevel = nextLitLevel;
+        if (previousLitLevel > 0 && this.litLevel == 0) {
+            flushProgress();
+        }
+        if (this.litLevel != previousLitLevel) {
+            wakeAbove();
+        }
     }
 
     private void cookingTick(boolean aboveIsSteamer) {
@@ -355,6 +399,7 @@ public class SteamerController extends BlockEntityController {
 
     private void contentsChanged() {
         refreshElementState();
+        this.ticker.wakeUp();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
     }
 
@@ -615,6 +660,7 @@ public class SteamerController extends BlockEntityController {
                 if (cookingTime[i] > 0 && cookingPlans[i] == null) needsPlanHydration = true;
             }
         }
+        this.ticker.wakeUp();
     }
 
     public static void readSavedItems(CompoundTag data, Item[] out) {
@@ -632,6 +678,7 @@ public class SteamerController extends BlockEntityController {
     public void setHasLid(boolean hasLid) {
         this.hasLid = hasLid;
         refreshElementState();
+        this.ticker.wakeUp();
     }
 
     public Item[] getItems() {

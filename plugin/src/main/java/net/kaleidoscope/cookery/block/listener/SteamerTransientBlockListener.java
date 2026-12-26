@@ -19,7 +19,9 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 
-import java.lang.reflect.Constructor;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Set;
@@ -67,7 +69,13 @@ public final class SteamerTransientBlockListener implements Listener, AutoClosea
                         context.write(packet, promise);
                         return;
                     }
-                    context.write(remap(packet, context.channel()), promise);
+                    try {
+                        context.write(remap(packet, context.channel()), promise);
+                    } catch (Throwable error) {
+                        if (error instanceof Exception ex) throw ex;
+                        if (error instanceof Error err) throw err;
+                        throw new IllegalStateException("Cannot remap transient steamer packet", error);
+                    }
                 }
             });
             channels.add(channel);
@@ -82,25 +90,16 @@ public final class SteamerTransientBlockListener implements Listener, AutoClosea
         });
     }
 
-    private Object remap(Object packet, Channel channel) throws ReflectiveOperationException {
+    private Object remap(Object packet, Channel channel) throws Throwable {
         if (bindings.packetClass.isInstance(packet)) {
-            Object state = bindings.state.invoke(packet);
-            int stateId = BlockStateUtils.blockStateToId(state);
-            if (BlockStateUtils.isVanillaBlock(stateId)) return packet;
-            var custom = BlockStateUtils.getNullableCustomBlockState(state);
-            if (custom == null || custom.behavior().getFirst(SteamerBehavior.class) == null) return packet;
-            NetWorkUser user = BukkitNetworkManager.instance().getUser(channel);
-            boolean customClient = user != null && user.clientCustomBlockEnabled();
-            int mappedId = BukkitNetworkManager.instance().remapBlockState(stateId, customClient);
-            if (mappedId == stateId) return packet;
-            return bindings.constructor.newInstance(bindings.pos.invoke(packet), BlockStateUtils.idToBlockState(mappedId));
+            return remapSingle(packet, channel);
         }
         if (ClientboundBundlePacketProxy.CLASS.isInstance(packet)) {
             Iterable<Object> children = BundlePacketProxy.INSTANCE.getPackets(packet);
             ArrayList<Object> packets = null;
             int index = 0;
             for (Object child : children) {
-                Object mapped = remap(child, channel);
+                Object mapped = bindings.packetClass.isInstance(child) ? remapSingle(child, channel) : child;
                 if (packets != null) {
                     packets.add(mapped);
                 } else if (mapped != child) {
@@ -119,6 +118,19 @@ public final class SteamerTransientBlockListener implements Listener, AutoClosea
         return packet;
     }
 
+    private Object remapSingle(Object packet, Channel channel) throws Throwable {
+        Object state = bindings.state.invokeExact(packet);
+        int stateId = BlockStateUtils.blockStateToId(state);
+        if (BlockStateUtils.isVanillaBlock(stateId)) return packet;
+        var custom = BlockStateUtils.getNullableCustomBlockState(state);
+        if (custom == null || custom.behavior().getFirst(SteamerBehavior.class) == null) return packet;
+        NetWorkUser user = BukkitNetworkManager.instance().getUser(channel);
+        boolean customClient = user != null && user.clientCustomBlockEnabled();
+        int mappedId = BukkitNetworkManager.instance().remapBlockState(stateId, customClient);
+        if (mappedId == stateId) return packet;
+        return bindings.constructor.invokeExact(bindings.pos.invokeExact(packet), BlockStateUtils.idToBlockState(mappedId));
+    }
+
     private static void onChannel(Channel channel, Runnable action) {
         if (channel.eventLoop().inEventLoop()) action.run();
         else channel.eventLoop().execute(action);
@@ -131,13 +143,21 @@ public final class SteamerTransientBlockListener implements Listener, AutoClosea
         for (Channel channel : channels.toArray(Channel[]::new)) uninstall(channel);
     }
 
-    private record Bindings(Class<?> packetClass, Method pos, Method state, Constructor<?> constructor) {
+    private record Bindings(Class<?> packetClass, MethodHandle pos, MethodHandle state, MethodHandle constructor) {
         private static Bindings find() {
             try {
                 Class<?> type = Class.forName("net.minecraft.network.protocol.game.ClientboundAddTransientBlockPacket");
-                Method pos = type.getMethod("getPos");
-                Method state = type.getMethod("getBlockState");
-                return new Bindings(type, pos, state, type.getConstructor(pos.getReturnType(), state.getReturnType()));
+                Method posMethod = type.getMethod("getPos");
+                Method stateMethod = type.getMethod("getBlockState");
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                MethodHandle pos = lookup.unreflect(posMethod)
+                        .asType(MethodType.methodType(Object.class, Object.class));
+                MethodHandle state = lookup.unreflect(stateMethod)
+                        .asType(MethodType.methodType(Object.class, Object.class));
+                MethodHandle ctor = lookup.unreflectConstructor(
+                                type.getConstructor(posMethod.getReturnType(), stateMethod.getReturnType()))
+                        .asType(MethodType.methodType(Object.class, Object.class, Object.class));
+                return new Bindings(type, pos, state, ctor);
             } catch (ClassNotFoundException absentOnOlderServers) {
                 return null;
             } catch (ReflectiveOperationException incompatiblePacket) {

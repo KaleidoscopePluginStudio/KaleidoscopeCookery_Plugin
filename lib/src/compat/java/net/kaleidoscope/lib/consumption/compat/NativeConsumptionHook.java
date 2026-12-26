@@ -25,8 +25,7 @@ public final class NativeConsumptionHook implements AutoCloseable {
 
     private final ClassLoader serverLoader;
     private final NativeHookInstaller.InstalledHook hook;
-    private final BiFunction<LivingEntity, Object, Object[]> enterCallback;
-    private final BiConsumer<LivingEntity, ItemStack> exitCallback;
+    private final Object[] callbacks;
     private boolean closed;
 
     private NativeConsumptionHook(
@@ -39,10 +38,8 @@ public final class NativeConsumptionHook implements AutoCloseable {
             throw new IllegalStateException("Native ItemStack.finishUsingItem API is unavailable", error);
         }
         this.serverLoader = net.minecraft.world.item.ItemStack.class.getClassLoader();
-        this.enterCallback = enterCallback;
-        this.exitCallback = exitCallback;
-        NativeHookInstaller.bind(this.serverLoader, KEY_ENTER, enterCallback);
-        NativeHookInstaller.bind(this.serverLoader, KEY_EXIT, exitCallback);
+        this.callbacks = new Object[] {enterCallback, exitCallback};
+        NativeHookInstaller.bindSlot(this.serverLoader, NativeHookRegistry.SLOT_CONSUMPTION, this.callbacks);
         try {
             this.hook = NativeHookInstaller.retransform(
                     "NativeConsumptionHook",
@@ -51,8 +48,7 @@ public final class NativeConsumptionHook implements AutoCloseable {
                     (builder, type, loader, module, domain) -> builder.visit(
                             Advice.to(FinishAdvice.class).on(named("finishUsingItem").and(takesArguments(2)))));
         } catch (Throwable error) {
-            NativeHookInstaller.unbind(this.serverLoader, KEY_ENTER, enterCallback);
-            NativeHookInstaller.unbind(this.serverLoader, KEY_EXIT, exitCallback);
+            NativeHookInstaller.unbindSlot(this.serverLoader, NativeHookRegistry.SLOT_CONSUMPTION, this.callbacks);
             throw error;
         }
     }
@@ -69,8 +65,7 @@ public final class NativeConsumptionHook implements AutoCloseable {
             return;
         }
         this.closed = true;
-        NativeHookInstaller.unbind(this.serverLoader, KEY_ENTER, this.enterCallback);
-        NativeHookInstaller.unbind(this.serverLoader, KEY_EXIT, this.exitCallback);
+        NativeHookInstaller.unbindSlot(this.serverLoader, NativeHookRegistry.SLOT_CONSUMPTION, this.callbacks);
         this.hook.close();
     }
 
@@ -82,11 +77,14 @@ public final class NativeConsumptionHook implements AutoCloseable {
                                     @Advice.Local("actor") LivingEntity actor,
                                     @Advice.Local("food") ItemStack food,
                                     @Advice.Local("replacement") Object replacement) {
+            if ((NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_CONSUMPTION)) == 0L) {
+                return false;
+            }
             org.bukkit.entity.Entity bukkit = nativeActor.getBukkitEntity();
             if (bukkit instanceof LivingEntity living) {
                 actor = living;
-                Object callback = NativeHookRegistry.get(KEY_ENTER);
-                if (callback instanceof BiFunction enterFn) {
+                Object pair = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_CONSUMPTION);
+                if (pair instanceof Object[] arr && arr.length >= 2 && arr[0] instanceof BiFunction enterFn) {
                     Object outcome = enterFn.apply(actor, nativeStack);
                     if (outcome instanceof Object[] tuple && tuple.length >= 3) {
                         food = (ItemStack) tuple[2];
@@ -112,11 +110,12 @@ public final class NativeConsumptionHook implements AutoCloseable {
                 result = replacement == null ? nativeStack : replacement;
                 return;
             }
-            if (actor == null || food == null) {
+            if (actor == null || food == null
+                    || (NativeHookRegistry.activeMask & (1L << NativeHookRegistry.SLOT_CONSUMPTION)) == 0L) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(KEY_EXIT);
-            if (callback instanceof BiConsumer exitFn) {
+            Object pair = NativeHookRegistry.getSlot(NativeHookRegistry.SLOT_CONSUMPTION);
+            if (pair instanceof Object[] arr && arr.length >= 2 && arr[1] instanceof BiConsumer exitFn) {
                 exitFn.accept(actor, food);
             }
         }

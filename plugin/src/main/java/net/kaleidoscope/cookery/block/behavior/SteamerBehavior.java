@@ -561,6 +561,16 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
     @Override
     public void neighborChanged(Object thisBlock, Object[] args) {
         LevelAccessorProxy.INSTANCE.scheduleTick$0(args[1], args[2], thisBlock, 2);
+        org.bukkit.World bukkitWorld = LevelProxy.INSTANCE.getWorld(args[1]);
+        if (bukkitWorld != null) {
+            var ceWorld = BukkitWorldManager.instance().getWorld(bukkitWorld.getUID());
+            if (ceWorld != null) {
+                SteamerController controller = controllerAt(ceWorld.storageWorld(), LocationUtils.fromBlockPos(args[2]));
+                if (controller != null) {
+                    controller.onEnvironmentChanged();
+                }
+            }
+        }
     }
 
     @Override

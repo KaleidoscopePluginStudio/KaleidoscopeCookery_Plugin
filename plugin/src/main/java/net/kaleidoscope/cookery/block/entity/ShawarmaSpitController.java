@@ -11,6 +11,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.block.property.type.DoubleBlockHalf;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.Player;
@@ -81,6 +82,7 @@ public class ShawarmaSpitController extends BlockEntityController {
     private boolean removed;
 
     private final ShawarmaSpitElement element;
+    private final SleepingBlockEntityTicker<ShawarmaSpitController> ticker;
 
     public ShawarmaSpitController(BlockEntity blockEntity, ShawarmaSpitBehavior behavior) {
         super(blockEntity);
@@ -93,15 +95,34 @@ public class ShawarmaSpitController extends BlockEntityController {
             Arrays.fill(layer, Item.empty());
         }
         this.element = lower ? new ShawarmaSpitElement(this, behavior) : null;
+        this.ticker = lower ? new SleepingBlockEntityTicker<>((w, pos, state, controller) -> controller.tick()) : null;
+    }
+
+    private void wakeTicker() {
+        if (this.ticker != null) {
+            this.ticker.wakeUp();
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        wakeTicker();
+    }
+
+    @Override
+    public void preBlockStateChange(ImmutableBlockState newState) {
+        super.preBlockStateChange(newState);
+        wakeTicker();
     }
 
     @Override
     public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld world, ImmutableBlockState blockState) {
         var halfProperty = behavior.getHalfProperty();
-        if (BlockStates.value(blockState, halfProperty, halfProperty.defaultValue()) == DoubleBlockHalf.UPPER) {
+        if (BlockStates.value(blockState, halfProperty, halfProperty.defaultValue()) == DoubleBlockHalf.UPPER || this.ticker == null) {
             return null;
         }
-        return createTickerHelper((w, pos, state, controller) -> this.tick());
+        return createTickerHelper(this.ticker);
     }
 
     private boolean isPowered() {
@@ -142,6 +163,9 @@ public class ShawarmaSpitController extends BlockEntityController {
             }
             wasActive = false;
             flushProgress();
+            if (!needsPlanHydration && !progressDirty && this.ticker != null) {
+                this.ticker.sleep();
+            }
             return;
         }
         if (!wasActive) {
@@ -266,6 +290,7 @@ public class ShawarmaSpitController extends BlockEntityController {
         cookingTime[layer][s] = cookingPlans[layer][s].workRequired();
         completionBlocked[layer][s] = false;
         element.spawnSlot(layer, s, items[layer][s]);
+        wakeTicker();
         blockEntity.world.blockEntityChanged(blockEntity.pos);
         return true;
     }
@@ -277,6 +302,7 @@ public class ShawarmaSpitController extends BlockEntityController {
         cookingPlans[layer][s] = null;
         completionBlocked[layer][s] = false;
         element.removeSlot(layer, s);
+        wakeTicker();
     }
 
     // 空手右键取出 有成品则一键取走该层所有成品 否则取走 1 个生料
@@ -522,5 +548,6 @@ public class ShawarmaSpitController extends BlockEntityController {
         currentRotation = data.getFloat(K_CURRENT_ROTATION, 0f);
 
         element.refreshAllItems();
+        wakeTicker();
     }
 }

@@ -16,6 +16,7 @@ import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
+import net.momirealms.craftengine.core.block.entity.tick.SleepingBlockEntityTicker;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.world.CEWorld;
 import net.momirealms.craftengine.libraries.antigrieflib.Flag;
@@ -46,6 +47,8 @@ public class WorkstationController extends BlockEntityController {
     private boolean removed;
     private boolean suppressDrops;
     private long revision;
+    private final SleepingBlockEntityTicker<WorkstationController> ticker =
+            new SleepingBlockEntityTicker<>((level, pos, block, controller) -> controller.tick());
 
     public WorkstationController(BlockEntity entity, AddonPlugin plugin, String station) {
         super(entity);
@@ -148,12 +151,24 @@ public class WorkstationController extends BlockEntityController {
         this.pending = result;
         this.remainder = extra;
         this.remaining = recipe.ticks();
+        wakeTicker();
         changed();
         return true;
     }
 
+    protected final void wakeTicker() {
+        this.ticker.wakeUp();
+    }
+
+    protected final void sleepTicker() {
+        this.ticker.sleep();
+    }
+
     public void tick() {
         if (this.pending == null || this.delivering || !this.plugin.isEnabled()) {
+            if (this.pending == null && getClass() == WorkstationController.class) {
+                this.ticker.sleep();
+            }
             return;
         }
         this.remaining--;
@@ -329,7 +344,20 @@ public class WorkstationController extends BlockEntityController {
 
     @Override
     public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld world, ImmutableBlockState state) {
-        return createTickerHelper((BlockEntityTicker<WorkstationController>) (level, pos, block, controller) -> controller.tick());
+        if (this.pending == null && getClass() == WorkstationController.class) {
+            this.ticker.sleep();
+        }
+        return createTickerHelper(this.ticker);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (this.pending != null || getClass() != WorkstationController.class) {
+            this.ticker.wakeUp();
+        } else {
+            this.ticker.sleep();
+        }
     }
 
     public void suppressDrops() {
@@ -397,6 +425,11 @@ public class WorkstationController extends BlockEntityController {
         this.pending = data.containsKey("pending") ? decode(data.getString("pending")) : null;
         this.remainder = data.containsKey("remainder") ? decode(data.getString("remainder")) : null;
         this.remaining = Math.max(0, data.getInt("remaining", 0));
+        if (this.pending != null || getClass() != WorkstationController.class) {
+            this.ticker.wakeUp();
+        } else {
+            this.ticker.sleep();
+        }
         loadProcess(data);
     }
 

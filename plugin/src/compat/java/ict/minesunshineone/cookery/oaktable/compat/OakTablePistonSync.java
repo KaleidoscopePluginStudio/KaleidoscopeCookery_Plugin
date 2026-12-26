@@ -29,30 +29,24 @@ public final class OakTablePistonSync implements AutoCloseable {
             net.momirealms.craftengine.core.block.setting.PushReaction.IMMOVEABLE.minecraftIndex(
                     net.momirealms.craftengine.core.util.VersionHelper.isOrAbove26_3)];
 
-    private final ClassLoader serverLoader;
-    private final Consumer<Object[]> callback;
-    private final NativeHookInstaller.InstalledHook hook;
+    private final NativeHookInstaller.SlottedHook hook;
 
     public OakTablePistonSync(Plugin owner) {
-        this.serverLoader = PistonBaseBlock.class.getClassLoader();
-        this.callback = call -> repair(owner, call);
         try {
             PistonBaseBlock.class.getDeclaredMethod("triggerEvent", BlockState.class, Level.class, BlockPos.class, int.class, int.class);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Piston block event signature changed", error);
         }
-        NativeHookInstaller.bind(this.serverLoader, HOOK_KEY, this.callback);
-        try {
-            this.hook = NativeHookInstaller.retransform(
-                    "Oak Table sticky-piston projection",
-                    named(PistonBaseBlock.class.getName()),
-                    1,
-                    (builder, type, loader, module, domain) -> builder.visit(Advice.to(Retraction.class)
-                            .on(named("triggerEvent").and(takesArguments(BlockState.class, Level.class, BlockPos.class, int.class, int.class)))));
-        } catch (Throwable error) {
-            NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
-            throw error;
-        }
+        Consumer<Object[]> callback = call -> repair(owner, call);
+        this.hook = NativeHookInstaller.installSlotted(
+                PistonBaseBlock.class.getClassLoader(),
+                HOOK_KEY,
+                callback,
+                named(PistonBaseBlock.class.getName()),
+                1,
+                slot -> (builder, type, loader, module, domain) -> builder.visit(
+                        NativeHookInstaller.adviceForSlot(Retraction.class, slot)
+                                .on(named("triggerEvent").and(takesArguments(BlockState.class, Level.class, BlockPos.class, int.class, int.class)))));
     }
 
     public static void repair(Plugin owner, Object[] call) {
@@ -76,7 +70,6 @@ public final class OakTablePistonSync implements AutoCloseable {
 
     @Override
     public void close() {
-        NativeHookInstaller.unbind(this.serverLoader, HOOK_KEY, this.callback);
         this.hook.close();
     }
 
@@ -85,11 +78,12 @@ public final class OakTablePistonSync implements AutoCloseable {
         @SuppressWarnings({"rawtypes", "unchecked"})
         public static void exit(@Advice.Argument(0) Object state, @Advice.Argument(1) Object level,
                                 @Advice.Argument(2) Object pos, @Advice.Argument(3) int event,
+                                @NativeHookInstaller.HookSlot int slot,
                                 @Advice.Return boolean success) {
-            if (!success || event != 1) {
+            if (!success || event != 1 || (NativeHookRegistry.activeMask & (1L << slot)) == 0L) {
                 return;
             }
-            Object callback = NativeHookRegistry.get(HOOK_KEY);
+            Object callback = NativeHookRegistry.getSlot(slot);
             if (callback instanceof Consumer consumer) {
                 consumer.accept(new Object[]{state, level, pos});
             }
