@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.block;
 
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -26,7 +27,6 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 
@@ -119,6 +119,11 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         UUID id = player.getUniqueId();
         Session session = sessions.get(id);
         if (session == null || session.actor != player || session.task != null) return;
+        startSync(id, session);
+    }
+
+    private void startSync(UUID id, Session session) {
+        Player player = session.actor;
         session.task = SafeScheduler.runEntityAtFixedRate(owner, player, task -> {
             if (sessions.get(id) != session || !HANDSHAKE.isEnhanced(player) || !player.isOnline()) {
                 task.cancel();
@@ -133,7 +138,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
                 Plugin active = owner;
                 if (active != null) active.getLogger().log(Level.WARNING, "Shape sync stopped for " + id, failure);
             }
-        }, () -> sessions.remove(id, session), 1, PERIOD);
+        }, null, 1, PERIOD);
         if (session.task == null) sessions.remove(id, session);
     }
 
@@ -141,7 +146,18 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         Session session = sessions.get(player.getUniqueId());
         if (session != null && session.actor == player) session.reset = true;
     }
-    @EventHandler public void respawn(PlayerRespawnEvent event) { invalidate(event.getPlayer()); }
+    // Shape ACKs are connection-scoped. Keep the negotiated session through entity retirement;
+    // quit/stop remove it, and respawn starts a fresh task and dictionary for the new entity.
+    @EventHandler public synchronized void respawn(PlayerPostRespawnEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        Session old = sessions.get(id);
+        if (old == null || old.actor != player || old.task == null || !HANDSHAKE.isEnhanced(player)) return;
+        old.stop();
+        Session next = new Session(player);
+        sessions.put(id, next);
+        startSync(id, next);
+    }
     @EventHandler public void changeWorld(PlayerChangedWorldEvent event) { invalidate(event.getPlayer()); }
     @EventHandler public synchronized void quit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
