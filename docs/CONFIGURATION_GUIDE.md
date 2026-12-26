@@ -62,7 +62,7 @@
 ### 📦 多包联装、拆包部署与资源升级提示
 
 - **服务端方块容量**：多款森罗插件联装时，建议在 `plugins/CraftEngine/config.yml` 的 `block` 节设置 `serverside-blocks: 16000`（`KaleidoscopeLibVersion.RECOMMENDED_SERVER_SIDE_BLOCKS`，已有更高值请勿下调），停服备份后修改并冷启动。
-- **拆包部署（`-slim.jar` + 外置资源包）**：若使用精简版，请从 GitHub Releases 同步下载 `KaleidoscopeCookeryPlugin-<版本>-slim.jar` 与 **`KaleidoscopeCookeryPlugin-<版本>-resourcepack.zip`**，将 `-slim.jar` 放入 `plugins/`，并将 `*-resourcepack.zip` 解压至 `plugins/CraftEngine/resources/`（源码构建或检索未打包配置也可参考 [`external-pack`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack) 分支）。升级前请备份自定义配置，对照 `.new` 合并改动后执行 `/ce reload all` 重新生成下发资源包。
+- **拆包部署（`-slim.jar` + 外置资源包）**：若使用精简版，请从 GitHub Releases 同步下载 `KaleidoscopeCookeryPlugin-<版本>-slim.jar` 与 **`KaleidoscopeCookeryPlugin-<版本>-resourcepack.zip`**，将 `-slim.jar` 放入 `plugins/`，并将 `*-resourcepack.zip` 解压至 `plugins/CraftEngine/resources/`（本地源码构建精简版可传入 `-PincludeResourcePack=false`）。升级前请备份自定义配置，对照 `.new` 合并改动后执行 `/ce reload all` 重新生成下发资源包。
 - **原版载体与 MC `26.3` 版本守卫**：厨房基础资源在 `configuration/crop/block_state_mappings.yml` 中提供共享原版载体的 `block_state_mappings` 回退；屏障和光源本身不可见，不要额外添加 `transparent: true`。`minecraft:cooking_fuel` 与 `minecraft:compostable` 组件自 **MC `26.3`** 起引入，自定义物品配置中务必使用 `$$>=26.3` / `$$<26.3` 进行版本条件守卫。
 
 ---

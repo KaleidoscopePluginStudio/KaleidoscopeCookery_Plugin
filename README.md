@@ -16,7 +16,6 @@
 
 <p align="center">
   <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E5%8F%91%E5%B8%83%E7%89%88-2563eb?style=flat" alt="下载发布版" /></a>
-  <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack"><img src="https://img.shields.io/badge/%E5%A4%96%E7%BD%AE%E8%B5%84%E6%BA%90%E5%8C%85-64748b?style=flat" alt="外置资源包" /></a>
   <a href="docs/CONFIGURATION_GUIDE.md"><img src="https://img.shields.io/badge/%E9%85%8D%E7%BD%AE%E6%89%8B%E5%86%8C-64748b?style=flat" alt="配置手册" /></a>
   <a href="https://www.minebbs.com/resources/kaleidoscope-cookery-craftengine.19361/"><img src="https://img.shields.io/badge/MineBBS-64748b?style=flat" alt="MineBBS" /></a>
   <a href="https://www.mcmod.cn/class/20850.html"><img src="https://img.shields.io/badge/MC%E7%99%BE%E7%A7%91-64748b?style=flat" alt="MC百科" /></a>
@@ -50,7 +49,7 @@
 **安装方式（二选一）**：
 
 1. **完整版（推荐，开箱即用）**：从 [Releases](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases) 下载 `KaleidoscopeCookeryPlugin-<版本>.jar`（内置 CraftEngine 资源包），放入 `plugins/` 重启即可。
-2. **精简版 + 外置资源包**：从 [Releases](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases) 同时下载 `KaleidoscopeCookeryPlugin-<版本>-slim.jar` 与 **`KaleidoscopeCookeryPlugin-<版本>-resourcepack.zip`**，将 `-slim.jar` 放入 `plugins/`，并将 `*-resourcepack.zip` 解压至 `plugins/CraftEngine/resources/` 后重启（源码构建或查看未打包配置可参考 [`external-pack`](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/tree/external-pack) 分支）。
+2. **精简版 + 外置资源包**：从 [Releases](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin/releases) 同时下载 `KaleidoscopeCookeryPlugin-<版本>-slim.jar` 与 **`KaleidoscopeCookeryPlugin-<版本>-resourcepack.zip`**，将 `-slim.jar` 放入 `plugins/`，并将 `*-resourcepack.zip` 解压至 `plugins/CraftEngine/resources/` 后重启（本地源码构建精简版可传入 `-PincludeResourcePack=false`）。
 
 > 多款森罗插件联装时，建议在 `plugins/CraftEngine/config.yml` 中将 `block.serverside-blocks` 调至 `16000` 及以上并冷启动（已有更高值请勿下调）。
 
@@ -71,7 +70,7 @@
 - **仓库结构**：
   - `lib/` —— 共享核心库 `net.kaleidoscope:kaleidoscope-lib`，为全系列插件提供通用契约与跨版本适配基础。
   - `plugin/` —— 主插件 `KaleidoscopeCookeryPlugin`（`kaleidoscopecookery`）与内置效果资源模块。
-  - `Kaleidoscope/` —— CraftEngine 配置与外置资源包源目录（同步发布至 `external-pack` 分支）。
+  - `Kaleidoscope/` —— CraftEngine 配置与外置资源包源目录（通过 `-PincludeResourcePack=false` 可构建精简版 JAR，随 GitHub Releases 一并发布 `*-slim.jar` 与 `*-resourcepack.zip`）。
 - **本地构建**：
   ```sh
   ./gradlew build -PserverDir=/path/to/initialized-26.3-server
