@@ -19,14 +19,32 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 
 
 public class SteamerFallingBlockListener implements Listener {
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
+        for (Entity entity : event.getEntities()) {
+            if (entity instanceof FallingBlock fb && SteamerBehavior.hasPendingPdc(fb)) {
+                Object handle = getNmsHandle(fb);
+                if (handle != null) {
+                    SteamerBehavior.restorePendingIfPresent(fb, handle);
+                }
+            }
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTrack(PlayerTrackEntityEvent event) {
-        if (!(event.getEntity() instanceof FallingBlock block) || SteamerBehavior.pendingData.isEmpty()) return;
-        var data = SteamerBehavior.pendingData.get(getNmsHandle(block));
+        if (!(event.getEntity() instanceof FallingBlock block)) return;
+        Object handle = getNmsHandle(block);
+        if (handle == null) return;
+        var data = SteamerBehavior.pendingData.get(handle);
+        if (data == null && SteamerBehavior.hasPendingPdc(block)) {
+            data = SteamerBehavior.restorePendingIfPresent(block, handle);
+        }
         if (data != null && data.flight != null) data.flight.track(block, event.getPlayer());
     }
 
@@ -39,9 +57,9 @@ public class SteamerFallingBlockListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityPortal(EntityPortalEvent event) {
-        if (!(event.getEntity() instanceof FallingBlock fb) || SteamerBehavior.pendingData.isEmpty()) return;
+        if (!(event.getEntity() instanceof FallingBlock fb)) return;
         Object handle = getNmsHandle(fb);
-        if (handle != null && SteamerBehavior.pendingData.containsKey(handle)) {
+        if ((handle != null && SteamerBehavior.pendingData.containsKey(handle)) || SteamerBehavior.hasPendingPdc(fb)) {
             event.setCancelled(true);
         }
     }
@@ -50,7 +68,10 @@ public class SteamerFallingBlockListener implements Listener {
     public void preventVanillaCarrierDrop(EntityChangeBlockEvent event) {
         if (!(event.getEntity() instanceof FallingBlock fb)) return;
         Object handle = getNmsHandle(fb);
-        if (handle != null && SteamerBehavior.pendingData.containsKey(handle)) fb.setDropItem(false);
+        if (handle != null && (SteamerBehavior.pendingData.containsKey(handle)
+                || SteamerBehavior.restorePendingIfPresent(fb, handle) != null)) {
+            fb.setDropItem(false);
+        }
         // Native support/collision and all protection listeners retain ownership of landing.
         // A terminal removal without onLand/onBrokenAfterFall is compensated once below.
     }
@@ -60,15 +81,18 @@ public class SteamerFallingBlockListener implements Listener {
         if (!(event.getEntity() instanceof FallingBlock fb)) return;
         Object nmsEntity = getNmsHandle(fb);
         if (nmsEntity == null) return;
+        // 区块卸载、跨维变换等非销毁移除绝不能触发补偿掉落，同时保留 PDC 以便区块重载后恢复蒸笼与食物
+        if (isNonDestructiveCause(event.getCause())) {
+            SteamerBehavior.detachMemoryPending(nmsEntity);
+            return;
+        }
         // pendingData 仍在 表示既没成功落地 也没被落地事件处理
         // 此时 CE 的 onLand 与 onBrokenAfterFall 都不会触发 且 dropItem 已关闭 必须手动掉落以免凭空消失
         var data = SteamerBehavior.pendingData.get(nmsEntity);
-        if (data == null) return;
-        // 区块卸载、跨维变换等非销毁移除绝不能触发补偿掉落，否则实体重载/落地后会双倍复制
-        if (isNonDestructiveCause(event.getCause())) {
-            SteamerBehavior.takePending(nmsEntity);
-            return;
+        if (data == null && SteamerBehavior.hasPendingPdc(fb)) {
+            data = SteamerBehavior.restorePendingIfPresent(fb, nmsEntity);
         }
+        if (data == null) return;
         if (data.flight != null) data.flight.close();
         Location loc = fb.getLocation();
         World bukkitWorld = loc.getWorld();

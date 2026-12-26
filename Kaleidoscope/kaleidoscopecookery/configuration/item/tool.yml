@@ -58,7 +58,7 @@ items:
           overrides:
             hardness: 0.0
             resistance: 0.0
-            push_reaction: destroy
+            push_reaction: immoveable
             is_redstone_conductor: false
             is_suffocating: false
             can_occlude: false

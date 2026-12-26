@@ -66,8 +66,15 @@ final class MillstoneOutputBuffer {
         for (int i = 0; i < SLOTS; i++) {
             Item stack = items[i];
             if (stack == null) continue;
-            release.accept(stack);
             items[i] = null;
+            try {
+                release.accept(stack);
+            } catch (RuntimeException | Error failure) {
+                if (items[i] == null) {
+                    items[i] = stack;
+                }
+                throw failure;
+            }
         }
     }
 }

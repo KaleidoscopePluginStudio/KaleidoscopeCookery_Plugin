@@ -103,6 +103,7 @@ public class MillstoneController extends FurnitureController {
     float currentAngle;
     UUID lastPusher;
     boolean loaded;
+    private boolean removed;
     private ScheduledTask tickRecovery;
     private long lastDrivenTick = Long.MIN_VALUE;
 
@@ -191,9 +192,10 @@ public class MillstoneController extends FurnitureController {
             if (this.grindItems[i].isEmpty() || !this.processingBlocked[i]) {
                 continue;
             }
-            InventoryUtils.giveOrHold(player, hand, this.grindItems[i].copy());
+            Item taken = this.grindItems[i].copy();
             clearGrindSlot(i);
             markUnsaved();
+            InventoryUtils.giveOrHold(player, hand, taken);
             return true;
         }
         return false;
@@ -568,7 +570,7 @@ public class MillstoneController extends FurnitureController {
             this.element.updateRotation(this.currentAngle, VISUAL_UPDATE_INTERVAL);
         }
         if (this.rawTick % MillstonePushPhysics.SHOVE_INTERVAL == 0) {
-            this.pushPhysics.shoveBystanders(furniture().position(), furniture().getTrackedBy(), this.orbitAngle);
+            this.pushPhysics.shoveBystanders(furniture().position(), furniture().trackedBy(), this.orbitAngle);
         }
         grindEffects();
         this.rawTick++;
@@ -591,7 +593,7 @@ public class MillstoneController extends FurnitureController {
     private void tickPlayerDriven() {
         float advance = this.pushPhysics.pushAdvance(
                 furniture().position(),
-                furniture().getTrackedBy(),
+                furniture().trackedBy(),
                 this.orbitAngle,
                 this.rawTick,
                 id -> this.lastPusher = id);
@@ -671,6 +673,9 @@ public class MillstoneController extends FurnitureController {
 
     @Override
     public InteractionResult useOnFurniture(FurnitureHitBox hitBox, InteractEntityContext context) {
+        if (context.getHand() != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
+        }
         Player player = context.getPlayer();
         if (!InteractGuard.canInteract(player, furniture().position())) {
             return InteractionResult.PASS;
@@ -680,7 +685,8 @@ public class MillstoneController extends FurnitureController {
 
         InteractionHand toolHand = Hands.toolHand(player, MillstoneController::isMillstoneTool);
         Item toolItem = player.getItemInHand(toolHand);
-        ItemStack toolStack = toolItem.isEmpty() ? null : ItemStackUtils.getBukkitStack(toolItem);
+        boolean vanillaTool = !ItemUtils.isEmpty(toolItem) && toolItem.id().equals(toolItem.vanillaId());
+        ItemStack toolStack = vanillaTool ? ItemStackUtils.getBukkitStack(toolItem) : null;
         Material toolMat = toolStack == null ? Material.AIR : toolStack.getType();
 
         if (player.isSneaking()) {
@@ -714,6 +720,9 @@ public class MillstoneController extends FurnitureController {
     }
 
     private static boolean isMillstoneTool(Item item) {
+        if (ItemUtils.isEmpty(item) || !item.id().equals(item.vanillaId())) {
+            return false;
+        }
         Material m = ItemStackUtils.getBukkitStack(item).getType();
         return m == Material.SHEARS || m == Material.LEAD || m.name().endsWith("_SPAWN_EGG");
     }
@@ -739,18 +748,26 @@ public class MillstoneController extends FurnitureController {
 
     @Override
     public void preRemove(Player player) {
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
         this.loaded = false;
         cancelTickRecovery();
         BY_BLOCK.remove(myBlockKey(), this);
         stopSpinning();
+        List<Item> toDrop = new ArrayList<>();
+        for (int i = 0; i < GRIND_SLOTS; i++) {
+            if (!this.grindItems[i].isEmpty()) {
+                toDrop.add(this.grindItems[i]);
+                clearGrindSlot(i);
+            }
+        }
         World world = getBukkitWorld();
         Location dropLoc = new Location(world,
                 furniture().position().x, furniture().position().y, furniture().position().z);
-        for (int i = 0; i < GRIND_SLOTS; i++) {
-            if (!this.grindItems[i].isEmpty()) {
-                world.dropItemNaturally(dropLoc, ItemStackUtils.getBukkitStack(this.grindItems[i].minecraftItem()));
-                clearGrindSlot(i);
-            }
+        for (Item item : toDrop) {
+            world.dropItemNaturally(dropLoc, ItemStackUtils.getBukkitStack(item.minecraftItem()));
         }
         this.outputs.drain(stack -> world.dropItemNaturally(dropLoc, ItemStackUtils.getBukkitStack(stack.minecraftItem())));
     }

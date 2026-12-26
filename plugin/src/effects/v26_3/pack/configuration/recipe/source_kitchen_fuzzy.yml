@@ -4,6 +4,15 @@ source_fuzzy_foods:
   kaleidoscopecookery:kitchen_source_fuzzy:
     enabled: true
     recipes:
+      kaleidoscope_cookery:flex_pot/pan_seared_monster_meat:
+        cook: pot
+        ingredients: ["minecraft:chorus_fruit", "minecraft:rotten_flesh"]
+        ingredient_tags: ["", ""]
+        result: kaleidoscopecookery:pan_seared_monster_meat
+        count: 1
+        carrier: minecraft:bowl
+        cooking_time: 200
+        stir_fry_count: 3
       kaleidoscope_cookery:flex_pot/blaze_lamb_chop:
         cook: pot
         ingredients: ["minecraft:blaze_powder", "kaleidoscopecookery:raw_lamb_chops|minecraft:mutton"]
@@ -488,5 +497,5 @@ source_fuzzy_foods:
 
 item_tags:
   c:raw_fishes: ["minecraft:tropical_fish"]
-  c:foods/cooked_rice: ["craftengine:kaleidoscopecookery:cooked_rice", "craftengine:farmersdelight:cooked_rice"]
+  c:foods/cooked_rice: ["craftengine:kaleidoscopecookery:cooked_rice"]
   kaleidoscopecookery:caterpillars: ["craftengine:kaleidoscopecookery:caterpillar"]

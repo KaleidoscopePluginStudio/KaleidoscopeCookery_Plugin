@@ -26,6 +26,7 @@ import net.kaleidoscope.cookery.recipe.AccurateFoodRecipe;
 import net.kaleidoscope.cookery.recipe.FlexFoodRecipe;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.util.InteractGuard;
+import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.util.RecipeUtils;
 
 import java.util.LinkedHashMap;
@@ -99,7 +100,8 @@ public class RecipeDisplayBehavior extends FurnitureBehaviorTemplate {
         @Override
         public InteractionResult useWithoutItem(InteractEntityContext context) {
             Player player = context.getPlayer();
-            if (player == null || !context.getItem().isEmpty() || !furniture.isValid()
+            if (player == null || context.getHand() != InteractionHand.MAIN_HAND
+                    || !context.getItem().isEmpty() || !furniture.isValid()
                     || !InteractGuard.canInteract(player, furniture.position())
                     || !InteractGuard.canBreak(player, furniture.position())) {
                 return InteractionResult.PASS;
@@ -116,7 +118,7 @@ public class RecipeDisplayBehavior extends FurnitureBehaviorTemplate {
                 return InteractionResult.FAIL;
             }
 
-            player.setItemInHand(InteractionHand.MAIN_HAND, returnedItem);
+            InventoryUtils.giveOrHold(player, InteractionHand.MAIN_HAND, returnedItem);
             player.swingHand(InteractionHand.MAIN_HAND);
             return InteractionResult.SUCCESS_AND_CANCEL;
         }

@@ -28,6 +28,9 @@ public final class SoupBaseMenu {
     }
 
     public static void open(org.bukkit.entity.Player bukkitPlayer) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Player viewer = RecipeMenus.adapt(bukkitPlayer);
         if (viewer == null) {
             return;
@@ -70,12 +73,23 @@ public final class SoupBaseMenu {
                 MenuIcons.liquidName(bucket).colorIfAbsent(NamedTextColor.GOLD), lore);
         return new ItemWithAction(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if ("SHIFT_RIGHT".equals(click.type())) {
                 ConfirmMenu.open(bukkitPlayer, "删除汤底", List.of(bucket.asString()),
                         () -> {
-                            RecipeEditService.deleteSoupBase(bucket);
-                            RecipeMenus.message(bukkitPlayer, "已删除汤底 " + bucket.asString());
-                            open(bukkitPlayer);
+                            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                                return;
+                            }
+                            RecipeMenus.message(bukkitPlayer, "正在删除汤底...");
+                            RecipeEditService.deleteSoupBase(bucket).thenAccept(ok ->
+                                    MenuTasks.runFor(bukkitPlayer, () -> {
+                                        RecipeMenus.message(bukkitPlayer, ok
+                                                ? "已删除汤底 " + bucket.asString()
+                                                : "配置文件写入失败，汤底未删除");
+                                        open(bukkitPlayer);
+                                    }));
                         },
                         () -> open(bukkitPlayer));
                 return;
@@ -92,12 +106,18 @@ public final class SoupBaseMenu {
                         "空手左键 手动输入物品 id"));
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if (!ItemUtils.isEmpty(click.itemOnCursor())) {
                 askShow(bukkitPlayer, click.itemOnCursor().id(), null);
                 return;
             }
             MenuInput.requestText(bukkitPlayer, "汤底物品 id", "id", "minecraft:",
                     raw -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
                         Key key = RecipeMenus.parseKey(raw);
                         if (key == null) {
                             RecipeMenus.message(bukkitPlayer, "物品 id 格式不正确");
@@ -112,19 +132,28 @@ public final class SoupBaseMenu {
 
     // 液面模型留空即默认水面 只加新桶时不必先做模型
     private static void askShow(org.bukkit.entity.Player bukkitPlayer, Key bucket, Key current) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Key initial = current == null ? SoupBaseRegistry.DEFAULT_SHOW : current;
         MenuInput.requestText(bukkitPlayer, "液面模型 id", "留空用默认水面", initial.asString(),
                 raw -> {
+                    if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                        return;
+                    }
                     Key show = raw == null || raw.isBlank() ? null : RecipeMenus.parseKey(raw);
                     if (raw != null && !raw.isBlank() && show == null) {
                         RecipeMenus.message(bukkitPlayer, "液面模型 id 格式不正确");
                         open(bukkitPlayer);
                         return;
                     }
-                    String error = RecipeEditService.saveSoupBase(bucket, show);
-                    RecipeMenus.message(bukkitPlayer,
-                            error != null ? error : "已登记汤底 " + bucket.asString());
-                    open(bukkitPlayer);
+                    RecipeMenus.message(bukkitPlayer, "正在保存汤底...");
+                    RecipeEditService.saveSoupBase(bucket, show).thenAccept(error ->
+                            MenuTasks.runFor(bukkitPlayer, () -> {
+                                RecipeMenus.message(bukkitPlayer,
+                                        error != null ? error : "已登记汤底 " + bucket.asString());
+                                open(bukkitPlayer);
+                            }));
                 },
                 () -> open(bukkitPlayer));
     }

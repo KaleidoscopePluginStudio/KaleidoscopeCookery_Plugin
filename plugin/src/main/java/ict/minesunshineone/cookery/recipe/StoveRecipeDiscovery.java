@@ -66,7 +66,7 @@ public final class StoveRecipeDiscovery implements Listener, AutoCloseable {
         var ids = new HashSet<NamespacedKey>();
         items.values().forEach(ids::addAll);
         tags.values().forEach(ids::addAll);
-        if (ids.size() != 51 || tags.size() != 2) throw new IllegalArgumentException("Incomplete source discovery table");
+        if (ids.size() != 54 || tags.size() != 2) throw new IllegalArgumentException("Incomplete source discovery table");
         return new InventoryGates(items, tags);
     }
 

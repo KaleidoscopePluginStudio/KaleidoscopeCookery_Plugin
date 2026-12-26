@@ -32,7 +32,20 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.World;
+import org.bukkit.block.Barrel;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.BrewingStand;
+import org.bukkit.block.Chest;
+import org.bukkit.block.Dispenser;
+import org.bukkit.block.DoubleChest;
+import org.bukkit.block.Dropper;
+import org.bukkit.block.Furnace;
+import org.bukkit.block.Hopper;
+import org.bukkit.block.Lockable;
+import org.bukkit.block.ShulkerBox;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -75,6 +88,9 @@ public final class KitchenShelfController extends BlockEntityController {
     private int storedCount = 0;
     private boolean wasPowered = false;
     private boolean sneakPlaced = false;
+    private boolean removed = false;
+    private boolean hasAdjacentContainer = false;
+    private Inventory eventTarget;
     private final SleepingBlockEntityTicker<KitchenShelfController> ticker =
             new SleepingBlockEntityTicker<>((level, pos, state, controller) -> controller.tick());
     private int dispenseDelay = -1;
@@ -87,6 +103,7 @@ public final class KitchenShelfController extends BlockEntityController {
 
     @Override
     public void onLoad() {
+        refreshAdjacentContainerFlag();
         syncTicker();
         if (super.blockEntity.world != null) {
             World world = (World) super.blockEntity.world.world().platformWorld();
@@ -95,6 +112,11 @@ public final class KitchenShelfController extends BlockEntityController {
                 markChanged();
             }
         }
+    }
+
+    public void onNeighborChanged() {
+        refreshAdjacentContainerFlag();
+        syncTicker();
     }
 
     public boolean isSneakPlaced() {
@@ -247,13 +269,15 @@ public final class KitchenShelfController extends BlockEntityController {
                     ? new KitchenShelfDispense.ShelfStock(shelf.storedItem.id(), shelf.storedCount)
                     : null);
         }
-        int[] planned = KitchenShelfDispense.plan(ingredients, stocks);
+        int[] planned = net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin.instance().features()
+                .enabled("shelf-exact-quantities", false) ? KitchenShelfDispense.plan(ingredients, stocks)
+                : KitchenShelfDispense.onePerShelf(ingredients, stocks);
         boolean dispensed = false;
         for (int i = 0; i < planned.length; i++) {
             int count = planned[i];
             if (count > 0) {
                 KitchenShelfController shelf = shelves.get(i);
-                if (shelf != null && shelf.dispense(count) > 0) {
+                if (shelf != null && shelf.storedItem.id().equals(stocks.get(i).itemId()) && shelf.dispense(count) > 0) {
                     dispensed = true;
                 }
             }
@@ -324,6 +348,83 @@ public final class KitchenShelfController extends BlockEntityController {
         }
     }
 
+    private static boolean isPullableContainer(BlockState state) {
+        return state instanceof Chest
+                || state instanceof Barrel
+                || state instanceof ShulkerBox
+                || state instanceof Hopper
+                || state instanceof Dropper
+                || state instanceof Dispenser
+                || state instanceof Furnace
+                || state instanceof BrewingStand;
+    }
+
+    private static boolean isSideAccessible(World world, Location loc) {
+        if (loc == null || loc.getWorld() != world) {
+            return false;
+        }
+        int cx = loc.getBlockX() >> 4;
+        int cz = loc.getBlockZ() >> 4;
+        if (!world.isChunkLoaded(cx, cz) || !Bukkit.isOwnedByCurrentRegion(world, cx, cz)) {
+            return false;
+        }
+        BlockState sideState = world.getBlockAt(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()).getState(false);
+        return !(sideState instanceof Lockable lockable && lockable.isLocked());
+    }
+
+    private static boolean isSideHolderAccessible(World world, InventoryHolder sideHolder) {
+        if (sideHolder instanceof BlockState bs) {
+            return isSideAccessible(world, bs.getLocation());
+        }
+        return false;
+    }
+
+    private static boolean isDoubleChestAccessible(World world, Inventory inv) {
+        if (inv instanceof DoubleChestInventory dci) {
+            return isSideAccessible(world, dci.getLeftSide().getLocation())
+                    && isSideAccessible(world, dci.getRightSide().getLocation());
+        }
+        if (inv.getHolder(false) instanceof DoubleChest dc) {
+            return isSideHolderAccessible(world, dc.getLeftSide())
+                    && isSideHolderAccessible(world, dc.getRightSide());
+        }
+        return true;
+    }
+
+    private void refreshAdjacentContainerFlag() {
+        if (!isShelfRegionReady()) {
+            this.hasAdjacentContainer = true;
+            return;
+        }
+        World world = (World) super.blockEntity.world.world().platformWorld();
+        BlockPos pos = super.blockEntity.pos;
+        Direction front = facing();
+        boolean found = false;
+        for (Direction dir : Direction.values()) {
+            if (dir == front) {
+                continue;
+            }
+            BlockPos neighborPos = pos.relative(dir);
+            int cx = neighborPos.x() >> 4;
+            int cz = neighborPos.z() >> 4;
+            if (!world.isChunkLoaded(cx, cz) || !Bukkit.isOwnedByCurrentRegion(world, cx, cz)) {
+                found = true;
+                break;
+            }
+            Block neighborBlock = world.getBlockAt(neighborPos.x(), neighborPos.y(), neighborPos.z());
+            ImmutableBlockState custom = CraftEngineBlocks.getCustomBlockState(neighborBlock);
+            if (custom != null && !custom.isEmpty() && custom.owner().value().id().equals(KitchenShelfBehavior.TYPE)) {
+                continue;
+            }
+            BlockState state = neighborBlock.getState(false);
+            if (isPullableContainer(state)) {
+                found = true;
+                break;
+            }
+        }
+        this.hasAdjacentContainer = found;
+    }
+
     private void restock(World world, BlockPos pos) {
         Direction front = facing();
         int budget = Math.min(RESTOCK_MAX_PER_CYCLE, CAPACITY - this.storedCount);
@@ -331,6 +432,7 @@ public final class KitchenShelfController extends BlockEntityController {
             return;
         }
         int pulled = 0;
+        boolean foundPullableNeighbor = false;
         for (Direction dir : Direction.values()) {
             if (dir == front) {
                 continue;
@@ -338,6 +440,7 @@ public final class KitchenShelfController extends BlockEntityController {
             BlockPos neighborPos = pos.relative(dir);
             if (!world.isChunkLoaded(neighborPos.x() >> 4, neighborPos.z() >> 4)
                     || !Bukkit.isOwnedByCurrentRegion(world, neighborPos.x() >> 4, neighborPos.z() >> 4)) {
+                foundPullableNeighbor = true;
                 continue;
             }
             Block neighborBlock = world.getBlockAt(neighborPos.x(), neighborPos.y(), neighborPos.z());
@@ -345,12 +448,35 @@ public final class KitchenShelfController extends BlockEntityController {
             if (custom != null && !custom.isEmpty() && custom.owner().value().id().equals(KitchenShelfBehavior.TYPE)) {
                 continue;
             }
-            if (!(neighborBlock.getState(false) instanceof InventoryHolder holder)) {
+            BlockState state = neighborBlock.getState(false);
+            if (!isPullableContainer(state)) {
+                continue;
+            }
+            foundPullableNeighbor = true;
+            if (state instanceof Lockable lockable && lockable.isLocked()) {
+                continue;
+            }
+            if (!(state instanceof InventoryHolder holder)) {
                 continue;
             }
             Inventory inv = holder.getInventory();
+            if (!isDoubleChestAccessible(world, inv)) {
+                continue;
+            }
             int size = inv.getSize();
-            for (int slot = 0; slot < size && budget > 0; slot++) {
+            int startSlot;
+            int endSlot;
+            if (state instanceof Furnace) {
+                startSlot = 2;
+                endSlot = Math.min(3, size);
+            } else if (state instanceof BrewingStand) {
+                startSlot = 0;
+                endSlot = Math.min(3, size);
+            } else {
+                startSlot = 0;
+                endSlot = size;
+            }
+            for (int slot = startSlot; slot < endSlot && budget > 0; slot++) {
                 ItemStack candidate = inv.getItem(slot);
                 if (candidate == null || candidate.getType().isAir() || candidate.getAmount() <= 0) {
                     continue;
@@ -365,6 +491,36 @@ public final class KitchenShelfController extends BlockEntityController {
                 int take = Math.min(budget, candidate.getAmount());
                 if (take <= 0) {
                     continue;
+                }
+                if (InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length > 0) {
+                    Inventory target = this.eventTarget;
+                    if (target == null) {
+                        target = Bukkit.createInventory(null, 9);
+                        this.eventTarget = target;
+                    }
+                    ItemStack movedStack = candidate.clone();
+                    movedStack.setAmount(take);
+                    InventoryMoveItemEvent moveEvent = new InventoryMoveItemEvent(inv, movedStack, target, false);
+                    Bukkit.getPluginManager().callEvent(moveEvent);
+                    if (moveEvent.isCancelled()) {
+                        continue;
+                    }
+                    if (this.removed || !super.blockEntity.isValid() || !isShelfRegionReady()) {
+                        return;
+                    }
+                    candidate = inv.getItem(slot);
+                    if (candidate == null || candidate.getType().isAir() || candidate.getAmount() <= 0) {
+                        continue;
+                    }
+                    wrapped = BukkitItemManager.instance().wrap(candidate);
+                    if (ItemUtils.isEmpty(wrapped)
+                            || (this.storedCount > 0 && !this.storedItem.isSimilar(wrapped))) {
+                        continue;
+                    }
+                    take = Math.min(Math.min(take, candidate.getAmount()), Math.min(budget, CAPACITY - this.storedCount));
+                    if (take <= 0) {
+                        continue;
+                    }
                 }
                 if (this.storedCount == 0) {
                     this.storedItem = wrapped.copyWithCount(1);
@@ -383,6 +539,10 @@ public final class KitchenShelfController extends BlockEntityController {
             if (budget <= 0 || this.storedCount >= CAPACITY) {
                 break;
             }
+        }
+        if (budget > 0 && this.storedCount < CAPACITY && this.hasAdjacentContainer != foundPullableNeighbor) {
+            this.hasAdjacentContainer = foundPullableNeighbor;
+            syncTicker();
         }
         if (pulled > 0) {
             refresh();
@@ -442,8 +602,11 @@ public final class KitchenShelfController extends BlockEntityController {
     }
 
     private void syncTicker() {
-        if (storedCount >= CAPACITY && dispenseDelay <= 0) ticker.sleep();
-        else ticker.wakeUp();
+        if (this.dispenseDelay > 0 || (this.storedCount < CAPACITY && this.hasAdjacentContainer)) {
+            this.ticker.wakeUp();
+        } else {
+            this.ticker.sleep();
+        }
     }
 
     private void markChanged() {
@@ -455,16 +618,22 @@ public final class KitchenShelfController extends BlockEntityController {
 
     @Override
     public void onRemove() {
-        if (this.storedCount > 0 && !this.storedItem.isEmpty()) {
-            int maxStack = Math.max(1, this.storedItem.maxStackSize());
-            int remaining = this.storedCount;
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
+        Item itemToDrop = this.storedItem;
+        int countToDrop = this.storedCount;
+        this.storedCount = 0;
+        this.storedItem = Item.empty();
+        if (countToDrop > 0 && !itemToDrop.isEmpty()) {
+            int maxStack = Math.max(1, itemToDrop.maxStackSize());
+            int remaining = countToDrop;
             while (remaining > 0) {
                 int dropCount = Math.min(remaining, maxStack);
-                DropUtils.dropOnRemove(super.blockEntity, this.storedItem.copyWithCount(dropCount));
+                DropUtils.dropOnRemove(super.blockEntity, itemToDrop.copyWithCount(dropCount));
                 remaining -= dropCount;
             }
-            this.storedCount = 0;
-            this.storedItem = Item.empty();
         }
         super.onRemove();
     }

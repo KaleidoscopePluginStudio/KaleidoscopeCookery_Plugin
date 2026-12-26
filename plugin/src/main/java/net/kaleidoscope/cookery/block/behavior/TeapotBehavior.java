@@ -15,6 +15,7 @@ import net.momirealms.craftengine.core.block.behavior.EntityBlock;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.property.Property;
+import net.momirealms.craftengine.core.block.setting.PushReaction;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.Player;
@@ -299,6 +300,11 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
     private static class Factory implements BlockBehaviorFactory<TeapotBehavior> {
         @Override
         public TeapotBehavior create(BlockDefinition block, ConfigSection section) {
+            for (ImmutableBlockState state : block.variantProvider().states()) {
+                if (state.settings() != null) {
+                    state.settings().pushReaction(PushReaction.IMMOVEABLE);
+                }
+            }
             TeapotBehavior b = new TeapotBehavior(block);
             b.mountProperty = BlockBehaviorFactory.getProperty(section.path(), block, "mount", String.class);
             b.animChunkRadius = BehaviorConfig.getInt(section, b.animChunkRadius, "animation_view_distance", "animation-view-distance");

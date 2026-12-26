@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.cookery.block.behavior.KitchenPort;
 import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.util.FoliaUtil;
@@ -107,6 +108,7 @@ public class StockpotController extends BlockEntityController {
     private Item lidItem = Item.empty();
     private long seed = System.currentTimeMillis();
     private boolean animationRunning;
+    private boolean removed;
     private Map<String, Object> extensionData;
     private Map<String, CompoundTag> preservedExtensionTags;
 
@@ -146,6 +148,12 @@ public class StockpotController extends BlockEntityController {
     public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(
             CEWorld world, ImmutableBlockState blockState) {
         return createTickerHelper((w, pos, state, controller) -> this.tick());
+    }
+
+    private KitchenPort port;
+    public KitchenPort automation() {
+        if (port == null) port = new KitchenPort(this);
+        return port;
     }
 
     public StockpotController(BlockEntity blockEntity, StockpotBehavior behavior) {
@@ -403,8 +411,11 @@ public class StockpotController extends BlockEntityController {
         this.lidItem = lidItem.copyWithCount(1);
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
-        FoliaUtil.runLater(() -> refreshDynamicElement(StockpotElement::hide),
-                        2L, super.blockEntity.world.world(),
+        FoliaUtil.runLater(() -> {
+            if (super.blockEntity.isValid() && hasLid()) {
+                refreshDynamicElement(StockpotElement::hide);
+            }
+        }, 2L, super.blockEntity.world.world(),
                         super.blockEntity.pos.x >> 4, super.blockEntity.pos.z >> 4);
         return true;
     }
@@ -470,6 +481,13 @@ public class StockpotController extends BlockEntityController {
         return true;
     }
 
+    public boolean canAutomate(Item item) {
+        return !hasLid() && stage == StockpotStage.PUT_INGREDIENT && ingredients.size() < MAX_INGREDIENTS
+                && !item.isEmpty() && !behavior.lidItem.equals(item.id()) && !StockpotIngredientRules.blocks(item)
+                && DeviceCrafting.allowedResult(null)
+                && !CookeryExtensionRegistry.instance().isStockpotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.ADD);
+    }
+
     public boolean addIngredient(Item item) {
         if (CookeryExtensionRegistry.instance().isStockpotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.ADD)) {
             return false;
@@ -495,23 +513,20 @@ public class StockpotController extends BlockEntityController {
     }
 
     public Item extractIngredient(Player player) {
+        return extractIngredient(player, null);
+    }
+
+    public Item extractIngredient(Player player, Consumer<Item> deliver) {
         if (CookeryExtensionRegistry.instance().isStockpotIngredientTransferGuarded(this, CookeryExtensionRegistry.TransferKind.EXTRACT)) {
             return Item.empty();
         }
         if (hasLid()) return Item.empty();
         if (ingredients.isEmpty()) return Item.empty();
 
+        boolean wasCooking = stage == StockpotStage.COOKING;
         Item extracted = ingredients.remove(ingredients.size() - 1);
 
-        if (stage == StockpotStage.COOKING) {
-            if (player != null) {
-                org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.platformPlayer();
-                double health = bukkitPlayer.getHealth() + bukkitPlayer.getAbsorptionAmount();
-                player.damage(2, DAMAGE_GENERIC, null);
-                if (bukkitPlayer.getHealth() + bukkitPlayer.getAbsorptionAmount() < health) {
-                    KaleidoscopeAdvancements.recordEvent(player, "hurt_when_takeout_from_stockpot");
-                }
-            }
+        if (wasCooking) {
             stage = StockpotStage.PUT_INGREDIENT;
             currentTick = -1;
             cookingPlan = null;
@@ -522,6 +537,19 @@ public class StockpotController extends BlockEntityController {
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         refreshDynamicElement((element, p) -> element.hideIndex(p, ingredients.size()));
+
+        if (deliver != null) {
+            deliver.accept(extracted);
+        }
+
+        if (wasCooking && player != null) {
+            org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.platformPlayer();
+            double health = bukkitPlayer.getHealth() + bukkitPlayer.getAbsorptionAmount();
+            player.damage(2, DAMAGE_GENERIC, null);
+            if (bukkitPlayer.getHealth() + bukkitPlayer.getAbsorptionAmount() < health) {
+                KaleidoscopeAdvancements.recordEvent(player, "hurt_when_takeout_from_stockpot");
+            }
+        }
         return extracted;
     }
 
@@ -682,6 +710,7 @@ public class StockpotController extends BlockEntityController {
     }
 
     private void refreshRendering() {
+        KitchenPort.notifyComparators(this);
         this.element.refreshPackets();
         renderTracker.snapshot(stage, ingredients.size(), soupBaseId);
     }
@@ -699,6 +728,7 @@ public class StockpotController extends BlockEntityController {
     @Override
     public void onLoad() {
         super.onLoad();
+        automation().samplePower();
         CookeryExtensionRegistry.instance().fireStockpotLoad(this);
     }
 
@@ -710,16 +740,20 @@ public class StockpotController extends BlockEntityController {
 
     @Override
     public void onRemove() {
-        CookeryExtensionRegistry.instance().fireStockpotRemove(this);
-        if (!ingredients.isEmpty()) {
-            for (Item item : ingredients) {
-                DropUtils.dropOnRemove(super.blockEntity, item);
-            }
-            ingredients.clear();
+        if (this.removed) {
+            return;
         }
-        if (!lidItem.isEmpty()) {
-            DropUtils.dropOnRemove(super.blockEntity, lidItem);
-            lidItem = Item.empty();
+        this.removed = true;
+        CookeryExtensionRegistry.instance().fireStockpotRemove(this);
+        List<Item> toDrop = ingredients.isEmpty() ? List.of() : new ArrayList<>(ingredients);
+        ingredients.clear();
+        Item lidToDrop = this.lidItem;
+        this.lidItem = Item.empty();
+        for (Item item : toDrop) {
+            DropUtils.dropOnRemove(super.blockEntity, item);
+        }
+        if (!lidToDrop.isEmpty()) {
+            DropUtils.dropOnRemove(super.blockEntity, lidToDrop);
         }
         super.onRemove();
     }
@@ -828,6 +862,10 @@ public class StockpotController extends BlockEntityController {
 
     public int takeoutCount() {
         return takeoutCount;
+    }
+
+    public net.kaleidoscope.cookery.recipe.DishQuality grade() {
+        return cookingPlan == null ? null : cookingPlan.grade();
     }
 
     public int finishedMax() {

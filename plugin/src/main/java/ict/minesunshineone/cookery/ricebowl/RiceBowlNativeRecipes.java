@@ -40,7 +40,7 @@ public final class RiceBowlNativeRecipes implements Listener, AutoCloseable {
     }
 
     private Object convert(Recipe recipe) {
-        RiceBowlRecipe riceBowl = (RiceBowlRecipe) recipe;
+        var riceBowl = (net.momirealms.craftengine.core.item.recipe.CustomShapelessRecipe) recipe;
         NamespacedKey key = NamespacedKey.fromString(riceBowl.id().asString());
         if (key != null) {
             this.specialKeys.add(key);

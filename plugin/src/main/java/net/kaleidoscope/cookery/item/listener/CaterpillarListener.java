@@ -12,6 +12,8 @@ import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -37,7 +39,15 @@ public final class CaterpillarListener implements Listener {
         if (!(event.getRightClicked() instanceof Chicken chicken) || chicken.isAdult()) {
             return;
         }
-        Player player = BukkitAdaptor.adapt(event.getPlayer());
+        org.bukkit.entity.Player bukkitPlayer = event.getPlayer();
+        if (bukkitPlayer.getGameMode() == GameMode.SPECTATOR
+                || !Bukkit.isOwnedByCurrentRegion(bukkitPlayer)
+                || !Bukkit.isOwnedByCurrentRegion(chicken)
+                || !chicken.isValid()
+                || chicken.isDead()) {
+            return;
+        }
+        Player player = BukkitAdaptor.adapt(bukkitPlayer);
         InteractionHand hand = event.getHand() == EquipmentSlot.OFF_HAND
                 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
         Item held = player.getItemInHand(hand);
@@ -45,7 +55,10 @@ public final class CaterpillarListener implements Listener {
             return;
         }
         // 喂别人圈里的鸡也算改动实体 领地要拦
-        if (!InteractGuard.canInteract(event.getPlayer(), chicken.getLocation())) {
+        if (!InteractGuard.canInteract(bukkitPlayer, chicken.getLocation())) {
+            return;
+        }
+        if (!Bukkit.isOwnedByCurrentRegion(chicken) || !chicken.isValid() || chicken.isDead() || chicken.isAdult()) {
             return;
         }
 

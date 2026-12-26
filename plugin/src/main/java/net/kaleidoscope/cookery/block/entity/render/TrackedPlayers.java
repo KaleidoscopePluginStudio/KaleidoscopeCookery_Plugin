@@ -27,12 +27,20 @@ public final class TrackedPlayers {
 
     // 先快照再回调 回调里可能触发追踪集合变更
     public static void forEach(Iterable<Player> tracked, Consumer<Player> action) {
-        if (tracked instanceof java.util.Collection<Player> collection && collection.isEmpty()) {
+        List<Player> players = snapshotCopy(tracked);
+        if (players.isEmpty()) {
             return;
+        }
+        players.forEach(action);
+    }
+
+    private static List<Player> snapshotCopy(Iterable<Player> tracked) {
+        if (tracked instanceof java.util.Collection<Player> collection) {
+            return collection.isEmpty() ? List.of() : new ArrayList<>(collection);
         }
         List<Player> players = new ArrayList<>();
         tracked.forEach(players::add);
-        players.forEach(action);
+        return players;
     }
 
     // 切比雪夫区块距离都在 chunkRadius 内才算动画可见
@@ -60,8 +68,12 @@ public final class TrackedPlayers {
 
     // 家具等自带追踪来源 srcChunkX srcChunkZ 为源方块所在区块
     public static List<Player> snapshotInRange(Iterable<Player> tracked, int srcChunkX, int srcChunkZ, int chunkRadius) {
-        List<Player> out = new ArrayList<>();
-        for (Player player : tracked) {
+        List<Player> copy = snapshotCopy(tracked);
+        if (copy.isEmpty()) {
+            return List.of();
+        }
+        List<Player> out = new ArrayList<>(copy.size());
+        for (Player player : copy) {
             if (withinChunkRange(player, srcChunkX, srcChunkZ, chunkRadius)) {
                 out.add(player);
             }

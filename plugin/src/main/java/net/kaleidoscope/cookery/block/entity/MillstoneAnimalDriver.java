@@ -19,6 +19,7 @@ import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
+import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.world.WorldPosition;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
@@ -249,6 +250,9 @@ final class MillstoneAnimalDriver {
     }
 
     InteractionResult handleSpawnEgg(Player player, Material mat, Item eggItem) {
+        if (ItemUtils.isEmpty(eggItem) || !eggItem.id().equals(eggItem.vanillaId())) {
+            return InteractionResult.PASS;
+        }
         if (this.controller.isAnimating()) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
@@ -323,7 +327,7 @@ final class MillstoneAnimalDriver {
             return false;
         }
         Inventory inv = horse.getInventory();
-        for (int s = 0; s < inv.getSize(); s++) {
+        for (int s = 2; s < inv.getSize(); s++) {
             ItemStack stack = inv.getItem(s);
             if (stack == null || stack.getType().isAir()) {
                 continue;
@@ -356,7 +360,7 @@ final class MillstoneAnimalDriver {
     }
 
     private void acquireSourceContact() {
-        if (this.controller.furniture().getTrackedBy().isEmpty()) {
+        if (this.controller.furniture().trackedBy().isEmpty()) {
             return;
         }
         World world = this.controller.getBukkitWorld();

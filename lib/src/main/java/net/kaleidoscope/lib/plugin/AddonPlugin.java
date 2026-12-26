@@ -505,10 +505,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                 var defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(profile, StandardCharsets.UTF_8));
                 filter = new DollPackFilter(namespace(), defaults.getStringList("extra-assets"));
             }
-            Properties stockHashes = new Properties();
-            try (InputStream known = getResource("managed-defaults.properties")) {
-                if (known != null) stockHashes.load(known);
-            }
+            Properties stockHashes = ContentInstaller.stockHashes(getResource("managed-defaults.properties"));
             Set<String> retired = Set.of();
             try (InputStream list = getResource("retired-assets.list")) {
                 if (list != null) retired = new String(list.readAllBytes(), StandardCharsets.UTF_8).lines()
@@ -730,6 +727,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
         TreasureTargetRegistry.instance().unregisterAll(this);
         InstantSmeltingPolicy.instance().unregisterAll(this);
         RecipeHub.unregisterOwner(this);
+        CraftCatalog.unregisterOwner(this);
         ItemDisplaySlots.close(this);
         if (failure instanceof RuntimeException runtime) {
             throw runtime;

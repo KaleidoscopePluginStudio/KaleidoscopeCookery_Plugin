@@ -29,7 +29,7 @@ blocks:
 items:
   kaleidoscopecookery:red_lantern:
     material: minecraft:paper
-    model: kaleidoscope_cookery:block/red_lantern
+    texture: kaleidoscope_cookery:item/red_lantern
     data:
       item_name: "<!i><lang:block.kaleidoscopecookery.red_lantern>"
       lore:

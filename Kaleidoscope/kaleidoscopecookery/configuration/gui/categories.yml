@@ -42,6 +42,8 @@ categories:
       - kaleidoscopecookery:scarecrow
       - kaleidoscopecookery:transmutation_lunch_bag
       - kaleidoscopecookery:recipe_item_no_recipe
+      - kaleidoscopecookery:recipe_binder
+      - kaleidoscopecookery:cookery_manual
 
   #厨具工具
   kaleidoscopecookery:tools:
@@ -175,6 +177,8 @@ categories:
       - kaleidoscopecookery:braised_pork_ribs
       - kaleidoscopecookery:cold_roasted_meat
       - kaleidoscopecookery:cold_cut_ham_slices
+      - kaleidoscopecookery:hercules_ham_bat
+      - kaleidoscopecookery:pan_seared_monster_meat
       - kaleidoscopecookery:oil_splashed_fish
       - kaleidoscopecookery:numbing_spicy_chicken
       - kaleidoscopecookery:braised_beef
@@ -350,6 +354,8 @@ categories:
       - kaleidoscopecookery:chili_ristra
       - kaleidoscopecookery:straw_block
       - kaleidoscopecookery:strung_mushrooms
+      - kaleidoscopecookery:red_lantern
+      - kaleidoscopecookery:red_lantern_string
 
 translations#catalog_categories:
   zh_cn:

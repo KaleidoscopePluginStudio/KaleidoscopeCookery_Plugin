@@ -67,7 +67,7 @@ public final class PaddyTillListener implements Listener {
         event.setCancelled(true);
         block.getWorld().playSound(block.getLocation(), Sound.ITEM_HOE_TILL, SoundCategory.BLOCKS, 1.0f, 1.0f);
         Hands.swing(player, event.getHand());
-        damageHoe(player, held);
+        damageHoe(player, event.getHand());
     }
 
     // CE 自定义方块的 getType 返回的是视觉方块 拿它查材质会误判 必须先分流
@@ -80,11 +80,11 @@ public final class PaddyTillListener implements Listener {
         return BlockTags.instance().matches(BlockTags.TILLABLE, block.getType());
     }
 
-    // 走 ItemStack#damage 而不是手写 damage 值 它会吃耐久附魔 发 ItemDamage/ItemBreak 事件 断裂还有音效
-    private void damageHoe(Player player, ItemStack hoe) {
+    // 直接扣真实装备槽耐久，避免 event.getItem() 返回拷贝导致扣耐久不生效
+    private void damageHoe(Player player, EquipmentSlot slot) {
         if (player.getGameMode() == GameMode.CREATIVE) {
             return;
         }
-        hoe.damage(1, player);
+        player.damageItemStack(slot, 1);
     }
 }

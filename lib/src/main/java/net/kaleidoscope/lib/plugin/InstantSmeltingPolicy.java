@@ -18,6 +18,7 @@ public final class InstantSmeltingPolicy {
     private record BudgetOverrideEntry(Plugin owner, BooleanSupplier active) { }
 
     private static final InstantSmeltingPolicy INSTANCE = new InstantSmeltingPolicy();
+    private final CopyOnWriteArrayList<BudgetOverrideEntry> oreRestrictions = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<Entry> policies = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<BudgetOverrideEntry> budgetOverrides = new CopyOnWriteArrayList<>();
 
@@ -37,8 +38,18 @@ public final class InstantSmeltingPolicy {
         this.budgetOverrides.add(new BudgetOverrideEntry(owner, active));
     }
 
+    public void restrictToOres(Plugin owner, BooleanSupplier active) {
+        oreRestrictions.add(new BudgetOverrideEntry(Objects.requireNonNull(owner), Objects.requireNonNull(active)));
+    }
+
+    public boolean oresOnly() {
+        for (var entry : oreRestrictions) if (entry.owner().isEnabled() && entry.active().getAsBoolean()) return true;
+        return false;
+    }
+
     public void unregisterAll(Plugin owner) {
         if (owner != null) {
+            oreRestrictions.removeIf(e -> e.owner() == owner);
             this.policies.removeIf(e -> e.owner() == owner);
             this.budgetOverrides.removeIf(e -> e.owner() == owner);
         }

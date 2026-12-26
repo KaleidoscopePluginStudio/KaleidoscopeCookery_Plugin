@@ -85,7 +85,7 @@ public class EnamelBasinBehavior extends BukkitBlockBehavior implements EntityBl
 
         // 敲击瓷盆 木棍或潜行厨铲 工具
         boolean shovelEasterEgg = isShovel(toolItem) && !shovelHasOil(toolItem) && isSneaking;
-        if (toolItem != null && (toolItem.getType() == Material.STICK || shovelEasterEgg)) {
+        if (toolItem != null && (isVanillaStick(toolItem) || shovelEasterEgg)) {
             InteractionResult result = handleEasterEgg(world, pos, bukkitPlayer, toolSlot);
             if (shovelEasterEgg) {
                 migrateLegacy(toolItem, player, toolSlot, false);
@@ -96,7 +96,7 @@ public class EnamelBasinBehavior extends BukkitBlockBehavior implements EntityBl
         // 没开盖子先开盖
         if (controller.isClosed()) {
             InteractionResult result = handleToggleOpen(controller, world, pos, bukkitPlayer);
-            migrateLegacy(toolItem, player, toolSlot, false);
+            migrateLegacyPreservingOil(toolItem, player, toolSlot);
             return result;
         }
 
@@ -122,7 +122,7 @@ public class EnamelBasinBehavior extends BukkitBlockBehavior implements EntityBl
 
         // 空手或其他 关盖子
         InteractionResult result = handleClose(controller, world, pos, bukkitPlayer);
-        migrateLegacy(toolItem, player, toolSlot, false);
+        migrateLegacyPreservingOil(toolItem, player, toolSlot);
         return result;
     }
 
@@ -131,9 +131,17 @@ public class EnamelBasinBehavior extends BukkitBlockBehavior implements EntityBl
         if (stack == null || stack.getType() == Material.AIR) {
             return false;
         }
-        return stack.getType() == Material.STICK
+        return isVanillaStick(stack)
                 || isShovel(stack)
                 || isCustomItem(stack, oilItem);
+    }
+
+    private static boolean isVanillaStick(ItemStack stack) {
+        if (stack == null || stack.getType() != Material.STICK) {
+            return false;
+        }
+        Item ceItem = BukkitItemManager.instance().wrap(stack);
+        return !ItemUtils.isEmpty(ceItem) && ceItem.id().equals(ceItem.vanillaId());
     }
 
     private InteractionResult handleEasterEgg(CEWorld world, BlockPos pos, Player bukkitPlayer,
@@ -229,6 +237,18 @@ public class EnamelBasinBehavior extends BukkitBlockBehavior implements EntityBl
 
     private boolean shovelHasOil(ItemStack item) {
         return KitchenShovel.hasOil(BukkitItemManager.instance().wrap(item), shovelOilModel);
+    }
+
+    private void migrateLegacyPreservingOil(ItemStack item, BukkitServerPlayer player, EquipmentSlot slot) {
+        if (item == null || item.getType() == Material.AIR) {
+            return;
+        }
+        Item wrapped = BukkitItemManager.instance().wrap(item);
+        if (!KitchenShovel.isLegacy(wrapped)) {
+            return;
+        }
+        KitchenShovel.migrateLegacy(player, handOf(slot), wrapped,
+                shovelItem, shovelOilModel, KitchenShovel.hasOil(wrapped, shovelOilModel));
     }
 
     private void migrateLegacy(ItemStack item, BukkitServerPlayer player, EquipmentSlot slot, boolean hasOil) {

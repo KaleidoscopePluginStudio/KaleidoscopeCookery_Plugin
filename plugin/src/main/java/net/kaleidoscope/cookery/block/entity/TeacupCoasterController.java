@@ -50,6 +50,7 @@ public final class TeacupCoasterController extends BlockEntityController {
     private final List<Item> cupItems = new ArrayList<>(MAX_CUPS);
     private final List<Key> cupModels = new ArrayList<>(MAX_CUPS);
     private int shownCount;
+    private boolean removed;
 
     public TeacupCoasterController(BlockEntity blockEntity, TeacupCoasterBehavior behavior) {
         super(blockEntity);
@@ -204,13 +205,18 @@ public final class TeacupCoasterController extends BlockEntityController {
 
     @Override
     public void onRemove() {
-        for (Item item : cupItems) {
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
+        List<Item> toDrop = cupItems.isEmpty() ? List.of() : new ArrayList<>(cupItems);
+        cupItems.clear();
+        cupModels.clear();
+        for (Item item : toDrop) {
             if (!item.isEmpty()) {
                 DropUtils.dropOnRemove(blockEntity, item);
             }
         }
-        cupItems.clear();
-        cupModels.clear();
         super.onRemove();
     }
 

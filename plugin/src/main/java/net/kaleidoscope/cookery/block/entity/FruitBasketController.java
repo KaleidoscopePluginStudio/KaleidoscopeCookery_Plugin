@@ -1,10 +1,13 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.cookery.block.behavior.KitchenPort;
 import net.kaleidoscope.cookery.block.behavior.FruitBasketBehavior;
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
 import net.kaleidoscope.cookery.entity.cat.FruitBasketCatGoal;
+import net.kaleidoscope.cookery.item.ItemMatch;
 import net.kaleidoscope.cookery.util.DropUtils;
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.item.ContainerGuards;
 import net.momirealms.craftengine.bukkit.item.DataComponentTypes;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.BlockStates;
@@ -38,6 +41,7 @@ import java.util.function.Consumer;
 public final class FruitBasketController extends BlockEntityController {
     private static final int SLOTS = 8;
     public static final int SLOT_COUNT = SLOTS;
+    private static final Key FRUIT_BASKET_KEY = Key.of("kaleidoscopecookery:fruit_basket");
     private static final String DATA_KEY = "kaleidoscopecookery:fruit_basket";
     private static final String K_DATA_VERSION = "data_version";
     private static final String K_ITEMS = "items";
@@ -51,10 +55,17 @@ public final class FruitBasketController extends BlockEntityController {
     private WorldPosition[] positions;
     private boolean positionsInitialized;
     private boolean creativeBreak;
+    private boolean removed;
     private BasketPosition indexedPosition;
 
     public void markCreativeBreak() {
         this.creativeBreak = true;
+    }
+
+    private KitchenPort port;
+    public KitchenPort automation() {
+        if (port == null) port = new KitchenPort(this);
+        return port;
     }
 
     public FruitBasketController(BlockEntity blockEntity, FruitBasketBehavior behavior) {
@@ -156,7 +167,7 @@ public final class FruitBasketController extends BlockEntityController {
     }
 
     private static int insert(Item[] items,Item held) {
-        if (held.isEmpty()) {
+        if (held.isEmpty() || ContainerGuards.isNestedContainer(held) || ItemMatch.is(held, FRUIT_BASKET_KEY)) {
             return 0;
         }
         int remaining = held.count();
@@ -324,6 +335,7 @@ public final class FruitBasketController extends BlockEntityController {
             }
         }
         if (super.blockEntity.world != null) {
+            KitchenPort.notifyComparators(this);
             super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         }
         System.arraycopy(items, 0, lastItems, 0, SLOTS);
@@ -384,13 +396,19 @@ public final class FruitBasketController extends BlockEntityController {
 
     @Override
     public void onRemove() {
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
         unregisterFromIndex();
         if (super.blockEntity.world != null) {
             FruitBasketCatGoal.releaseClaim(super.blockEntity.world.world().uuid(),
                     super.blockEntity.pos.x, super.blockEntity.pos.y, super.blockEntity.pos.z);
         }
+        Item[] snapshot = Arrays.copyOf(items, SLOTS);
+        Arrays.fill(items, Item.empty());
         if (creativeBreak) {
-            for (Item item : items) {
+            for (Item item : snapshot) {
                 if (!item.isEmpty()) {
                     DropUtils.dropOnRemove(super.blockEntity, item);
                 }
@@ -400,14 +418,14 @@ public final class FruitBasketController extends BlockEntityController {
             Item basket = InventoryUtils.createOrEmpty(key);
             if (!ItemUtils.isEmpty(basket)) {
                 List<Object> nmsItems = new ArrayList<>(SLOTS);
-                for (Item item : items) {
+                for (Item item : snapshot) {
                     nmsItems.add(item.isEmpty() ? ItemStackProxy.EMPTY : item.minecraftItem());
                 }
                 basket.setExactComponent(DataComponentTypes.CONTAINER, ItemContainerContentsProxy.INSTANCE.fromItems(nmsItems));
                 DropUtils.dropOnRemove(super.blockEntity, basket);
             }
         }
-        Arrays.fill(items, Item.empty());
+        super.onRemove();
     }
 
     public static final class BasketPosition {

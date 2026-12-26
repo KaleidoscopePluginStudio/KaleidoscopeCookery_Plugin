@@ -63,9 +63,11 @@ public final class SteamerTransientBlockListener implements Listener, AutoClosea
             channel.pipeline().addBefore("packet_handler", HANDLER, new ChannelOutboundHandlerAdapter() {
                 @Override
                 public void write(ChannelHandlerContext context, Object packet, ChannelPromise promise) throws Exception {
-                    NetWorkUser user = BukkitNetworkManager.instance().getUser(context.channel());
-                    boolean customClient = user != null && user.clientCustomBlockEnabled();
-                    context.write(remap(packet, customClient), promise);
+                    if (!bindings.packetClass.isInstance(packet) && !ClientboundBundlePacketProxy.CLASS.isInstance(packet)) {
+                        context.write(packet, promise);
+                        return;
+                    }
+                    context.write(remap(packet, context.channel()), promise);
                 }
             });
             channels.add(channel);
@@ -80,26 +82,39 @@ public final class SteamerTransientBlockListener implements Listener, AutoClosea
         });
     }
 
-    private Object remap(Object packet, boolean customClient) throws ReflectiveOperationException {
+    private Object remap(Object packet, Channel channel) throws ReflectiveOperationException {
         if (bindings.packetClass.isInstance(packet)) {
             Object state = bindings.state.invoke(packet);
             int stateId = BlockStateUtils.blockStateToId(state);
             if (BlockStateUtils.isVanillaBlock(stateId)) return packet;
             var custom = BlockStateUtils.getNullableCustomBlockState(state);
             if (custom == null || custom.behavior().getFirst(SteamerBehavior.class) == null) return packet;
+            NetWorkUser user = BukkitNetworkManager.instance().getUser(channel);
+            boolean customClient = user != null && user.clientCustomBlockEnabled();
             int mappedId = BukkitNetworkManager.instance().remapBlockState(stateId, customClient);
             if (mappedId == stateId) return packet;
             return bindings.constructor.newInstance(bindings.pos.invoke(packet), BlockStateUtils.idToBlockState(mappedId));
         }
         if (ClientboundBundlePacketProxy.CLASS.isInstance(packet)) {
-            ArrayList<Object> packets = new ArrayList<>();
-            boolean changed = false;
-            for (Object child : BundlePacketProxy.INSTANCE.getPackets(packet)) {
-                Object mapped = remap(child, customClient);
-                changed |= mapped != child;
-                packets.add(mapped);
+            Iterable<Object> children = BundlePacketProxy.INSTANCE.getPackets(packet);
+            ArrayList<Object> packets = null;
+            int index = 0;
+            for (Object child : children) {
+                Object mapped = remap(child, channel);
+                if (packets != null) {
+                    packets.add(mapped);
+                } else if (mapped != child) {
+                    packets = new ArrayList<>();
+                    int i = 0;
+                    for (Object prev : children) {
+                        if (i++ >= index) break;
+                        packets.add(prev);
+                    }
+                    packets.add(mapped);
+                }
+                index++;
             }
-            return changed ? ClientboundBundlePacketProxy.INSTANCE.newInstance(packets) : packet;
+            return packets != null ? ClientboundBundlePacketProxy.INSTANCE.newInstance(packets) : packet;
         }
         return packet;
     }

@@ -75,6 +75,7 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
         var pos=context.getClickedPos();
         if(!Bukkit.isOwnedByCurrentRegion((Player)player.platformPlayer())||!Bukkit.isOwnedByCurrentRegion((World)context.getLevel().platformWorld(),pos.x()>>4,pos.z()>>4))return InteractionResult.FAIL;
         if(state.get(age)<5)return bonemeal.useOnBlock(context,state);
+        if(context.getHand()!=net.momirealms.craftengine.core.entity.player.InteractionHand.MAIN_HAND)return InteractionResult.PASS;
         if(!CropSettings.of(state).hand())return InteractionResult.PASS;
         if(!harvest((Player)player.platformPlayer(),context.getLevel(),pos,state,player,false,
                 context.getHand()==net.momirealms.craftengine.core.entity.player.InteractionHand.MAIN_HAND?EquipmentSlot.HAND:EquipmentSlot.OFF_HAND))return InteractionResult.FAIL;
@@ -98,7 +99,9 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
                 ||!InteractGuard.canInteract(player,world,pos)||!unchanged(actor,before,at,state))return false;
         WorldPosition center=new WorldPosition(world,pos.x()+.5,pos.y()+.5,pos.z()+.5);
         List<ItemStack> drops;
-        if (sickle) {
+        if (player.canInstabuild()) {
+            drops = new ArrayList<>();
+        } else if (sickle) {
             drops = CropLoot.stacks(CropLoot.roll(state, center, player, true, null, true, 0));
         } else {
             var leaves = net.kaleidoscope.lib.item.Items.create("kaleidoscopecookery:fresh_tea_leaves", 1);
@@ -108,7 +111,7 @@ public final class TeaTreeBehavior extends BukkitBlockBehavior implements Random
         var event=new PlayerHarvestBlockEvent(actor,at.getBlock(),hand,drops);
         if(!event.callEvent()||!unchanged(actor,before,at,state))return false;
         if(!LevelWriterProxy.INSTANCE.setBlock(world.minecraftWorld(),LocationUtils.toBlockPos(pos),state.with(age,rule.reset(sickle, sickle ? 0 : 3, 5)).customBlockState().minecraftState(),UpdateFlags.UPDATE_CLIENTS))return false;
-        if(GameRuleCompat.blockDrops(at.getWorld()))for(var item:event.getItemsHarvested())if(item!=null&&!item.isEmpty())at.getWorld().dropItemNaturally(at.clone().add(.5,.5,.5),item);
+        if(!player.canInstabuild()&&GameRuleCompat.blockDrops(at.getWorld()))for(var item:event.getItemsHarvested())if(item!=null&&!item.isEmpty())at.getWorld().dropItemNaturally(at.clone().add(.5,.5,.5),item);
         world.playBlockSound(center,Key.of("minecraft:block.crop.break"),1,1);
         at.getWorld().sendGameEvent(actor,GameEvent.BLOCK_CHANGE,at.toVector());
         return true;

@@ -1,6 +1,13 @@
 # Generated from upstream KaleidoscopeCookery pot recipes.
 # Kitchen 4d39e36cfa749939ba5f9d6d3b715ef9a984cb9c; NeoForge 21.1.230 common tags (SHA-256 e36c18ddf28b86a50c224e6f7cde34275a403c2e327b1c90b4271ebee68bfc91).
 pot_exact_foods:
+  kaleidoscopecookery:pot/pan_seared_monster_meat:
+    ingredients: ["minecraft:chorus_fruit", "minecraft:rotten_flesh", "minecraft:rotten_flesh", "minecraft:rotten_flesh", "minecraft:rotten_flesh", "minecraft:rotten_flesh", "minecraft:rotten_flesh"]
+    result: kaleidoscopecookery:pan_seared_monster_meat
+    count: 1
+    carrier: minecraft:bowl
+    cooking_time: 200
+    stir_fry_count: 3
   kaleidoscopecookery:pot/candied_potato:
     ingredients: ["minecraft:potato", "minecraft:potato", "minecraft:potato", "minecraft:potato", "minecraft:sugar", "minecraft:sugar"]
     result: kaleidoscopecookery:candied_potato
@@ -549,7 +556,7 @@ conditional_exact_foods:
     stir_fry_count: 3
     cook: pot
   kaleidoscopecookery:pot/egg_fried_rice:
-    ingredients: ["#c:eggs|kaleidoscopecookery:fried_egg|minecraft:egg|minecraft:turtle_egg", "#c:eggs|kaleidoscopecookery:fried_egg|minecraft:egg|minecraft:turtle_egg", "#c:foods/cooked_rice|farmersdelight:cooked_rice|kaleidoscopecookery:cooked_rice"]
+    ingredients: ["#c:eggs|kaleidoscopecookery:fried_egg|minecraft:egg|minecraft:turtle_egg", "#c:eggs|kaleidoscopecookery:fried_egg|minecraft:egg|minecraft:turtle_egg", "#c:foods/cooked_rice|kaleidoscopecookery:cooked_rice"]
     result: kaleidoscopecookery:egg_fried_rice
     count: 1
     carrier: minecraft:bowl

@@ -60,6 +60,7 @@ items:
         settings:
           template: kaleidoscopecookery:settings/metal_appliance
           overrides:
+            push_reaction: immoveable
             is_suffocating: false
             is_redstone_conductor: false
             can_occlude: false

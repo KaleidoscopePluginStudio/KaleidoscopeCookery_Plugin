@@ -142,6 +142,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         ClientEnhancedHandshake.instance().ensureStarted(this);
         ClientShapes.instance().start(this);
         ClientShapes.instance().register(this, net.kaleidoscope.cookery.block.behavior.SteamerBehavior.class,
+                net.kaleidoscope.cookery.block.behavior.LanternString.class,
                 net.kaleidoscope.cookery.block.behavior.TeapotBehavior.class,
                 net.kaleidoscope.cookery.block.behavior.OilPotBehavior.class,
                 net.kaleidoscope.cookery.block.behavior.CropHarvestBehavior.class,
@@ -174,6 +175,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         getServer().getPluginManager().registerEvents(new SteamerFallingBlockListener(), this);
         steamerTransients = new SteamerTransientBlockListener(this);
         getServer().getPluginManager().registerEvents(new CustomBlockPlaceProtectionListener(), this);
+        PlacementGuard.register(this);
         getServer().getPluginManager().registerEvents(new FruitBasketCatListener(this), this);
         getServer().getPluginManager().registerEvents(new TrashCanListener(), this);
         if (UniverseSpigotUtil.isUniverseSpigot()) {
@@ -182,8 +184,12 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         getServer().getPluginManager().registerEvents(new ScarecrowTrampleListener(), this);
         getServer().getPluginManager().registerEvents(new PaddyTillListener(), this);
         getServer().getPluginManager().registerEvents(new PotStirListener(), this);
+        getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.block.behavior.KitchenDispenser(), this);
         getServer().getPluginManager().registerEvents(new DisplayTrackingListener(), this);
+        getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.item.listener.HamBat(), this);
         getServer().getPluginManager().registerEvents(new LunchBagListener(), this);
+        getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.item.RecipeBinder(), this);
+        getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.item.CookeryManual(this), this);
         getServer().getPluginManager().registerEvents(new CraftEngineRegistryCheckListener(this), this);
         if (FoliaUtil.isFolia()) {
             TrashCanRespawnListener.registerFoliaPackets(this);
@@ -437,6 +443,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
     }
 
     public static AntiGriefLib antiGrief() {
-        return instance.antiGrief;
+        KaleidoscopeCookeryPlugin plugin = instance;
+        return plugin == null ? null : plugin.antiGrief;
     }
 }

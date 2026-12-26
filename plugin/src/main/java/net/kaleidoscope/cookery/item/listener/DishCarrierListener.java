@@ -14,6 +14,7 @@ import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.ItemUtils;
 import net.momirealms.craftengine.core.util.Key;
 import net.momirealms.craftengine.core.util.VersionHelper;
+import org.bukkit.GameMode;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -71,7 +72,8 @@ public final class DishCarrierListener implements Listener {
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
     public void onConsume(PlayerItemConsumeEvent event) {
-        if (lunchBagActive(event) || DishCarriers.isEmpty()) {
+        if (event.getPlayer().getGameMode() == GameMode.CREATIVE
+                || lunchBagActive(event) || DishCarriers.isEmpty()) {
             return;
         }
         Item consumed = BukkitItemManager.instance().wrap(event.getItem());

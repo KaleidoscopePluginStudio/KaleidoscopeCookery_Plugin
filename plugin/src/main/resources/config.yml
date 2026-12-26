@@ -3,6 +3,8 @@
 # 首次加载 CE 后自动生成，升级只追加新 ID。修改这三份文件后执行 /ce reload all。
 # 玩法开关：旧配置缺项默认开启。除标明需重启的项目外，修改后执行 /ce reload all。
 features:
+  # 默认与上游一致：每个匹配厨架弹出一件。开启后按菜谱数量跨厨架分配。
+  shelf-exact-quantities: false
   # 全系列森罗自定义附魔总开关（完整重启生效）。关闭后停止内置获取和效果，保留已有装备、附魔书及注册 ID。
   # 逐项开关见本目录 enchantments.yml，启动时按已安装的数据包自动追加附魔 ID。
   custom-enchantments: true

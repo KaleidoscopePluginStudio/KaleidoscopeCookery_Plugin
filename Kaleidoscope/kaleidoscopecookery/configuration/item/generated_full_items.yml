@@ -458,6 +458,8 @@ items:
     data:
       item_name: "<!i><lang:item.kaleidoscopecookery.flour>"
     texture: minecraft:item/custom/cook/flour
+    settings:
+      tags: [c:flours/wheat]
 
   #裹馅面食
   kaleidoscopecookery:stuffed_dough_food:

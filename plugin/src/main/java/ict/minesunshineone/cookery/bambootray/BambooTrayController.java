@@ -1,6 +1,7 @@
 package ict.minesunshineone.cookery.bambootray;
 
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.DeviceCrafting;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.InventoryUtils;
@@ -16,6 +17,7 @@ import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.util.Direction;
+import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.CEWorld;
 import net.momirealms.craftengine.core.world.WorldPosition;
 import net.momirealms.craftengine.core.world.WorldlyContainer;
@@ -30,12 +32,65 @@ import org.bukkit.inventory.InventoryHolder;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import static ict.minesunshineone.cookery.bambootray.BambooTrayRules.Stage;
 
 final class BambooTrayController extends BlockEntityController implements InventoryHolder {
     private static final String DATA="kaleidoscopecookery:bamboo_tray";
+    private static final long SNAPSHOT_TTL_NANOS = 1_000_000_000L;
+    private static final int SNAPSHOT_PRUNE_THRESHOLD = 64;
+    private static final ConcurrentHashMap<PosKey, RemovedSnapshot> REMOVED = new ConcurrentHashMap<>();
+
+    private record PosKey(UUID world, int x, int y, int z) { }
+
+    private static final class RemovedSnapshot {
+        final Item[] slots;
+        final long createdNanos;
+        int claimedMask;
+
+        RemovedSnapshot(Item[] slots, long createdNanos) {
+            this.slots = slots;
+            this.createdNanos = createdNanos;
+        }
+
+        synchronized Item claim(int slot) {
+            if (slot < 0 || slot >= slots.length || (claimedMask & (1 << slot)) != 0) {
+                return Item.empty();
+            }
+            claimedMask |= (1 << slot);
+            Item item = slots[slot];
+            slots[slot] = Item.empty();
+            return item == null ? Item.empty() : item;
+        }
+
+        synchronized boolean allClaimed() {
+            return claimedMask == ((1 << slots.length) - 1);
+        }
+    }
+
+    static Item claimRemovedSlot(World world, int x, int y, int z, int slot) {
+        if (world == null) {
+            return Item.empty();
+        }
+        PosKey key = new PosKey(world.getUID(), x, y, z);
+        RemovedSnapshot snap = REMOVED.get(key);
+        if (snap == null) {
+            return Item.empty();
+        }
+        if ((System.nanoTime() - snap.createdNanos) > SNAPSHOT_TTL_NANOS) {
+            REMOVED.remove(key, snap);
+            return Item.empty();
+        }
+        Item claimed = snap.claim(slot);
+        if (snap.allClaimed()) {
+            REMOVED.remove(key, snap);
+        }
+        return claimed;
+    }
+
     private final Item[] items={Item.empty(),Item.empty(),Item.empty(),Item.empty()};
     private final int[] ticks=new int[BambooTrayRules.SLOT_COUNT];
     private final Stage[] stages={Stage.NONE,Stage.NONE,Stage.NONE,Stage.NONE};
@@ -45,6 +100,7 @@ final class BambooTrayController extends BlockEntityController implements Invent
     private final SleepingBlockEntityTicker<BambooTrayController> ticker =
             new SleepingBlockEntityTicker<>((level, pos, state, controller) -> controller.tick());
     private boolean unavailable;
+    private boolean removed;
 
     BambooTrayController(BlockEntity entity) {
         super(entity); element=new BambooTrayElement(this);
@@ -129,9 +185,54 @@ final class BambooTrayController extends BlockEntityController implements Invent
     }
     @Override public boolean hasElement(){return true;}
     @Override public void gatherElements(Consumer<BlockEntityElement> accept){accept.accept(element);}
-    @Override public void onLoad(){unavailable=false;syncTicker();}
+    @Override public void onLoad(){
+        unavailable=false;
+        if (blockEntity.world != null) {
+            BlockPos p = blockEntity.pos;
+            REMOVED.remove(new PosKey(world().getUID(), p.x(), p.y(), p.z()));
+        }
+        syncTicker();
+    }
     @Override public void onUnload(){unavailable=true;}
-    @Override public void onRemove(){unavailable=true;}
+    @Override public void onRemove(){
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
+        this.unavailable = true;
+        Item[] snapshot = new Item[items.length];
+        boolean any = false;
+        for (int i = 0; i < items.length; i++) {
+            if (!items[i].isEmpty()) {
+                snapshot[i] = items[i].copy();
+                items[i] = Item.empty();
+                any = true;
+            } else {
+                snapshot[i] = Item.empty();
+            }
+            reset(i);
+        }
+        if (any && blockEntity.world != null) {
+            World w = world();
+            BlockPos p = blockEntity.pos;
+            PosKey key = new PosKey(w.getUID(), p.x(), p.y(), p.z());
+            long now = System.nanoTime();
+            if (REMOVED.size() >= SNAPSHOT_PRUNE_THRESHOLD) {
+                REMOVED.entrySet().removeIf(e -> (now - e.getValue().createdNanos) > SNAPSHOT_TTL_NANOS);
+            }
+            RemovedSnapshot receipt = new RemovedSnapshot(snapshot, now);
+            REMOVED.put(key, receipt);
+            var plugin = KaleidoscopeCookeryPlugin.instance();
+            if (plugin != null && plugin.isEnabled()) {
+                Location at = new Location(w, p.x(), p.y(), p.z());
+                try {
+                    Bukkit.getRegionScheduler().runDelayed(plugin, at, task -> REMOVED.remove(key, receipt), 1L);
+                } catch (RuntimeException ignored) {
+                }
+            }
+        }
+        super.onRemove();
+    }
 
     private record NativeReturn(Item original, Stage stage, int progress, long tick) { }
 

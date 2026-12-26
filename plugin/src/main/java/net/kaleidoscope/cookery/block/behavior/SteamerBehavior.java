@@ -7,6 +7,7 @@ import net.kaleidoscope.cookery.block.entity.SteamerLayerItem;
 import net.kaleidoscope.lib.compat.NmsCompat;
 import net.kaleidoscope.cookery.util.ConsoleMessages;
 
+import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.WaterloggedBlockBehavior;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitFallableBlock;
 import net.momirealms.craftengine.bukkit.plugin.injector.FallingBlockEntityGenerator;
@@ -42,7 +43,11 @@ import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
 import net.momirealms.craftengine.libraries.nbt.CompoundTag;
+import net.momirealms.craftengine.libraries.nbt.NBT;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import net.momirealms.craftengine.proxy.minecraft.core.Vec3iProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.item.FallingBlockEntityProxy;
@@ -70,6 +75,7 @@ import net.kaleidoscope.cookery.util.Localization;
 import net.kaleidoscope.cookery.util.MessageKeys;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -82,6 +88,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
 
     // 掉落暂存 键为 FallingBlock 实体 值为下落前的蒸笼数据快照
     public static final Map<Object, PendingData> pendingData = new ConcurrentHashMap<>();
+    private static final NamespacedKey PENDING_PDC_KEY = NamespacedKey.fromString("kaleidoscopecookery:steamer_pending");
 
     private static final Key PLACE_SOUND = Key.of("minecraft:block.wood.place");
     private static final Key BREAK_SOUND = Key.of("minecraft:block.wood.break");
@@ -132,9 +139,134 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         }
     }
 
+    private void persistPending(FallingBlock fb, PendingData data) {
+        if (fb == null || PENDING_PDC_KEY == null) {
+            return;
+        }
+        try {
+            CompoundTag wrapper = new CompoundTag();
+            wrapper.put("data", data.tag);
+            wrapper.putString("block_id", data.steamerState.owner().value().id().asString());
+            wrapper.putString("type", data.steamerState.get(this.typeProperty));
+            wrapper.putBoolean("has_lid", data.steamerState.get(this.hasLidProperty));
+            wrapper.putBoolean("has_base", data.steamerState.get(this.hasBaseProperty));
+            wrapper.putString("facing", data.steamerState.get(this.facingProperty).name());
+            fb.getPersistentDataContainer().set(PENDING_PDC_KEY, PersistentDataType.BYTE_ARRAY, NBT.toBytes(wrapper));
+        } catch (IOException | RuntimeException e) {
+            KaleidoscopeCookeryPlugin.instance().getLogger().log(Level.WARNING,
+                    "Failed to persist falling steamer data into PDC", e);
+        }
+    }
+
+    public static boolean hasPendingPdc(FallingBlock fb) {
+        return fb != null && PENDING_PDC_KEY != null
+                && fb.getPersistentDataContainer().has(PENDING_PDC_KEY, PersistentDataType.BYTE_ARRAY);
+    }
+
+    private static PendingData readPendingPdc(FallingBlock fb) {
+        if (!hasPendingPdc(fb)) {
+            return null;
+        }
+        byte[] bytes = fb.getPersistentDataContainer().get(PENDING_PDC_KEY, PersistentDataType.BYTE_ARRAY);
+        if (bytes == null || bytes.length == 0) {
+            return null;
+        }
+        try {
+            CompoundTag wrapper = NBT.fromBytes(bytes);
+            if (wrapper == null) {
+                return null;
+            }
+            String blockIdStr = wrapper.getString("block_id");
+            if (blockIdStr == null || blockIdStr.isEmpty()) {
+                return null;
+            }
+            BlockDefinition def = CraftEngineBlocks.byId(Key.of(blockIdStr));
+            if (def == null) {
+                return null;
+            }
+            SteamerBehavior behavior = def.defaultState().behavior().getFirst(SteamerBehavior.class);
+            if (behavior == null) {
+                return null;
+            }
+            String type = wrapper.getString("type", TYPE_BOTTOM);
+            boolean hasLid = wrapper.getBoolean("has_lid", false);
+            boolean hasBase = wrapper.getBoolean("has_base", false);
+            Direction facing = Direction.NORTH;
+            String facingStr = wrapper.getString("facing");
+            if (facingStr != null && !facingStr.isEmpty()) {
+                try {
+                    Direction parsed = Direction.valueOf(facingStr);
+                    if (parsed.axis().isHorizontal()) {
+                        facing = parsed;
+                    }
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            ImmutableBlockState state = def.defaultState()
+                    .with(behavior.typeProperty, TYPE_DOUBLE.equals(type) ? TYPE_DOUBLE : TYPE_BOTTOM)
+                    .with(behavior.hasLidProperty, hasLid)
+                    .with(behavior.hasBaseProperty, hasBase)
+                    .with(behavior.facingProperty, facing);
+            if (behavior.waterloggedProperty != null) {
+                state = state.with(behavior.waterloggedProperty, false);
+            }
+            CompoundTag dataTag = wrapper.getCompound("data");
+            return new PendingData(dataTag != null ? dataTag : new CompoundTag(), state, behavior.controllerId);
+        } catch (IOException | RuntimeException e) {
+            KaleidoscopeCookeryPlugin.instance().getLogger().log(Level.WARNING,
+                    "Failed to restore falling steamer data from PDC", e);
+            return null;
+        }
+    }
+
+    public static PendingData restorePendingIfPresent(FallingBlock fb, Object nmsEntity) {
+        if (fb == null || nmsEntity == null) {
+            return null;
+        }
+        PendingData existing = pendingData.get(nmsEntity);
+        if (existing != null) {
+            return existing;
+        }
+        PendingData restored = readPendingPdc(fb);
+        if (restored == null) {
+            return null;
+        }
+        fb.setDropItem(false);
+        PendingData raced = pendingData.putIfAbsent(nmsEntity, restored);
+        if (raced != null) {
+            if (restored.flight != null) {
+                restored.flight.close();
+            }
+            return raced;
+        }
+        return restored;
+    }
+
+    public static void detachMemoryPending(Object fallingBlock) {
+        PendingData data = pendingData.remove(fallingBlock);
+        if (data != null && data.flight != null) {
+            data.flight.close();
+        }
+    }
+
     public static PendingData takePending(Object fallingBlock) {
         PendingData data = pendingData.remove(fallingBlock);
-        if (data != null && data.flight != null) data.flight.close();
+        FallingBlock fb = null;
+        if (fallingBlock != null) {
+            org.bukkit.entity.Entity bukkitEntity = EntityProxy.INSTANCE.getBukkitEntity(fallingBlock);
+            if (bukkitEntity instanceof FallingBlock falling) {
+                fb = falling;
+            }
+        }
+        if (data == null && fb != null) {
+            data = readPendingPdc(fb);
+        }
+        if (fb != null && PENDING_PDC_KEY != null) {
+            fb.getPersistentDataContainer().remove(PENDING_PDC_KEY);
+        }
+        if (data != null && data.flight != null) {
+            data.flight.close();
+        }
         return data;
     }
 
@@ -268,6 +400,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
         if (state.get(hasLidProperty) || steamAbove || controller.getItemCount() != 0) return InteractionResult.PASS;
+        if (!InteractGuard.canBreak(player, level, pos.x(), pos.y(), pos.z())) return InteractionResult.PASS;
         Item returned = InventoryUtils.createOrEmpty(super.blockDefinition.id(), player);
         if (returned.isEmpty()) return InteractionResult.FAIL;
         var nmsLevel = level.minecraftWorld();
@@ -480,7 +613,10 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
             return;
         }
         var entity = EntityProxy.INSTANCE.getBukkitEntity(fallingBlockEntity);
-        if (entity instanceof org.bukkit.entity.FallingBlock f) f.setDropItem(false);
+        if (entity instanceof FallingBlock f) {
+            f.setDropItem(false);
+            persistPending(f, pending);
+        }
         // The generator must read the wet original to leave its water behind; flight is dry.
         FallingBlockEntityProxy.INSTANCE.setBlockState(fallingBlockEntity, airborne.customBlockState().minecraftState());
         pendingData.put(fallingBlockEntity, pending);

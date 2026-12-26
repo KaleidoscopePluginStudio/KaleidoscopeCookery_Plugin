@@ -7,7 +7,7 @@ items:
       item_name: <!i><lang:item.kaleidoscopecookery.trashcan>
       lore:
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
-    model: minecraft:block/custom/cook/block/trashcan
+    texture: kaleidoscope_cookery:item/trash_can
     behavior:
       type: furniture_item
       rules:

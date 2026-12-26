@@ -38,7 +38,9 @@ import net.kaleidoscope.cookery.recipe.CookingPlan;
 import net.kaleidoscope.cookery.recipe.FoodRecipeResult;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
@@ -76,6 +78,7 @@ public class ShawarmaSpitController extends BlockEntityController {
     private int dirtyTick;
     private boolean progressDirty;
     private boolean needsPlanHydration;
+    private boolean removed;
 
     private final ShawarmaSpitElement element;
 
@@ -350,8 +353,9 @@ public class ShawarmaSpitController extends BlockEntityController {
             if (items[layer][s].isEmpty()) {
                 continue;
             }
-            InventoryUtils.giveOrHold(player, hand, items[layer][s].copy());
+            Item taken = items[layer][s].copy();
             clearSlot(layer, s);
+            InventoryUtils.giveOrHold(player, hand, taken);
             return true;
         }
         return false;
@@ -421,12 +425,25 @@ public class ShawarmaSpitController extends BlockEntityController {
 
     @Override
     public void onRemove() {
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
+        List<Item> toDrop = new ArrayList<>();
         for (int l = 0; l < LAYERS; l++) {
             for (int s = 0; s < SLOTS; s++) {
                 if (!items[l][s].isEmpty()) {
-                    DropUtils.dropOnRemove(blockEntity, items[l][s]);
+                    toDrop.add(items[l][s]);
+                    items[l][s] = Item.empty();
                 }
+                cookingProgress[l][s] = 0;
+                cookingTime[l][s] = 0;
+                cookingPlans[l][s] = null;
+                completionBlocked[l][s] = false;
             }
+        }
+        for (Item item : toDrop) {
+            DropUtils.dropOnRemove(blockEntity, item);
         }
         super.onRemove();
     }

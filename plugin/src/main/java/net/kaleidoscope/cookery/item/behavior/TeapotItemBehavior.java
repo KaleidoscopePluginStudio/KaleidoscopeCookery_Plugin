@@ -63,6 +63,10 @@ public class TeapotItemBehavior extends BlockItemBehavior {
         if (player == null) {
             return super.useOnBlock(context);
         }
+        InteractionHand hand = context.getHand();
+        if (!ItemPolicy.usable(player.getItemInHand(hand).id().asString())) {
+            return InteractionResult.FAIL;
+        }
         if (player.isSecondaryUseActive()) {
             BlockPlaceContext placeContext = new BlockPlaceContext(context);
             if (!InteractGuard.canPlace(player, context.getLevel(), placeContext.getClickedPos())) {
@@ -70,7 +74,6 @@ public class TeapotItemBehavior extends BlockItemBehavior {
             }
             return super.useOnBlock(context);
         }
-        InteractionHand hand = context.getHand();
         if (tryFill(player, hand) || tryPour(context, player, hand)) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
@@ -147,11 +150,17 @@ public class TeapotItemBehavior extends BlockItemBehavior {
     // 流体射线优先命中水/岩浆源就装满 比放置点近时即视为对着水
     private boolean tryFill(Player player, InteractionHand hand) {
         org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.platformPlayer();
+        if (!org.bukkit.Bukkit.isOwnedByCurrentRegion(bukkitPlayer)) {
+            return false;
+        }
         RayTraceResult result = bukkitPlayer.rayTraceBlocks(REACH, FluidCollisionMode.SOURCE_ONLY);
         if (result == null || result.getHitBlock() == null) {
             return false;
         }
         org.bukkit.block.Block hitBlock = result.getHitBlock();
+        if (!org.bukkit.Bukkit.isOwnedByCurrentRegion(hitBlock)) {
+            return false;
+        }
         Material type = hitBlock.getType();
         Key fluid;
         if (type == Material.WATER) {
@@ -172,7 +181,9 @@ public class TeapotItemBehavior extends BlockItemBehavior {
                 hitBlock.getX(), hitBlock.getY(), hitBlock.getZ())) {
             return false;
         }
-        if (hitBlock.getType() != type) {
+        if (!org.bukkit.Bukkit.isOwnedByCurrentRegion(bukkitPlayer)
+                || !org.bukkit.Bukkit.isOwnedByCurrentRegion(hitBlock)
+                || hitBlock.getType() != type) {
             return false;
         }
         Item held = player.getItemInHand(hand);

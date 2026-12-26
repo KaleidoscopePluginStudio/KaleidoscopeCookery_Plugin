@@ -49,6 +49,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -66,7 +67,7 @@ public class TrashCanController extends FurnitureController {
     private static final NamespacedKey RESTORE_GAMEMODE_KEY =
             new NamespacedKey(KaleidoscopeCookeryPlugin.instance(), "trashcan_restore_gamemode");
 
-    private static final Map<BlockKey, TrashCanController> BY_BLOCK = new ConcurrentHashMap<>();
+    private static final Map<BlockKey, Set<TrashCanController>> BY_BLOCK = new ConcurrentHashMap<>();
     private static volatile TrackedLivingEffect seatTracker;
 
     public static void startSeatTracking(org.bukkit.plugin.java.JavaPlugin plugin) {
@@ -92,7 +93,17 @@ public class TrashCanController extends FurnitureController {
     }
 
     public static TrashCanController at(World world, int x, int y, int z) {
-        return world == null ? null : BY_BLOCK.get(new BlockKey(world.getUID(), x, y, z));
+        if (world == null) {
+            return null;
+        }
+        Set<TrashCanController> set = BY_BLOCK.get(new BlockKey(world.getUID(), x, y, z));
+        if (set == null || set.isEmpty()) {
+            return null;
+        }
+        for (TrashCanController c : set) {
+            return c;
+        }
+        return null;
     }
 
     public static boolean hasAny() {
@@ -167,6 +178,7 @@ public class TrashCanController extends FurnitureController {
     private final int srcChunkX;
     private final int srcChunkZ;
     private boolean animating;
+    private boolean removed;
     // Identity fences delayed callbacks, even if the same player immediately re-enters.
     private record Seat(org.bukkit.entity.Player player, GameMode mode, Entity camera, Location exit) { }
     private volatile Seat seat;
@@ -277,12 +289,13 @@ public class TrashCanController extends FurnitureController {
     public boolean withdrawItem(Player player, InteractionHand hand) {
         for (int i = SLOTS - 1; i >= 0; i--) {
             if (!storage[i].isEmpty()) {
-                InventoryUtils.giveOrHold(player, hand, storage[i].copy());
+                Item taken = storage[i].copy();
                 storage[i] = Item.empty();
                 element.refreshItemsAndBroadcast();
                 playEffects(0.8f);
                 playAnimation(WITHDRAW_FRAMES);
                 furniture().setUnsaved();
+                InventoryUtils.giveOrHold(player, hand, taken);
                 return true;
             }
         }
@@ -293,14 +306,18 @@ public class TrashCanController extends FurnitureController {
         animating = true;
         List<Player> recipients = rangePlayers();
         Location loc = topCenter();
+        World expectedWorld = loc.getWorld();
         for (int i = 1; i < frames.length; i++) {
             int delay = (int) frames[i - 1][0];
             int duration = Math.max(1, (int) (frames[i][0] - frames[i - 1][0]));
             float rot = frames[i][1];
             float posY = frames[i][2];
             Runnable send = () -> {
+                if (this.removed || !furniture().isValid()) {
+                    return;
+                }
                 Object meta = element.openFrameMeta(rot, posY, duration);
-                recipients.forEach(p -> p.sendPacket(meta, false));
+                sendToReadyRecipients(recipients, expectedWorld, meta);
             };
             if (delay <= 0) {
                 send.run();
@@ -310,6 +327,18 @@ public class TrashCanController extends FurnitureController {
         }
         int totalTicks = (int) frames[frames.length - 1][0];
         FoliaUtil.runLater(() -> animating = false, totalTicks, loc);
+    }
+
+    private void sendToReadyRecipients(List<Player> recipients, World expectedWorld, Object packet) {
+        if (this.removed || !furniture().isValid()) {
+            return;
+        }
+        for (Player p : recipients) {
+            if (p.platformPlayer() instanceof org.bukkit.entity.Player bp
+                    && bp.isOnline() && bp.isValid() && bp.getWorld() == expectedWorld) {
+                p.sendPacket(packet, false);
+            }
+        }
     }
 
     private void playEffects(float pitch) {
@@ -325,8 +354,8 @@ public class TrashCanController extends FurnitureController {
 
     // 进入桶内 旁观相机锁视角 戴南瓜遮罩 隐藏掉落物
     public void enter(org.bukkit.entity.Player player) {
-        if (seat != null || animating || !Bukkit.isOwnedByCurrentRegion(player)
-                || !Bukkit.isOwnedByCurrentRegion(topCenter()) || BY_BLOCK.get(myBlockKey()) != this
+        if (seat != null || animating || this.removed || !Bukkit.isOwnedByCurrentRegion(player)
+                || !Bukkit.isOwnedByCurrentRegion(topCenter()) || !isRegisteredAtBlock()
                 || player.getPersistentDataContainer().has(RESTORE_GAMEMODE_KEY) || !canHide(player)) {
             return;
         }
@@ -347,7 +376,7 @@ public class TrashCanController extends FurnitureController {
             d.setGravity(false);
         });
         if (!Bukkit.isOwnedByCurrentRegion(display) || !display.isValid() || !Bukkit.isOwnedByCurrentRegion(player)
-                || !player.isOnline() || player.getWorld() != world || seat != null || BY_BLOCK.get(myBlockKey()) != this
+                || !player.isOnline() || player.getWorld() != world || seat != null || !isRegisteredAtBlock()
                 || !KaleidoscopeCookeryPlugin.instance().features().enabled("furniture-seating")
                 || BY_OCCUPANT.putIfAbsent(player.getUniqueId(), this) != null) {
             SafeScheduler.runEntity(KaleidoscopeCookeryPlugin.instance(), display, display::remove);
@@ -440,7 +469,7 @@ public class TrashCanController extends FurnitureController {
 
     // 占用待机 盖子定格微抬 眼睛冒出 然后开始微动循环
     private void beginOccupiedIdle(Seat gen) {
-        if (seat != gen) {
+        if (seat != gen || this.removed || !furniture().isValid()) {
             return;
         }
         sendToTracked(element.openFrameMeta(LID_IDLE_ROT, LID_IDLE_Y, 5));
@@ -450,7 +479,7 @@ public class TrashCanController extends FurnitureController {
 
     // 待机微动循环 每 IDLE_PERIOD 随机播眼睛下沉或左右摆 代次变化或占用结束自动停止
     private void scheduleIdle(Seat gen) {
-        if (seat != gen) {
+        if (seat != gen || this.removed || !furniture().isValid()) {
             return;
         }
         if (ThreadLocalRandom.current().nextBoolean()) {
@@ -465,14 +494,18 @@ public class TrashCanController extends FurnitureController {
     private void playEyeTrack(float[][] frames) {
         List<Player> recipients = rangePlayers();
         Location loc = topCenter();
+        World expectedWorld = loc.getWorld();
         for (int i = 1; i < frames.length; i++) {
             int delay = (int) frames[i - 1][0];
             int duration = Math.max(1, (int) (frames[i][0] - frames[i - 1][0]));
             float x = frames[i][1];
             float y = frames[i][2];
             Runnable send = () -> {
+                if (this.removed || !furniture().isValid()) {
+                    return;
+                }
                 Object meta = element.eyeMeta(x, EYE_PEEK_Y + y, duration);
-                recipients.forEach(p -> p.sendPacket(meta, false));
+                sendToReadyRecipients(recipients, expectedWorld, meta);
             };
             scheduleFrame(send, delay, loc);
         }
@@ -480,18 +513,39 @@ public class TrashCanController extends FurnitureController {
 
     // 动画视距内的追踪玩家 远处玩家反正不渲染动画 不发动画包
     private List<Player> rangePlayers() {
-        return TrackedPlayers.snapshotInRange(furniture().getTrackedBy(), srcChunkX, srcChunkZ, animChunkRadius);
+        return TrackedPlayers.snapshotInRange(furniture().trackedBy(), srcChunkX, srcChunkZ, animChunkRadius);
     }
 
     // 一次性静态姿态走这里 必须发给全部追踪玩家 走 rangePlayers 会让视距外的桶永久卡在开盖姿态
     // 只有多帧动画的插值帧才用 rangePlayers 过滤
     private void sendToTracked(Object meta) {
-        TrackedPlayers.forEach(furniture().getTrackedBy(), p -> p.sendPacket(meta, false));
+        TrackedPlayers.forEach(furniture().trackedBy(), p -> p.sendPacket(meta, false));
     }
 
     // 退出垃圾桶 解除相机 还原模式与头盔 传送回桶顶 恢复交互与掉落物显示
     public void exit() {
         exit(false, false);
+    }
+
+    // 玩家在桶内下线时必须立即同步还原模式，避免异步传送回调晚于玩家存盘
+    public void exitOnQuit() {
+        Seat current = seat;
+        if (current == null || !detach(current)) {
+            return;
+        }
+        try {
+            var player = current.player;
+            clearPlayer(player);
+            if (!BY_OCCUPANT.containsKey(player.getUniqueId())
+                    && player.getPersistentDataContainer().has(RESTORE_GAMEMODE_KEY)) {
+                player.setGameMode(current.mode);
+                if (player.getGameMode() == current.mode) {
+                    clearRestoreState(player);
+                }
+            }
+        } finally {
+            clearSeat(current, false);
+        }
     }
 
     // shutdown=true 为关服路径 只还原玩家关键状态与相机 不做传送和渲染回发 避免关闭阶段的多余/不稳定操作
@@ -565,7 +619,7 @@ public class TrashCanController extends FurnitureController {
         if (shutdown && !FoliaUtil.isFolia()) current.camera.remove();
         else SafeScheduler.runEntity(owner, current.camera, current.camera::remove);
         if (!shutdown && current.exit.isWorldLoaded()) SafeScheduler.runRegion(owner, current.exit, () -> {
-            if (seat != null || BY_BLOCK.get(myBlockKey()) != this) return;
+            if (seat != null || !isRegisteredAtBlock()) return;
             sendToTracked(element.openFrameMeta(0f, 0f, 5));
             sendToTracked(element.eyeMeta(0f, 0f, 5));
             element.setItemsHidden(false);
@@ -650,13 +704,17 @@ public class TrashCanController extends FurnitureController {
         animating = true;
         List<Player> recipients = rangePlayers();
         Location loc = topCenter();
+        World expectedWorld = loc.getWorld();
         for (int i = 1; i < BODY_ENTER.length; i++) {
             int delay = (int) BODY_ENTER[i - 1][0];
             int duration = Math.max(1, (int) (BODY_ENTER[i][0] - BODY_ENTER[i - 1][0]));
             float rotY = BODY_ENTER[i][1];
             Runnable send = () -> {
+                if (this.removed || !furniture().isValid()) {
+                    return;
+                }
                 Object meta = element.bodyEnterFrameMeta(rotY, duration);
-                recipients.forEach(p -> p.sendPacket(meta, false));
+                sendToReadyRecipients(recipients, expectedWorld, meta);
             };
             scheduleFrame(send, delay, loc);
         }
@@ -666,8 +724,11 @@ public class TrashCanController extends FurnitureController {
             float rotZ = LID_ENTER[i][1];
             float posY = LID_ENTER[i][2];
             Runnable send = () -> {
+                if (this.removed || !furniture().isValid()) {
+                    return;
+                }
                 Object meta = element.lidEnterFrameMeta(rotZ, posY, duration);
-                recipients.forEach(p -> p.sendPacket(meta, false));
+                sendToReadyRecipients(recipients, expectedWorld, meta);
             };
             scheduleFrame(send, delay, loc);
         }
@@ -681,7 +742,7 @@ public class TrashCanController extends FurnitureController {
         } else {
             Seat current = seat;
             FoliaUtil.runLater(() -> {
-                if (seat == current && current != null) send.run();
+                if (seat == current && current != null && !this.removed && furniture().isValid()) send.run();
             }, delay, loc);
         }
     }
@@ -709,12 +770,26 @@ public class TrashCanController extends FurnitureController {
         int bx = loc.getBlockX();
         int by = loc.getBlockY();
         int bz = loc.getBlockZ();
-        TrashCanController here = BY_BLOCK.get(new BlockKey(world, bx, by, bz));
-        TrashCanController below = BY_BLOCK.get(new BlockKey(world, bx, by - 1, bz));
-        if (here != null && below != null && here != below) {
-            return null;
+        Set<TrashCanController> here = BY_BLOCK.get(new BlockKey(world, bx, by, bz));
+        Set<TrashCanController> below = BY_BLOCK.get(new BlockKey(world, bx, by - 1, bz));
+        TrashCanController found = null;
+        if (here != null) {
+            for (TrashCanController c : here) {
+                if (found != null && found != c) {
+                    return null;
+                }
+                found = c;
+            }
         }
-        return here != null ? here : below;
+        if (below != null) {
+            for (TrashCanController c : below) {
+                if (found != null && found != c) {
+                    return null;
+                }
+                found = c;
+            }
+        }
+        return found;
     }
 
     public static TrashCanController byOccupant(UUID playerId) {
@@ -732,13 +807,29 @@ public class TrashCanController extends FurnitureController {
         consumer.accept(element);
     }
 
+    private void registerAtBlock() {
+        BY_BLOCK.compute(myBlockKey(), (k, set) -> {
+            Set<TrashCanController> target = set != null ? set : ConcurrentHashMap.newKeySet();
+            target.add(this);
+            return target;
+        });
+    }
+
+    private boolean isRegisteredAtBlock() {
+        Set<TrashCanController> set = BY_BLOCK.get(myBlockKey());
+        return set != null && set.contains(this);
+    }
+
     private void unregisterFromBlock() {
-        BY_BLOCK.remove(myBlockKey(), this);
+        BY_BLOCK.computeIfPresent(myBlockKey(), (k, set) -> {
+            set.remove(this);
+            return set.isEmpty() ? null : set;
+        });
     }
 
     @Override
     public void onLoad() {
-        BY_BLOCK.put(myBlockKey(), this);
+        registerAtBlock();
         if (seat == null) element.setItemsHidden(false);
         element.rebuildPackets();
     }
@@ -753,19 +844,24 @@ public class TrashCanController extends FurnitureController {
 
     @Override
     public void preRemove(Player player) {
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
         unregisterFromBlock();
         if (seat != null) {
             exit();
         }
+        Item[] snapshot = Arrays.copyOf(storage, SLOTS);
+        Arrays.fill(storage, Item.empty());
         World world = (World) furniture().position().world().platformWorld();
         WorldPosition p = furniture().position();
         Location dropLoc = new Location(world, p.x, p.y + 0.5, p.z);
-        for (Item item : storage) {
+        for (Item item : snapshot) {
             if (!item.isEmpty()) {
                 world.dropItemNaturally(dropLoc, ItemStackUtils.getBukkitStack(item.minecraftItem()));
             }
         }
-        Arrays.fill(storage, Item.empty());
     }
 
     @Override

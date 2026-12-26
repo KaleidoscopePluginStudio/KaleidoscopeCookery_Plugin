@@ -23,7 +23,7 @@ final class StockpotIngredientRules {
             "minecraft:powder_snow_bucket", "minecraft:pufferfish_bucket", "minecraft:salmon_bucket",
             "minecraft:cod_bucket", "minecraft:tropical_fish_bucket", "minecraft:axolotl_bucket", "minecraft:tadpole_bucket",
             "minecraft:bowl", "minecraft:glass_bottle", "kaleidoscope_cookery:recipe_item",
-            "kaleidoscopecookery:recipe_item_no_recipe", "kaleidoscopecookery:recipe_item_has_recipe",
+            "kaleidoscopecookery:recipe_binder", "kaleidoscopecookery:recipe_item_no_recipe", "kaleidoscopecookery:recipe_item_has_recipe",
             "minecraft:bow", "minecraft:brush", "minecraft:crossbow", "minecraft:fishing_rod",
             "minecraft:flint_and_steel", "minecraft:shears", "minecraft:shield", "minecraft:trident", "minecraft:mace"
     ).map(Key::of).collect(java.util.stream.Collectors.toUnmodifiableSet());

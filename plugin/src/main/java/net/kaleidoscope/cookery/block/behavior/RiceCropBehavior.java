@@ -282,7 +282,7 @@ public final class RiceCropBehavior extends BukkitBlockBehavior
         if (direction == DirectionProxy.UP && segment < TOP) {
             if (!isSameStalk(level, LocationUtils.above(blockPos), segment + 1)) {
                 playBreakEffect(state, blockPos, level);
-                return BlocksProxy.AIR$defaultState;
+                return segment == BOTTOM ? BlocksProxy.WATER$defaultState : BlocksProxy.AIR$defaultState;
             }
         } else if (direction == DirectionProxy.DOWN && segment > BOTTOM) {
             if (!isSameStalk(level, LocationUtils.below(blockPos), segment - 1)) {

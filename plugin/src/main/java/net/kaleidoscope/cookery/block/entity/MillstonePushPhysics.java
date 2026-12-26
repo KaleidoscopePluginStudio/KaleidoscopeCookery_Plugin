@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -100,10 +101,13 @@ final class MillstonePushPhysics {
                       float orbitAngle,
                       int rawTick,
                       Consumer<UUID> onPusher) {
+        if (trackedBy.isEmpty()) {
+            return 0f;
+        }
         float maxStep = MillstoneAnimals.anglePerTick(this.behavior.pushMaxSeconds);
         boolean resistTick = rawTick % SHOVE_INTERVAL == 0;
         float best = 0f;
-        for (Player p : trackedBy) {
+        for (Player p : new ArrayList<>(trackedBy)) {
             org.bukkit.entity.Player bukkit = pushCandidate(p);
             if (bukkit == null) {
                 continue;
@@ -143,7 +147,10 @@ final class MillstonePushPhysics {
     }
 
     void shoveBystanders(WorldPosition pos, Collection<Player> trackedBy, float orbitAngle) {
-        for (Player p : trackedBy) {
+        if (trackedBy.isEmpty()) {
+            return;
+        }
+        for (Player p : new ArrayList<>(trackedBy)) {
             org.bukkit.entity.Player bukkit = pushCandidate(p);
             if (bukkit == null) {
                 continue;

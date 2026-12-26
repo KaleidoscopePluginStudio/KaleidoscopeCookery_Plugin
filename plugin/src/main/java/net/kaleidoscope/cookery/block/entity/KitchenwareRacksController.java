@@ -38,6 +38,7 @@ public final class KitchenwareRacksController extends BlockEntityController {
     private WorldPosition leftPosition;
     private WorldPosition rightPosition;
     private boolean positionsInitialized;
+    private boolean removed;
 
     public KitchenwareRacksController(BlockEntity blockEntity, KitchenwareRacksBehavior behavior) {
         super(blockEntity);
@@ -164,7 +165,16 @@ public final class KitchenwareRacksController extends BlockEntityController {
 
     @Override
     public void onRemove() {
-        DropUtils.dropOnRemove(super.blockEntity, itemLeft);
-        DropUtils.dropOnRemove(super.blockEntity, itemRight);
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
+        Item left = this.itemLeft;
+        Item right = this.itemRight;
+        this.itemLeft = Item.empty();
+        this.itemRight = Item.empty();
+        DropUtils.dropOnRemove(super.blockEntity, left);
+        DropUtils.dropOnRemove(super.blockEntity, right);
+        super.onRemove();
     }
 }

@@ -34,6 +34,9 @@ public final class RecipeProcessingControls {
                 MenuIcons.text(display.label() + "：" + display.value(), NamedTextColor.GOLD), lore);
         return GuiElement.constant(icon, (event, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(player)) {
+                return;
+            }
             if ("RIGHT".equals(click.type()) || "SHIFT_RIGHT".equals(click.type())) {
                 setter.accept(0);
                 reopen.run();
@@ -41,6 +44,9 @@ public final class RecipeProcessingControls {
             }
             MenuInput.requestText(player, "烹饪时间", "秒（0.05 秒的整数倍）",
                     display.effectiveValue() > 0 ? seconds(display.effectiveValue()) : "10", raw -> {
+                        if (!RecipeMenus.requireEdit(player)) {
+                            return;
+                        }
                         try { setter.accept(secondsToTicks(raw)); }
                         catch (ArithmeticException | IllegalArgumentException exception) {
                             RecipeMenus.message(player, "请输入正数，须为 0.05 秒的整数倍，且换算后不超过 2147483647 tick");
@@ -59,12 +65,21 @@ public final class RecipeProcessingControls {
                 MenuIcons.text(label + "：" + display.value(), NamedTextColor.GOLD), lore);
         return GuiElement.constant(icon, (event, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(player)) {
+                return;
+            }
             if ("RIGHT".equals(click.type()) || "SHIFT_RIGHT".equals(click.type())) {
                 setter.accept(0);
                 reopen.run();
             } else {
                 MenuInput.requestInt(player, label, "次数", Math.min(max, Math.max(1, display.effectiveValue())), 1, max,
-                        value -> { setter.accept(value); reopen.run(); }, reopen);
+                        value -> {
+                            if (!RecipeMenus.requireEdit(player)) {
+                                return;
+                            }
+                            setter.accept(value);
+                            reopen.run();
+                        }, reopen);
             }
         });
     }

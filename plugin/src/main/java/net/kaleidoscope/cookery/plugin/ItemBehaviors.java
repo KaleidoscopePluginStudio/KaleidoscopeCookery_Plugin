@@ -22,11 +22,15 @@ public final class ItemBehaviors {
 
     private static Object oakTable;
     private static Object teaBanner;
+    private static Object lanternString;
     private static Object bambooTray;
 
     private ItemBehaviors() {}
 
     public static void register() {
+        if (lanternString == null) lanternString = RegistryUtils.registerItemBehavior(
+                net.kaleidoscope.cookery.block.behavior.LanternString.ITEM,
+                (pack, path, id, section) -> new net.kaleidoscope.cookery.block.behavior.LanternString.Placement());
         CropComponents.register();
         if (bambooTray == null) bambooTray = RegistryUtils.registerItemBehavior(ict.minesunshineone.cookery.bambootray.BambooTrayBehavior.TYPE,
                 (pack, path, id, section) -> new ict.minesunshineone.cookery.bambootray.BambooTrayBehavior.PlaceItem());
@@ -39,12 +43,6 @@ public final class ItemBehaviors {
                 (pack, path, id, section) -> new ict.minesunshineone.cookery.dish.SourceDishItemBehavior(section.getNonNullIdentifier("block"), id));
         if (SOURCE_TEACUP == null) SOURCE_TEACUP = RegistryUtils.registerItemBehavior(Key.of("kaleidoscopecookery:source_teacup_item"),
                 (pack, path, id, section) -> new ict.minesunshineone.cookery.teacup.TeaTrayItemBehavior(section.getNonNullIdentifier("block"), id, section.getBoolean("empty", false)));
-        if (SICKLE_RANGE_HARVEST == null) {
-            SICKLE_RANGE_HARVEST = RegistryUtils.registerItemBehavior(
-                    Key.of("kaleidoscopecookery:sickle_range_harvest"),
-                    SickleRangeHarvestBehavior.FACTORY
-            );
-        }
         if (SICKLE_RANGE_HARVEST == null) {
             SICKLE_RANGE_HARVEST = RegistryUtils.registerItemBehavior(
                     Key.of("kaleidoscopecookery:sickle_range_harvest"),

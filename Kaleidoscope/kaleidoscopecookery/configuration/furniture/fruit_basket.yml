@@ -24,6 +24,8 @@ items:
       block:
         settings:
           template: kaleidoscopecookery:settings/metal_appliance
+          overrides:
+            push_reaction: popped
         behaviors:
           - type: kaleidoscopecookery:fruit_basket
         states:

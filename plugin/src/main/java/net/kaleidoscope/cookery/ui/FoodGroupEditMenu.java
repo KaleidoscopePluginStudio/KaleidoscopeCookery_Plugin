@@ -28,6 +28,9 @@ public final class FoodGroupEditMenu {
     }
 
     public static void open(org.bukkit.entity.Player bukkitPlayer, FoodGroupDraft draft) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Player viewer = RecipeMenus.adapt(bukkitPlayer);
         if (viewer == null) {
             return;
@@ -61,18 +64,26 @@ public final class FoodGroupEditMenu {
         Item icon = MenuIcons.icon(MenuButton.CREATE, viewer,
                 MenuIcons.text("标签 id", NamedTextColor.GOLD),
                 MenuIcons.lore(draft.tag().asString(), "左键修改"));
-        return MenuIcons.button(icon, () -> MenuInput.requestText(bukkitPlayer, "标签 id", "id",
-                draft.tag().asString(),
-                raw -> {
-                    Key key = RecipeMenus.parseKey(raw);
-                    if (key == null) {
-                        RecipeMenus.message(bukkitPlayer, "标签 id 格式不正确");
-                    } else {
-                        draft.tag(key);
-                    }
-                    open(bukkitPlayer, draft);
-                },
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            MenuInput.requestText(bukkitPlayer, "标签 id", "id",
+                    draft.tag().asString(),
+                    raw -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        Key key = RecipeMenus.parseKey(raw);
+                        if (key == null) {
+                            RecipeMenus.message(bukkitPlayer, "标签 id 格式不正确");
+                        } else {
+                            draft.tag(key);
+                        }
+                        open(bukkitPlayer, draft);
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 
     private static GuiElement kindSlot(org.bukkit.entity.Player bukkitPlayer, Player viewer,
@@ -90,6 +101,9 @@ public final class FoodGroupEditMenu {
                 MenuIcons.text("用途 " + kind.displayName(),
                         seasoning ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.AQUA), lore);
         return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             draft.kind(seasoning ? FoodGroups.Kind.EQUIVALENT : FoodGroups.Kind.SEASONING);
             open(bukkitPlayer, draft);
         });
@@ -121,6 +135,9 @@ public final class FoodGroupEditMenu {
                 MenuIcons.lore("光标持物品左键 直接取该物品", "空手左键 手动输入物品 id"));
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             AccurateEditMenu.pickItem(bukkitPlayer, click, "添加物品", null,
                     draft.members()::add,
                     () -> open(bukkitPlayer, draft));
@@ -136,6 +153,9 @@ public final class FoodGroupEditMenu {
                 MenuIcons.text("成员 " + (index + 1), NamedTextColor.GOLD), lore);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if ("SHIFT_RIGHT".equals(click.type())) {
                 draft.members().remove(member);
                 open(bukkitPlayer, draft);
@@ -150,7 +170,11 @@ public final class FoodGroupEditMenu {
     // 原地替换 免得改一个物品整组次序全变
     private static void replaceMember(FoodGroupDraft draft, Key oldMember, Key newMember) {
         List<Key> members = draft.memberList();
-        members.set(members.indexOf(oldMember), newMember);
+        int idx = members.indexOf(oldMember);
+        if (idx < 0) {
+            return;
+        }
+        members.set(idx, newMember);
         draft.members().clear();
         draft.members().addAll(members);
     }
@@ -161,6 +185,9 @@ public final class FoodGroupEditMenu {
                 MenuIcons.text("保存", NamedTextColor.GREEN),
                 MenuIcons.lore("立即生效 并写回配置文件"));
         return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             String error = RecipeEditService.validateFoodGroup(draft.tag(), draft.memberList());
             if (error != null) {
                 RecipeMenus.message(bukkitPlayer, error);
@@ -196,15 +223,25 @@ public final class FoodGroupEditMenu {
         Item icon = MenuIcons.icon(MenuButton.DELETE, viewer,
                 MenuIcons.text("删除分组", NamedTextColor.RED),
                 MenuIcons.lore("从配置里移除该标签与它的用途"));
-        return MenuIcons.button(icon, () -> ConfirmMenu.open(bukkitPlayer, "删除食材分组",
-                List.of(draft.originalTag().asString()),
-                () -> RecipeEditService.deleteFoodGroup(draft.originalTag()).thenAccept(ok ->
-                        MenuTasks.runFor(bukkitPlayer, () -> {
-                            RecipeMenus.message(bukkitPlayer, ok
-                                    ? "已删除分组 " + draft.originalTag().asString()
-                                    : "删除失败 分组未改动");
-                            FoodGroupMenu.open(bukkitPlayer);
-                        })),
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            ConfirmMenu.open(bukkitPlayer, "删除食材分组",
+                    List.of(draft.originalTag().asString()),
+                    () -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        RecipeEditService.deleteFoodGroup(draft.originalTag()).thenAccept(ok ->
+                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                    RecipeMenus.message(bukkitPlayer, ok
+                                            ? "已删除分组 " + draft.originalTag().asString()
+                                            : "删除失败 分组未改动");
+                                    FoodGroupMenu.open(bukkitPlayer);
+                                }));
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 }

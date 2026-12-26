@@ -109,7 +109,10 @@ public final class TeaTrayBehavior extends BukkitBlockBehavior {
         }
         if (consume) {
             if (!ItemPolicy.placeable(before) || !change(context, state, next, before)) return InteractionResult.FAIL;
-            held.shrink(1); context.getPlayer().setItemInHand(context.getHand(), held);
+            if (!context.getPlayer().canInstabuild()) {
+                held.shrink(1);
+                context.getPlayer().setItemInHand(context.getHand(), held);
+            }
             sound(context, Sound.BLOCK_WOOD_PLACE); return InteractionResult.SUCCESS_AND_CANCEL;
         }
         if (empty && !held.isEmpty()) return InteractionResult.PASS;
@@ -121,6 +124,10 @@ public final class TeaTrayBehavior extends BukkitBlockBehavior {
             var definition = take.remaining().tea() == 0 ? CraftEngineBlocks.byId(EMPTY_BLOCK) : state.owner().value();
             if (definition == null) return InteractionResult.FAIL;
             next = counts(definition.defaultState(), take.remaining(), facing(state));
+        } else {
+            var pos = context.getClickedPos();
+            if (!InteractGuard.canBreak(context.getPlayer(), context.getLevel(), pos.x(), pos.y(), pos.z())
+                    || !ready(context, state, before)) return InteractionResult.FAIL;
         }
         if (!change(context, state, next, before)) return InteractionResult.FAIL;
         if (!filled.isEmpty()) give(context, filled.copyWithCount(take.filledItems()), held.isEmpty());

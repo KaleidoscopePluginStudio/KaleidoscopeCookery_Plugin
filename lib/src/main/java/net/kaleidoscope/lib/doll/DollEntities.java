@@ -123,6 +123,7 @@ public final class DollEntities implements Listener, AutoCloseable {
         boolean breaking;
         volatile boolean removed;
         volatile boolean migrating;
+        long migratingSince;
         boolean broken;
 
         void wake() {
@@ -383,11 +384,13 @@ public final class DollEntities implements Listener, AutoCloseable {
         }
         try {
             State state = new State(entity, model);
-            if (old != null && old.migrating && old.world == state.world) {
+            if (old != null && old.migrating) {
                 state.bounceUntil = old.bounceUntil;
                 state.takeUntil = old.takeUntil;
                 state.knocks = old.knocks;
-                state.lastKnock = entity.getTicksLived() - (old.removedAge - old.lastKnock);
+                state.lastKnock = old.world == state.world
+                        ? entity.getTicksLived() - (old.removedAge - old.lastKnock)
+                        : entity.getTicksLived();
                 state.throwing = old.throwing;
                 state.snapshot();
             }
@@ -434,6 +437,12 @@ public final class DollEntities implements Listener, AutoCloseable {
         if (DollNativeBridge.isChangedDimension(state.raw)) {
             state.removedAge = entity.getTicksLived();
             state.migrating = true;
+            state.migratingSince = System.nanoTime();
+            long now = state.migratingSince;
+            this.states.entrySet().removeIf(entry -> {
+                State candidate = entry.getValue();
+                return candidate != state && candidate.migrating && (now - candidate.migratingSince) > 30_000_000_000L;
+            });
         } else {
             this.states.remove(entity.getUniqueId(), state);
         }
@@ -647,7 +656,9 @@ public final class DollEntities implements Listener, AutoCloseable {
         if (entity == null) {
             return false;
         }
-        spend(player, slot, before);
+        if (player.getGameMode() != GameMode.CREATIVE) {
+            spend(player, slot, before);
+        }
         at.getWorld().playSound(at, Sound.BLOCK_WOOL_PLACE, SoundCategory.BLOCKS, 1.0f, 1.0f);
         return true;
     }
@@ -727,8 +738,9 @@ public final class DollEntities implements Listener, AutoCloseable {
         if (!Bukkit.isOwnedByCurrentRegion(player) || !Bukkit.isOwnedByCurrentRegion(target)) {
             return;
         }
-        ItemStack main = player.getInventory().getItemInMainHand();
-        String id = Items.id(main);
+        EquipmentSlot slot = event.getHand();
+        ItemStack inHand = player.getInventory().getItem(slot);
+        String id = Items.id(inHand);
         if (this.forms.containsKey(id)) {
             int layers = 1;
             Entity current = target;
@@ -743,13 +755,15 @@ public final class DollEntities implements Listener, AutoCloseable {
                 return;
             }
             Location at = target.getLocation().add(0.0, 1.5, 0.0);
-            if (!actor(player, EquipmentSlot.HAND, main, at)
-                    || !BukkitCraftEngine.instance().antiGriefProvider().test(player, Flag.INTERACT, target.getLocation())) {
+            ItemStack handCopy = inHand.clone();
+            if (!actor(player, slot, handCopy, at)
+                    || !BukkitCraftEngine.instance().antiGriefProvider().test(player, Flag.INTERACT, target.getLocation())
+                    || !actor(player, slot, handCopy, at)) {
                 return;
             }
-            if (spawn(player, EquipmentSlot.HAND, main, at, null, null, target, false) != null) {
+            if (spawn(player, slot, handCopy, at, null, null, target, false) != null) {
                 if (player.getGameMode() != GameMode.CREATIVE) {
-                    spend(player, EquipmentSlot.HAND, main);
+                    spend(player, slot, handCopy);
                 }
                 target.getWorld().playSound(target.getLocation(), Sound.BLOCK_WOOL_PLACE, SoundCategory.BLOCKS, 1.0f, 1.0f);
                 event.setCancelled(true);
@@ -765,11 +779,11 @@ public final class DollEntities implements Listener, AutoCloseable {
             return;
         }
         state.wake();
-        EquipmentSlot slot = event.getHand();
-        ItemStack before = player.getInventory().getItem(slot).clone();
+        ItemStack before = inHand.clone();
         Location at = target.getLocation();
         if (!actor(player, slot, before, at)
                 || !BukkitCraftEngine.instance().antiGriefProvider().test(player, Flag.INTERACT, at)
+                || !actor(player, slot, before, at)
                 || !ready(state)) {
             return;
         }
@@ -783,10 +797,12 @@ public final class DollEntities implements Listener, AutoCloseable {
             if (copy.serializeAsBytes().length > MAX_ITEM_BYTES) {
                 return;
             }
+            if (player.getGameMode() != GameMode.CREATIVE) {
+                spend(player, slot, before);
+            }
             state.held = copy;
             state.heldDisplay = ItemStackUtils.wrap(copy);
             state.save();
-            spend(player, slot, before);
             state.takeUntil = now + 500_000_000L;
             state.snapshot();
             event.setCancelled(true);
@@ -796,10 +812,11 @@ public final class DollEntities implements Listener, AutoCloseable {
             if (now < state.takeUntil) {
                 return;
             }
-            player.getInventory().setItem(slot, state.held.clone());
+            ItemStack taken = state.held.clone();
             state.held = null;
             state.heldDisplay = null;
             state.save();
+            player.getInventory().setItem(slot, taken);
             state.takeUntil = now + 500_000_000L;
             state.snapshot();
             event.setCancelled(true);

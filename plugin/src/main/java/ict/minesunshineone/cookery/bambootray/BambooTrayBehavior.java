@@ -105,9 +105,12 @@ public final class BambooTrayBehavior extends BukkitBlockBehavior implements Ent
             int slot=section.getInt("slot",-1);if(slot<0||slot>=4)throw new IllegalArgumentException("Invalid bamboo tray loot slot "+slot);
             return (item,ctx)->{
                 var pos=ctx.getParameterOrThrow(DirectContextParameters.POSITION);var block=pos.getBlock();
-                var c=controller(new Location((World)block.world().platformWorld(),block.x(),block.y(),block.z()));
-                if(c==null||c.item(slot).isEmpty())return Item.empty();
-                return c.item(slot).copy();
+                World world=(World)block.world().platformWorld();
+                var c=controller(new Location(world,block.x(),block.y(),block.z()));
+                if(c!=null){
+                    return c.item(slot).isEmpty()?Item.empty():c.item(slot).copy();
+                }
+                return BambooTrayController.claimRemovedSlot(world,block.x(),block.y(),block.z(),slot);
             };
         });
     }

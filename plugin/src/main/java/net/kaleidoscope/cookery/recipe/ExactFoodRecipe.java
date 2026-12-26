@@ -3,7 +3,7 @@ package net.kaleidoscope.cookery.recipe;
 import net.momirealms.craftengine.core.util.Key;
 import java.util.*;
 
-/** Exact slots or source distinct-item matching; both retain fixed output counts. */
+/** Exact slots or source distinct-item matching; only distinct-input batches grade yield. */
 public record ExactFoodRecipe(Key id, Key result, ApplianceType cook, List<Set<Key>> ingredients,
                               List<Key> liquids, Key carrier, int resultCount, int cookingTime, int stirFryCount,
                               boolean distinctInputs, Key carrierTag, boolean syrup) {
@@ -73,8 +73,11 @@ public record ExactFoodRecipe(Key id, Key result, ApplianceType cook, List<Set<K
         if (!DeviceCrafting.allowed(this)) return CookingPlan.invalid();
         // The exact pot controller snapshots time and zero-stir recipes separately from the legacy work field.
         int work = cook == ApplianceType.POT ? stirFryCount : cookingTime;
+        CookingPlan.Output output = distinctInputs && inputs != null && !syrup
+                ? CookingPlan.graded(cook, result, resultCount,
+                    ict.minesunshineone.cookery.recipe.SourceCookingQuality.evaluate(inputs, ingredients, id, worldSeed))
+                : new CookingPlan.Output(result, resultCount, List.of(), null);
         return new CookingPlan(true, true, id, work > 0 ? work : Math.max(1, defaultWork), ingredients.size(), carrier,
-                List.of(new CookingPlan.Output(result, resultCount, List.of(), distinctInputs && inputs != null
-                        ? ict.minesunshineone.cookery.recipe.SourceCookingQuality.evaluate(inputs, ingredients, id, worldSeed) : null)), List.of(), null, carrierTag, syrup);
+                List.of(output), List.of(), null, carrierTag, syrup);
     }
 }

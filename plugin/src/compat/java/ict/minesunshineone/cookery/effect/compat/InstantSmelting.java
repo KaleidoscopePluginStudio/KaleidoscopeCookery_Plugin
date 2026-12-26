@@ -144,6 +144,7 @@ public final class InstantSmelting implements Listener, AutoCloseable {
             return;
         }
         boolean override = InstantSmeltingPolicy.instance().isBlockBudgetOverride();
+        if (override && InstantSmeltingPolicy.instance().oresOnly() && !ore(event.getBlockState().getType())) return;
         int remaining = level + 1;
         if (override) {
             Budget budget = this.budgets.get(actor.getUniqueId());
@@ -274,6 +275,7 @@ public final class InstantSmelting implements Listener, AutoCloseable {
             return original;
         }
         boolean override = InstantSmeltingPolicy.instance().isBlockBudgetOverride();
+        if (override && InstantSmeltingPolicy.instance().oresOnly() && !ore(BlockStateUtils.fromBlockData(context[0]).getMaterial())) return original;
         int remaining = level + 1;
         if (override) {
             Budget budget = this.budgets.get(actor.getUniqueId());
@@ -288,7 +290,9 @@ public final class InstantSmelting implements Listener, AutoCloseable {
         boolean changed = false;
         for (Object raw : original) {
             ItemStack before = ItemStackUtils.getBukkitStack(raw);
-            ItemStack result = remaining > 0 && !before.isEmpty() ? this.result(actor.getWorld(), before) : null;
+            ItemStack result = remaining > 0 && !before.isEmpty()
+                    && (!(actor instanceof Player player) || InstantSmeltingPolicy.instance().allows(player, before))
+                    ? this.result(actor.getWorld(), before) : null;
             if (result == null || result.isEmpty()) {
                 output.add(raw);
                 continue;

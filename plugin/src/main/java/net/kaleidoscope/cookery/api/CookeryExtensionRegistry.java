@@ -1,11 +1,11 @@
 package net.kaleidoscope.cookery.api;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.kaleidoscope.cookery.block.entity.ChoppingBoardController;
 import net.kaleidoscope.cookery.block.entity.PotController;
@@ -158,7 +158,7 @@ public final class CookeryExtensionRegistry {
     private static final CookeryExtensionRegistry INSTANCE = new CookeryExtensionRegistry();
 
     private final CopyOnWriteArrayList<AliasEntry> aliases = new CopyOnWriteArrayList<>();
-    private final Map<Key, Key> aliasCache = new ConcurrentHashMap<>();
+    private volatile Map<Key, Key> aliasCache = Map.of();
     private final CopyOnWriteArrayList<PotEntry> potExtensions = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<StockpotEntry> stockpotExtensions = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<ChoppingEntry> choppingExtensions = new CopyOnWriteArrayList<>();
@@ -221,12 +221,13 @@ public final class CookeryExtensionRegistry {
     }
 
     private void rebuildAliasCache() {
-        this.aliasCache.clear();
+        Map<Key, Key> next = new HashMap<>();
         for (AliasEntry entry : this.aliases) {
             if (isActive(entry.owner())) {
-                this.aliasCache.put(entry.alias(), entry.canonical());
+                next.put(entry.alias(), entry.canonical());
             }
         }
+        this.aliasCache = next.isEmpty() ? Map.of() : Map.copyOf(next);
     }
 
     private static boolean isActive(Plugin owner) {
@@ -234,20 +235,22 @@ public final class CookeryExtensionRegistry {
     }
 
     public Key normalizeIngredient(Key id) {
-        if (id == null || this.aliasCache.isEmpty()) {
+        Map<Key, Key> cache = this.aliasCache;
+        if (id == null || cache.isEmpty()) {
             return id;
         }
-        return this.aliasCache.getOrDefault(id, id);
+        return cache.getOrDefault(id, id);
     }
 
     public List<Key> normalizeIngredients(List<Key> ids) {
-        if (ids == null || ids.isEmpty() || this.aliasCache.isEmpty()) {
+        Map<Key, Key> cache = this.aliasCache;
+        if (ids == null || ids.isEmpty() || cache.isEmpty()) {
             return ids;
         }
         List<Key> normalized = null;
         for (int index = 0; index < ids.size(); index++) {
             Key current = ids.get(index);
-            Key mapped = current == null ? null : this.aliasCache.get(current);
+            Key mapped = current == null ? null : cache.get(current);
             if (mapped != null) {
                 if (normalized == null) {
                     normalized = new ArrayList<>(ids);

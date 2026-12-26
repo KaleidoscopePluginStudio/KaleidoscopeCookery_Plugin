@@ -31,6 +31,7 @@ public final class BlockBehaviors {
     private static Object longBench;
     private static Object oakTable;
     private static Object teaBanner;
+    private static Object lanternString;
     private static Object bambooTray;
     public static BlockBehaviorType<ict.minesunshineone.cookery.crop.TeaTreeBehavior> TEA_TREE;
     public static BlockBehaviorType<ict.minesunshineone.cookery.dish.SourceDishBehavior> SOURCE_DISH;
@@ -58,6 +59,9 @@ public final class BlockBehaviors {
     private BlockBehaviors() {}
 
     public static void register() {
+        if (lanternString == null) lanternString = RegistryUtils.registerBlockBehavior(
+                net.kaleidoscope.cookery.block.behavior.LanternString.ANCHOR,
+                (block, config) -> new net.kaleidoscope.cookery.block.behavior.LanternString(block));
         CropLoot.register("kaleidoscopecookery");
         if (fieldGrowth == null) fieldGrowth = RegistryUtils.registerBlockBehavior(
                 Key.of("kaleidoscopecookery:field_growth"), FieldGrowthBehavior::create);

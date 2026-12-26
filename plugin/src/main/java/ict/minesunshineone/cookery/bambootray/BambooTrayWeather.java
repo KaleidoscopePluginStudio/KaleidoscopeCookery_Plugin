@@ -37,7 +37,8 @@ final class BambooTrayWeather {
             if (tip!=null && Native.FLUID.invoke(null,level,tip)==Native.WATER) return BambooTrayRules.Stage.WETTING;
             if (bukkit.hasStorm()) return BambooTrayRules.Stage.NONE;
             if ((boolean)Native.SKY.invoke(level,above)) return BambooTrayRules.Stage.DRYING;
-            for (int y=p.y()+1;y<bukkit.getMaxHeight();y++) {
+            int maxY = Math.min(bukkit.getMaxHeight() - 1, bukkit.getHighestBlockYAt(p.x(), p.z()));
+            for (int y=p.y()+1;y<=maxY;y++) {
                 var raw=bukkit.getBlockAt(p.x(),y,p.z());
                 if (raw.getType().isAir() || raw.getType()==org.bukkit.Material.GLASS || raw.getType()==org.bukkit.Material.GLASS_PANE) continue;
                 var check=world.getBlock(new BlockPos(p.x(),y,p.z()));

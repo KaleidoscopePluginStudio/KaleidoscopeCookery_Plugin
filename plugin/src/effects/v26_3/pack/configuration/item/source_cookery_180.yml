@@ -1,0 +1,400 @@
+items:
+  kaleidoscopecookery:cookery_manual:
+    material: minecraft:paper
+    texture: kaleidoscope_cookery:item/cookery_manual
+    data:
+      item_name: <!i><lang:patchouli.kaleidoscope_cookery.book.name>
+      components:
+        minecraft:max_stack_size: 1
+  kaleidoscopecookery:recipe_binder:
+    material: minecraft:paper
+    texture: kaleidoscope_cookery:item/recipe_binder_normal
+    data:
+      item_name: <!i><lang:item.kaleidoscopecookery.recipe_binder>
+      lore:
+        - <!i><gray><lang:tooltip.kaleidoscopecookery.recipe_binder>
+      components:
+        minecraft:max_stack_size: 1
+  kaleidoscopecookery:red_lantern_string:
+    material: minecraft:paper
+    texture: kaleidoscope_cookery:item/red_lantern_string
+    data:
+      item_name: <!i><lang:item.kaleidoscopecookery.red_lantern_string>
+    behavior:
+      type: kaleidoscopecookery:red_lantern_string
+  show:kaleidoscopecookery/lantern_knot:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/red_lantern_string_anchor
+  show:kaleidoscopecookery/lantern_cord:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/lantern_cord
+  show:kaleidoscopecookery/binder_open:
+    material: minecraft:paper
+    texture: kaleidoscope_cookery:item/recipe_binder_open
+  show:kaleidoscopecookery/binder_selected:
+    material: minecraft:paper
+    texture: kaleidoscope_cookery:item/recipe_binder_selected
+  kaleidoscopecookery:pan_seared_monster_meat:
+    # source-placed-bite
+    merges:
+      behavior:
+        furniture:
+          events:
+            right_click:
+              - type: kaleidoscopecookery:source_dish_bite
+                bites: 3
+                nutrition: 2
+                saturation-modifier: 0.0
+                always-edible: true
+                functions:
+                  - type: play_sound
+                    sound: minecraft:entity.generic.eat
+                    source: player
+                    volume: 0.5
+                    pitch: 0.95
+                  - type: swing_hand
+                finish:
+                  - type: drop_loot
+                    loot:
+                      pools:
+                        - rolls: 1
+                          entries:
+                            - type: item
+                              item: minecraft:bowl
+                  - type: remove_furniture
+                    drop_loot: false
+    # source-whole-food
+    data:
+      components:
+        minecraft:food:
+          nutrition: 6
+          saturation: 0.0
+          can_always_eat: true
+        minecraft:consumable:
+          consume_seconds: 1.6
+          animation: eat
+          sound: minecraft:entity.generic.eat
+      use_remainder:
+        id: minecraft:bowl
+    template: kaleidoscopecookery:dish/stages_4
+    arguments:
+      texture: kaleidoscope_cookery:item/pan_seared_monster_meat
+      color: "#9B59B6"
+      hit_times: 3
+      food: 2
+      saturation: 0.0
+      leftover: minecraft:bowl
+      width: 0.875
+      h0: 0.6875
+      h1: 0.6875
+      h2: 0.6875
+      h3: 0.125
+      extra_effects: []
+      eaten_pools: []
+      broken_pools: []
+  kaleidoscopecookery:hercules_ham_bat:
+    # source-placed-bite
+    merges:
+      behavior:
+        furniture:
+          events:
+            right_click:
+              - type: kaleidoscopecookery:source_dish_bite
+                bites: 8
+                nutrition: 6
+                saturation-modifier: 0.0
+                always-edible: true
+                functions:
+                  - type: play_sound
+                    sound: minecraft:entity.generic.eat
+                    source: player
+                    volume: 0.5
+                    pitch: 0.95
+                  - type: swing_hand
+                finish:
+                  - type: drop_loot
+                    loot:
+                      pools:
+                        - rolls: 1
+                          entries:
+                            - type: item
+                              item: minecraft:bowl
+                  - type: remove_furniture
+                    drop_loot: false
+    template: kaleidoscopecookery:dish/eight_bites
+    model:
+      type: minecraft:select
+      property: minecraft:display_context
+      cases:
+        - when: [gui, ground, fixed]
+          model:
+            type: minecraft:model
+            path: kaleidoscope_cookery:item/hercules_ham_bat_gui
+            generation:
+              parent: minecraft:item/generated
+              textures:
+                layer0: kaleidoscope_cookery:item/hercules_ham_bat_gui
+      fallback:
+        type: minecraft:model
+        path: kaleidoscope_cookery:item/hercules_ham_bat_handheld
+    data:
+      components:
+        minecraft:max_stack_size: 1
+      attribute_modifiers:
+        - type: minecraft:movement_speed
+          slot: mainhand
+          id: kaleidoscopecookery:ham_mainhand
+          amount: -0.3
+          operation: add_multiplied_total
+        - type: minecraft:movement_speed
+          slot: offhand
+          id: kaleidoscopecookery:ham_offhand
+          amount: -0.3
+          operation: add_multiplied_total
+    arguments:
+      base_template: kaleidoscopecookery:dish/held_base
+      color: "#FFFFFF"
+      hit_times: 1
+      food: 6
+      saturation: 0
+      leftover: minecraft:bowl
+      width: 2.5
+      h0: 1.625
+      h1: 1.625
+      h2: 1.625
+      h3: 1.625
+      h4: 1.625
+      h5: 1.625
+      h6: 1.625
+      h7: 1.625
+      h8: 0.125
+      extra_effects: []
+      eaten_pools: []
+      broken_pools: []
+  kaleidoscopecookery:pan_seared_monster_meat_display_0:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/pan_seared_monster_meat/pan_seared_monster_meat_0
+      name: pan_seared_monster_meat
+  kaleidoscopecookery:pan_seared_monster_meat_display_1:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/pan_seared_monster_meat/pan_seared_monster_meat_1
+      name: pan_seared_monster_meat
+  kaleidoscopecookery:pan_seared_monster_meat_display_2:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/pan_seared_monster_meat/pan_seared_monster_meat_2
+      name: pan_seared_monster_meat
+  kaleidoscopecookery:pan_seared_monster_meat_display_3:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/pan_seared_monster_meat/pan_seared_monster_meat_3
+      name: pan_seared_monster_meat
+  kaleidoscopecookery:hercules_ham_bat_display_0:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_0
+      name: hercules_ham_bat
+  kaleidoscopecookery:hercules_ham_bat_display_1:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_1
+      name: hercules_ham_bat
+  kaleidoscopecookery:hercules_ham_bat_display_2:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_2
+      name: hercules_ham_bat
+  kaleidoscopecookery:hercules_ham_bat_display_3:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_3
+      name: hercules_ham_bat
+  kaleidoscopecookery:hercules_ham_bat_display_4:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_4
+      name: hercules_ham_bat
+  kaleidoscopecookery:hercules_ham_bat_display_5:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_5
+      name: hercules_ham_bat
+  kaleidoscopecookery:hercules_ham_bat_display_6:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_6
+      name: hercules_ham_bat
+  kaleidoscopecookery:hercules_ham_bat_display_7:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_7
+      name: hercules_ham_bat
+  kaleidoscopecookery:hercules_ham_bat_display_8:
+    template: kaleidoscopecookery:dish/display
+    arguments:
+      path: kaleidoscope_cookery:block/food/hercules_ham_bat/hercules_ham_bat_8
+      name: hercules_ham_bat
+blocks:
+  kaleidoscopecookery:red_lantern_string_anchor:
+    settings:
+      hardness: 0.2
+      resistance: 0.2
+      push_reaction: popped
+      can_occlude: false
+      is_suffocating: false
+      is_view_blocking: false
+    behavior:
+      type: kaleidoscopecookery:red_lantern_string_anchor
+    states:
+      properties:
+        facing:
+          type: 6-direction
+          default: up
+      appearances:
+        facing=up:
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscope/hidden_plant_dry
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/lantern_knot
+            pitch: 0
+            yaw: 0
+        facing=down:
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscope/hidden_plant_dry
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/lantern_knot
+            pitch: 180
+            yaw: 0
+        facing=north:
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscope/hidden_plant_dry
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/lantern_knot
+            pitch: -90
+            yaw: 0
+        facing=east:
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscope/hidden_plant_dry
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/lantern_knot
+            pitch: -90
+            yaw: 90
+        facing=south:
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscope/hidden_plant_dry
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/lantern_knot
+            pitch: -90
+            yaw: 180
+        facing=west:
+          auto_state:
+            type: sugar_cane
+            id: kaleidoscope/hidden_plant_dry
+          transparent: true
+          entity_renderer:
+            item: show:kaleidoscopecookery/lantern_knot
+            pitch: -90
+            yaw: 270
+      variants:
+        facing=up:
+          appearance: facing=up
+        facing=down:
+          appearance: facing=down
+        facing=north:
+          appearance: facing=north
+        facing=east:
+          appearance: facing=east
+        facing=south:
+          appearance: facing=south
+        facing=west:
+          appearance: facing=west
+recipes:
+  kaleidoscopecookery:cookery_manual:
+    type: shapeless
+    category: misc
+    ingredients: [minecraft:book, kaleidoscopecookery:oil]
+    result:
+      id: kaleidoscopecookery:cookery_manual
+  kaleidoscopecookery:recipe_binder:
+    type: shaped
+    category: misc
+    pattern: [SB, IB, SB]
+    ingredients:
+      S: minecraft:string
+      I: minecraft:iron_nugget
+      B: minecraft:book
+    result:
+      id: kaleidoscopecookery:recipe_binder
+  kaleidoscopecookery:red_lantern_string:
+    type: shaped
+    category: misc
+    pattern: [L, R]
+    ingredients:
+      L: minecraft:lead
+      R: kaleidoscopecookery:red_lantern
+    result:
+      id: kaleidoscopecookery:red_lantern_string
+  kaleidoscopecookery:hercules_ham_bat:
+    type: shapeless
+    category: misc
+    ingredients:
+      - kaleidoscopecookery:pan_seared_monster_meat
+      - kaleidoscopecookery:pan_seared_monster_meat
+      - kaleidoscopecookery:pan_seared_monster_meat
+      - kaleidoscopecookery:pan_seared_monster_meat
+      - kaleidoscopecookery:pan_seared_monster_meat
+      - kaleidoscopecookery:pan_seared_monster_meat
+      - kaleidoscopecookery:pan_seared_monster_meat
+      - kaleidoscopecookery:pan_seared_monster_meat
+      - kaleidoscopecookery:pan_seared_monster_meat
+    result:
+      id: kaleidoscopecookery:hercules_ham_bat
+  kaleidoscopecookery:cold_cut_ham_slices:
+    type: kaleidoscopecookery:shapeless_remainder
+    category: misc
+    ingredients:
+      - kaleidoscopecookery:cold_roasted_meat
+      - kaleidoscopecookery:cold_roasted_meat
+      - kaleidoscopecookery:cold_roasted_meat
+      - kaleidoscopecookery:cold_roasted_meat
+    remainder: minecraft:bowl
+    remainder_count: 3
+    result:
+      id: kaleidoscopecookery:cold_cut_ham_slices
+sounds:
+  kaleidoscopecookery:item.recipe_binder.open:
+    subtitle: subtitles.kaleidoscopecookery.item.recipe_binder.open
+    sounds:
+      - name: kaleidoscope_cookery:item/recipe_binder/open
+  kaleidoscopecookery:item.recipe_binder.close:
+    subtitle: subtitles.kaleidoscopecookery.item.recipe_binder.close
+    sounds:
+      - name: kaleidoscope_cookery:item/recipe_binder/close
+  kaleidoscopecookery:item.recipe_binder.flip:
+    subtitle: subtitles.kaleidoscopecookery.item.recipe_binder.flip
+    sounds:
+      - name: kaleidoscope_cookery:item/recipe_binder/flip
+item_tags:
+  kaleidoscopecookery:ingredient_blocklist:
+    - craftengine:kaleidoscopecookery:recipe_binder
+  kaleidoscopecookery:meals:
+    - craftengine:kaleidoscopecookery:pan_seared_monster_meat
+  kaleidoscopecookery:feasts:
+    - craftengine:kaleidoscopecookery:pan_seared_monster_meat
+  kaleidoscopecookery:cookery_mod_items:
+    - craftengine:kaleidoscopecookery:pan_seared_monster_meat
+    - craftengine:kaleidoscopecookery:hercules_ham_bat
+    - craftengine:kaleidoscopecookery:recipe_binder
+    - craftengine:kaleidoscopecookery:red_lantern_string

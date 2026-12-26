@@ -35,6 +35,9 @@ public final class ChoppingEditMenu {
             new DialogChoicePrompt.Choice("多产物 各自判定", ChoppingMode.MULTI_RANDOM.name()));
 
     public static void open(org.bukkit.entity.Player bukkitPlayer, ChoppingRecipeDraft draft) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Player viewer = RecipeMenus.adapt(bukkitPlayer);
         if (viewer == null) {
             return;
@@ -81,6 +84,9 @@ public final class ChoppingEditMenu {
                 : MenuIcons.nativePreview(draft.input(), viewer);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             AccurateEditMenu.pickItem(bukkitPlayer, click, "设置原料", draft.input(),
                     draft::input, () -> open(bukkitPlayer, draft));
         });
@@ -91,18 +97,26 @@ public final class ChoppingEditMenu {
         Item icon = MenuIcons.icon(MenuButton.CREATE, viewer,
                 MenuIcons.text("食谱 id", NamedTextColor.GOLD),
                 MenuIcons.lore(draft.id().asString(), "左键修改"));
-        return MenuIcons.button(icon, () -> MenuInput.requestText(bukkitPlayer, "食谱 id", "id",
-                draft.id().asString(),
-                raw -> {
-                    Key key = RecipeMenus.parseKey(raw);
-                    if (key == null) {
-                        RecipeMenus.message(bukkitPlayer, "食谱 id 格式不正确");
-                    } else {
-                        draft.id(key);
-                    }
-                    open(bukkitPlayer, draft);
-                },
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            MenuInput.requestText(bukkitPlayer, "食谱 id", "id",
+                    draft.id().asString(),
+                    raw -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        Key key = RecipeMenus.parseKey(raw);
+                        if (key == null) {
+                            RecipeMenus.message(bukkitPlayer, "食谱 id 格式不正确");
+                        } else {
+                            draft.id(key);
+                        }
+                        open(bukkitPlayer, draft);
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 
     private static GuiElement stageSlot(org.bukkit.entity.Player bukkitPlayer, Player viewer,
@@ -118,15 +132,23 @@ public final class ChoppingEditMenu {
                 MenuIcons.lore("左键切换",
                         "单产物 权重是相对值 必出其一",
                         "其余模式 权重当百分比各自判定"));
-        return MenuIcons.button(icon, () -> DialogChoicePrompt.open(bukkitPlayer, "产出模式",
-                "决定权重怎么解释 以及有没有附带产物",
-                MODE_CHOICES,
-                value -> {
-                    draft.mode(ChoppingMode.valueOf(value));
-                    open(bukkitPlayer, draft);
-                },
-                () -> open(bukkitPlayer, draft),
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            DialogChoicePrompt.open(bukkitPlayer, "产出模式",
+                    "决定权重怎么解释 以及有没有附带产物",
+                    MODE_CHOICES,
+                    value -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        draft.mode(ChoppingMode.valueOf(value));
+                        open(bukkitPlayer, draft);
+                    },
+                    () -> open(bukkitPlayer, draft),
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 
     private static String modeName(ChoppingMode mode) {
@@ -150,6 +172,9 @@ public final class ChoppingEditMenu {
                 MenuIcons.lore(lore.toArray(new String[0])));
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if ("RIGHT".equals(click.type()) || "SHIFT_RIGHT".equals(click.type())) {
                 draft.modelPrefix(null);
                 open(bukkitPlayer, draft);
@@ -158,6 +183,9 @@ public final class ChoppingEditMenu {
             MenuInput.requestText(bukkitPlayer, "分阶段模型前缀", "前缀",
                     prefix == null ? "" : prefix,
                     raw -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
                         draft.modelPrefix(raw);
                         open(bukkitPlayer, draft);
                     },
@@ -195,6 +223,9 @@ public final class ChoppingEditMenu {
                 MenuIcons.lore("光标持物品左键 直接取该物品", "空手左键 手动输入物品 id"));
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             AccurateEditMenu.pickItem(bukkitPlayer, click, extra ? "添加附带产物" : "添加成品", null,
                     key -> list.add(new ChoppingResult(key, 1, ChoppingRecipeDraft.DEFAULT_WEIGHT)),
                     () -> open(bukkitPlayer, draft));
@@ -207,6 +238,13 @@ public final class ChoppingEditMenu {
         Item icon = MenuIcons.nativePreview(result.key(), viewer);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            if (index < 0 || index >= list.size()) {
+                open(bukkitPlayer, draft);
+                return;
+            }
             String type = click.type();
             if ("SHIFT_RIGHT".equals(type)) {
                 list.remove(index);
@@ -216,7 +254,12 @@ public final class ChoppingEditMenu {
             if ("RIGHT".equals(type)) {
                 MenuInput.requestInt(bukkitPlayer, "权重", "值", result.weight(), 1, 100,
                         value -> {
-                            list.set(index, new ChoppingResult(result.key(), result.count(), value));
+                            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                                return;
+                            }
+                            if (index >= 0 && index < list.size()) {
+                                list.set(index, new ChoppingResult(result.key(), result.count(), value));
+                            }
                             open(bukkitPlayer, draft);
                         },
                         () -> open(bukkitPlayer, draft));
@@ -224,7 +267,12 @@ public final class ChoppingEditMenu {
             }
             MenuInput.requestInt(bukkitPlayer, "数量", "值", result.count(), 1, 64,
                     value -> {
-                        list.set(index, new ChoppingResult(result.key(), value, result.weight()));
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        if (index >= 0 && index < list.size()) {
+                            list.set(index, new ChoppingResult(result.key(), value, result.weight()));
+                        }
                         open(bukkitPlayer, draft);
                     },
                     () -> open(bukkitPlayer, draft));
@@ -236,6 +284,9 @@ public final class ChoppingEditMenu {
         Item icon = MenuIcons.icon(MenuButton.SAVE, viewer,
                 MenuIcons.text("保存", NamedTextColor.GREEN));
         return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             RecipeMenus.message(bukkitPlayer, "正在保存食谱...");
             var saving = RecipeEditSaves.save(draft, () -> RecipeEditService.saveChopping(draft));
             if (saving == null) return;
@@ -260,24 +311,32 @@ public final class ChoppingEditMenu {
         }
         Item icon = MenuIcons.icon(MenuButton.DELETE, viewer,
                 MenuIcons.text("删除", NamedTextColor.RED));
-        return MenuIcons.button(icon, () -> ConfirmMenu.open(bukkitPlayer, "删除砧板食谱",
-                List.of(draft.originalId().asString()),
-                () -> {
-                    ChoppingBoardRecipe existing = draft.originalRecipe();
-                    if (existing == null) {
-                        RecipeMenus.message(bukkitPlayer, "食谱已经不存在");
-                        RecipeListMenu.open(bukkitPlayer, ApplianceType.CHOPPING_BOARD, true);
-                        return;
-                    }
-                    RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
-                    RecipeEditService.deleteChopping(existing).thenAccept(success ->
-                            MenuTasks.runFor(bukkitPlayer, () -> {
-                                RecipeMenus.message(bukkitPlayer, success
-                                        ? "已删除 " + draft.originalId().asString()
-                                        : "配置文件写入失败，食谱未删除");
-                                RecipeListMenu.open(bukkitPlayer, ApplianceType.CHOPPING_BOARD, true);
-                            }));
-                },
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            ConfirmMenu.open(bukkitPlayer, "删除砧板食谱",
+                    List.of(draft.originalId().asString()),
+                    () -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        ChoppingBoardRecipe existing = draft.originalRecipe();
+                        if (existing == null) {
+                            RecipeMenus.message(bukkitPlayer, "食谱已经不存在");
+                            RecipeListMenu.open(bukkitPlayer, ApplianceType.CHOPPING_BOARD, true);
+                            return;
+                        }
+                        RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
+                        RecipeEditService.deleteChopping(existing).thenAccept(success ->
+                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                    RecipeMenus.message(bukkitPlayer, success
+                                            ? "已删除 " + draft.originalId().asString()
+                                            : "配置文件写入失败，食谱未删除");
+                                    RecipeListMenu.open(bukkitPlayer, ApplianceType.CHOPPING_BOARD, true);
+                                }));
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 }

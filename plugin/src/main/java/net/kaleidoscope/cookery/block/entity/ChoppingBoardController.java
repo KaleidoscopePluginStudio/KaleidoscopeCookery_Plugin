@@ -48,6 +48,7 @@ public class ChoppingBoardController extends BlockEntityController {
     private int currentStage = 0;
     private CookingPlan cookingPlan;
     private boolean processingBlocked;
+    private boolean removed;
 
     public ChoppingBoardController(BlockEntity blockEntity, ChoppingBoardBehavior behavior) {
         super(blockEntity);
@@ -168,7 +169,29 @@ public class ChoppingBoardController extends BlockEntityController {
         return cut(advance ? 1 : 0);
     }
 
+    private boolean cutting;
     public CutResult cut(int step) {
+        return cut(step, null, new org.bukkit.inventory.ItemStack(org.bukkit.Material.AIR));
+    }
+
+    public CutResult cut(int step, org.bukkit.entity.Player user, org.bukkit.inventory.ItemStack tool) {
+        if (cutting) return CutResult.NOTHING;
+        cutting = true;
+        try {
+            if (step <= 0 || isEmpty() || processingBlocked || currentStage >= workRequired()) return advanceCut(step);
+            var original = placedItem;
+            int stage = currentStage;
+            var copy = tool.clone();
+            if (!new net.kaleidoscope.cookery.api.event.ChoppingBoardCutEvent.Pre(this, user, copy).callEvent()
+                    || !blockEntity.isValid() || placedItem != original || currentStage != stage
+                    || user != null && (!user.isValid() || !user.getInventory().getItemInMainHand().equals(copy))) return CutResult.NOTHING;
+            var result = advanceCut(step);
+            if (result == CutResult.ADVANCED) new net.kaleidoscope.cookery.api.event.ChoppingBoardCutEvent.Post(this, user, copy).callEvent();
+            return result;
+        } finally { cutting = false; }
+    }
+
+    private CutResult advanceCut(int step) {
         if (isEmpty() || processingBlocked) {
             return CutResult.NOTHING;
         }
@@ -196,12 +219,13 @@ public class ChoppingBoardController extends BlockEntityController {
             blockProcessing();
             return CutResult.NOTHING;
         }
-        for (Item result : outputs.get()) {
+        var results = outputs.get();
+        clearBoard();
+        for (Item result : results) {
             if (!result.isEmpty()) {
                 DropUtils.dropAtHeight(super.blockEntity, result, DROP_HEIGHT);
             }
         }
-        clearBoard();
         for (Runnable callback : afterChop) {
             callback.run();
         }
@@ -250,8 +274,17 @@ public class ChoppingBoardController extends BlockEntityController {
 
     @Override
     public void onRemove() {
-        if (!placedItem.isEmpty()) {
-            DropUtils.dropOnRemove(super.blockEntity, placedItem);
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
+        Item toDrop = this.placedItem;
+        this.placedItem = Item.empty();
+        this.currentStage = 0;
+        this.cookingPlan = null;
+        this.processingBlocked = false;
+        if (!toDrop.isEmpty()) {
+            DropUtils.dropOnRemove(super.blockEntity, toDrop);
         }
         super.onRemove();
     }

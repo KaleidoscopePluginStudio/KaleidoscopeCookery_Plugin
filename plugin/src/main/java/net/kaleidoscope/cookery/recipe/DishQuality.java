@@ -1,7 +1,6 @@
 package net.kaleidoscope.cookery.recipe;
 
-// 菜品品质 由实际投料与配方理想配比的贴合度决定 倍率作用于饱食度饱和度与效果时长
-// 物品自己声明的食物属性是上限 正常发挥只拿 STANDARD 的 0.6
+/** New batches scale yield; ratio() remains available for pre-1.8 food metadata. */
 public enum DishQuality {
     SUPERB(0.95, 1.2, "gold"),
     EXCELLENT(0.82, 0.9, "green"),
@@ -20,8 +19,24 @@ public enum DishQuality {
         this.color = color;
     }
 
+    public int outputMultiplier() {
+        return switch (this) { case SUPERB -> 3; case EXCELLENT -> 2; default -> 1; };
+    }
+
+    public int portions(int base, int limit) {
+        if (base <= 0 || limit <= 0) throw new IllegalArgumentException("Invalid batch size");
+        return (int) Math.min((long) base * outputMultiplier(), limit);
+    }
+
     public double ratio() {
         return ratio;
+    }
+
+    public net.momirealms.craftengine.libraries.adventure.text.Component tip(int portions) {
+        return net.momirealms.craftengine.libraries.adventure.text.Component.translatable(
+                "tip.kaleidoscopecookery.kitchen.flex_result",
+                net.momirealms.craftengine.libraries.adventure.text.Component.translatable(translationKey()),
+                net.momirealms.craftengine.libraries.adventure.text.Component.text(portions));
     }
 
     public String color() {
@@ -29,7 +44,7 @@ public enum DishQuality {
     }
 
     public String translationKey() {
-        return "lore.kaleidoscopecookery.quality." + name().toLowerCase();
+        return "lore.kaleidoscopecookery.quality." + name().toLowerCase(java.util.Locale.ROOT);
     }
 
     public static DishQuality fromDeviation(int deviation) {

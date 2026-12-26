@@ -67,6 +67,21 @@ final class KitchenShelfDispense {
         return dispenseCounts;
     }
 
+    /** A recorded recipe triggers every matching shelf once, regardless of duplicate input slots. */
+    static int[] onePerShelf(List<Key> ingredients, List<ShelfStock> shelves) {
+        if (shelves == null || shelves.isEmpty()) return new int[0];
+        int[] counts = new int[shelves.size()];
+        if (ingredients == null || ingredients.isEmpty()) return counts;
+        var needed = new java.util.HashSet<>(ingredients);
+        for (int index = 0; index < shelves.size(); index++) {
+            ShelfStock shelf = shelves.get(index);
+            if (shelf != null && shelf.itemId() != null && shelf.storedCount() > 0 && needed.contains(shelf.itemId())) {
+                counts[index] = 1;
+            }
+        }
+        return counts;
+    }
+
     /** Splits a total drop count into legal stack sizes bounded by maxStackSize. */
     static List<Integer> splitStackCounts(int totalCount, int maxStackSize) {
         if (totalCount <= 0) {

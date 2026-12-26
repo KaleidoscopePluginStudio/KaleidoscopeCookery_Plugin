@@ -76,7 +76,7 @@ public class TrashCanListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         TrashCanController ctrl = TrashCanController.byOccupant(event.getPlayer().getUniqueId());
         if (ctrl != null) {
-            ctrl.exit();
+            ctrl.exitOnQuit();
         }
         TrashCanController.departed(event.getPlayer());
     }

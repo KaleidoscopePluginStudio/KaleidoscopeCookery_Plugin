@@ -18,6 +18,8 @@ import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.item.BukkitItem;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
+import net.momirealms.craftengine.core.entity.EquipmentSlot;
+import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -127,7 +129,9 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior implements Cr
         player.swingHand(context.getHand());
         int wear = KitchenToolEnchantments.sweepWear(this.durabilityPerUse, enchantment);
         if (this.damageItem && wear > 0 && held != null && !player.canInstabuild()) {
-            held.hurtAndBreak(wear, player, null);
+            EquipmentSlot slot = context.getHand() == InteractionHand.OFF_HAND
+                    ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
+            held.hurtAndBreak(wear, player, slot);
         }
         if (this.cooldownTicks > 0 && heldStack != null) {
             ItemCompat.setCooldown(bukkitPlayer, heldStack, this.cooldownTicks);
@@ -153,8 +157,8 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior implements Cr
         for (int y = baseY; y < baseY + this.height; y++) {
             if (y < sweep.world.getMinHeight() || y >= sweep.world.getMaxHeight() || !available(sweep)) continue;
             Block block = sweep.world.getBlockAt(x, y, z);
-            // 空气格先筛掉 领地查询比读方块贵得多 一刀几十格全查会把它变成热点
-            if (block.getType().isAir()) {
+            // 先筛掉空气和非可收割方块，避免对石头/泥土/未成熟作物执行昂贵的领地 AntiGrief 查询
+            if (block.getType().isAir() || !isHarvestCandidate(block)) {
                 continue;
             }
             // 逐格校验破坏权限 范围收割不能整片穿透领地保护
@@ -166,6 +170,32 @@ public final class SickleRangeHarvestBehavior extends ItemBehavior implements Cr
             }
         }
         return harvested;
+    }
+
+    private boolean isHarvestCandidate(Block block) {
+        if (EventUtils.hasListeners(SickleHarvestEvent.getHandlerList())) {
+            return true;
+        }
+        ImmutableBlockState customState = CraftEngineBlocks.getCustomBlockState(block);
+        if (customState != null && !customState.isEmpty()) {
+            if (!CropSettings.of(customState).sickle()) {
+                return false;
+            }
+            HarvestableCrop crop = customState.behavior().getFirst(HarvestableCrop.class);
+            if (crop == null) {
+                crop = GenericAgeCrop.of(customState);
+            }
+            return crop != null;
+        }
+        Key id = blockKey(block);
+        if (blacklist.contains(id)) {
+            return false;
+        }
+        if (crops.contains(id)) {
+            return block.getBlockData() instanceof Ageable ageable
+                    && ageable.getAge() >= ageable.getMaximumAge();
+        }
+        return bushes.contains(id);
     }
     private static boolean available(Sweep sweep) {
         return org.bukkit.Bukkit.isOwnedByCurrentRegion(sweep.bukkitPlayer) && sweep.bukkitPlayer.isValid() && !sweep.bukkitPlayer.isDead()

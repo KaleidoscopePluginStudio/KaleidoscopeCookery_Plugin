@@ -178,9 +178,9 @@ public final class FlexMatcher {
         return extras;
     }
 
-    // 品质写进成品 改名字颜色 挂一行档位 lore 并按倍率缩放食物属性
+    // New cooking yields plain items. Only legacy placed dishes need the old stamped form.
     public static Item buildDish(Match match) {
-        return buildDish(match.recipe().result(), match.quality());
+        return InventoryUtils.createOrEmpty(match.recipe().result());
     }
 
     public static Item buildDish(Key result, DishQuality quality) {

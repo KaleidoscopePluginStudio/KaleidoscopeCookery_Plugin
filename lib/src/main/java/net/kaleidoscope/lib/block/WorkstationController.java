@@ -43,6 +43,8 @@ public class WorkstationController extends BlockEntityController {
     private final int chunkZ;
     private int tickCounter;
     private boolean delivering;
+    private boolean removed;
+    private boolean suppressDrops;
     private long revision;
 
     public WorkstationController(BlockEntity entity, AddonPlugin plugin, String station) {
@@ -59,7 +61,8 @@ public class WorkstationController extends BlockEntityController {
     }
 
     public void interact(Player player) {
-        if (this.delivering || !sourceOwned() || !Bukkit.isOwnedByCurrentRegion(player)) {
+        if (this.delivering || this.removed || player == null || player.getGameMode() == GameMode.SPECTATOR
+                || !sourceOwned() || !Bukkit.isOwnedByCurrentRegion(player)) {
             return;
         }
         ItemStack held = player.getInventory().getItemInMainHand().clone();
@@ -105,6 +108,9 @@ public class WorkstationController extends BlockEntityController {
     }
 
     public boolean insert(ItemStack item) {
+        if (this.removed || !sourceOwned()) {
+            return false;
+        }
         ItemStack prepared = prepareInsertion(item);
         if (prepared == null) {
             return false;
@@ -326,25 +332,40 @@ public class WorkstationController extends BlockEntityController {
         return createTickerHelper((BlockEntityTicker<WorkstationController>) (level, pos, block, controller) -> controller.tick());
     }
 
+    public void suppressDrops() {
+        this.suppressDrops = true;
+    }
+
     @Override
     public void onRemove() {
-        if (this.blockEntity.world == null) {
+        if (this.removed) {
             return;
         }
-        World world = (World) this.blockEntity.world.world().platformWorld();
-        if (GameRuleCompat.blockDrops(world)) {
-            Location location = new Location(world, this.blockEntity.pos.x() + 0.5, this.blockEntity.pos.y() + 0.5, this.blockEntity.pos.z() + 0.5);
-            for (ItemStack item : this.inputs) {
-                world.dropItem(location, item);
-            }
-            for (ItemStack item : this.outputs) {
-                world.dropItem(location, item);
-            }
+        this.removed = true;
+        this.revision++;
+        List<ItemStack> toDrop = null;
+        if (!this.suppressDrops && (!this.inputs.isEmpty() || !this.outputs.isEmpty())) {
+            toDrop = new ArrayList<>(this.inputs.size() + this.outputs.size());
+            toDrop.addAll(this.inputs);
+            toDrop.addAll(this.outputs);
         }
         this.inputs.clear();
         this.outputs.clear();
         this.pending = null;
         this.remainder = null;
+        this.remaining = 0;
+        if (toDrop == null || this.blockEntity.world == null) {
+            return;
+        }
+        World world = (World) this.blockEntity.world.world().platformWorld();
+        if (GameRuleCompat.blockDrops(world)) {
+            Location location = new Location(world, this.blockEntity.pos.x() + 0.5, this.blockEntity.pos.y() + 0.5, this.blockEntity.pos.z() + 0.5);
+            for (ItemStack item : toDrop) {
+                if (item != null && !item.isEmpty()) {
+                    world.dropItem(location, item);
+                }
+            }
+        }
     }
 
     @Override

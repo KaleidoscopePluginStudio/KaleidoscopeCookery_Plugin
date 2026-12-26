@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.cookery.item.RecipeBinder;
 import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.block.entity.PotStage;
@@ -62,7 +63,35 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
-public final class PotBehavior extends BukkitBlockBehavior implements EntityBlock {
+public final class PotBehavior extends BukkitBlockBehavior implements EntityBlock, net.momirealms.craftengine.core.block.behavior.WorldlyContainerHolder {
+    private static KitchenPort port(Object[] args) {
+        var world = net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy.INSTANCE.getWorld(args[1]);
+        var pos = net.momirealms.craftengine.bukkit.util.LocationUtils.fromBlockPos(args[2]);
+        var owner = net.kaleidoscope.lib.block.BlockControllers.interactive(world, pos, PotController.class);
+        return owner == null ? null : owner.automation();
+    }
+
+    @Override public Object getContainer(Object block, Object[] args) {
+        var port = port(args);
+        return port == null ? null : port.container();
+    }
+    @Override public boolean hasAnalogOutputSignal(Object block, Object[] args) { return true; }
+    @Override public int getAnalogOutputSignal(Object block, Object[] args) {
+        var port = port(args);
+        return port == null ? 0 : port.signal();
+    }
+    @Override public void entityInside(Object block, Object[] args) {
+        if (net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy.INSTANCE.getBukkitEntity(args[3])
+                instanceof org.bukkit.entity.Item drop) {
+            var port = port(args);
+            if (port != null) port.absorb(drop);
+        }
+    }
+    @Override public void neighborChanged(Object block, Object[] args) {
+        var port = port(args);
+        if (port != null) port.powerChanged();
+    }
+
     public static final BlockBehaviorFactory<PotBehavior> FACTORY = new Factory();
     private static final float DEFAULT_VOLUME = 1.0f;
     private static final Key SOUND_ADD_OIL = Key.of("minecraft:block.lava.extinguish");
@@ -140,7 +169,7 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
             toolResult = handleAddOilWithPot(context, controller, player, toolHand, toolItem, hasHeatSource);
         } else if (ItemMatch.is(toolItem, oilItem)) {
             toolResult = handleAddOil(context, controller, player, toolHand, toolItem, hasHeatSource);
-        } else if (ItemMatch.is(toolItem, recipeItemNoRecipe) || ItemMatch.is(toolItem, recipeItemHasRecipe)) {
+        } else if (ItemMatch.is(toolItem, recipeItemNoRecipe) || ItemMatch.is(toolItem, recipeItemHasRecipe) || RecipeBinder.isBinder(toolItem)) {
             toolResult = handleRecipe(context, controller, player, toolHand, toolItem, hasHeatSource);
         }
         if (toolResult != InteractionResult.PASS) {
@@ -173,7 +202,7 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
                 || ItemMatch.is(item, oilPotItem)
                 || ItemMatch.is(item, oilItem)
                 || ItemMatch.is(item, recipeItemNoRecipe)
-                || ItemMatch.is(item, recipeItemHasRecipe);
+                || ItemMatch.is(item, recipeItemHasRecipe) || RecipeBinder.isBinder(item);
     }
 
     private static Key servingItemId(Item item) {
@@ -219,7 +248,9 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         Item dish = BukkitItemManager.instance().wrap(event.dish());
         if (dish.isEmpty()) return InteractionResult.SUCCESS_AND_CANCEL;
         if (carrier != null) InventoryUtils.shrinkHeld(player, held, servings);
+        var grade = controller.grade();
         controller.consumeResult(servings);
+        if (grade != null) player.sendActionBar(grade.tip(servings));
         // Keep one-item deliveries for nonstackable custom outputs.
         for (int i = 0; i < servings; i++) InventoryUtils.giveOrHold(player, hand, dish.copyWithCount(1));
         context.getLevel().playBlockSound(Vec3d.atCenterOf(pos), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
@@ -330,6 +361,11 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
     // 起炒条件没满足时已经提示过玩家 这里吞掉这次右键但不挥手 别让人以为炒了一下
     private InteractionResult handleStirFry(UseOnContext context, PotController controller, Player player,
                                             InteractionHand hand, Item shovel, boolean hasHeatSource) {
+        var actor = (org.bukkit.entity.Player) player.platformPlayer();
+        var tool = ItemStackUtils.getBukkitStack(shovel).clone();
+        if (!new net.kaleidoscope.cookery.api.event.PotShovelHitEvent.Pre(controller, actor, tool).callEvent()
+                || !actor.isValid() || !controller.blockEntity().isValid()
+                || !tool.equals(ItemStackUtils.getBukkitStack(player.getItemInHand(hand)))) return InteractionResult.SUCCESS_AND_CANCEL;
         PotController.StirResult result = controller.stirFry(hasHeatSource, player);
         if (result == PotController.StirResult.IDLE) {
             return controller.stage() == PotStage.COOKING && !controller.ingredients().isEmpty()
@@ -338,6 +374,7 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         if (result == PotController.StirResult.DENIED) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
+        new net.kaleidoscope.cookery.api.event.PotShovelHitEvent.Post(controller, actor, tool).callEvent();
         KaleidoscopeAdvancements.recordEvent(player, "stir_fry_in_pot");
         if (stirFryDamage > 0 && stirFryDamageChance > 0 && !player.canInstabuild()
                 && ThreadLocalRandom.current().nextDouble() < stirFryDamageChance) {
@@ -356,7 +393,8 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         if (intercepted != null) {
             return intercepted;
         }
-        ItemStack bukkitStack = ItemStackUtils.getBukkitStack(itemInHand.minecraftItem());
+        ItemStack bukkitStack = RecipeBinder.resolve(itemInHand);
+        if (bukkitStack == null) return InteractionResult.SUCCESS_AND_CANCEL;
         if (RecipeUtils.hasRecipe(bukkitStack)) {
             if (controller.stage() == PotStage.IDLE && controller.ingredients().isEmpty()) {
                 PotCookConditions.Verdict verdict = controller.cookVerdict(hasHeatSource, player);

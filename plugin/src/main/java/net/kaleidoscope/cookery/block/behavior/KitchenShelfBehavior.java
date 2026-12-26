@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.cookery.item.RecipeBinder;
 import net.kaleidoscope.cookery.block.entity.KitchenShelfController;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.RecipeUtils;
@@ -303,6 +304,7 @@ public final class KitchenShelfBehavior extends BukkitBlockBehavior implements E
         if (controller == null) {
             return;
         }
+        controller.onNeighborChanged();
         if (controller.updatePower(isPowered(world, pos))) {
             controller.scheduleDispense(DISPENSE_DELAY_TICKS);
         }
@@ -360,7 +362,8 @@ public final class KitchenShelfBehavior extends BukkitBlockBehavior implements E
         }
 
         if (!held.isEmpty()) {
-            ItemStack bukkitHeld = ItemStackUtils.getBukkitStack(held.minecraftItem());
+            ItemStack bukkitHeld = RecipeBinder.resolve(held);
+            if (bukkitHeld == null) return InteractionResult.SUCCESS_AND_CANCEL;
             if (RecipeUtils.hasRecipe(bukkitHeld)) {
                 List<Key> ingredients = RecipeUtils.readIngredients(bukkitHeld);
                 if (!ingredients.isEmpty() && controller.dispenseMatching(ingredients)) {

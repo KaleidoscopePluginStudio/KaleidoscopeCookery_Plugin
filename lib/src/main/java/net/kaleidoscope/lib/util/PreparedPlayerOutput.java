@@ -124,6 +124,8 @@ public final class PreparedPlayerOutput {
                 && plugin.contentGeneration() == generation
                 && !CraftEngine.instance().isReloading()
                 && Bukkit.isOwnedByCurrentRegion(player)
+                && player.isOnline()
+                && !player.isDead()
                 && Bukkit.getPlayer(player.getUniqueId()) == player
                 && player.getInventory() == inventory;
     }

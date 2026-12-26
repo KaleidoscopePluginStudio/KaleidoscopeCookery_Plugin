@@ -40,6 +40,9 @@ public class TransmutationLunchBagBehavior extends ItemBehavior {
         if (!LunchBagContents.isLunchBag(bag)) {
             return InteractionResult.PASS;
         }
+        if (bag.count() != 1) {
+            return InteractionResult.FAIL;
+        }
         if (!ItemPolicy.usable(bag.id().asString())) return InteractionResult.FAIL;
         if (player.isSecondaryUseActive()) {
             return fill(player, hand, bag);
@@ -60,6 +63,9 @@ public class TransmutationLunchBagBehavior extends ItemBehavior {
     }
 
     private InteractionResult fill(Player player, InteractionHand hand, Item bag) {
+        if (bag.count() != 1) {
+            return InteractionResult.FAIL;
+        }
         org.bukkit.entity.Player owner=(org.bukkit.entity.Player)player.platformPlayer();
         if(!org.bukkit.Bukkit.isOwnedByCurrentRegion(owner))return InteractionResult.FAIL;
         int added=0;

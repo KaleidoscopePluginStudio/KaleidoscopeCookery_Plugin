@@ -287,7 +287,8 @@ public final class RecipeUtils {
         Component title = displayName(result);
         if (output.quality() != null) title = title.colorIfAbsent(NamedTextColor.NAMES.value(output.quality().color()));
         writeDisplay(meta, title, applianceDisplayName(appliance), ingredients,
-                label(TEXT_OUTPUT).append(Component.space()).append(images(output.key(), Math.min(9, output.count()))),
+                label(TEXT_OUTPUT).append(Component.space()).append(images(output.key(), Math.min(9, output.count()))
+                        .append(output.count() > 9 ? Component.text(" ×" + output.count()) : Component.empty())),
                 liquid,
                 output.quality() == null ? null
                         : label(output.quality().translationKey()).color(NamedTextColor.NAMES.value(output.quality().color())));

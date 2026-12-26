@@ -2,10 +2,11 @@ package ict.minesunshineone.cookery.entity.compat;
 
 import java.lang.reflect.Method;
 import java.util.Set;
-import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 import net.kaleidoscope.lib.compat.NativeHookInstaller;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -23,13 +24,17 @@ public final class VillagerWantedHooks implements AutoCloseable {
             .stream().map(id -> Key.of("kaleidoscopecookery:" + id)).collect(Collectors.toUnmodifiableSet());
 
     private final ClassLoader serverLoader;
-    private final Predicate<Object> callback;
+    private final Method getInventoryMethod;
+    private final Method canAddItemMethod;
+    private final BiPredicate<Object, Object> callback;
     private final NativeHookInstaller.InstalledHook hook;
 
     public VillagerWantedHooks() {
         Class<?> villagerClass = resolveVillagerClass();
         this.serverLoader = villagerClass.getClassLoader();
-        this.callback = VillagerWantedHooks::wanted;
+        this.getInventoryMethod = resolveGetInventory(villagerClass);
+        this.canAddItemMethod = resolveCanAddItem(this.getInventoryMethod.getReturnType());
+        this.callback = this::wantedForVillager;
         Method targetMethod = resolveWantsToPickUp(villagerClass);
         int argCount = targetMethod.getParameterCount();
         Class<?> adviceClass = argCount == 2 ? WantedTwoArg.class : WantedOneArg.class;
@@ -71,8 +76,45 @@ public final class VillagerWantedHooks implements AutoCloseable {
         }
     }
 
+    private static Method resolveGetInventory(Class<?> villagerClass) {
+        try {
+            return villagerClass.getMethod("getInventory");
+        } catch (NoSuchMethodException error) {
+            throw new IllegalStateException("Villager.getInventory signature changed", error);
+        }
+    }
+
+    private static Method resolveCanAddItem(Class<?> inventoryClass) {
+        try {
+            return inventoryClass.getMethod("canAddItem", ItemStack.class);
+        } catch (NoSuchMethodException error) {
+            throw new IllegalStateException("Villager inventory canAddItem signature changed", error);
+        }
+    }
+
     public static boolean wanted(Object stack) {
-        return stack != null && WANTED.contains(ItemStackUtils.wrap(ItemStackUtils.asCraftMirror(stack)).id());
+        if (!(stack instanceof ItemStack nms) || nms.isEmpty() || !nms.has(DataComponents.CUSTOM_DATA)) {
+            return false;
+        }
+        return WANTED.contains(ItemStackUtils.wrap(ItemStackUtils.asCraftMirror(nms)).id());
+    }
+
+    private boolean wantedForVillager(Object villager, Object stack) {
+        if (!(stack instanceof ItemStack nms) || nms.isEmpty() || !nms.has(DataComponents.CUSTOM_DATA)) {
+            return false;
+        }
+        if (!WANTED.contains(ItemStackUtils.wrap(ItemStackUtils.asCraftMirror(nms)).id())) {
+            return false;
+        }
+        if (villager == null) {
+            return false;
+        }
+        try {
+            Object inventory = this.getInventoryMethod.invoke(villager);
+            return inventory != null && Boolean.TRUE.equals(this.canAddItemMethod.invoke(inventory, nms));
+        } catch (ReflectiveOperationException error) {
+            return false;
+        }
     }
 
     @Override
@@ -82,33 +124,31 @@ public final class VillagerWantedHooks implements AutoCloseable {
     }
 
     public static final class WantedTwoArg {
-        @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
-        @SuppressWarnings({"rawtypes", "unchecked"})
-        public static boolean enter(@Advice.Argument(1) Object stack) {
-            Object callback = NativeHookRegistry.get(HOOK_KEY);
-            return callback instanceof Predicate predicate && predicate.test(stack);
-        }
-
         @Advice.OnMethodExit
-        public static void exit(@Advice.Enter boolean wanted, @Advice.Return(readOnly = false) boolean result) {
-            if (wanted) {
-                result = true;
+        @SuppressWarnings({"rawtypes", "unchecked"})
+        public static void exit(@Advice.This Object villager,
+                                @Advice.Argument(1) Object stack,
+                                @Advice.Return(readOnly = false) boolean result) {
+            if (!result) {
+                Object callback = NativeHookRegistry.get(HOOK_KEY);
+                if (callback instanceof BiPredicate predicate && predicate.test(villager, stack)) {
+                    result = true;
+                }
             }
         }
     }
 
     public static final class WantedOneArg {
-        @Advice.OnMethodEnter(skipOn = Advice.OnNonDefaultValue.class)
-        @SuppressWarnings({"rawtypes", "unchecked"})
-        public static boolean enter(@Advice.Argument(0) Object stack) {
-            Object callback = NativeHookRegistry.get(HOOK_KEY);
-            return callback instanceof Predicate predicate && predicate.test(stack);
-        }
-
         @Advice.OnMethodExit
-        public static void exit(@Advice.Enter boolean wanted, @Advice.Return(readOnly = false) boolean result) {
-            if (wanted) {
-                result = true;
+        @SuppressWarnings({"rawtypes", "unchecked"})
+        public static void exit(@Advice.This Object villager,
+                                @Advice.Argument(0) Object stack,
+                                @Advice.Return(readOnly = false) boolean result) {
+            if (!result) {
+                Object callback = NativeHookRegistry.get(HOOK_KEY);
+                if (callback instanceof BiPredicate predicate && predicate.test(villager, stack)) {
+                    result = true;
+                }
             }
         }
     }

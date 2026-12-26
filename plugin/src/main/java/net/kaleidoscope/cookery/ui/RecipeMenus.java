@@ -204,6 +204,16 @@ public final class RecipeMenus {
                 && (editable ? player.hasPermission(RecipeCommand.PERMISSION_EDIT) : RecipeCommand.canBrowse(player));
     }
 
+    static boolean requireEdit(org.bukkit.entity.Player player) {
+        if (player != null && canOpenHome(player, true)) {
+            return true;
+        }
+        if (player != null && player.isOnline()) {
+            message(player, "你没有权限编辑食谱，缺少 " + RecipeCommand.PERMISSION_EDIT);
+        }
+        return false;
+    }
+
     private static Runnable homeAction(org.bukkit.entity.Player player, boolean editable, Runnable action) {
         return () -> {
             if (canOpenHome(player, editable)) {
@@ -314,6 +324,9 @@ public final class RecipeMenus {
 
     // 创建入口 两类配方都存在时先让管理员选类型 只有精准可选时直接问 id
     public static void startCreate(org.bukkit.entity.Player bukkitPlayer, ApplianceType cook) {
+        if (!requireEdit(bukkitPlayer)) {
+            return;
+        }
         // 这两个厨具只有一种配方形态 不用先问精准还是模糊
         if (cook == ApplianceType.CHOPPING_BOARD || cook == ApplianceType.TEAPOT) {
             askIdThenCreate(bukkitPlayer, cook, true);
@@ -338,12 +351,20 @@ public final class RecipeMenus {
                 MenuIcons.icon(MenuButton.CREATE, viewer,
                         MenuIcons.text("新建精准食谱", NamedTextColor.GREEN),
                         MenuIcons.lore("单一原料对应成品", "成品可多个 可设概率")),
-                () -> askIdThenCreate(bukkitPlayer, cook, true)));
+                () -> {
+                    if (requireEdit(bukkitPlayer)) {
+                        askIdThenCreate(bukkitPlayer, cook, true);
+                    }
+                }));
         layout.addIngredient('B', MenuIcons.button(
                 MenuIcons.icon(MenuButton.ADD, viewer,
                         MenuIcons.text("新建模糊食谱", NamedTextColor.GREEN),
                         MenuIcons.lore("按理想配比匹配最近邻", "投料越贴近配比品质越高")),
-                () -> askIdThenCreate(bukkitPlayer, cook, false)));
+                () -> {
+                    if (requireEdit(bukkitPlayer)) {
+                        askIdThenCreate(bukkitPlayer, cook, false);
+                    }
+                }));
         Gui gui = BasicGuiImpl.builder()
                 .layout(layout)
                 .inventoryClickConsumer(inventoryGuard())
@@ -354,9 +375,15 @@ public final class RecipeMenus {
     }
 
     private static void askIdThenCreate(org.bukkit.entity.Player bukkitPlayer, ApplianceType cook, boolean accurate) {
+        if (!requireEdit(bukkitPlayer)) {
+            return;
+        }
         String suggested = ItemKeys.NAMESPACE + ":" + cook.name().toLowerCase() + "_new";
         MenuInput.requestText(bukkitPlayer, "新建食谱", "食谱 id", suggested,
                 raw -> {
+                    if (!requireEdit(bukkitPlayer)) {
+                        return;
+                    }
                     Key id = parseKey(raw);
                     if (id == null) {
                         message(bukkitPlayer, "食谱 id 格式不正确");

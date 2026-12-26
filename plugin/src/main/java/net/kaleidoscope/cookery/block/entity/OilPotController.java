@@ -21,6 +21,7 @@ public final class OilPotController extends BlockEntityController {
     private final OilPotBehavior behavior;
     private int oilCount;
     private boolean creativeBreak;
+    private boolean removed;
 
     public OilPotController(BlockEntity blockEntity, OilPotBehavior behavior) {
         super(blockEntity);
@@ -89,19 +90,25 @@ public final class OilPotController extends BlockEntityController {
     // dropOnRemove 内部已挡掉放置被领地回滚时的那次移除 见 PlacementGuard
     @Override
     public void onRemove() {
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
+        int count = this.oilCount;
+        this.oilCount = 0;
         if (!this.creativeBreak) {
-            DropUtils.dropOnRemove(this.blockEntity, buildDrop());
+            DropUtils.dropOnRemove(this.blockEntity, buildDrop(count));
         }
         super.onRemove();
     }
 
-    private Item buildDrop() {
-        if (this.oilCount <= 0) {
+    private Item buildDrop(int count) {
+        if (count <= 0) {
             return InventoryUtils.createOrEmpty(this.behavior.emptyPotItem);
         }
         Item pot = InventoryUtils.createOrEmpty(this.behavior.potItem);
         if (!ItemUtils.isEmpty(pot)) {
-            pot.damage(this.behavior.maxOil - this.oilCount);
+            pot.damage(this.behavior.maxOil - count);
         }
         return pot;
     }

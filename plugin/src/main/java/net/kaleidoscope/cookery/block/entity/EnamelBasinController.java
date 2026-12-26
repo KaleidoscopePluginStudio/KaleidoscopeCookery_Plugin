@@ -19,6 +19,7 @@ public class EnamelBasinController extends BlockEntityController {
 
     private int oilCount = 0;
     private boolean closed = true;
+    private boolean removed = false;
     private final EnamelBasinBehavior behavior;
 
     public EnamelBasinController(BlockEntity blockEntity, EnamelBasinBehavior behavior) {
@@ -103,10 +104,16 @@ public class EnamelBasinController extends BlockEntityController {
 
     @Override
     public void onRemove() {
-        if (oilCount > 0) {
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
+        int toDrop = this.oilCount;
+        this.oilCount = 0;
+        if (toDrop > 0) {
             Item oilItem = InventoryUtils.createOrEmpty(behavior.oilItem);
             if (!oilItem.isEmpty()) {
-                oilItem.count(oilCount);
+                oilItem.count(toDrop);
                 DropUtils.dropOnRemove(super.blockEntity, oilItem);
             }
         }

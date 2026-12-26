@@ -30,6 +30,9 @@ public final class FoodGroupMenu {
     }
 
     public static void open(org.bukkit.entity.Player bukkitPlayer) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Player viewer = RecipeMenus.adapt(bukkitPlayer);
         if (viewer == null) {
             return;
@@ -85,14 +88,22 @@ public final class FoodGroupMenu {
                 MenuIcons.text(tag.value(), NamedTextColor.GOLD), lore);
         return new ItemWithAction(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if ("SHIFT_RIGHT".equals(click.type())) {
                 ConfirmMenu.open(bukkitPlayer, "删除食材分组", List.of(tag.asString()),
-                        () -> RecipeEditService.deleteFoodGroup(tag).thenAccept(ok ->
-                                MenuTasks.runFor(bukkitPlayer, () -> {
-                                    RecipeMenus.message(bukkitPlayer, ok
-                                            ? "已删除分组 " + tag.asString() : "删除失败 分组未改动");
-                                    open(bukkitPlayer);
-                                })),
+                        () -> {
+                            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                                return;
+                            }
+                            RecipeEditService.deleteFoodGroup(tag).thenAccept(ok ->
+                                    MenuTasks.runFor(bukkitPlayer, () -> {
+                                        RecipeMenus.message(bukkitPlayer, ok
+                                                ? "已删除分组 " + tag.asString() : "删除失败 分组未改动");
+                                        open(bukkitPlayer);
+                                    }));
+                        },
                         () -> open(bukkitPlayer));
                 return;
             }
@@ -104,20 +115,28 @@ public final class FoodGroupMenu {
         Item icon = MenuIcons.icon(MenuButton.CREATE, viewer,
                 MenuIcons.text("新建食材分组", NamedTextColor.GREEN),
                 MenuIcons.lore("左键输入标签 id", "再往里加物品并选用途"));
-        return MenuIcons.button(icon, () -> MenuInput.requestText(bukkitPlayer, "标签 id", "id",
-                ItemKeys.NAMESPACE + ":",
-                raw -> {
-                    Key key = RecipeMenus.parseKey(raw);
-                    if (key == null) {
-                        RecipeMenus.message(bukkitPlayer, "标签 id 格式不正确");
-                        open(bukkitPlayer);
-                    } else if (ItemTags.instance().exists(key)) {
-                        RecipeMenus.message(bukkitPlayer, "标签 " + key.asString() + " 已存在");
-                        open(bukkitPlayer);
-                    } else {
-                        FoodGroupEditMenu.open(bukkitPlayer, FoodGroupDraft.creating(key));
-                    }
-                },
-                () -> open(bukkitPlayer)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            MenuInput.requestText(bukkitPlayer, "标签 id", "id",
+                    ItemKeys.NAMESPACE + ":",
+                    raw -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        Key key = RecipeMenus.parseKey(raw);
+                        if (key == null) {
+                            RecipeMenus.message(bukkitPlayer, "标签 id 格式不正确");
+                            open(bukkitPlayer);
+                        } else if (ItemTags.instance().exists(key)) {
+                            RecipeMenus.message(bukkitPlayer, "标签 " + key.asString() + " 已存在");
+                            open(bukkitPlayer);
+                        } else {
+                            FoodGroupEditMenu.open(bukkitPlayer, FoodGroupDraft.creating(key));
+                        }
+                    },
+                    () -> open(bukkitPlayer));
+        });
     }
 }

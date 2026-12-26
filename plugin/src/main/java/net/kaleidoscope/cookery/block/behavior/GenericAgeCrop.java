@@ -3,6 +3,7 @@ package net.kaleidoscope.cookery.block.behavior;
 import net.kaleidoscope.lib.recipe.CropLoot;
 import net.kaleidoscope.lib.recipe.CropSettings;
 import net.kaleidoscope.cookery.util.DropUtils;
+import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.lib.block.CropRegistry;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -59,6 +60,7 @@ public final class GenericAgeCrop implements HarvestableCrop {
         if (!CropSettings.of(state).sickle()) return false;
         if (registered != null) {
             if (!registered.mature(state)) return false;
+            if (!InteractGuard.canBreak(player, world, pos.x(), pos.y(), pos.z())) return false;
             var reset = registered.sickleReset().apply(state);
             if (reset == null || reset.owner().value() != state.owner().value() || registered.mature(reset)) return false;
             Block block = blockAt(world, pos);
@@ -69,13 +71,16 @@ public final class GenericAgeCrop implements HarvestableCrop {
             return true;
         }
         BlockPos rootPos = rootPos(world, pos, state);
+        if (!InteractGuard.canBreak(player, world, rootPos.x(), rootPos.y(), rootPos.z())) {
+            return false;
+        }
         Block root = blockAt(world, rootPos);
         ImmutableBlockState rootState = sameCrop(root, state);
         if (rootState == null || rootState.get(this.ageProperty) < this.ageProperty.max) {
             return false;
         }
-        dropLoot(world, rootPos, rootState, player);
         resetStalk(root, rootState);
+        dropLoot(world, rootPos, rootState, player);
         return true;
     }
 

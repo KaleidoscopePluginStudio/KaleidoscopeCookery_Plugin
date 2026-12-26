@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.entity.cat;
 
 import com.destroystokyo.paper.event.entity.EntityAddToWorldEvent;
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Cat;
 import org.bukkit.event.EventHandler;
@@ -21,9 +22,17 @@ public final class FruitBasketCatListener implements Listener {
         if (!(event.getEntity() instanceof Cat cat)) {
             return;
         }
+        FruitBasketCatGoal.restoreIfUnclaimed(cat, plugin);
         FruitBasketCatGoal goal = new FruitBasketCatGoal(cat, plugin);
         if (!Bukkit.getMobGoals().hasGoal(cat, goal.getKey())) {
             Bukkit.getMobGoals().addGoal(cat, 4, goal);
+        }
+    }
+
+    @EventHandler
+    public void onEntityRemove(EntityRemoveFromWorldEvent event) {
+        if (event.getEntity() instanceof Cat cat) {
+            FruitBasketCatGoal.releaseClaimsByCat(cat.getUniqueId());
         }
     }
 }

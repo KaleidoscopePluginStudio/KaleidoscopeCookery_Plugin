@@ -32,6 +32,9 @@ public final class AccurateEditMenu {
     }
 
     public static void open(org.bukkit.entity.Player bukkitPlayer, AccurateRecipeDraft draft) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Player viewer = RecipeMenus.adapt(bukkitPlayer);
         if (viewer == null) {
             return;
@@ -81,6 +84,9 @@ public final class AccurateEditMenu {
                 : MenuIcons.nativePreview(draft.input(), viewer);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             pickItem(bukkitPlayer, click, "设置原料", draft.input(),
                     key -> draft.input(key), () -> reopen(bukkitPlayer, draft));
         });
@@ -91,18 +97,26 @@ public final class AccurateEditMenu {
         Item icon = MenuIcons.icon(MenuButton.CREATE, viewer,
                 MenuIcons.text("食谱 id", NamedTextColor.GOLD),
                 MenuIcons.lore(draft.id().asString(), "左键修改"));
-        return MenuIcons.button(icon, () -> MenuInput.requestText(bukkitPlayer, "食谱 id", "id",
-                draft.id().asString(),
-                raw -> {
-                    Key key = RecipeMenus.parseKey(raw);
-                    if (key == null) {
-                        RecipeMenus.message(bukkitPlayer, "食谱 id 格式不正确");
-                    } else {
-                        draft.id(key);
-                    }
-                    reopen(bukkitPlayer, draft);
-                },
-                () -> reopen(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            MenuInput.requestText(bukkitPlayer, "食谱 id", "id",
+                    draft.id().asString(),
+                    raw -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        Key key = RecipeMenus.parseKey(raw);
+                        if (key == null) {
+                            RecipeMenus.message(bukkitPlayer, "食谱 id 格式不正确");
+                        } else {
+                            draft.id(key);
+                        }
+                        reopen(bukkitPlayer, draft);
+                    },
+                    () -> reopen(bukkitPlayer, draft));
+        });
     }
 
     private static GuiElement countSlot(org.bukkit.entity.Player bukkitPlayer, Player viewer,
@@ -110,13 +124,21 @@ public final class AccurateEditMenu {
         Item icon = MenuIcons.icon(MenuButton.COUNT, viewer,
                 MenuIcons.text("每次产出份数", NamedTextColor.GOLD),
                 MenuIcons.lore("当前 " + draft.resultCount(), "左键输入新值"));
-        return MenuIcons.button(icon, () -> MenuInput.requestInt(bukkitPlayer, "产出份数", "份数",
-                draft.resultCount(), 1, MAX_RESULT_COUNT,
-                value -> {
-                    draft.resultCount(value);
-                    reopen(bukkitPlayer, draft);
-                },
-                () -> reopen(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            MenuInput.requestInt(bukkitPlayer, "产出份数", "份数",
+                    draft.resultCount(), 1, MAX_RESULT_COUNT,
+                    value -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        draft.resultCount(value);
+                        reopen(bukkitPlayer, draft);
+                    },
+                    () -> reopen(bukkitPlayer, draft));
+        });
     }
 
     // 七个成品槽 前 size 个是已有成品 紧随其后的一个是添加按钮 再往后留空
@@ -145,6 +167,9 @@ public final class AccurateEditMenu {
                             "光标持物品左键 直接取该物品", "空手左键 手动输入物品 id"));
             return GuiElement.constant(icon, (element, click) -> {
                 click.cancel();
+                if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                    return;
+                }
                 pickItem(bukkitPlayer, click, "添加成品", null,
                         key -> results.add(new WeightedResult(key, AccurateRecipeDraft.DEFAULT_WEIGHT)),
                         () -> reopen(bukkitPlayer, draft));
@@ -155,6 +180,13 @@ public final class AccurateEditMenu {
         Item icon = MenuIcons.nativePreview(result.key(), viewer);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            if (index < 0 || index >= results.size()) {
+                reopen(bukkitPlayer, draft);
+                return;
+            }
             String type = click.type();
             if ("SHIFT_RIGHT".equals(type)) {
                 results.remove(index);
@@ -167,14 +199,23 @@ public final class AccurateEditMenu {
                 }
                 MenuInput.requestInt(bukkitPlayer, "成品权重", "权重", result.weight(), 1, 10000,
                         value -> {
-                            results.set(index, new WeightedResult(result.key(), value));
+                            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                                return;
+                            }
+                            if (index >= 0 && index < results.size()) {
+                                results.set(index, new WeightedResult(result.key(), value));
+                            }
                             reopen(bukkitPlayer, draft);
                         },
                         () -> reopen(bukkitPlayer, draft));
                 return;
             }
             pickItem(bukkitPlayer, click, "更换成品", result.key(),
-                    key -> results.set(index, new WeightedResult(key, result.weight())),
+                    key -> {
+                        if (index >= 0 && index < results.size()) {
+                            results.set(index, new WeightedResult(key, result.weight()));
+                        }
+                    },
                     () -> reopen(bukkitPlayer, draft));
         });
     }
@@ -193,15 +234,25 @@ public final class AccurateEditMenu {
         if (certain) {
             return MenuIcons.button(icon, () -> reopen(bukkitPlayer, draft));
         }
-        return MenuIcons.button(icon, () -> ConfirmMenu.open(bukkitPlayer, "改为百分百产出",
-                List.of("只保留第一个成品", "其余 " + (results.size() - 1) + " 个会被移除"),
-                () -> {
-                    WeightedResult first = results.getFirst();
-                    results.clear();
-                    results.add(new WeightedResult(first.key(), AccurateRecipeDraft.DEFAULT_WEIGHT));
-                    reopen(bukkitPlayer, draft);
-                },
-                () -> reopen(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            ConfirmMenu.open(bukkitPlayer, "改为百分百产出",
+                    List.of("只保留第一个成品", "其余 " + (results.size() - 1) + " 个会被移除"),
+                    () -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        if (!results.isEmpty()) {
+                            WeightedResult first = results.getFirst();
+                            results.clear();
+                            results.add(new WeightedResult(first.key(), AccurateRecipeDraft.DEFAULT_WEIGHT));
+                        }
+                        reopen(bukkitPlayer, draft);
+                    },
+                    () -> reopen(bukkitPlayer, draft));
+        });
     }
 
     private static GuiElement rotationSlot(org.bukkit.entity.Player bukkitPlayer, Player viewer,
@@ -223,6 +274,9 @@ public final class AccurateEditMenu {
                 MenuIcons.text("保存", NamedTextColor.GREEN),
                 MenuIcons.lore("写回原配置，下一批次使用新值"));
         return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             RecipeMenus.message(bukkitPlayer, "正在保存食谱...");
             var saving = RecipeEditSaves.save(draft, () -> RecipeEditService.saveAccurate(draft));
             if (saving == null) return;
@@ -248,26 +302,34 @@ public final class AccurateEditMenu {
         Item icon = MenuIcons.icon(MenuButton.DELETE, viewer,
                 MenuIcons.text("删除该食谱", NamedTextColor.RED),
                 MenuIcons.lore("同时从配置文件里移除"));
-        return MenuIcons.button(icon, () -> ConfirmMenu.open(bukkitPlayer, "删除食谱",
-                List.of(draft.originalId().asString()),
-                () -> {
-                    // 用 originalId 回查注册表里的原始配方 draft 上的 id 与内容都可能已被改过
-                    AccurateFoodRecipe existing = draft.originalRecipe();
-                    if (existing == null) {
-                        RecipeMenus.message(bukkitPlayer, "食谱已经不存在");
-                        RecipeListMenu.open(bukkitPlayer, draft.cook(), true);
-                        return;
-                    }
-                    RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
-                    RecipeEditService.deleteAccurate(existing).thenAccept(success ->
-                            MenuTasks.runFor(bukkitPlayer, () -> {
-                                RecipeMenus.message(bukkitPlayer, success
-                                        ? "已删除 " + draft.originalId().asString()
-                                        : "配置文件写入失败，食谱未删除");
-                                RecipeListMenu.open(bukkitPlayer, draft.cook(), true);
-                            }));
-                },
-                () -> reopen(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            ConfirmMenu.open(bukkitPlayer, "删除食谱",
+                    List.of(draft.originalId().asString()),
+                    () -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        // 用 originalId 回查注册表里的原始配方 draft 上的 id 与内容都可能已被改过
+                        AccurateFoodRecipe existing = draft.originalRecipe();
+                        if (existing == null) {
+                            RecipeMenus.message(bukkitPlayer, "食谱已经不存在");
+                            RecipeListMenu.open(bukkitPlayer, draft.cook(), true);
+                            return;
+                        }
+                        RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
+                        RecipeEditService.deleteAccurate(existing).thenAccept(success ->
+                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                    RecipeMenus.message(bukkitPlayer, success
+                                            ? "已删除 " + draft.originalId().asString()
+                                            : "配置文件写入失败，食谱未删除");
+                                    RecipeListMenu.open(bukkitPlayer, draft.cook(), true);
+                                }));
+                    },
+                    () -> reopen(bukkitPlayer, draft));
+        });
     }
 
     private static GuiElement backSlot(org.bukkit.entity.Player bukkitPlayer, Player viewer,
@@ -278,6 +340,9 @@ public final class AccurateEditMenu {
     // 光标上有物品就读它的 id 光标空则弹输入框 全程只读光标 不改不吞
     static void pickItem(org.bukkit.entity.Player bukkitPlayer, Click click, String title,
                          Key current, Consumer<Key> apply, Runnable reopen) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Item cursor = click.itemOnCursor();
         if (!ItemUtils.isEmpty(cursor)) {
             apply.accept(cursor.id());
@@ -287,6 +352,9 @@ public final class AccurateEditMenu {
         MenuInput.requestText(bukkitPlayer, title, "物品 id",
                 current == null ? "minecraft:" : current.asString(),
                 raw -> {
+                    if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                        return;
+                    }
                     Key key = RecipeMenus.parseKey(raw);
                     if (key == null) {
                         RecipeMenus.message(bukkitPlayer, "物品 id 格式不正确");

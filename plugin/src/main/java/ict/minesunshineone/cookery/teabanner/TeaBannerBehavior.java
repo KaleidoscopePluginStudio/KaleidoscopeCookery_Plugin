@@ -167,11 +167,11 @@ public final class TeaBannerBehavior extends BukkitBlockBehavior implements Enti
     }
     @Override public void initControllerId(int id) { this.controllerId = id; }
     @Override public BlockEntityController createBlockEntityController(BlockEntity entity) { return new TeaBannerController(entity, this); }
-    private static TeaBannerController controller(World world, BlockPos pos) {
+    private TeaBannerController controller(World world, BlockPos pos) {
         var location = new Location((org.bukkit.World)world.platformWorld(),pos.x(),pos.y(),pos.z());
         if (!Bukkit.isOwnedByCurrentRegion(location)) return null;
         var entity = world.storageWorld().getBlockEntityAtIfLoaded(pos);
-        return entity == null ? null : entity.controller.get(TeaBannerController.class,0);
+        return entity == null ? null : entity.controller.get(TeaBannerController.class, this.controllerId);
     }
     @Override public Item itemToPickup(World world, BlockPos p, ImmutableBlockState state, Player player) {
         var controller = controller(world,p);
@@ -183,8 +183,22 @@ public final class TeaBannerBehavior extends BukkitBlockBehavior implements Enti
         LootFunctions.register(LOOT, section -> (item, context) -> {
             var position = context.getParameterOrThrow(DirectContextParameters.POSITION);
             var at = position.getBlock();
-            var controller = controller(at.world(),new BlockPos(at.x(),at.y(),at.z()));
-            return controller == null ? item : controller.content().intoItem(item);
+            var world = (org.bukkit.World) at.world().platformWorld();
+            var blockPos = new BlockPos(at.x(), at.y(), at.z());
+            var state = context.getOptionalParameter(DirectContextParameters.CUSTOM_BLOCK_STATE).orElse(null);
+            var behavior = state != null ? state.behavior().getFirst(TeaBannerBehavior.class) : null;
+            if (behavior == null) {
+                var def = CraftEngineBlocks.byId(TYPE);
+                if (def != null) {
+                    behavior = def.defaultState().behavior().getFirst(TeaBannerBehavior.class);
+                }
+            }
+            var controller = behavior == null ? null : behavior.controller(at.world(), blockPos);
+            if (controller != null) {
+                return controller.content().intoItem(item);
+            }
+            var removed = TeaBannerController.claimRemoved(world, at.x(), at.y(), at.z());
+            return removed == null ? item : removed.intoItem(item);
         });
     }
     @Override public InteractionResult useOnBlock(UseOnContext context, ImmutableBlockState state) {

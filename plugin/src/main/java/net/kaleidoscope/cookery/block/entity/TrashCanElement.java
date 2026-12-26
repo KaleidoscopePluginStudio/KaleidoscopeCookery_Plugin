@@ -83,7 +83,7 @@ public final class TrashCanElement implements FurnitureElement {
 
     public void refreshItemsAndBroadcast() {
         Item[] s = controller.storage();
-        Iterable<Player> tracked = controller.furniture().getTrackedBy();
+        List<Player> tracked = controller.furniture().trackedBy();
         for (int i = 0; i < STORAGE_SLOTS; i++) {
             boolean was = items[i].present();
             items[i].set(itemPos(i), s[i].isEmpty() ? s[i] : s[i].copyWithCount(1));
@@ -203,7 +203,7 @@ public final class TrashCanElement implements FurnitureElement {
             return;
         }
         this.itemsHidden = hidden;
-        for (Player p : controller.furniture().getTrackedBy()) {
+        for (Player p : controller.furniture().trackedBy()) {
             for (DroppedItemDisplay d : items) {
                 if (hidden) {
                     d.hide(p);

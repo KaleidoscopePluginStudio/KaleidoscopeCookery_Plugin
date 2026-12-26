@@ -9,6 +9,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.item.DataComponentTypes;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -17,15 +18,20 @@ import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.item.component.DataComponentKeys;
 import net.momirealms.craftengine.core.util.ItemUtils;
+import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.potion.PotionType;
 
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -47,9 +53,13 @@ public final class LunchBagEating {
     private static final Object CONSUMABLE_COMPONENT = DataComponentTypes.byId(DataComponentKeys.CONSUMABLE);
     private static final String APPLY_EFFECTS_TYPE = "minecraft:apply_effects";
     private static final int DEFAULT_EFFECT_TICKS = 20;
+    private static final Key POTION_ID = Key.of("minecraft:potion");
 
     // 换成进食态 玩家按住右键时客户端会自行重新发起使用 原版据 consumable 组件播放进食动画
     public static void begin(Player player, InteractionHand hand, Item bag) {
+        if (bag.count() != 1) {
+            return;
+        }
         Item eating = LunchBagContents.toEatingForm(bag);
         if (ItemUtils.isEmpty(eating)) {
             return;
@@ -64,13 +74,17 @@ public final class LunchBagEating {
     // 吃完一口 扣掉第一格的一个并结算营养 直接把收纳态写回手上
     // 不走 restore 扫背包 免得和原版正在进行的物品栏改动抢同一个物品
     public static void finish(org.bukkit.entity.Player bukkitPlayer, EquipmentSlot hand, Item eating) {
-        if (!ItemPolicy.consumable(ItemKeys.TRANSMUTATION_LUNCH_BAG.asString())) {
+        if (eating.count() != 1 || !ItemPolicy.consumable(ItemKeys.TRANSMUTATION_LUNCH_BAG.asString())) {
             restore(bukkitPlayer);
             return;
         }
         Item food = LunchBagContents.removeOneForEating(eating);
         if (!ItemUtils.isEmpty(food)) {
-            applyNutrition(bukkitPlayer, food);
+            if (POTION_ID.equals(food.vanillaId())) {
+                applyPotion(bukkitPlayer, food);
+            } else {
+                applyNutrition(bukkitPlayer, food);
+            }
             KaleidoscopeAdvancements.recordEvent(bukkitPlayer, "use_transmutation_lunch_bag");
         }
         Item bag = LunchBagContents.toBagForm(eating);
@@ -89,6 +103,7 @@ public final class LunchBagEating {
         PlayerInventory inventory = bukkitPlayer.getInventory();
         ItemStack[] contents = inventory.getContents();
         boolean changed = false;
+        int extraEmptyBags = 0;
 
         for (int slot = 0; slot < contents.length; slot++) {
             ItemStack stack = contents[slot];
@@ -99,11 +114,13 @@ public final class LunchBagEating {
             if (!LunchBagContents.isEatingForm(wrapped)) {
                 continue;
             }
+            int extras = Math.max(0, wrapped.count() - 1);
             Item bag = LunchBagContents.toBagForm(wrapped);
             if (ItemUtils.isEmpty(bag)) {
                 continue;
             }
             inventory.setItem(slot, ItemStackUtils.getBukkitStack(bag));
+            extraEmptyBags += extras;
             changed = true;
         }
 
@@ -111,16 +128,50 @@ public final class LunchBagEating {
         if (cursor != null && !cursor.getType().isAir()) {
             Item wrappedCursor = BukkitItemManager.instance().wrap(cursor);
             if (LunchBagContents.isEatingForm(wrappedCursor)) {
+                int extras = Math.max(0, wrappedCursor.count() - 1);
                 Item bag = LunchBagContents.toBagForm(wrappedCursor);
                 if (!ItemUtils.isEmpty(bag)) {
                     bukkitPlayer.setItemOnCursor(ItemStackUtils.getBukkitStack(bag));
+                    extraEmptyBags += extras;
                     changed = true;
+                }
+            }
+        }
+
+        if (extraEmptyBags > 0) {
+            Player cePlayer = BukkitAdaptor.adapt(bukkitPlayer);
+            for (int i = 0; i < extraEmptyBags; i++) {
+                Item emptyBag = InventoryUtils.createOrEmpty(ItemKeys.TRANSMUTATION_LUNCH_BAG);
+                if (!ItemUtils.isEmpty(emptyBag)) {
+                    InventoryUtils.give(cePlayer, emptyBag);
                 }
             }
         }
 
         if (changed) {
             bukkitPlayer.updateInventory();
+        }
+    }
+
+    private static void applyPotion(org.bukkit.entity.Player bukkitPlayer, Item potion) {
+        ItemStack stack = ItemStackUtils.getBukkitStack(potion);
+        if (stack.getItemMeta() instanceof PotionMeta meta) {
+            PotionType base = meta.getBasePotionType();
+            if (base != null) {
+                for (PotionEffect effect : base.getPotionEffects()) {
+                    bukkitPlayer.addPotionEffect(effect);
+                }
+            }
+            for (PotionEffect effect : meta.getCustomEffects()) {
+                bukkitPlayer.addPotionEffect(effect);
+            }
+        }
+        bukkitPlayer.playSound(bukkitPlayer.getLocation(), Sound.ENTITY_GENERIC_DRINK, BURP_VOLUME, BURP_PITCH);
+        if (bukkitPlayer.getGameMode() != GameMode.CREATIVE) {
+            Item bottle = BukkitItemManager.instance().wrap(new ItemStack(Material.GLASS_BOTTLE));
+            if (!ItemUtils.isEmpty(bottle)) {
+                InventoryUtils.give(BukkitAdaptor.adapt(bukkitPlayer), bottle);
+            }
         }
     }
 
@@ -225,6 +276,9 @@ public final class LunchBagEating {
 
     // 倒出全部 供潜行左键用
     public static void dropContents(Player player, InteractionHand hand, Item bag) {
+        if (bag.count() != 1) {
+            return;
+        }
         List<Item> contents = LunchBagContents.removeAll(bag);
         if (contents.isEmpty()) {
             return;

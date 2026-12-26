@@ -206,19 +206,19 @@ public final class KaleidoscopeUpdateChecker {
             snapshot = new ArrayList<>(ENTRIES.values());
         }
 
-        HttpClient client = HttpClient.newBuilder()
+        List<UpdateNotice> found = new ArrayList<>();
+        try (HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(HTTP_TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
-
-        List<UpdateNotice> found = new ArrayList<>();
-        for (Entry entry : snapshot) {
-            if (!entry.plugin().isEnabled()) {
-                continue;
-            }
-            UpdateNotice notice = queryLatest(client, entry);
-            if (notice != null) {
-                found.add(notice);
+                .build()) {
+            for (Entry entry : snapshot) {
+                if (!entry.plugin().isEnabled()) {
+                    continue;
+                }
+                UpdateNotice notice = queryLatest(client, entry);
+                if (notice != null) {
+                    found.add(notice);
+                }
             }
         }
 
@@ -329,15 +329,18 @@ public final class KaleidoscopeUpdateChecker {
         if (!isMasterEnabled() || !isMasterNotifyOpEnabled()) {
             return;
         }
-        if (!player.isOp() && !player.hasPermission(PERMISSION_NOTIFY)) {
-            return;
-        }
         UUID playerId = player.getUniqueId();
-        if (!NOTIFIED_OPS.add(playerId)) {
+        if (NOTIFIED_OPS.contains(playerId)) {
             return;
         }
         SafeScheduler.runEntityDelayed(host, player, () -> {
             if (!player.isOnline()) {
+                return;
+            }
+            if (!player.isOp() && !player.hasPermission(PERMISSION_NOTIFY)) {
+                return;
+            }
+            if (!NOTIFIED_OPS.add(playerId)) {
                 return;
             }
             sendPlayerNotices(player, notices);

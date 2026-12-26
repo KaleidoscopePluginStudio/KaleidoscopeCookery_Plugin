@@ -60,6 +60,7 @@ public final class ScarecrowController extends FurnitureController {
     private Protection indexedProtection;
     // 点亮的那一格 家具被旋转过后按现位置反算会清错格 所以记下点灯时那个坐标
     private BlockPos litPos;
+    private boolean removed;
 
     public ScarecrowController(Furniture furniture, ScarecrowBehavior behavior) {
         super(furniture);
@@ -238,9 +239,10 @@ public final class ScarecrowController extends FurnitureController {
         if (ItemUtils.isEmpty(this.items[slot])) {
             return InteractionResult.PASS;
         }
-        InventoryUtils.giveOrHold(player, InteractionHand.MAIN_HAND, this.items[slot]);
+        Item taken = this.items[slot];
         this.items[slot] = Item.empty();
         refresh();
+        InventoryUtils.giveOrHold(player, InteractionHand.MAIN_HAND, taken);
         player.swingHand(InteractionHand.MAIN_HAND);
         return InteractionResult.SUCCESS_AND_CANCEL;
     }
@@ -418,14 +420,19 @@ public final class ScarecrowController extends FurnitureController {
 
     @Override
     public void preRemove(Player player) {
+        if (this.removed) {
+            return;
+        }
+        this.removed = true;
         removeFromIndex();
         releasePerch(false);
         clearLight();
+        Item[] snapshot = Arrays.copyOf(this.items, this.items.length);
+        Arrays.fill(this.items, Item.empty());
         WorldPosition position = furniture().position();
         // 从身上而不是脚下掉 免得物品卡进底座模型里
         WorldPosition dropAt = new WorldPosition(position.world(), position.x, position.y + 1, position.z);
-        DropUtils.dropAll(position.world(), dropAt, Arrays.asList(this.items));
-        Arrays.fill(this.items, Item.empty());
+        DropUtils.dropAll(position.world(), dropAt, Arrays.asList(snapshot));
     }
 
     @Override

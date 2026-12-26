@@ -195,7 +195,7 @@ public final class UltimateAdvancementIntegration implements AdvancementTracker,
         FoliaUtil.runEntity(player, () -> awardOnPlayerThread(player, matches));
     }
 
-    private synchronized void awardOnPlayerThread(Player player, List<AdvancementCatalog.Match> matches) {
+    private void awardOnPlayerThread(Player player, List<AdvancementCatalog.Match> matches) {
         State current = state;
         if (current == null || closed || !player.isOnline()) return;
         if (!api.isLoaded(player)) {
@@ -205,7 +205,7 @@ public final class UltimateAdvancementIntegration implements AdvancementTracker,
         for (AdvancementCatalog.Match match : matches) {
             // A third-party progression listener may rebuild the tree during a grant.
             State latest = state;
-            if (latest == null) return;
+            if (latest == null || closed || !player.isOnline()) return;
             Advancement target = latest.targets().get(match);
             if (target != null && !target.isGranted(player)) target.grant(player);
         }

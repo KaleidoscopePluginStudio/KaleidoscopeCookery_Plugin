@@ -30,6 +30,9 @@ public final class TeapotEditMenu {
     }
 
     public static void open(org.bukkit.entity.Player bukkitPlayer, TeapotRecipeDraft draft) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Player viewer = RecipeMenus.adapt(bukkitPlayer);
         if (viewer == null) {
             return;
@@ -73,26 +76,42 @@ public final class TeapotEditMenu {
                 ? MenuIcons.icon(MenuButton.LIQUID, viewer, MenuIcons.text("设置液体", NamedTextColor.AQUA),
                         MenuIcons.lore("左键从已登记的液体里选择"))
                 : MenuIcons.nativePreview(MenuIcons.liquidIconKey(fluid), viewer);
-        return MenuIcons.button(icon, () -> DialogChoicePrompt.open(bukkitPlayer, "选择液体",
-                "只能用 teapot_liquid 里登记过的 自定义可填别的",
-                liquidChoices(),
-                value -> {
-                    draft.fluid(Key.of(value));
-                    open(bukkitPlayer, draft);
-                },
-                () -> MenuInput.requestText(bukkitPlayer, "液体 id", "id",
-                        draft.fluid() == null ? "minecraft:" : draft.fluid().asString(),
-                        raw -> {
-                            Key key = RecipeMenus.parseKey(raw);
-                            if (key == null) {
-                                RecipeMenus.message(bukkitPlayer, "液体 id 格式不正确");
-                            } else {
-                                draft.fluid(key);
-                            }
-                            open(bukkitPlayer, draft);
-                        },
-                        () -> open(bukkitPlayer, draft)),
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            DialogChoicePrompt.open(bukkitPlayer, "选择液体",
+                    "只能用 teapot_liquid 里登记过的 自定义可填别的",
+                    liquidChoices(),
+                    value -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        draft.fluid(Key.of(value));
+                        open(bukkitPlayer, draft);
+                    },
+                    () -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        MenuInput.requestText(bukkitPlayer, "液体 id", "id",
+                                draft.fluid() == null ? "minecraft:" : draft.fluid().asString(),
+                                raw -> {
+                                    if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                                        return;
+                                    }
+                                    Key key = RecipeMenus.parseKey(raw);
+                                    if (key == null) {
+                                        RecipeMenus.message(bukkitPlayer, "液体 id 格式不正确");
+                                    } else {
+                                        draft.fluid(key);
+                                    }
+                                    open(bukkitPlayer, draft);
+                                },
+                                () -> open(bukkitPlayer, draft));
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 
     // 按钮列表从已登记的液体生成 加一种就自动多一个按钮
@@ -117,10 +136,16 @@ public final class TeapotEditMenu {
         if (draft.input() != null && !ItemUtils.isEmpty(icon)) icon.count(draft.ingredientCount());
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if ("RIGHT".equals(click.type()) || "SHIFT_RIGHT".equals(click.type())) {
                 MenuInput.requestInt(bukkitPlayer, "消耗数量", "值", draft.ingredientCount(),
                         1, TeapotRecipeDraft.MAX_COUNT,
                         value -> {
+                            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                                return;
+                            }
                             draft.ingredientCount(value);
                             open(bukkitPlayer, draft);
                         },
@@ -141,10 +166,16 @@ public final class TeapotEditMenu {
                         draft.resultCount(), draft.fixedServings());
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if ("RIGHT".equals(click.type()) || "SHIFT_RIGHT".equals(click.type())) {
                 MenuInput.requestInt(bukkitPlayer, "产出数量", "值", draft.resultCount(),
                         1, TeapotRecipeDraft.MAX_COUNT,
                         value -> {
+                            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                                return;
+                            }
                             draft.resultCount(value);
                             open(bukkitPlayer, draft);
                         },
@@ -167,18 +198,26 @@ public final class TeapotEditMenu {
         Item icon = MenuIcons.icon(MenuButton.CREATE, viewer,
                 MenuIcons.text("食谱 id", NamedTextColor.GOLD),
                 MenuIcons.lore(draft.id().asString(), "左键修改"));
-        return MenuIcons.button(icon, () -> MenuInput.requestText(bukkitPlayer, "食谱 id", "id",
-                draft.id().asString(),
-                raw -> {
-                    Key key = RecipeMenus.parseKey(raw);
-                    if (key == null) {
-                        RecipeMenus.message(bukkitPlayer, "食谱 id 格式不正确");
-                    } else {
-                        draft.id(key);
-                    }
-                    open(bukkitPlayer, draft);
-                },
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            MenuInput.requestText(bukkitPlayer, "食谱 id", "id",
+                    draft.id().asString(),
+                    raw -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        Key key = RecipeMenus.parseKey(raw);
+                        if (key == null) {
+                            RecipeMenus.message(bukkitPlayer, "食谱 id 格式不正确");
+                        } else {
+                            draft.id(key);
+                        }
+                        open(bukkitPlayer, draft);
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 
     private static GuiElement saveSlot(org.bukkit.entity.Player bukkitPlayer, Player viewer,
@@ -186,6 +225,9 @@ public final class TeapotEditMenu {
         Item icon = MenuIcons.icon(MenuButton.SAVE, viewer,
                 MenuIcons.text("保存", NamedTextColor.GREEN));
         return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             RecipeMenus.message(bukkitPlayer, "正在保存食谱...");
             var saving = RecipeEditSaves.save(draft, () -> RecipeEditService.saveTeapot(draft));
             if (saving == null) return;
@@ -210,24 +252,32 @@ public final class TeapotEditMenu {
         }
         Item icon = MenuIcons.icon(MenuButton.DELETE, viewer,
                 MenuIcons.text("删除", NamedTextColor.RED));
-        return MenuIcons.button(icon, () -> ConfirmMenu.open(bukkitPlayer, "删除茶壶食谱",
-                List.of(draft.originalId().asString()),
-                () -> {
-                    TeapotRecipe existing = draft.originalRecipe();
-                    if (existing == null) {
-                        RecipeMenus.message(bukkitPlayer, "食谱已经不存在");
-                        RecipeListMenu.open(bukkitPlayer, ApplianceType.TEAPOT, true);
-                        return;
-                    }
-                    RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
-                    RecipeEditService.deleteTeapot(existing).thenAccept(success ->
-                            MenuTasks.runFor(bukkitPlayer, () -> {
-                                RecipeMenus.message(bukkitPlayer, success
-                                        ? "已删除 " + draft.originalId().asString()
-                                        : "配置文件写入失败，食谱未删除");
-                                RecipeListMenu.open(bukkitPlayer, ApplianceType.TEAPOT, true);
-                            }));
-                },
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            ConfirmMenu.open(bukkitPlayer, "删除茶壶食谱",
+                    List.of(draft.originalId().asString()),
+                    () -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        TeapotRecipe existing = draft.originalRecipe();
+                        if (existing == null) {
+                            RecipeMenus.message(bukkitPlayer, "食谱已经不存在");
+                            RecipeListMenu.open(bukkitPlayer, ApplianceType.TEAPOT, true);
+                            return;
+                        }
+                        RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
+                        RecipeEditService.deleteTeapot(existing).thenAccept(success ->
+                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                    RecipeMenus.message(bukkitPlayer, success
+                                            ? "已删除 " + draft.originalId().asString()
+                                            : "配置文件写入失败，食谱未删除");
+                                    RecipeListMenu.open(bukkitPlayer, ApplianceType.TEAPOT, true);
+                                }));
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 }

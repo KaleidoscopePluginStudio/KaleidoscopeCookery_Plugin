@@ -30,6 +30,19 @@ public record CookingPlan(boolean valid, boolean matched, Key recipeId, int work
         }
     }
 
+    // Counts are final at admission: reload, preview and extraction must never multiply them again.
+    public static Output graded(ApplianceType type, Key key, int base, DishQuality grade) {
+        int limit = 9;
+        if (type == ApplianceType.POT) {
+            Item output = InventoryUtils.createOrEmpty(key);
+            if (ItemUtils.isEmpty(output)) throw new IllegalStateException("Missing dish " + key);
+            limit = output.maxStackSize();
+        }
+        return new Output(key, grade.portions(base, limit), List.of(), grade);
+    }
+
+    public DishQuality grade() { return outputs.isEmpty() ? null : outputs.getFirst().quality(); }
+
     public CookingPlan {
         if (workRequired < 1 || ingredientCount < 1) throw new IllegalArgumentException("Invalid batch work");
         if (carrierTag != null && carrier == null) throw new IllegalArgumentException("Missing carrier display item");
@@ -78,8 +91,7 @@ public record CookingPlan(boolean valid, boolean matched, Key recipeId, int work
         try {
         List<Item> built = new ArrayList<>(outputs.size());
         for (Output output : outputs) {
-            Item item = output.quality() == null ? InventoryUtils.createOrEmpty(output.key())
-                    : FlexMatcher.buildDish(output.key(), output.quality());
+            Item item = InventoryUtils.createOrEmpty(output.key());
             if (ItemUtils.isEmpty(item)) return Optional.empty();
             if (!output.lore().isEmpty()) {
                 item.loreComponent(output.lore().stream()

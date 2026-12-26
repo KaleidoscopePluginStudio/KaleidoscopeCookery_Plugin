@@ -115,6 +115,7 @@ public final class TeapotController extends BlockEntityController {
     private boolean textShown;
     private boolean creativeBreak;
     private boolean pickedUp;
+    private boolean removed;
 
     public void markCreativeBreak() {
         this.creativeBreak = true;
@@ -275,7 +276,7 @@ public final class TeapotController extends BlockEntityController {
         if (status != PUT_INGREDIENT || input.isEmpty()) {
             return false;
         }
-        InventoryUtils.giveOrHold(player, hand, input.copy());
+        Item removedInput = input.copy();
         input = Item.empty();
         currentTick = -1;
         cookingPlan = null;
@@ -285,26 +286,38 @@ public final class TeapotController extends BlockEntityController {
         progressDirty = false;
         markChanged();
         refreshDisplay();
+        InventoryUtils.giveOrHold(player, hand, removedInput);
         return true;
     }
 
     // 空手取走整壶
     public boolean takeTeapot(Player player, InteractionHand hand) {
-        if (status == PROCESSING) {
+        if (status == PROCESSING || pickedUp || removed) {
             return false;
         }
         Item teapot = buildDroppedTeapot();
         if (ItemUtils.isEmpty(teapot)) {
             return false;
         }
-        if (!input.isEmpty()) {
-            DropUtils.dropAtCenter(blockEntity, input);
-            input = Item.empty();
-        }
+        var ceWorld = blockEntity.world.world();
+        BlockPos pos = blockEntity.pos;
+        Item droppedInput = input;
+        input = Item.empty();
+        fluid = null;
+        result = Item.empty();
+        servings = 0;
+        fixedServings = 0;
+        currentTick = -1;
+        cookingPlan = null;
         pickedUp = true;
-        playSound(LANTERN_BREAK, 0.6f);
-        InventoryUtils.giveOrHold(player, hand, teapot);
+        removed = true;
         removeBlock();
+        float pitch = 0.8f + ThreadLocalRandom.current().nextFloat() * 0.2f;
+        ceWorld.playSound(Vec3d.atCenterOf(pos), LANTERN_BREAK, 0.6f, pitch, SoundSource.BLOCK);
+        if (!droppedInput.isEmpty()) {
+            ceWorld.dropItemNaturally(new Vec3d(pos.x() + 0.5, pos.y() + 0.5, pos.z() + 0.5), droppedInput);
+        }
+        InventoryUtils.giveOrHold(player, hand, teapot);
         return true;
     }
 
@@ -616,19 +629,26 @@ public final class TeapotController extends BlockEntityController {
 
     @Override
     public void onRemove() {
-        if (pickedUp) {
+        if (removed || pickedUp) {
             return;
         }
-        if (!input.isEmpty()) {
-            DropUtils.dropOnRemove(blockEntity, input);
+        removed = true;
+        Item droppedInput = input;
+        input = Item.empty();
+        Item teapot = creativeBreak ? Item.empty() : buildDroppedTeapot();
+        fluid = null;
+        result = Item.empty();
+        servings = 0;
+        fixedServings = 0;
+        currentTick = -1;
+        cookingPlan = null;
+        if (!droppedInput.isEmpty()) {
+            DropUtils.dropOnRemove(blockEntity, droppedInput);
         }
-        if (creativeBreak) {
-            return;
-        }
-        Item teapot = buildDroppedTeapot();
         if (!ItemUtils.isEmpty(teapot)) {
             DropUtils.dropOnRemove(blockEntity, teapot);
         }
+        super.onRemove();
     }
 
     private Item buildDroppedTeapot() {

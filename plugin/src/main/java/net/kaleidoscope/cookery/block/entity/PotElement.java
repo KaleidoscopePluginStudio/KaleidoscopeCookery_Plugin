@@ -151,6 +151,7 @@ public final class PotElement implements BlockEntityElement {
         for (int i = 0; i < ingredientCount; i++) jumpH[i] = (i * 0.025f) + (0.3f + random.nextFloat() * 0.6f);
         int stepDuration = 3;
         var world = controller.blockEntity().world.world();
+        org.bukkit.World expectedWorld = (org.bukkit.World) world.platformWorld();
         int chunkX = controller.blockEntity().pos.x >> 4;
         int chunkZ = controller.blockEntity().pos.z >> 4;
 
@@ -158,6 +159,9 @@ public final class PotElement implements BlockEntityElement {
             final int currentStep = step;
             long delay = step == 1 ? 0 : stepDuration * (step - 1L);
             Runnable phaseRunnable = () -> {
+                if (!controller.blockEntity().isValid()) {
+                    return;
+                }
                 List<Object> packetList = new ArrayList<>();
                 for (int i = 0; i < ingredientCount; i++) {
                     float stackHeight = i * 0.025f;
@@ -171,12 +175,23 @@ public final class PotElement implements BlockEntityElement {
                     packetList.add(metaPacket);
                 }
                 Object bundle = ClientboundBundlePacketProxy.INSTANCE.newInstance(packetList);
-                recipients.forEach(p -> p.sendPacket(bundle, false));
+                for (Player p : recipients) {
+                    if (isViewerReady(p, expectedWorld)) {
+                        p.sendPacket(bundle, false);
+                    }
+                }
             };
             if (delay == 0) phaseRunnable.run();
             else animationTasks.add(FoliaUtil.runLater(phaseRunnable, delay, world, chunkX, chunkZ));
         }
         animationTasks.add(FoliaUtil.runLater(animationTasks::clear, stepDuration * 8L, world, chunkX, chunkZ));
+    }
+
+    private static boolean isViewerReady(Player p, org.bukkit.World expectedWorld) {
+        if (!(p.platformPlayer() instanceof org.bukkit.entity.Player bp)) {
+            return false;
+        }
+        return bp.isOnline() && bp.isValid() && bp.getWorld() == expectedWorld;
     }
 
     private float getParabolaHeightForStep(int step, float baseH, float topH, float range) {

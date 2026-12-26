@@ -93,7 +93,7 @@ public final class ChoppingBoardDispenser implements Listener, AutoCloseable {
                 // Source dispenser cutting does not damage the knife or shrink its stack.
                 int level = EnchantmentSettings.enabled(QUICK_KNIFE.asString())
                         ? ItemStackUtils.wrap(input).getEnchantment(QUICK_KNIFE).map(e -> e.level()).orElse(0) : 0;
-                accepted = board.cut(KitchenToolEnchantments.chopStep(level)) != ChoppingBoardController.CutResult.NOTHING;
+                accepted = board.cut(KitchenToolEnchantments.chopStep(level), null, input) != ChoppingBoardController.CutResult.NOTHING;
             } else {
                 // Debit and commit together on the same region. No inventory writes on a rejected recipe.
                 ItemStack previous = snapshot[slot];

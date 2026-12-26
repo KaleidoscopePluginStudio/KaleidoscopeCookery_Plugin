@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.item;
 
+import net.kaleidoscope.lib.item.ContainerGuards;
 import net.kaleidoscope.lib.recipe.ItemPolicy;
 
 import net.kaleidoscope.cookery.api.ItemTags;
@@ -8,6 +9,8 @@ import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.Player;
+import org.bukkit.Bukkit;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.item.DataComponentTypes;
@@ -54,11 +57,17 @@ public final class LunchBagContents {
         if (ItemUtils.isEmpty(target)) {
             return Item.empty();
         }
-        Item switched=from.transmuteCopy(target.vanillaId(),from.count());
+        Item switched = from.transmuteCopy(target.vanillaId(), 1);
         switched.customId(targetId);
-        for(Object component:new Object[]{FOOD,CONSUMABLE})if(component!=null) {
-            if(target.hasComponent(component))switched.setExactComponent(component,target.getExactComponent(component));
-            else switched.removeComponent(component);
+        switched.maxStackSize(1);
+        for (Object component : new Object[]{FOOD, CONSUMABLE}) {
+            if (component != null) {
+                if (target.hasComponent(component)) {
+                    switched.setExactComponent(component, target.getExactComponent(component));
+                } else {
+                    switched.removeComponent(component);
+                }
+            }
         }
         return switched;
     }
@@ -67,16 +76,13 @@ public final class LunchBagContents {
         if (ItemUtils.isEmpty(food) || isLunchBag(food) || isEatingForm(food)) {
             return false;
         }
-        if (food.hasComponent(DataComponentTypes.CONTAINER)
-                || food.hasComponent(DataComponentTypes.BUNDLE_CONTENTS)) {
+        if (ContainerGuards.isNestedContainer(food)) {
             return false;
         }
         if (ItemTags.instance().matchesId(BLACKLIST_TAG, food.id())) {
             return false;
         }
-        String material = ItemStackUtils.getBukkitStack(food).getType().name();
-        return !material.endsWith("SHULKER_BOX")
-                && ((FOOD != null && food.hasComponent(FOOD)) || POTION_ID.equals(food.vanillaId()));
+        return (FOOD != null && food.hasComponent(FOOD)) || POTION_ID.equals(food.vanillaId());
     }
 
     public static boolean canConsume(Item food) {
@@ -248,11 +254,37 @@ public final class LunchBagContents {
 
     // 原版塞入路径不止一条 逐个事件拦容易漏 事后扫一遍把不该在袋里的挑出来还给玩家
     public static void sanitizeInventory(org.bukkit.entity.Player bukkitPlayer) {
-        if (!bukkitPlayer.isOnline()) {
+        if (!bukkitPlayer.isOnline() || !Bukkit.isOwnedByCurrentRegion(bukkitPlayer)) {
             return;
         }
-        ItemStack[] contents = bukkitPlayer.getInventory().getContents();
-        Player cePlayer = null;
+        Player cePlayer = sanitizeSlots(bukkitPlayer, bukkitPlayer.getInventory(), null);
+
+        ItemStack cursor = bukkitPlayer.getItemOnCursor();
+        if (cursor != null && !cursor.getType().isAir()) {
+            Item bag = wrap(cursor);
+            if (isLunchBag(bag) || isEatingForm(bag)) {
+                List<Item> removed = stripDisallowed(bag);
+                if (!removed.isEmpty()) {
+                    bukkitPlayer.setItemOnCursor(ItemStackUtils.getBukkitStack(bag));
+                    if (cePlayer == null) {
+                        cePlayer = BukkitAdaptor.adapt(bukkitPlayer);
+                    }
+                    for (Item item : removed) {
+                        InventoryUtils.give(cePlayer, item);
+                    }
+                }
+            }
+        }
+
+        Inventory top = bukkitPlayer.getOpenInventory().getTopInventory();
+        if (isModifiableStorageInventory(top)
+                && (top.getLocation() == null || Bukkit.isOwnedByCurrentRegion(top.getLocation()))) {
+            sanitizeSlots(bukkitPlayer, top, cePlayer);
+        }
+    }
+
+    private static Player sanitizeSlots(org.bukkit.entity.Player bukkitPlayer, Inventory inventory, Player cePlayer) {
+        ItemStack[] contents = inventory.getContents();
         for (int slot = 0; slot < contents.length; slot++) {
             ItemStack stack = contents[slot];
             if (stack == null || stack.getType().isAir()) {
@@ -266,7 +298,7 @@ public final class LunchBagContents {
             if (removed.isEmpty()) {
                 continue;
             }
-            bukkitPlayer.getInventory().setItem(slot, ItemStackUtils.getBukkitStack(bag));
+            inventory.setItem(slot, ItemStackUtils.getBukkitStack(bag));
             if (cePlayer == null) {
                 cePlayer = BukkitAdaptor.adapt(bukkitPlayer);
             }
@@ -274,6 +306,19 @@ public final class LunchBagContents {
                 InventoryUtils.give(cePlayer, item);
             }
         }
+        return cePlayer;
+    }
+
+    private static boolean isModifiableStorageInventory(Inventory inventory) {
+        if (inventory == null
+                || net.momirealms.craftengine.bukkit.util.InventoryUtils.isCustomContainer(inventory)) {
+            return false;
+        }
+        return switch (inventory.getType()) {
+            case ENDER_CHEST -> true;
+            case CHEST, BARREL, SHULKER_BOX, DISPENSER, DROPPER, HOPPER -> inventory.getLocation() != null;
+            default -> false;
+        };
     }
     private static Item wrap(ItemStack stack) {
         if (stack == null || stack.getType().isAir()) {

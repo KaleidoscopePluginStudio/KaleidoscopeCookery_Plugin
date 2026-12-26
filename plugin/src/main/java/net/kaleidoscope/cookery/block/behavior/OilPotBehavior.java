@@ -16,6 +16,7 @@ import net.momirealms.craftengine.core.block.behavior.BlockBehaviorFactory;
 import net.momirealms.craftengine.core.block.behavior.EntityBlock;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
+import net.momirealms.craftengine.core.block.setting.PushReaction;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.Player;
@@ -158,6 +159,11 @@ public final class OilPotBehavior extends BukkitBlockBehavior implements EntityB
     private static class Factory implements BlockBehaviorFactory<OilPotBehavior> {
         @Override
         public OilPotBehavior create(BlockDefinition block, ConfigSection section) {
+            for (ImmutableBlockState state : block.variantProvider().states()) {
+                if (state.settings() != null) {
+                    state.settings().pushReaction(PushReaction.IMMOVEABLE);
+                }
+            }
             OilPotBehavior b = new OilPotBehavior(block);
             b.maxOil = BehaviorConfig.getInt(section, b.maxOil, "max_oil", "max-oil");
             b.oilItem = Key.of(BehaviorConfig.getString(section, b.oilItem.asString(), "oil_item", "oil-item"));

@@ -37,7 +37,7 @@ final class TeaBannerElement implements BlockEntityElement {
         display.setPackets(i, packets.spawn(display.id(i), display.uuid(i)), packets.meta(display.id(i)));
     }
     @Override public void activate() { refresh(); }
-    @Override public void show(Player player) { display.showSlot(player,0); display.showSlot(player,1); }
-    @Override public void update(Player player) { show(player); }
-    @Override public void hide(Player player) { display.removeAll(player); }
+    @Override public void show(Player player) { display.show(player); }
+    @Override public void update(Player player) { display.update(player); }
+    @Override public void hide(Player player) { display.hide(player); }
 }

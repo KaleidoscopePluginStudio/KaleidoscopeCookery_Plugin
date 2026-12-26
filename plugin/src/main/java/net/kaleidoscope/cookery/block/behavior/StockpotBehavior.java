@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.cookery.item.RecipeBinder;
 import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
@@ -65,7 +66,35 @@ import java.util.List;
 import java.util.Objects;
 import org.bukkit.Bukkit;
 
-public final class StockpotBehavior extends BukkitBlockBehavior implements EntityBlock {
+public final class StockpotBehavior extends BukkitBlockBehavior implements EntityBlock, net.momirealms.craftengine.core.block.behavior.WorldlyContainerHolder {
+    private static KitchenPort port(Object[] args) {
+        var world = net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy.INSTANCE.getWorld(args[1]);
+        var pos = net.momirealms.craftengine.bukkit.util.LocationUtils.fromBlockPos(args[2]);
+        var owner = net.kaleidoscope.lib.block.BlockControllers.interactive(world, pos, StockpotController.class);
+        return owner == null ? null : owner.automation();
+    }
+
+    @Override public Object getContainer(Object block, Object[] args) {
+        var port = port(args);
+        return port == null ? null : port.container();
+    }
+    @Override public boolean hasAnalogOutputSignal(Object block, Object[] args) { return true; }
+    @Override public int getAnalogOutputSignal(Object block, Object[] args) {
+        var port = port(args);
+        return port == null ? 0 : port.signal();
+    }
+    @Override public void entityInside(Object block, Object[] args) {
+        if (net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy.INSTANCE.getBukkitEntity(args[3])
+                instanceof org.bukkit.entity.Item drop) {
+            var port = port(args);
+            if (port != null) port.absorb(drop);
+        }
+    }
+    @Override public void neighborChanged(Object block, Object[] args) {
+        var port = port(args);
+        if (port != null) port.powerChanged();
+    }
+
 
     private static final AtomicBoolean CHAIN_SUPPORT_WARNED = new AtomicBoolean();
     public static final BlockBehaviorFactory<StockpotBehavior> FACTORY = new Factory();
@@ -184,7 +213,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
     private boolean isStockpotTool(Item item) {
         return ItemMatch.is(item, lidItem)
                 || ItemMatch.is(item, recipeItemNoRecipe)
-                || ItemMatch.is(item, recipeItemHasRecipe);
+                || ItemMatch.is(item, recipeItemHasRecipe) || RecipeBinder.isBinder(item);
     }
 
     // 盖上锅盖
@@ -265,7 +294,7 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
     private InteractionResult handleRecipe(UseOnContext context, StockpotController controller,
                                            Player player,
                                            InteractionHand hand, Item itemInHand) {
-        if (!ItemMatch.is(itemInHand, recipeItemNoRecipe) && !ItemMatch.is(itemInHand, recipeItemHasRecipe)) {
+        if (!ItemMatch.is(itemInHand, recipeItemNoRecipe) && !ItemMatch.is(itemInHand, recipeItemHasRecipe) && !RecipeBinder.isBinder(itemInHand)) {
             return InteractionResult.PASS;
         }
         InteractionResult intercepted = CookeryExtensionRegistry.instance().beforeStockpotRecipe(
@@ -274,7 +303,8 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
             return intercepted;
         }
 
-        ItemStack bukkitStack = ItemStackUtils.getBukkitStack(itemInHand.minecraftItem());
+        ItemStack bukkitStack = RecipeBinder.resolve(itemInHand);
+        if (bukkitStack == null) return InteractionResult.SUCCESS_AND_CANCEL;
 
         if (RecipeUtils.hasRecipe(bukkitStack)) {
             // 一键投料
@@ -360,9 +390,8 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
 
         // 取出食材
         if (itemInHand.isEmpty()) {
-            Item extracted = controller.extractIngredient(player);
+            Item extracted = controller.extractIngredient(player, item -> InventoryUtils.giveOrHold(player, hand, item));
             if (!extracted.isEmpty()) {
-                InventoryUtils.giveOrHold(player, hand, extracted);
                 context.getLevel().playBlockSound(Vec3d.atCenterOf(context.getClickedPos()), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
                 player.swingHand(hand);
                 return InteractionResult.SUCCESS_AND_CANCEL;
@@ -450,9 +479,12 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
         Item finalResult = BukkitItemManager.instance().wrap(event.dish());
+        var grade = controller.grade();
+        int portions = controller.finishedMax();
         if (finalResult.isEmpty() || controller.takeOutResult().isEmpty()) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
+        if (grade != null) player.sendActionBar(grade.tip(portions));
         // 空手盛出的菜不扣任何东西
         if (carrier != null) {
             InventoryUtils.shrinkHeld(player, liveHeld, 1);

@@ -1,6 +1,8 @@
 package net.kaleidoscope.cookery.item.listener;
 
+import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.lib.recipe.ItemPolicy;
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import net.kaleidoscope.cookery.item.LunchBagContents;
 import net.kaleidoscope.cookery.item.LunchBagEating;
@@ -18,12 +20,15 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
@@ -113,18 +118,76 @@ public class LunchBagListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent event) {
         List<ItemStack> drops = event.getDrops();
+        int extraEmptyBags = 0;
         for (int i = 0; i < drops.size(); i++) {
             Item wrapped = wrap(drops.get(i));
             if (!LunchBagContents.isEatingForm(wrapped)) {
                 continue;
             }
+            int extras = Math.max(0, wrapped.count() - 1);
             Item restored = LunchBagContents.toBagForm(wrapped);
             if (!ItemUtils.isEmpty(restored)) {
                 drops.set(i, ItemStackUtils.getBukkitStack(restored));
+                extraEmptyBags += extras;
+            }
+        }
+        for (int i = 0; i < extraEmptyBags; i++) {
+            Item emptyBag = net.kaleidoscope.cookery.util.InventoryUtils.createOrEmpty(ItemKeys.TRANSMUTATION_LUNCH_BAG);
+            if (!ItemUtils.isEmpty(emptyBag)) {
+                drops.add(ItemStackUtils.getBukkitStack(emptyBag));
             }
         }
         if (event.getKeepInventory()) {
             LunchBagEating.restore(event.getEntity());
+        }
+    }
+
+    // 阻止将进食态放进展示框、悦灵或盔甲架
+    @EventHandler(ignoreCancelled = true)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        org.bukkit.entity.Player player = event.getPlayer();
+        if (isEatingForm(player.getInventory().getItem(event.getHand()))
+                || isEatingForm(player.getInventory().getItemInMainHand())
+                || isEatingForm(player.getInventory().getItemInOffHand())) {
+            event.setCancelled(true);
+            LunchBagEating.restore(player);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInteractAtEntity(PlayerInteractAtEntityEvent event) {
+        org.bukkit.entity.Player player = event.getPlayer();
+        if (isEatingForm(player.getInventory().getItem(event.getHand()))
+                || isEatingForm(player.getInventory().getItemInMainHand())
+                || isEatingForm(player.getInventory().getItemInOffHand())) {
+            event.setCancelled(true);
+            LunchBagEating.restore(player);
+        }
+    }
+
+    // 任何实体拾取进食态掉落物时先还原为单件收纳态，杜绝进食态流入或堆叠复制
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityPickup(EntityPickupItemEvent event) {
+        Item wrapped = wrap(event.getItem().getItemStack());
+        if (!LunchBagContents.isEatingForm(wrapped)) {
+            return;
+        }
+        int extras = Math.max(0, wrapped.count() - 1);
+        Item restored = LunchBagContents.toBagForm(wrapped);
+        if (ItemUtils.isEmpty(restored)) {
+            return;
+        }
+        event.setCancelled(true);
+        event.getItem().setItemStack(ItemStackUtils.getBukkitStack(restored));
+        if (extras > 0) {
+            var world = event.getItem().getWorld();
+            var loc = event.getItem().getLocation();
+            for (int i = 0; i < extras; i++) {
+                Item emptyBag = net.kaleidoscope.cookery.util.InventoryUtils.createOrEmpty(ItemKeys.TRANSMUTATION_LUNCH_BAG);
+                if (!ItemUtils.isEmpty(emptyBag)) {
+                    world.dropItemNaturally(loc, ItemStackUtils.getBukkitStack(emptyBag));
+                }
+            }
         }
     }
 
@@ -164,7 +227,15 @@ public class LunchBagListener implements Listener {
         if (!bagInSlot && !bagOnCursor) {
             return;
         }
-        if (event.getClick() == ClickType.RIGHT) {
+        boolean isRight = event.getClick() == ClickType.RIGHT;
+        boolean isLeft = event.getClick() == ClickType.LEFT;
+        if (isRight || isLeft) {
+            ItemStack other = bagInSlot ? cursor : current;
+            boolean otherNonEmpty = other != null && !other.getType().isAir();
+            if (isLeft && !otherNonEmpty) {
+                scheduleSanitize(event.getWhoClicked());
+                return;
+            }
             event.setCancelled(true);
             if (!(event.getWhoClicked() instanceof org.bukkit.entity.Player owner)
                     || !Bukkit.isOwnedByCurrentRegion(owner)
@@ -175,7 +246,7 @@ public class LunchBagListener implements Listener {
             if (bag.count() != 1) {
                 return;
             }
-            Item incoming = wrap(bagInSlot ? cursor : current);
+            Item incoming = wrap(other);
             if (!incoming.isEmpty()) {
                 int moved = LunchBagContents.add(bag, incoming);
                 if (moved == 0) {
@@ -191,7 +262,7 @@ public class LunchBagListener implements Listener {
                     event.getView().setCursor(bagStack);
                     event.setCurrentItem(remainderStack);
                 }
-            } else {
+            } else if (isRight) {
                 var contents = LunchBagContents.read(bag);
                 if (contents.isEmpty()) {
                     return;
@@ -260,20 +331,30 @@ public class LunchBagListener implements Listener {
                 () -> LunchBagContents.sanitizeInventory(bukkitPlayer), null, 1L, bukkitPlayer);
     }
 
-    // 潜行左键倒出全部
-    @EventHandler(ignoreCancelled = true)
+    // 潜行左键倒出全部 (LEFT_CLICK_AIR 在 Bukkit 中默认以 cancelled 到达，仅检查 useItemInHand)
+    @EventHandler
     public void onSneakLeftClick(PlayerInteractEvent event) {
         Action action = event.getAction();
         if (action != Action.LEFT_CLICK_AIR && action != Action.LEFT_CLICK_BLOCK) {
             return;
         }
-        if (!event.getPlayer().isSneaking() || !isLunchBag(event.getItem())) {
+        if (event.useItemInHand() == Event.Result.DENY) {
             return;
         }
         org.bukkit.entity.Player bukkitPlayer = event.getPlayer();
+        if (!bukkitPlayer.isSneaking() || !Bukkit.isOwnedByCurrentRegion(bukkitPlayer)) {
+            return;
+        }
+        Item bag = wrap(event.getItem());
+        if (!LunchBagContents.isLunchBag(bag) || bag.count() != 1) {
+            return;
+        }
+        if (!ItemPolicy.usable(bag.id().asString())) {
+            return;
+        }
         InteractionHand hand = event.getHand() == EquipmentSlot.OFF_HAND
                 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-        LunchBagEating.dropContents(BukkitAdaptor.adapt(bukkitPlayer), hand, wrap(event.getItem()));
+        LunchBagEating.dropContents(BukkitAdaptor.adapt(bukkitPlayer), hand, bag);
     }
 
     private boolean isLunchBag(ItemStack stack) {

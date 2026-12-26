@@ -1,13 +1,9 @@
 package ict.minesunshineone.cookery.ricebowl;
 
 import net.kaleidoscope.lib.recipe.IngredientSelectors;
-import ict.minesunshineone.cookery.dish.SourceDishQuality;
-import net.kaleidoscope.cookery.recipe.DishQuality;
-import net.kaleidoscope.cookery.recipe.FlexMatcher;
 import net.momirealms.craftengine.core.item.*;
 import net.momirealms.craftengine.core.item.recipe.*;
 import net.momirealms.craftengine.core.item.recipe.input.*;
-import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
 import net.momirealms.craftengine.core.util.Key;
 
@@ -15,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 
-/** Source custom recipe: count matching slots, including quality on additional ingredients. */
+/** Source custom recipe: count matching slots without propagating historical food grades. */
 public final class RiceBowlRecipe extends CustomShapelessRecipe {
     public static final Key ID = Key.of("kaleidoscopecookery:rice_bowl");
     private final Key serializerType;
@@ -43,15 +39,31 @@ public final class RiceBowlRecipe extends CustomShapelessRecipe {
         }
         int dishes = 0;
         int rice = 0;
+        int nonEmpty = 0;
         for (var item : input) {
-            if (ingredientsInUse().get(0).test(item)) {
-                dishes++;
+            if (item.isEmpty()) {
+                continue;
             }
-            if (ingredientsInUse().get(1).test(item)) {
+            nonEmpty++;
+            boolean matchesDish = ingredientsInUse().get(0).test(item);
+            boolean matchesRice = ingredientsInUse().get(1).test(item);
+            if (!matchesDish && !matchesRice) {
+                return false;
+            }
+            if (matchesDish && !matchesRice) {
+                dishes++;
+            } else if (matchesRice && !matchesDish) {
                 rice++;
+            } else {
+                // Slot matches both predicates; count toward whichever is still needed.
+                if (dishes == 0) {
+                    dishes++;
+                } else {
+                    rice++;
+                }
             }
         }
-        return dishes == 1 && rice == 1;
+        return nonEmpty == 2 && dishes == 1 && rice == 1;
     }
 
     @Override
@@ -66,25 +78,9 @@ public final class RiceBowlRecipe extends CustomShapelessRecipe {
         }
     }
 
-    @Override
-    public Item assemble(RecipeInput source, ItemBuildContext context) {
-        Item result = super.assemble(source, context);
-        if (!(source instanceof CraftingInput input) || result.isEmpty()) {
-            return result;
-        }
-        int best = 4;
-        for (var item : input) {
-            if (!item.isEmpty()) {
-                best = Math.min(best, SourceDishQuality.read(item.item()));
-            }
-        }
-        return best == 4 ? result : FlexMatcher.buildDish(result, DishQuality.values()[best]);
-    }
-
     public static final class Serializer extends CustomShapelessRecipe.Serializer {
         private static final String KITCHEN_RICE = "kaleidoscopecookery:cooked_rice";
         private static final Key RICE_TAG = Key.of("c:foods/cooked_rice");
-        private static final Key OPTIONAL_RICE = Key.of("farmersdelight:cooked_rice");
 
         private final Key serializerType;
 
@@ -103,15 +99,9 @@ public final class RiceBowlRecipe extends CustomShapelessRecipe {
             if (!(ingredients instanceof List<?> slots) || slots.size() != 2 || !KITCHEN_RICE.equals(slots.get(1))) {
                 return section;
             }
-            var manager = CraftEngine.instance().itemManager();
             var rice = new LinkedHashSet<String>();
             rice.add(KITCHEN_RICE);
             for (Key item : IngredientSelectors.members(RICE_TAG).ids()) rice.add(item.asString());
-            // The original common tag adds Farmer's Delight rice as optional even though
-            // Farmer's Delight itself may omit the tag. Never invent an absent registry item.
-            if (manager.getBuildableItem(OPTIONAL_RICE).isPresent()) {
-                rice.add(OPTIONAL_RICE.asString());
-            }
             var data = new LinkedHashMap<>(section.values());
             data.put("ingredients", List.of(slots.getFirst(), List.copyOf(rice)));
             return section.withSamePath(data);

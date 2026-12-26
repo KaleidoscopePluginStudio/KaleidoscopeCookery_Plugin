@@ -126,6 +126,31 @@ templates:
             template: "${loot_pools:-'kaleidoscopecookery:dish/leftover_pools'}"
             merges: ${broken_pools}
 
+  kaleidoscopecookery:dish/held_base:
+    material: minecraft:nether_brick
+    data:
+      item_name: "<!i><${color}><lang:item.kaleidoscopecookery.${__ID__}>"
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
+      components:
+        minecraft:max_stack_size: 16
+    behavior:
+      type: furniture_item
+      rules:
+        template: kaleidoscopecookery:furniture/rule_ground_any
+      furniture:
+        settings:
+          item: "kaleidoscopecookery:${__ID__}"
+          hit_times: ${hit_times}
+          sounds:
+            place: minecraft:block.wood.place
+            break: minecraft:block.wood.break
+            hit: minecraft:block.wood.hit
+        loot:
+          pools:
+            template: "${loot_pools:-'kaleidoscopecookery:dish/leftover_pools'}"
+            merges: ${broken_pools}
+
   #可摆放菜品2口吃完
   kaleidoscopecookery:dish/stages_2:
     template: kaleidoscopecookery:dish/base
@@ -485,15 +510,14 @@ templates:
 
   #可摆放菜品8口吃完
   kaleidoscopecookery:dish/eight_bites:
-    template: kaleidoscopecookery:dish/base
+    template: "${base_template:-'kaleidoscopecookery:dish/base'}"
     merges:
       material: minecraft:paper
       data:
         components:
           minecraft:max_stack_size: 64
         lore:
-          - "<!i><dark_gray><lang:tooltip.kaleidoscopecookery.cold_cut_ham_slices>"
-          - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
+          - "<!i><dark_gray><lang:tooltip.kaleidoscopecookery.${__ID__}>"
       behavior:
         furniture:
           variants:

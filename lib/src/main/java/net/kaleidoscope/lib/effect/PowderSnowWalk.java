@@ -109,8 +109,13 @@ public final class PowderSnowWalk {
                             clear(player);
                             return;
                         }
-                        if (state.world != null && state.world.equals(world)) {
-                            for (Pos previous : state.shown) {
+                        boolean sameWorld = world.equals(state.world);
+                        Set<Pos> previousShown = sameWorld ? state.shown : Set.of();
+                        if (sameWorld && previousShown.equals(desired)) {
+                            return;
+                        }
+                        if (sameWorld) {
+                            for (Pos previous : previousShown) {
                                 if (!desired.contains(previous)) {
                                     restore(player, state.world, previous);
                                 }
@@ -119,7 +124,9 @@ public final class PowderSnowWalk {
                         state.world = world;
                         state.shown = Set.copyOf(desired);
                         for (Pos pos : desired) {
-                            player.sendBlockChange(new Location(world, pos.x(), pos.y(), pos.z()), visual);
+                            if (!previousShown.contains(pos)) {
+                                player.sendBlockChange(new Location(world, pos.x(), pos.y(), pos.z()), visual);
+                            }
                         }
                     });
                 }

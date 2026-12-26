@@ -528,7 +528,7 @@ public final class FoodRecipeRegistry {
             if (blocked(recipe)) return CookingPlan.invalid();
             int configured = type == ApplianceType.POT ? recipe.stirFryCount() : recipe.cookingTime();
             return stockVisuals(view, type, new CookingPlan(true, true, recipe.id(), configured > 0 ? configured : Math.max(1, defaultWork),
-                    1, recipe.carrier(), List.of(new CookingPlan.Output(recipe.result(), match.portions(), List.of(), match.quality())), List.of()));
+                    1, recipe.carrier(), List.of(CookingPlan.graded(type, recipe.result(), match.portions(), match.quality())), List.of()));
 
         } catch (RuntimeException malformedRecipe) {
             return CookingPlan.invalid();
@@ -1368,11 +1368,10 @@ public final class FoodRecipeRegistry {
         if (match == null || blocked(match.recipe())) {
             return Optional.empty();
         }
-        Item dish = FlexMatcher.buildDish(match);
-        if (dish == null) {
-            return Optional.empty();
-        }
-        return Optional.of(new FoodRecipeResult(dish, match.portions(), match.recipe().carrier()));
+        Item dish = InventoryUtils.createOrEmpty(match.recipe().result());
+        if (dish.isEmpty()) return Optional.empty();
+        int amount = match.quality().portions(match.portions(), type == ApplianceType.STOCKPOT ? 9 : dish.maxStackSize());
+        return Optional.of(new FoodRecipeResult(dish, amount, match.recipe().carrier()));
     }
 
     public Optional<FlexFoodRecipe> findBestFlexRecipe(ApplianceType type, List<Key> ingredientIds) {

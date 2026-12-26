@@ -14,6 +14,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Cat;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -94,8 +96,50 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
         CLAIMS.remove(posOf(worldId, x, y, z));
     }
 
+    public static void releaseClaimsByCat(UUID catId) {
+        CLAIMS.entrySet().removeIf(entry -> entry.getValue().cat().equals(catId) || entry.getValue().expired());
+    }
+
+    private static NamespacedKey prevSilentKey(Plugin plugin) {
+        return new NamespacedKey(plugin, "fruit_basket_prev_silent");
+    }
+
+    private static NamespacedKey prevCollidableKey(Plugin plugin) {
+        return new NamespacedKey(plugin, "fruit_basket_prev_collidable");
+    }
+
+    // 卸载/崩溃后重载猫实体时，若残留我们的 PDC 标记则恢复其原始静音/碰撞状态
+    static void restoreIfUnclaimed(Cat cat, Plugin plugin) {
+        UUID catId = cat.getUniqueId();
+        for (Claim claim : CLAIMS.values()) {
+            if (!claim.expired() && claim.cat().equals(catId)) {
+                return;
+            }
+        }
+        restoreCatFlags(cat, prevSilentKey(plugin), prevCollidableKey(plugin));
+    }
+
+    private static void restoreCatFlags(Cat cat, NamespacedKey silentKey, NamespacedKey collidableKey) {
+        PersistentDataContainer pdc = cat.getPersistentDataContainer();
+        Byte prevSilent = pdc.get(silentKey, PersistentDataType.BYTE);
+        Byte prevCollidable = pdc.get(collidableKey, PersistentDataType.BYTE);
+        if (prevSilent != null) {
+            cat.setSilent(prevSilent != 0);
+            pdc.remove(silentKey);
+        }
+        if (prevCollidable != null) {
+            cat.setCollidable(prevCollidable != 0);
+            pdc.remove(collidableKey);
+        }
+        if (prevSilent != null || prevCollidable != null) {
+            cat.setLyingDown(false);
+        }
+    }
+
     private final Cat cat;
     private final GoalKey<Cat> key;
+    private final NamespacedKey prevSilentKey;
+    private final NamespacedKey prevCollidableKey;
     private int cooldown;
     // 认领的果篮方块位置
     private Location target;
@@ -110,6 +154,8 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
     public FruitBasketCatGoal(Cat cat, Plugin plugin) {
         this.cat = cat;
         this.key = GoalKey.of(Cat.class, new NamespacedKey(plugin, "fruit_basket_lie"));
+        this.prevSilentKey = prevSilentKey(plugin);
+        this.prevCollidableKey = prevCollidableKey(plugin);
     }
 
     private static boolean isFruitBasket(Block block) {
@@ -250,6 +296,13 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
                 }
                 cat.setSitting(false);
                 cat.setLyingDown(true);
+                PersistentDataContainer pdc = cat.getPersistentDataContainer();
+                if (!pdc.has(prevSilentKey, PersistentDataType.BYTE)) {
+                    pdc.set(prevSilentKey, PersistentDataType.BYTE, (byte) (cat.isSilent() ? 1 : 0));
+                }
+                if (!pdc.has(prevCollidableKey, PersistentDataType.BYTE)) {
+                    pdc.set(prevCollidableKey, PersistentDataType.BYTE, (byte) (cat.isCollidable() ? 1 : 0));
+                }
                 // 趴在果篮上静音 屏蔽睡觉呼噜声
                 cat.setSilent(true);
                 // 不可被推挤 避免漂离果篮后一直占着认领
@@ -277,12 +330,22 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
     private void getUpSafely() {
         cat.setLyingDown(false);
         cat.setSitting(false);
-        cat.setSilent(false);
-        cat.setCollidable(true);
+        restoreCatFlags(cat, prevSilentKey, prevCollidableKey);
         cat.getPathfinder().stopPathfinding();
-        Location safe = cat.getLocation();
-        safe.setY(target.getBlockY() + 1.0);
-        FoliaUtil.teleport(cat, safe);
+        if (target != null && target.getWorld() != null) {
+            World world = target.getWorld();
+            int tx = target.getBlockX();
+            int ty = target.getBlockY() + 1;
+            int tz = target.getBlockZ();
+            if (ty < world.getMaxHeight()
+                    && Bukkit.isOwnedByCurrentRegion(world, tx >> 4, tz >> 4)
+                    && world.isChunkLoaded(tx >> 4, tz >> 4)
+                    && world.getBlockAt(tx, ty, tz).isPassable()) {
+                Location safe = cat.getLocation();
+                safe.setY(ty);
+                FoliaUtil.teleport(cat, safe);
+            }
+        }
         cat.removePotionEffect(PotionEffectType.REGENERATION);
         releaseOwnClaim();
         target = null;
@@ -326,8 +389,7 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
         try {
             cat.removePotionEffect(PotionEffectType.REGENERATION);
             cat.setLyingDown(false);
-            cat.setSilent(false);
-            cat.setCollidable(true);
+            restoreCatFlags(cat, prevSilentKey, prevCollidableKey);
             cat.getPathfinder().stopPathfinding();
         } catch (Exception ignored) {
         }

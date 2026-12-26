@@ -6,3 +6,6 @@ Changes: namespace and millstone icon mapping; plugin mechanic availability meta
 Original game text and assets: CC BY-NC-SA 4.0 (see LICENSE-ASSETS).
 Original source code: BSD-3-Clause (see LICENSE-CODE).
 The plugin integration code is implemented in this repository.
+
+Cookery 1.8.0 (Modrinth pTm5tO2z): guide text, lantern, binder, dish and furniture assets.
+Adaptations: CE models, localization, controller-driven presentation and paged book layout.

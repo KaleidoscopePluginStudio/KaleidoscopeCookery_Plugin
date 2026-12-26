@@ -32,7 +32,31 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import net.kaleidoscope.cookery.item.LunchBagContents;
 
-public final class FruitBasketBehavior extends BukkitBlockBehavior implements EntityBlock {
+public final class FruitBasketBehavior extends BukkitBlockBehavior implements EntityBlock, net.momirealms.craftengine.core.block.behavior.WorldlyContainerHolder {
+    private static KitchenPort port(Object[] args) {
+        var world = net.momirealms.craftengine.proxy.minecraft.world.level.LevelProxy.INSTANCE.getWorld(args[1]);
+        var pos = net.momirealms.craftengine.bukkit.util.LocationUtils.fromBlockPos(args[2]);
+        var owner = net.kaleidoscope.lib.block.BlockControllers.interactive(world, pos, FruitBasketController.class);
+        return owner == null ? null : owner.automation();
+    }
+
+    @Override public Object getContainer(Object block, Object[] args) {
+        var port = port(args);
+        return port == null ? null : port.container();
+    }
+    @Override public boolean hasAnalogOutputSignal(Object block, Object[] args) { return true; }
+    @Override public int getAnalogOutputSignal(Object block, Object[] args) {
+        var port = port(args);
+        return port == null ? 0 : port.signal();
+    }
+    @Override public void entityInside(Object block, Object[] args) {
+        if (net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy.INSTANCE.getBukkitEntity(args[3])
+                instanceof org.bukkit.entity.Item drop) {
+            var port = port(args);
+            if (port != null) port.absorb(drop);
+        }
+    }
+
     public static final BlockBehaviorFactory<FruitBasketBehavior> FACTORY = new Factory();
 
     private static final Key PUT_SOUND = Key.of("minecraft:entity.item_frame.add_item");
@@ -80,6 +104,11 @@ public final class FruitBasketBehavior extends BukkitBlockBehavior implements En
     }
 
     @Override
+    public InteractionResult useWithoutItem(UseOnContext context, ImmutableBlockState state) {
+        return useOnBlock(context, state);
+    }
+
+    @Override
     public InteractionResult useOnBlock(UseOnContext context, ImmutableBlockState state) {
         Player player = context.getPlayer();
         if (player == null) {
@@ -119,8 +148,8 @@ public final class FruitBasketBehavior extends BukkitBlockBehavior implements En
                 }
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
-            // 潜行 取出
-            if (player.isSecondaryUseActive()) {
+            if (player.isSecondaryUseActive()) return InteractionResult.PASS;
+            if (itemInHand.isEmpty()) {
                 Item taken = controller.takeOut();
                 if (taken.isEmpty()) {
                     return InteractionResult.PASS;

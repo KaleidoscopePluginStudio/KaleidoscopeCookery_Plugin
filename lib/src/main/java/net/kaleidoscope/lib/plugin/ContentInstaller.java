@@ -34,6 +34,14 @@ public final class ContentInstaller {
 
     private ContentInstaller() { }
 
+    public static Properties stockHashes(InputStream resource) throws IOException {
+        Properties hashes = new Properties();
+        try (resource) {
+            if (resource != null) hashes.load(resource);
+        }
+        return hashes;
+    }
+
     @FunctionalInterface
     public interface EntryFilter {
         EntryFilter ALL = (name, bytes) -> bytes;

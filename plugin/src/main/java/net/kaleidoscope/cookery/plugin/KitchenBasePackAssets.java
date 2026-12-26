@@ -15,9 +15,10 @@ final class KitchenBasePackAssets {
             Path target = CookeryPackRoot.installationRoot(resources, false);
             CropRendering.prepare(plugin);
             boolean terrain = plugin.getConfig().getBoolean("rendering.steamer-terrain", false);
+            var stock = ContentInstaller.stockHashes(plugin.getResource("base-defaults.properties"));
             var conflicts = ContentInstaller.install(plugin.getResource("kitchen-base-pack.zip"), target, false,
-                    CropRendering.wrap(plugin, terrain ? SteamerRenderProfile::terrain : ContentInstaller.EntryFilter.ALL));
-            for (String name : conflicts) if (name.startsWith("configuration/crop/")
+                    CropRendering.wrap(plugin, terrain ? SteamerRenderProfile::terrain : ContentInstaller.EntryFilter.ALL), stock);
+            for (String name : conflicts) if (stock.containsKey(name) || name.startsWith("configuration/crop/")
                     || CropRendering.usesCarrier() && name.startsWith("configuration/")) {
                 plugin.getLogger().warning("Preserved customized pack file; compare " + name + ".new");
             }

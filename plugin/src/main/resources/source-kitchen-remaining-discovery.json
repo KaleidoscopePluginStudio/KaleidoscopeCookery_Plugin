@@ -3,9 +3,6 @@
     "kaleidoscopecookery:baozi": [
       "kaleidoscopecookery:craftless_baozi_plate_from_5_baozi_bowl"
     ],
-    "kaleidoscopecookery:cooked_pork_belly": [
-      "kaleidoscopecookery:craftless_cold_cut_ham_slices_from_cooked_pork_belly_bowl"
-    ],
     "kaleidoscopecookery:dried_tea_leaves": [
       "kaleidoscopecookery:source_tea/barley_tea_bag",
       "kaleidoscopecookery:source_tea/biluochun_tea_bag",
@@ -113,6 +110,18 @@
       "kaleidoscopecookery:craftless_raw_dough_from_6_flour",
       "kaleidoscopecookery:craftless_raw_dough_from_7_flour",
       "kaleidoscopecookery:craftless_raw_dough_from_8_flour"
+    ],
+    "kaleidoscopecookery:cold_roasted_meat": [
+      "kaleidoscopecookery:cold_cut_ham_slices"
+    ],
+    "kaleidoscopecookery:pan_seared_monster_meat": [
+      "kaleidoscopecookery:hercules_ham_bat"
+    ],
+    "kaleidoscopecookery:red_lantern": [
+      "kaleidoscopecookery:red_lantern_string"
+    ],
+    "minecraft:book": [
+      "kaleidoscopecookery:recipe_binder"
     ]
   },
   "tags": {

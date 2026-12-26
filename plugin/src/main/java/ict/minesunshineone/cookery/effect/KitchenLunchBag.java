@@ -51,6 +51,9 @@ public final class KitchenLunchBag {
         if (player.isDead()) {
             return ItemStack.empty();
         }
+        if (bag.count() != 1) {
+            return stack;
+        }
         HashSet<UUID> executing = this.active.get();
         if (!executing.add(player.getUniqueId())) {
             return stack;
@@ -70,7 +73,10 @@ public final class KitchenLunchBag {
                     || contents.stream().anyMatch(item -> item.count() > item.maxStackSize())) {
                 return ItemStackUtils.getBukkitStack(LunchBagContents.toBagForm(bag));
             }
-            for (Item stored : contents) {
+            boolean potionOnly = player.getFoodLevel() >= 20;
+            consumeSlots: for (Item stored : contents) {
+                if (!potionOnly && player.getFoodLevel() >= 20) break;
+                if (potionOnly && !Key.of("minecraft:potion").equals(stored.vanillaId())) continue;
                 if (!LunchBagContents.canAdd(stored) || !LunchBagContents.canConsume(stored)) {
                     continue;
                 }
@@ -94,10 +100,15 @@ public final class KitchenLunchBag {
                     }
                     stored.shrink(1);
                     LunchBagContents.write(bag, contents);
-                    player.getInventory().setItem(hand, ItemStackUtils.getBukkitStack(bag));
+                    ItemStack writtenBag = ItemStackUtils.getBukkitStack(bag).clone();
+                    player.getInventory().setItem(hand, writtenBag.clone());
                     ItemStack result = this.compat.finishUsingItem(player, event.getItem().asOne());
                     if (!Bukkit.isOwnedByCurrentRegion(player) || !player.isValid() || player.isDead()) {
                         return deadOrDetachedReturn(player, hand, bag);
+                    }
+                    ItemStack afterFinish = player.getInventory().getItem(hand);
+                    if (!writtenBag.equals(afterFinish)) {
+                        return afterFinish;
                     }
                     ItemStack remainder = event.getReplacement() != null ? event.getReplacement() : result;
                     if ((remainder == null || remainder.isEmpty()) && event.getReplacement() == null) {
@@ -116,6 +127,7 @@ public final class KitchenLunchBag {
                         give(player, remainder, hand);
                     }
                     consumed = true;
+                    if (potionOnly || player.getFoodLevel() >= 20) break consumeSlots;
                 }
             }
             if (consumed) {

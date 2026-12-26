@@ -267,7 +267,7 @@ public final class SpecialShapelessFactory {
             if (recipe.ingredientCountSupport()) {
                 recipe.takeInput(RecipeCompat.toCraftEngineInput(input), 1);
             }
-            return RecipeCompat.remainingItems(recipe.id(), input);
+            return RecipeCompat.remainingItems(recipe, input);
         }
     }
 }

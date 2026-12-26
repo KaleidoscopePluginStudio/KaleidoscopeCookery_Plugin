@@ -76,6 +76,27 @@ public final class RecipeCompat {
         return CraftingInput.of(width, height, items);
     }
 
+    /** Additional remainders are assigned to occupied input slots only, after vanilla remainders. */
+    public interface ExtraRemainders {
+        int extraCount();
+        Item extraItem();
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Object remainingItems(CustomShapelessRecipe recipe, Object nativeInput) {
+        var items = (List<Object>) remainingItems(recipe.id(), nativeInput);
+        if (recipe instanceof ExtraRemainders extra) {
+            int left = extra.extraCount();
+            var input = toCraftEngineInput(nativeInput);
+            for (int i = 0; i < items.size() && left > 0; i++) {
+                if (input.getItem(i).isEmpty() || !ItemStackProxy.INSTANCE.isEmpty(items.get(i))) continue;
+                items.set(i, extra.extraItem().minecraftItem());
+                left--;
+            }
+        }
+        return items;
+    }
+
     @SuppressWarnings("unchecked")
     public static Object remainingItems(Key recipeId, Object nativeInput) {
         int size = VersionHelper.isOrAbove1_21

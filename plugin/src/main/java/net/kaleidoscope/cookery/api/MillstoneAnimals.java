@@ -186,7 +186,9 @@ public final class MillstoneAnimals {
      * @return degrees advanced per server tick
      */
     public static float anglePerTick(double secondsPerRevolution) {
-        return (float) (360.0 / (secondsPerRevolution * 20.0));
+        double safeSeconds = Double.isFinite(secondsPerRevolution) && secondsPerRevolution > 0.0
+                ? secondsPerRevolution : PLAYER_SECONDS;
+        return (float) (360.0 / (safeSeconds * 20.0));
     }
 
     public void loadDefaults() {
@@ -269,6 +271,12 @@ public final class MillstoneAnimals {
                 }
                 Profile def = INSTANCE.vanilla.getOrDefault(type, new Profile(PLAYER_SECONDS, true, false));
                 double seconds = sub.getDouble("seconds", def.secondsPerRevolution());
+                if (!Double.isFinite(seconds) || seconds <= 0.0) {
+                    KaleidoscopeCookeryPlugin.instance().getLogger().warning(
+                            "[millstone] 生物 " + typeName + " 的 seconds 配置无效 (" + seconds + ")，回退至默认值 "
+                                    + def.secondsPerRevolution());
+                    seconds = def.secondsPerRevolution();
+                }
                 boolean allowed = sub.getBoolean("allowed", def.allowed());
                 boolean forceLeash = sub.getBoolean("force_leash", def.forceLeash());
                 boolean interactionDisabled = sub.getBoolean("interaction_disabled", def.interactionDisabled());

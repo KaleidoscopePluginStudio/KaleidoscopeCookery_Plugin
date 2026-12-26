@@ -508,35 +508,66 @@ public final class RecipeEditService {
     }
 
     // 磁盘 IO 走 CE 的 async 调度器 folia 上 Bukkit 调度器整条链路都是废的
-    // 汤底登记 桶 -> 液面 先热更注册表再异步落盘 show 传 null 用默认水面
-    public static String saveSoupBase(Key bucket, Key show) {
+    // 磁盘写成功才更新运行时注册表，失败则两边保持一致
+    public static CompletableFuture<String> saveSoupBase(Key bucket, Key show) {
         if (bucket == null) {
-            return "汤底物品 id 不能为空";
+            return CompletableFuture.completedFuture("汤底物品 id 不能为空");
         }
         Key model = show == null ? SoupBaseRegistry.DEFAULT_SHOW : show;
-        SoupBaseRegistry.instance().register(bucket, model);
-        runAsync(() -> {
-            try {
-                RecipeFileStore.writeSoupBase(bucket, model);
-            } catch (Exception e) {
-                RecipeFileStore.logFailure("保存汤底", bucket, e);
-            }
-        });
-        return null;
+        CompletableFuture<String> result = pendingResult();
+        try {
+            runAsync(() -> {
+                try {
+                    RecipeFileStore.writeSoupBase(bucket, model);
+                } catch (Exception e) {
+                    RecipeFileStore.logFailure("保存汤底", bucket, e);
+                    result.complete(SAVE_FAILED);
+                    return;
+                }
+                FoodRecipeRegistry.instance().afterConfigurationLoad(() -> {
+                    if (closed) {
+                        return;
+                    }
+                    FoodRecipeRegistry.instance().atomicUpdate(() ->
+                            SoupBaseRegistry.instance().register(bucket, model));
+                    result.complete(null);
+                });
+            });
+        } catch (RuntimeException e) {
+            RecipeFileStore.logFailure("保存汤底", bucket, e);
+            result.complete(SAVE_FAILED);
+        }
+        return result;
     }
 
-    public static void deleteSoupBase(Key bucket) {
+    public static CompletableFuture<Boolean> deleteSoupBase(Key bucket) {
         if (bucket == null) {
-            return;
+            return CompletableFuture.completedFuture(false);
         }
-        SoupBaseRegistry.instance().remove(bucket);
-        runAsync(() -> {
-            try {
-                RecipeFileStore.deleteSoupBase(bucket);
-            } catch (Exception e) {
-                RecipeFileStore.logFailure("删除汤底", bucket, e);
-            }
-        });
+        CompletableFuture<Boolean> result = pendingResult();
+        try {
+            runAsync(() -> {
+                try {
+                    RecipeFileStore.deleteSoupBase(bucket);
+                } catch (Exception e) {
+                    RecipeFileStore.logFailure("删除汤底", bucket, e);
+                    result.complete(false);
+                    return;
+                }
+                FoodRecipeRegistry.instance().afterConfigurationLoad(() -> {
+                    if (closed) {
+                        return;
+                    }
+                    FoodRecipeRegistry.instance().atomicUpdate(() ->
+                            SoupBaseRegistry.instance().remove(bucket));
+                    result.complete(true);
+                });
+            });
+        } catch (RuntimeException e) {
+            RecipeFileStore.logFailure("删除汤底", bucket, e);
+            result.complete(false);
+        }
+        return result;
     }
 
     // 磁盘写成功才动运行时 失败则两边都保持原状

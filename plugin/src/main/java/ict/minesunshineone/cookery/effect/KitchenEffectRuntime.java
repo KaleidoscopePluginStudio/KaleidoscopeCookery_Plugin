@@ -58,6 +58,13 @@ public final class KitchenEffectRuntime implements AutoCloseable {
             this.resources.add(new ChoppingBoardDispenser(plugin));
             RiceBowlNativeRecipes rice = new RiceBowlNativeRecipes(plugin);
             this.resources.add(rice);
+            Key returns = ict.minesunshineone.cookery.recipe.RemainderRecipe.ID;
+            if (BuiltInRegistries.RECIPE_SERIALIZER.getValue(returns) == null) {
+                RecipeSerializers.register(returns, new ict.minesunshineone.cookery.recipe.RemainderRecipe.Serializer());
+            }
+            var remainder = new RiceBowlNativeRecipes(plugin, returns);
+            this.resources.add(remainder);
+            plugin.getServer().getPluginManager().registerEvents(remainder, plugin);
             if (BuiltInRegistries.RECIPE_SERIALIZER.getValue(RiceBowlRecipe.ID) == null) {
                 RecipeSerializers.register(RiceBowlRecipe.ID, new RiceBowlRecipe.Serializer());
             }

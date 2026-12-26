@@ -44,6 +44,9 @@ public final class FlexEditMenu {
     }
 
     public static void open(org.bukkit.entity.Player bukkitPlayer, FlexRecipeDraft draft) {
+        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+            return;
+        }
         Player viewer = RecipeMenus.adapt(bukkitPlayer);
         if (viewer == null) {
             return;
@@ -96,6 +99,9 @@ public final class FlexEditMenu {
                 : MenuIcons.nativePreview(draft.result(), viewer);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             AccurateEditMenu.pickItem(bukkitPlayer, click, "设置成品", draft.result(),
                     draft::result, () -> open(bukkitPlayer, draft));
         });
@@ -106,18 +112,26 @@ public final class FlexEditMenu {
         Item icon = MenuIcons.icon(MenuButton.CREATE, viewer,
                 MenuIcons.text("食谱 id", NamedTextColor.GOLD),
                 MenuIcons.lore(draft.id().asString(), "左键修改"));
-        return MenuIcons.button(icon, () -> MenuInput.requestText(bukkitPlayer, "食谱 id", "id",
-                draft.id().asString(),
-                raw -> {
-                    Key key = RecipeMenus.parseKey(raw);
-                    if (key == null) {
-                        RecipeMenus.message(bukkitPlayer, "食谱 id 格式不正确");
-                    } else {
-                        draft.id(key);
-                    }
-                    open(bukkitPlayer, draft);
-                },
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            MenuInput.requestText(bukkitPlayer, "食谱 id", "id",
+                    draft.id().asString(),
+                    raw -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        Key key = RecipeMenus.parseKey(raw);
+                        if (key == null) {
+                            RecipeMenus.message(bukkitPlayer, "食谱 id 格式不正确");
+                        } else {
+                            draft.id(key);
+                        }
+                        open(bukkitPlayer, draft);
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 
     // 盛装容器 留空表示空手就能盛出 右键清空
@@ -133,6 +147,9 @@ public final class FlexEditMenu {
                 : MenuIcons.nativePreview(carrier, viewer);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if ("RIGHT".equals(click.type()) || "SHIFT_RIGHT".equals(click.type())) {
                 draft.carrier(null);
                 open(bukkitPlayer, draft);
@@ -149,6 +166,9 @@ public final class FlexEditMenu {
                     "选一个常用容器 或自定义物品 id",
                     CARRIER_CHOICES,
                     value -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
                         draft.carrier(value == null ? null : Key.of(value));
                         reopen.run();
                     },
@@ -186,6 +206,9 @@ public final class FlexEditMenu {
                 MenuIcons.text(title + " " + state, enabled ? NamedTextColor.GREEN : NamedTextColor.GRAY),
                 MenuIcons.lore(explain, source, "左键切换"));
         return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             setter.accept(!enabled);
             open(bukkitPlayer, draft);
         });
@@ -204,6 +227,9 @@ public final class FlexEditMenu {
                 : MenuIcons.nativePreview(MenuIcons.liquidIconKey(draft.liquids().get(0)), viewer);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             if ("SHIFT_RIGHT".equals(click.type())) {
                 draft.liquids().clear();
                 open(bukkitPlayer, draft);
@@ -220,6 +246,9 @@ public final class FlexEditMenu {
                     "选一个已登记的汤底 或自定义物品 id",
                     liquidChoices(),
                     value -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
                         addLiquid(draft, Key.of(value));
                         reopen.run();
                     },
@@ -276,6 +305,9 @@ public final class FlexEditMenu {
                 MenuIcons.lore("光标持物品左键 直接取该物品", "空手左键 手动输入物品 id"));
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             AccurateEditMenu.pickItem(bukkitPlayer, click, "添加原料", null,
                     key -> draft.perfect().putIfAbsent(key, 1),
                     () -> open(bukkitPlayer, draft));
@@ -291,6 +323,9 @@ public final class FlexEditMenu {
         Item icon = MenuIcons.nativePreview(key, viewer);
         return GuiElement.constant(icon, (element, click) -> {
             click.cancel();
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             String type = click.type();
             if ("SHIFT_RIGHT".equals(type)) {
                 draft.perfect().remove(key);
@@ -300,6 +335,9 @@ public final class FlexEditMenu {
             if ("RIGHT".equals(type)) {
                 MenuInput.requestInt(bukkitPlayer, "理想配比", "份数", weight, 1, MAX_PORTION,
                         value -> {
+                            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                                return;
+                            }
                             draft.perfect().put(key, value);
                             open(bukkitPlayer, draft);
                         },
@@ -334,6 +372,9 @@ public final class FlexEditMenu {
                 MenuIcons.text("保存", NamedTextColor.GREEN),
                 MenuIcons.lore("写回原配置，下一批次使用新值"));
         return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
             RecipeMenus.message(bukkitPlayer, "正在保存食谱...");
             var saving = RecipeEditSaves.save(draft, () -> RecipeEditService.saveFlex(draft));
             if (saving == null) return;
@@ -359,25 +400,33 @@ public final class FlexEditMenu {
         Item icon = MenuIcons.icon(MenuButton.DELETE, viewer,
                 MenuIcons.text("删除该食谱", NamedTextColor.RED),
                 MenuIcons.lore("同时从配置文件里移除"));
-        return MenuIcons.button(icon, () -> ConfirmMenu.open(bukkitPlayer, "删除食谱",
-                List.of(draft.originalId().asString()),
-                () -> {
-                    // 用 originalId 回查注册表里的原始配方 draft 上的 id 与内容都可能已被改过
-                    FlexFoodRecipe existing = draft.originalRecipe();
-                    if (existing == null) {
-                        RecipeMenus.message(bukkitPlayer, "食谱已经不存在");
-                        RecipeListMenu.open(bukkitPlayer, draft.cook(), true);
-                        return;
-                    }
-                    RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
-                    RecipeEditService.deleteFlex(existing).thenAccept(success ->
-                            MenuTasks.runFor(bukkitPlayer, () -> {
-                                RecipeMenus.message(bukkitPlayer, success
-                                        ? "已删除 " + draft.originalId().asString()
-                                        : "配置文件写入失败，食谱未删除");
-                                RecipeListMenu.open(bukkitPlayer, draft.cook(), true);
-                            }));
-                },
-                () -> open(bukkitPlayer, draft)));
+        return MenuIcons.button(icon, () -> {
+            if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                return;
+            }
+            ConfirmMenu.open(bukkitPlayer, "删除食谱",
+                    List.of(draft.originalId().asString()),
+                    () -> {
+                        if (!RecipeMenus.requireEdit(bukkitPlayer)) {
+                            return;
+                        }
+                        // 用 originalId 回查注册表里的原始配方 draft 上的 id 与内容都可能已被改过
+                        FlexFoodRecipe existing = draft.originalRecipe();
+                        if (existing == null) {
+                            RecipeMenus.message(bukkitPlayer, "食谱已经不存在");
+                            RecipeListMenu.open(bukkitPlayer, draft.cook(), true);
+                            return;
+                        }
+                        RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
+                        RecipeEditService.deleteFlex(existing).thenAccept(success ->
+                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                    RecipeMenus.message(bukkitPlayer, success
+                                            ? "已删除 " + draft.originalId().asString()
+                                            : "配置文件写入失败，食谱未删除");
+                                    RecipeListMenu.open(bukkitPlayer, draft.cook(), true);
+                                }));
+                    },
+                    () -> open(bukkitPlayer, draft));
+        });
     }
 }

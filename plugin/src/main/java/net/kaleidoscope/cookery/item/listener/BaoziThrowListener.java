@@ -43,18 +43,19 @@ import org.bukkit.util.Vector;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 
 /** Sneak + right-click throws one baozi; ordinary right-click still eats it. */
 public final class BaoziThrowListener implements Listener, AutoCloseable {
-    private static final int COOLDOWN_TICKS = 5;
+    private static final long COOLDOWN_NANOS = TimeUnit.MILLISECONDS.toNanos(250L);
     private static final long LIFETIME_TICKS = 100L;
     private final NamespacedKey marker;
     private final BiConsumer<Player, String> award;
     private final BiPredicate<Player, Location> canInteract;
     private final Map<UUID, Flight> flights = new ConcurrentHashMap<>();
-    private final Map<UUID, Integer> lastThrow = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastThrow = new ConcurrentHashMap<>();
     private volatile boolean closed;
 
     public BaoziThrowListener(Plugin plugin) {
@@ -103,9 +104,9 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
     }
 
     private void throwBaozi(Player player, EquipmentSlot hand) {
-        int now = player.getTicksLived();
-        Integer previous = lastThrow.get(player.getUniqueId());
-        if (previous != null && now - previous < COOLDOWN_TICKS) return;
+        long now = System.nanoTime();
+        Long previous = lastThrow.get(player.getUniqueId());
+        if (previous != null && now - previous < COOLDOWN_NANOS) return;
         lastThrow.put(player.getUniqueId(), now);
         ItemStack original = player.getInventory().getItem(hand).clone();
         ItemStack appearance = original.clone();
