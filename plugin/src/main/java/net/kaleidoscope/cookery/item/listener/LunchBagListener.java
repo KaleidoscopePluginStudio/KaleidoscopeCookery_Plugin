@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.item.listener;
 
+import net.kaleidoscope.cookery.block.behavior.FruitBasketBehavior;
 import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.lib.recipe.ItemPolicy;
@@ -7,6 +8,7 @@ import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import net.kaleidoscope.cookery.item.LunchBagContents;
 import net.kaleidoscope.cookery.item.LunchBagEating;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
 import net.momirealms.craftengine.bukkit.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
@@ -43,7 +45,7 @@ import org.bukkit.inventory.ItemStack;
 
 public class LunchBagListener implements Listener {
 
-    // 原版收纳袋右键会把内容物扔出去 无条件压掉
+    // 禁止原版收纳袋倾倒，但不能提前阻止 CE 分派果篮的双向转移。
     // 不能只靠行为返回 SUCCESS_AND_CANCEL 准星指实体时 CE 的 onInteractAir 会被挡掉不派发
     @EventHandler(priority = EventPriority.LOWEST)
     public void onInteract(PlayerInteractEvent event) {
@@ -51,9 +53,13 @@ public class LunchBagListener implements Listener {
         if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
-        if (isLunchBag(event.getItem())) {
-            event.setUseItemInHand(Event.Result.DENY);
+        if (!isLunchBag(event.getItem())) return;
+        var block = event.getClickedBlock();
+        if (block != null && !event.getPlayer().isSneaking() && Bukkit.isOwnedByCurrentRegion(block)) {
+            var state = CraftEngineBlocks.getCustomBlockState(block);
+            if (state != null && state.behavior().getFirst(FruitBasketBehavior.class) != null) return;
         }
+        event.setUseItemInHand(Event.Result.DENY);
     }
 
     // 进食态被原版吃完 扣内容物并换回收纳态 不走原版扣物品
