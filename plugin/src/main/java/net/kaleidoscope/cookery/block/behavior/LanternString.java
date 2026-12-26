@@ -311,21 +311,24 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
             }
             int lamps = Math.max(1,(int)(length/1.25));
             display = new ItemDisplaySet(cords+lamps);
+            double first = (length - (lamps - 1) * 1.25) * .5;
+            display.batch(batch -> build(batch, curve, first));
+        }
+        private void build(ItemDisplaySet.Batch batch, Vector[] curve, double next) {
             var rope = InventoryUtils.createOrEmpty(Key.of("show:kaleidoscopecookery/lantern_cord"));
             var lamp = InventoryUtils.createOrEmpty(Key.of("show:kaleidoscopecookery/lantern_lamp"));
-            double next = (length-(lamps-1)*1.25)*.5;
             int index=cords;
             for (int j=0;j<cords;j++) {
                 var v = curve[j+1].clone().subtract(curve[j]);
                 float size=(float)v.length();
                 var middle=curve[j].clone().add(v.clone().multiply(.5));
                 var rotation = new Quaternionf().rotationTo(0,1,0,(float)v.getX(),(float)v.getY(),(float)v.getZ());
-                set(j,at(middle).item(rope).scale(.028f,size+.008f,.028f).leftRotation(rotation));
+                set(batch,j,at(middle).item(rope).scale(.028f,size+.008f,.028f).leftRotation(rotation));
                 while (index < display.size() && next <= size) {
                     // The display origin is the hanging loop; the lamp body is half a block below it.
                     Vector hook = curve[j].clone().add(v.clone().multiply(next/size));
                     this.lamps.add(new BlockPos(hook.getBlockX(), (int) Math.floor(hook.getY() - .5), hook.getBlockZ()));
-                    set(index++,at(hook).item(lamp).brightness(0x00f000f0));
+                    set(batch,index++,at(hook).item(lamp).brightness(0x00f000f0));
                     next+=1.25;
                 }
                 next-=size;
@@ -334,7 +337,10 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
         private static ItemDisplayPackets at(Vector p) {
             return ItemDisplayPackets.at(new WorldPosition(null,p.getX(),p.getY(),p.getZ())).itemTransform((byte)0);
         }
-        private void set(int i,ItemDisplayPackets p) { display.setPackets(i,p.spawn(display.id(i),display.uuid(i)),p.meta(display.id(i))); }
+        private void set(ItemDisplaySet.Batch batch, int i, ItemDisplayPackets packets) {
+            int id = display.id(i);
+            batch.setPackets(i, packets.spawn(id, display.uuid(i)), packets.meta(id));
+        }
         void collectSwingPackets(List<Object> sink, float amount, int ticks) {
             for (int j = cords; j < display.size(); j++) {
                 float a = amount * (float) Math.sin(ticks * .115 + j * .68);
