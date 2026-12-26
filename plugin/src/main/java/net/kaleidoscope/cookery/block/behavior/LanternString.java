@@ -312,7 +312,7 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
             int lamps = Math.max(1,(int)(length/1.25));
             display = new ItemDisplaySet(cords+lamps);
             var rope = InventoryUtils.createOrEmpty(Key.of("show:kaleidoscopecookery/lantern_cord"));
-            var lamp = InventoryUtils.createOrEmpty(Key.of("kaleidoscopecookery:red_lantern"));
+            var lamp = InventoryUtils.createOrEmpty(Key.of("show:kaleidoscopecookery/lantern_lamp"));
             double next = (length-(lamps-1)*1.25)*.5;
             int index=cords;
             for (int j=0;j<cords;j++) {
@@ -322,9 +322,10 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
                 var rotation = new Quaternionf().rotationTo(0,1,0,(float)v.getX(),(float)v.getY(),(float)v.getZ());
                 set(j,at(middle).item(rope).scale(.028f,size+.008f,.028f).leftRotation(rotation));
                 while (index < display.size() && next <= size) {
-                    Vector where = curve[j].clone().add(v.clone().multiply(next/size)).subtract(new Vector(0,.32,0));
-                    this.lamps.add(new BlockPos(where.getBlockX(),where.getBlockY(),where.getBlockZ()));
-                    set(index++,at(where).item(lamp).scale(.65f).brightness(0x00f000f0));
+                    // The display origin is the hanging loop; the lamp body is half a block below it.
+                    Vector hook = curve[j].clone().add(v.clone().multiply(next/size));
+                    this.lamps.add(new BlockPos(hook.getBlockX(), (int) Math.floor(hook.getY() - .5), hook.getBlockZ()));
+                    set(index++,at(hook).item(lamp).brightness(0x00f000f0));
                     next+=1.25;
                 }
                 next-=size;

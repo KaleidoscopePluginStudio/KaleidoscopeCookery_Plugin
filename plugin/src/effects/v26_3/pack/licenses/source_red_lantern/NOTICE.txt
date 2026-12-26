@@ -1,3 +1,5 @@
 Model and texture: Kaleidoscope Official Production Team, copyright 2025.
 Copied without modification from KaleidoscopeCookery 4d39e36cfa749939ba5f9d6d3b715ef9a984cb9c; local CE packaging is new.
+Lantern string lamp: KaleidoscopeCookery 1.8.0 (Modrinth pTm5tO2z).
+The entity texture is unchanged; RedLanternModel geometry and UVs are adapted for an item display.
 CC BY-NC-SA 4.0 International: https://creativecommons.org/licenses/by-nc-sa/4.0/
