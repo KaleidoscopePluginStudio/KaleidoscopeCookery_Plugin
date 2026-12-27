@@ -41,6 +41,7 @@ categories:
       - kaleidoscopecookery:trashcan
       - kaleidoscopecookery:scarecrow
       - kaleidoscopecookery:transmutation_lunch_bag
+      - kaleidoscopecookery:bamboo_tray
       - kaleidoscopecookery:recipe_item_no_recipe
       - kaleidoscopecookery:recipe_binder
       - kaleidoscopecookery:cookery_manual
@@ -314,6 +315,7 @@ categories:
       - kaleidoscopecookery:table_bamboo
       - kaleidoscopecookery:table_crimson
       - kaleidoscopecookery:table_warped
+      - kaleidoscopecookery:eight_immortals_table
 
   #座椅
   kaleidoscopecookery:seating:
@@ -343,6 +345,7 @@ categories:
       - kaleidoscopecookery:cook_stool_jungle
       - kaleidoscopecookery:cook_stool_mangrove
       - kaleidoscopecookery:cook_stool_warped
+      - kaleidoscopecookery:long_bench
 
   #装饰
   kaleidoscopecookery:decorations:
@@ -356,6 +359,7 @@ categories:
       - kaleidoscopecookery:strung_mushrooms
       - kaleidoscopecookery:red_lantern
       - kaleidoscopecookery:red_lantern_string
+      - kaleidoscopecookery:tea_banner
 
 translations#catalog_categories:
   zh_cn:

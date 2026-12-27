@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
 }
 
-version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('26.12.25').get()
+version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('26.12.26').get()
 
 def craftEngineVersion = providers.gradleProperty('craftEngineVersion').get()
 def serverDir = providers.gradleProperty('serverDir')
@@ -13,9 +13,9 @@ def serverDir = providers.gradleProperty('serverDir')
 def serverHome = serverDir != null ? file(serverDir) : null
 def detectServerJar = { File home ->
     if (home == null) return ''
-    def dir = new File(home, 'versions/26.3')
-    if (!dir.isDirectory()) return ''
-    for (def name : ['paper-26.3.jar']) {
+    def dir = ['26.4.1', '26.4', '26.3'].collect { new File(home, "versions/$it") }.find { it.isDirectory() }
+    if (dir == null || !dir.isDirectory()) return ''
+    for (def name : ['paper-26.4.1.jar', 'paper-26.4.jar', 'paper-26.3.jar']) {
         def candidate = new File(dir, name)
         if (candidate.isFile()) return candidate.absolutePath
     }
@@ -73,8 +73,9 @@ dependencies {
         })
     }
 
-    // Compat sourceSet isolates MC 26.3 / ByteBuddy adapters while still compiling to Java 21 (major 65).
-    compatCompileOnly("io.papermc.paper:paper-api:26.3.build.222-stable")
+    // Compat sourceSet isolates MC 26.3–26.4 / ByteBuddy adapters while still compiling to Java 21 (major 65).
+    def compatPaperApi = providers.gradleProperty('compatPaperApiVersion').orElse('26.4.1.build.83-alpha').get()
+    compatCompileOnly("io.papermc.paper:paper-api:${compatPaperApi}")
     if (nativeRuntime != null && !nativeRuntime.isEmpty() && file(nativeRuntime).isFile()) {
         compatCompileOnly(files(nativeRuntime))
     }
@@ -97,7 +98,7 @@ def nativeRuntimeFile = (nativeRuntime != null && !nativeRuntime.isEmpty()) ? ne
 tasks.named('compileCompatJava') {
     doFirst {
         if (nativeRuntimeFile == null || !nativeRuntimeFile.isFile()) {
-            throw new GradleException("Missing MC 26.3 server jar. Pass -PserverDir=<Paper 26.3 dir> or -PbinaryEffectsNativeJar=<path>.")
+            throw new GradleException("Missing MC 26.3/26.4 server jar. Pass -PserverDir=<Paper 26.3/26.4 dir> or -PbinaryEffectsNativeJar=<path>.")
         }
     }
 }

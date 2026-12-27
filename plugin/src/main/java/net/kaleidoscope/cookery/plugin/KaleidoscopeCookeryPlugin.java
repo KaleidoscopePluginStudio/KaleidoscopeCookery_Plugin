@@ -172,6 +172,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         getServer().getPluginManager().registerEvents(new MillstoneAnimalListener(), this);
         getServer().getPluginManager().registerEvents(new MillstonePlaceListener(), this);
         getServer().getPluginManager().registerEvents(new FurnitureSeatListener(), this);
+        getServer().getPluginManager().registerEvents(new net.kaleidoscope.lib.block.BenchExitListener(this), this);
         getServer().getPluginManager().registerEvents(new SteamerFallingBlockListener(), this);
         steamerTransients = new SteamerTransientBlockListener(this);
         getServer().getPluginManager().registerEvents(new CustomBlockPlaceProtectionListener(), this);

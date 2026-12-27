@@ -11,6 +11,7 @@ import java.util.Optional;
 import net.kaleidoscope.lib.compat.DataComponentCompat;
 import net.kaleidoscope.lib.effect.EffectHud;
 import net.kaleidoscope.lib.item.ClientItemModels;
+import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.lang.LanguageBundle;
 import net.kaleidoscope.lib.ui.GuiIcons;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
@@ -371,6 +372,17 @@ public record BlockHudSnapshot(
 
     private static String resolveItemLabel(Player viewer, ItemStack stack, Item wrapped) {
         try {
+            // Custom CE items often use paper as their physical carrier. If the carrier's
+            // hover name wins, the block HUD says "Paper/Minecraft" even though the model
+            // and custom id belong to a Kaleidoscope item. Prefer that logical id first.
+            var logical = Items.key(stack);
+            if (logical != null && !"minecraft".equals(logical.namespace())
+                    && (wrapped == null || logical.equals(wrapped.id()))) {
+                String custom = tr("item." + logical.namespace() + "." + logical.value());
+                if (!custom.equals("@tr:item." + logical.namespace() + "." + logical.value())) return custom;
+                custom = tr("block." + logical.namespace() + "." + logical.value());
+                if (!custom.equals("@tr:block." + logical.namespace() + "." + logical.value())) return custom;
+            }
             Component hover = null;
             if (wrapped != null) {
                 hover = wrapped.hoverNameComponent().orElse(null);

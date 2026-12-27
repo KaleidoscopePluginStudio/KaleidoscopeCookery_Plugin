@@ -58,6 +58,7 @@ public final class CraftEngineRegistryCheckListener implements Listener {
         RecipeMenuConfig.load();
         plugin.reloadAdvancements();
         checkLoadedBlocks(event.isFirstReload());
+        net.kaleidoscope.lib.block.MiningFeedback.install(plugin, net.kaleidoscope.cookery.item.ItemKeys.NAMESPACE);
         net.kaleidoscope.lib.recipe.GameplaySettings.completeCatalog();
     }
 

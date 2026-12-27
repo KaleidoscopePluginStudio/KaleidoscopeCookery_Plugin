@@ -1,0 +1,31 @@
+items:
+  show:kaleidoscopecookery/crack_0:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_0
+  show:kaleidoscopecookery/crack_1:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_1
+  show:kaleidoscopecookery/crack_2:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_2
+  show:kaleidoscopecookery/crack_3:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_3
+  show:kaleidoscopecookery/crack_4:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_4
+  show:kaleidoscopecookery/crack_5:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_5
+  show:kaleidoscopecookery/crack_6:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_6
+  show:kaleidoscopecookery/crack_7:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_7
+  show:kaleidoscopecookery/crack_8:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_8
+  show:kaleidoscopecookery/crack_9:
+    material: minecraft:paper
+    model: kaleidoscope_cookery:block/crack_9

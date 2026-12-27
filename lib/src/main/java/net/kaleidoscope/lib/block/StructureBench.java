@@ -45,6 +45,11 @@ public final class StructureBench {
         if (live == null || live.owner().value() != definition) return InteractionResult.FAIL;
         var seat = BlockControllers.interactive(at, SeatBlockEntityController.class);
         if (seat == null || !seat.spawnSeat(player)) return unavailable;
+        var mount = actor.getVehicle();
+        if (mount != null && Bukkit.isOwnedByCurrentRegion(mount)) {
+            mount.getPersistentDataContainer().set(BenchExitListener.ORIGIN, org.bukkit.persistence.PersistentDataType.INTEGER_ARRAY,
+                    new int[]{at.getBlockX(), at.getBlockY(), at.getBlockZ()});
+        }
         player.swingHand(context.getHand());
         return InteractionResult.SUCCESS_AND_CANCEL;
     }

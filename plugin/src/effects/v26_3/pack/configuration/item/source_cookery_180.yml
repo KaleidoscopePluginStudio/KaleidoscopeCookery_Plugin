@@ -140,6 +140,10 @@ items:
     data:
       components:
         minecraft:max_stack_size: 1
+        $$>=1.21.2:
+          minecraft:use_cooldown:
+            seconds: 8
+            cooldown_group: kaleidoscopecookery:hercules_ham_bat
       attribute_modifiers:
         - type: minecraft:movement_speed
           slot: mainhand
@@ -260,8 +264,7 @@ blocks:
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/lantern_knot
-            pitch: 0
-            yaw: 0
+            position: [0.5, 0.125, 0.5]
         facing=down:
           auto_state:
             type: sugar_cane
@@ -269,8 +272,7 @@ blocks:
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/lantern_knot
-            pitch: 180
-            yaw: 0
+            position: [0.5, 0.875, 0.5]
         facing=north:
           auto_state:
             type: sugar_cane
@@ -278,8 +280,7 @@ blocks:
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/lantern_knot
-            pitch: -90
-            yaw: 0
+            position: [0.5, 0.5, 0.875]
         facing=east:
           auto_state:
             type: sugar_cane
@@ -287,8 +288,7 @@ blocks:
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/lantern_knot
-            pitch: -90
-            yaw: 90
+            position: [0.125, 0.5, 0.5]
         facing=south:
           auto_state:
             type: sugar_cane
@@ -296,8 +296,7 @@ blocks:
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/lantern_knot
-            pitch: -90
-            yaw: 180
+            position: [0.5, 0.5, 0.125]
         facing=west:
           auto_state:
             type: sugar_cane
@@ -305,8 +304,7 @@ blocks:
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/lantern_knot
-            pitch: -90
-            yaw: 270
+            position: [0.875, 0.5, 0.5]
       variants:
         facing=up:
           appearance: facing=up

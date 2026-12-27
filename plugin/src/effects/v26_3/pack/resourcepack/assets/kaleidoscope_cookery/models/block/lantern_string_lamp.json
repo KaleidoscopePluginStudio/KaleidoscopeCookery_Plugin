@@ -1,10 +1,23 @@
 {
+  "render_type": "minecraft:cutout",
   "credit": "Kaleidoscope Cookery 1.8.0 - RedLanternModel, adapted for ItemDisplay",
   "textures": {
     "lamp": "kaleidoscope_cookery:block/lantern_string_lamp",
     "particle": "#lamp"
   },
   "elements": [
+    {
+      "name": "suspension_pin",
+      "from": [7.625, 6.25, 7.625],
+      "to": [8.375, 8.25, 8.375],
+      "faces": {
+        "north": {"uv": [14.5, 0, 14.75, 0.5], "texture": "#lamp"},
+        "south": {"uv": [14.5, 0, 14.75, 0.5], "texture": "#lamp"},
+        "east": {"uv": [14.5, 0, 14.75, 0.5], "texture": "#lamp"},
+        "west": {"uv": [14.5, 0, 14.75, 0.5], "texture": "#lamp"},
+        "up": {"uv": [14.5, 0, 14.75, 0.25], "texture": "#lamp"}
+      }
+    },
     {
       "name": "shade",
       "from": [2.0, -4.5, 2.0],
