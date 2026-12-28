@@ -38,97 +38,97 @@ blocks:
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/left_bottom
-            yaw: 270
+            yaw: 90
         east_left_top:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/left_top
-            yaw: 270
+            yaw: 90
         east_right_bottom:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/right_bottom
-            yaw: 270
+            yaw: 90
         east_right_top:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/right_top
-            yaw: 270
+            yaw: 90
         north_left_bottom:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/left_bottom
-            yaw: 180
+            yaw: 0
         north_left_top:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/left_top
-            yaw: 180
+            yaw: 0
         north_right_bottom:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/right_bottom
-            yaw: 180
+            yaw: 0
         north_right_top:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/right_top
-            yaw: 180
+            yaw: 0
         south_left_bottom:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/left_bottom
-            yaw: 0
+            yaw: 180
         south_left_top:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/left_top
-            yaw: 0
+            yaw: 180
         south_right_bottom:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/right_bottom
-            yaw: 0
+            yaw: 180
         south_right_top:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/right_top
-            yaw: 0
+            yaw: 180
         west_left_bottom:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/left_bottom
-            yaw: 90
+            yaw: 270
         west_left_top:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/left_top
-            yaw: 90
+            yaw: 270
         west_right_bottom:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/right_bottom
-            yaw: 90
+            yaw: 270
         west_right_top:
           state: "minecraft:iron_trapdoor[facing=north,half=top,open=false,powered=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/oak_table/right_top
-            yaw: 90
+            yaw: 270
       variants:
         facing=east,part=left_bottom:
           appearance: east_left_bottom

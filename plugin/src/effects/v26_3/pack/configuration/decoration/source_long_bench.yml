@@ -48,49 +48,49 @@ blocks:
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/single
-            yaw: 0
+            yaw: 180
         x_1:
           state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/left
-            yaw: 0
+            yaw: 180
         x_2:
           state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/middle
-            yaw: 0
+            yaw: 180
         x_3:
           state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/right
-            yaw: 0
+            yaw: 180
         z_0:
           state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/single
-            yaw: 90
+            yaw: 270
         z_1:
           state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/left
-            yaw: 90
+            yaw: 270
         z_2:
           state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/middle
-            yaw: 90
+            yaw: 270
         z_3:
           state: "minecraft:soul_campfire[facing=east,lit=false,signal_fire=true,waterlogged=false]"
           transparent: true
           entity_renderer:
             item: show:kaleidoscopecookery/bench/right
-            yaw: 90
+            yaw: 270
       variants:
         bench_axis=x,position=0:
           appearance: x_0

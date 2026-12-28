@@ -17,23 +17,28 @@ final class TeaBannerElement implements BlockEntityElement {
     TeaBannerElement(TeaBannerController controller) { this.controller = controller; }
 
     void refresh() {
-        var entity = controller.blockEntity();
-        var state = entity.blockState;
-        var kind = TeaBannerBehavior.wall(state) ? "wall" : "floor";
-        var center = new WorldPosition(null, entity.pos.x()+.5, entity.pos.y()+.5, entity.pos.z()+.5);
+        boolean wall = TeaBannerBehavior.wall(controller.blockEntity().blockState);
+        var kind = wall ? "wall" : "floor";
         var content = controller.content();
-        // Models already contain the south-facing original pose and are normalized at quarter scale.
+        // ItemDisplay adds a half turn to the south-facing model, including the wall bracket.
         int yaw = switch (controller.facing()) {
             case WEST -> -90; case NORTH -> 180; case EAST -> 90; default -> 0;
         };
-        var rotation = new Quaternionf().rotateY((float)Math.toRadians(yaw));
-        set(0, center, rotation, kind+"/base/"+content.colorName());
-        set(1, center, rotation, kind+"/pattern/"+content.patternName());
+        var rotation = new Quaternionf().rotateY((float)Math.toRadians(yaw + 180));
+        set(0, wall, rotation, kind + "/base/" + content.colorName());
+        set(1, wall, rotation, kind + "/pattern/" + content.patternName());
     }
-    private void set(int i, WorldPosition at, Quaternionf rotation, String model) {
+    private void set(int i, boolean wall, Quaternionf rotation, String model) {
         var item = InventoryUtils.createOrEmpty(Key.of("show:kaleidoscopecookery/tea_banner/"+model));
         if (item.isEmpty()) { display.clear(i); return; }
-        var packets = ItemDisplayPackets.at(at).item(item).scale(4).itemTransform((byte) 0).leftRotation(rotation);
+        // Culling starts at the display's feet. Anchor both layers at the lowest
+        // edge of the quarter-scale models, then restore their shared block center.
+        var pos = controller.blockEntity().pos;
+        float lift = wall ? 39f / 16 : .5f;
+        var origin = new WorldPosition(null, pos.x() + .5, pos.y() + .5 - lift, pos.z() + .5);
+        var packets = ItemDisplayPackets.at(origin)
+                .cullingBounds(wall ? 4 : 2, wall ? 3 : 65f / 16)
+                .translation(0, lift, 0).item(item).scale(4).itemTransform((byte) 0).leftRotation(rotation);
         display.setPackets(i, packets.spawn(display.id(i), display.uuid(i)), packets.meta(display.id(i)));
     }
     @Override public void activate() { refresh(); }
