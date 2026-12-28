@@ -16,14 +16,18 @@ import org.bukkit.event.entity.EntityDismountEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
-/** Only take over exits from seats spawned by StructureBench. */
+/** Only take over exits from explicitly opted-in CE seats. */
 public final class BenchExitListener implements Listener {
-    static final NamespacedKey ORIGIN = new NamespacedKey("kaleidoscope", "bench_origin");
+    private static final NamespacedKey ORIGIN = new NamespacedKey("kaleidoscope", "bench_origin");
     private record Exit(BlockPos origin, byte marker) { }
     private final Map<EntityDismountEvent, Exit> pending = new ConcurrentHashMap<>();
     private final Plugin plugin;
 
     public BenchExitListener(Plugin plugin) { this.plugin = plugin; }
+
+    public static void track(org.bukkit.entity.Entity seat, int x, int y, int z) {
+        seat.getPersistentDataContainer().set(ORIGIN, PersistentDataType.INTEGER_ARRAY, new int[]{x, y, z});
+    }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void before(EntityDismountEvent event) {

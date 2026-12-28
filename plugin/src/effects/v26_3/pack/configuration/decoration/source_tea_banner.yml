@@ -61,153 +61,253 @@ items:
     behavior:
       type: kaleidoscopecookery:tea_banner
   show:kaleidoscopecookery/tea_banner/floor/base/white:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/white
   show:kaleidoscopecookery/tea_banner/floor/base/orange:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/orange
   show:kaleidoscopecookery/tea_banner/floor/base/magenta:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/magenta
   show:kaleidoscopecookery/tea_banner/floor/base/light_blue:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/light_blue
   show:kaleidoscopecookery/tea_banner/floor/base/yellow:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/yellow
   show:kaleidoscopecookery/tea_banner/floor/base/lime:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/lime
   show:kaleidoscopecookery/tea_banner/floor/base/pink:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/pink
   show:kaleidoscopecookery/tea_banner/floor/base/gray:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/gray
   show:kaleidoscopecookery/tea_banner/floor/base/light_gray:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/light_gray
   show:kaleidoscopecookery/tea_banner/floor/base/cyan:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/cyan
   show:kaleidoscopecookery/tea_banner/floor/base/purple:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/purple
   show:kaleidoscopecookery/tea_banner/floor/base/blue:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/blue
   show:kaleidoscopecookery/tea_banner/floor/base/brown:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/brown
   show:kaleidoscopecookery/tea_banner/floor/base/green:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/green
   show:kaleidoscopecookery/tea_banner/floor/base/red:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/red
   show:kaleidoscopecookery/tea_banner/floor/base/black:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/base/black
   show:kaleidoscopecookery/tea_banner/floor/pattern/tea:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/tea
   show:kaleidoscopecookery/tea_banner/floor/pattern/creeper:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/creeper
   show:kaleidoscopecookery/tea_banner/floor/pattern/skull:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/skull
   show:kaleidoscopecookery/tea_banner/floor/pattern/flower:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/flower
   show:kaleidoscopecookery/tea_banner/floor/pattern/mojang:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/mojang
   show:kaleidoscopecookery/tea_banner/floor/pattern/globe:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/globe
   show:kaleidoscopecookery/tea_banner/floor/pattern/piglin:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/piglin
   show:kaleidoscopecookery/tea_banner/floor/pattern/flow:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/flow
   show:kaleidoscopecookery/tea_banner/floor/pattern/guster:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/floor/pattern/guster
   show:kaleidoscopecookery/tea_banner/wall/base/white:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/white
   show:kaleidoscopecookery/tea_banner/wall/base/orange:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/orange
   show:kaleidoscopecookery/tea_banner/wall/base/magenta:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/magenta
   show:kaleidoscopecookery/tea_banner/wall/base/light_blue:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/light_blue
   show:kaleidoscopecookery/tea_banner/wall/base/yellow:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/yellow
   show:kaleidoscopecookery/tea_banner/wall/base/lime:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/lime
   show:kaleidoscopecookery/tea_banner/wall/base/pink:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/pink
   show:kaleidoscopecookery/tea_banner/wall/base/gray:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/gray
   show:kaleidoscopecookery/tea_banner/wall/base/light_gray:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/light_gray
   show:kaleidoscopecookery/tea_banner/wall/base/cyan:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/cyan
   show:kaleidoscopecookery/tea_banner/wall/base/purple:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/purple
   show:kaleidoscopecookery/tea_banner/wall/base/blue:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/blue
   show:kaleidoscopecookery/tea_banner/wall/base/brown:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/brown
   show:kaleidoscopecookery/tea_banner/wall/base/green:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/green
   show:kaleidoscopecookery/tea_banner/wall/base/red:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/red
   show:kaleidoscopecookery/tea_banner/wall/base/black:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/base/black
   show:kaleidoscopecookery/tea_banner/wall/pattern/tea:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/tea
   show:kaleidoscopecookery/tea_banner/wall/pattern/creeper:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/creeper
   show:kaleidoscopecookery/tea_banner/wall/pattern/skull:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/skull
   show:kaleidoscopecookery/tea_banner/wall/pattern/flower:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/flower
   show:kaleidoscopecookery/tea_banner/wall/pattern/mojang:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/mojang
   show:kaleidoscopecookery/tea_banner/wall/pattern/globe:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/globe
   show:kaleidoscopecookery/tea_banner/wall/pattern/piglin:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/piglin
   show:kaleidoscopecookery/tea_banner/wall/pattern/flow:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/flow
   show:kaleidoscopecookery/tea_banner/wall/pattern/guster:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.tea_banner>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/tea_banner/wall/pattern/guster
 recipes:

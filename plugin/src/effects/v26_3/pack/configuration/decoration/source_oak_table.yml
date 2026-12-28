@@ -175,15 +175,23 @@ blocks:
               item: kaleidoscopecookery:eight_immortals_table
 items:
   show:kaleidoscopecookery/oak_table/right_bottom:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.eight_immortals_table>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/eight_immortals_table/right_bottom
   show:kaleidoscopecookery/oak_table/left_bottom:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.eight_immortals_table>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/eight_immortals_table/left_bottom
   show:kaleidoscopecookery/oak_table/right_top:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.eight_immortals_table>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/eight_immortals_table/right_top
   show:kaleidoscopecookery/oak_table/left_top:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.eight_immortals_table>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/eight_immortals_table/left_top
   kaleidoscopecookery:eight_immortals_table:

@@ -85,7 +85,7 @@ dependencies {
 
     // Compat sourceSet isolates 26.3 / ByteBuddy adapters while still emitting Java 21 bytecode (major 65).
     compatCompileOnly(files(libJar))
-    def compatPaperApi = providers.gradleProperty('compatPaperApiVersion').orElse('26.4.1.build.83-alpha').get()
+    def compatPaperApi = providers.gradleProperty('compatPaperApiVersion').orElse('26.3.build.222-stable').get()
     compatCompileOnly("io.papermc.paper:paper-api:${compatPaperApi}")
     if (nativeRuntime != null && !nativeRuntime.isEmpty() && file(nativeRuntime).isFile()) {
         compatCompileOnly(files(nativeRuntime))

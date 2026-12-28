@@ -16,7 +16,8 @@ items:
             consume_seconds: 3
             animation: bow
             has_consume_particles: false
-            sound: minecraft:intentionally_empty
+            $$<26.4:
+              sound: minecraft:intentionally_empty
     model:
       type: minecraft:condition
       property: minecraft:using_item

@@ -1,8 +1,8 @@
 templates:
   # 零面模型只提供破坏粒子；transparent: true 会把粒子也替换为 CE 的空纹理。
-  # 默认半格使用 CE 已映射的干燥下半铜台阶，避开感测体弱光和棕榈台阶。整格仍用铜格栅。
+  # 半格使用已映射的非遮挡熄灭灵魂营火，避免客户端裁掉下方地面。整格仍用铜格栅。
   kaleidoscopecookery:appearance/steamer_half:
-    state: minecraft:cut_copper_slab[type=bottom,waterlogged=false]
+    state: minecraft:soul_campfire[facing=north,lit=false,signal_fire=true,waterlogged=false]
     model: minecraft:block/custom/cook/block/steamer_carrier
     entity_renderer:
       item: "show:${model}"

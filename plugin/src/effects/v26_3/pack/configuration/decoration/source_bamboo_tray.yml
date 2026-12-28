@@ -87,9 +87,13 @@ items:
     behavior:
       type: kaleidoscopecookery:bamboo_tray
   show:kaleidoscopecookery/bamboo_tray/base:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.bamboo_tray>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/bamboo_tray/base
   show:kaleidoscopecookery/bamboo_tray/stand:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.bamboo_tray>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/bamboo_tray/stand
 recipes:

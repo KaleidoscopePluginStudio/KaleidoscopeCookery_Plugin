@@ -21,6 +21,8 @@ templates:
 
   #桌布展示模型
   kaleidoscopecookery:display/table_carpet:
+    data:
+      item_name: "<!i><lang:block.minecraft.${color}_carpet>"
     model:
       type: minecraft:model
       path: "minecraft:block/custom/cook/block/table_carpet/${color}_${shape}"

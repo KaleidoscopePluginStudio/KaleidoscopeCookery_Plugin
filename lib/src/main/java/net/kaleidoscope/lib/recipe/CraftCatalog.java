@@ -379,7 +379,7 @@ public final class CraftCatalog {
                 .append(GuiIcons.text(" » ", NamedTextColor.GRAY))
                 .append(parents.isEmpty()
                         ? GuiIcons.text(activeAddon.title(), NamedTextColor.DARK_GRAY)
-                        : GuiIcons.text(plainLabel(category.displayName(), viewer), NamedTextColor.DARK_GRAY));
+                        : deserializeLabel(category.displayName(), viewer).color(NamedTextColor.DARK_GRAY));
         gui.title(GuiIcons.browserTitle(style.browserBackground(), label, viewer))
                 .refresh()
                 .open(viewer);
@@ -565,8 +565,16 @@ public final class CraftCatalog {
         if (ItemUtils.isEmpty(icon)) {
             icon = GuiIcons.icon(GuiIcons.DEFAULT_INVALID, viewer, GuiIcons.text(itemKey.asString(), NamedTextColor.RED));
         } else {
+            // This is a navigation button, not a usable stack. Don't let dynamic item
+            // decorators restore placement, quality or consumption hints on transport.
             icon = icon.copy();
-            GuiIcons.appendLore(icon, List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.hint_both"))));
+            GuiIcons.markUiIcon(icon);
+            icon.loreComponent(List.of());
+            boolean result = hasCraftRecipe(itemKey) || RecipeHub.hasMatchingRecipes(
+                    bukkitPlayer, itemKey.asString(), RecipeHub.LookupMode.RESULT);
+            boolean usage = hasCraftUsage(itemKey) || RecipeHub.hasMatchingRecipes(
+                    bukkitPlayer, itemKey.asString(), RecipeHub.LookupMode.USAGE);
+            appendLookupHint(icon, result, usage, viewer);
         }
         return new ItemWithAction(icon, (element, click) -> {
             click.cancel();
@@ -575,10 +583,11 @@ public final class CraftCatalog {
             }
             int pageAtClick = element.gui().currentPage();
             Runnable reopen = () -> reopenAtPage.accept(pageAtClick);
-            if (isLeftClick(click.type())) {
-                openItemLookup(bukkitPlayer, itemKey, false, element.gui(), null, reopen);
-            } else if (isRightClick(click.type())) {
-                openItemLookup(bukkitPlayer, itemKey, true, element.gui(), null, reopen);
+            boolean usage = isRightClick(click.type());
+            if (!usage && !isLeftClick(click.type())) return;
+            if (!openItemLookup(bukkitPlayer, itemKey, usage, element.gui(), null, reopen)) {
+                bukkitPlayer.sendMessage(LibLang.text(bukkitPlayer,
+                        usage ? "catalog.no_usage" : "catalog.no_recipe"));
             }
         });
     }
@@ -1039,16 +1048,6 @@ public final class CraftCatalog {
             GuiIcons.appendLore(item, List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.hint_craft"))));
         } else if (hasUsage) {
             GuiIcons.appendLore(item, List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.hint_usage"))));
-        }
-    }
-
-    private static String plainLabel(String raw, Player viewer) {
-        Component parsed = deserializeLabel(raw, viewer);
-        try {
-            String plain = AdventureHelper.plainTextContent(parsed);
-            return plain == null || plain.isEmpty() ? raw : plain;
-        } catch (RuntimeException | LinkageError offline) {
-            return raw == null ? "" : raw;
         }
     }
 

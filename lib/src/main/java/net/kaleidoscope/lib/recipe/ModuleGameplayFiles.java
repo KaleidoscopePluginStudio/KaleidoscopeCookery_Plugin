@@ -48,7 +48,14 @@ final class ModuleGameplayFiles {
     private final Logger log;
     private final Path recipes;
 
+    final Set<String> displayItems;
+
     ModuleGameplayFiles(Path folder, Logger log) {
+        this(folder, log, Set.of());
+    }
+
+    ModuleGameplayFiles(Path folder, Logger log, Set<String> displays) {
+        this.displayItems = Set.copyOf(displays);
         this.folder = folder;
         this.log = log;
         Path standard = folder.resolve(Kind.RECIPES.file);

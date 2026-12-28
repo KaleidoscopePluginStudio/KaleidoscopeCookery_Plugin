@@ -1,5 +1,7 @@
 items:
   show:kaleidoscopecookery/source_milk/milk_surface:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.clay_pot_milk_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_milk/milk_surface
   kaleidoscopecookery:tieguanyin_tea_bag:
@@ -28,6 +30,8 @@ items:
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.barley_tea_bag>
   show:kaleidoscopecookery/source_milk/clay_pot_milk_tea:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.clay_pot_milk_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_milk/clay_pot_milk_tea
   kaleidoscopecookery:clay_pot_milk_tea:

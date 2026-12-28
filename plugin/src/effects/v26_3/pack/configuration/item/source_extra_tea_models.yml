@@ -1,67 +1,111 @@
 items:
   show:kaleidoscopecookery/tea_tray/butter_tea/1_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count1_1
   show:kaleidoscopecookery/tea_tray/butter_tea/2_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count2_1
   show:kaleidoscopecookery/tea_tray/butter_tea/2_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count2_2
   show:kaleidoscopecookery/tea_tray/butter_tea/3_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count3_1
   show:kaleidoscopecookery/tea_tray/butter_tea/3_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count3_2
   show:kaleidoscopecookery/tea_tray/butter_tea/3_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count3_3
   show:kaleidoscopecookery/tea_tray/butter_tea/4_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count4_1
   show:kaleidoscopecookery/tea_tray/butter_tea/4_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count4_2
   show:kaleidoscopecookery/tea_tray/butter_tea/4_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count4_3
   show:kaleidoscopecookery/tea_tray/butter_tea/4_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/butter_tea/count4_4
   show:kaleidoscopecookery/source_tea/butter_tea:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.butter_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/single/butter_tea
   show:kaleidoscopecookery/tea_tray/mystery_tea/1_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count1_1
   show:kaleidoscopecookery/tea_tray/mystery_tea/2_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count2_1
   show:kaleidoscopecookery/tea_tray/mystery_tea/2_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count2_2
   show:kaleidoscopecookery/tea_tray/mystery_tea/3_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count3_1
   show:kaleidoscopecookery/tea_tray/mystery_tea/3_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count3_2
   show:kaleidoscopecookery/tea_tray/mystery_tea/3_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count3_3
   show:kaleidoscopecookery/tea_tray/mystery_tea/4_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count4_1
   show:kaleidoscopecookery/tea_tray/mystery_tea/4_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count4_2
   show:kaleidoscopecookery/tea_tray/mystery_tea/4_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count4_3
   show:kaleidoscopecookery/tea_tray/mystery_tea/4_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/block/teacup/mystery_tea/count4_4
   show:kaleidoscopecookery/source_tea/mystery_tea:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.mystery_tea>
     material: minecraft:paper
     model: kaleidoscopecookery:source_tea/single/mystery_tea

@@ -3,6 +3,7 @@ package net.kaleidoscope.lib.recipe;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -23,9 +24,16 @@ public final class GameplayCatalog {
     public interface Recipes { }
     /** Keys of this parser correspond to the food IDs passed to GameplaySettings.tune. */
     public interface Effects { }
+    /** Legacy display IDs outside the standard renderer namespaces, scoped to the owning pack. */
+    public interface DisplayItems {
+        Set<String> catalogDisplayItems();
+    }
+    private static final java.util.regex.Pattern STAGE = java.util.regex.Pattern.compile(
+            ".+_display_(?:(?:left|right)_)?[0-9]+|chopping_board/[^/]+/[0-9]+");
     private static final Map<String, Set<String>> EFFECT_NAMES = new ConcurrentHashMap<>();
     private static volatile boolean collecting;
-    private GameplayCatalog() { }
+    private final Set<String> extraDisplays;
+    private GameplayCatalog(ModuleGameplayFiles module) { extraDisplays = module.displayItems; }
 
     static void begin() { EFFECT_NAMES.clear(); collecting = true; }
     static void finish() { collecting = false; EFFECT_NAMES.clear(); }
@@ -44,22 +52,21 @@ public final class GameplayCatalog {
         Map<String, GameplayCatalog> byPack = new HashMap<>();
         for (var pack : CraftEngine.instance().packManager().loadedPacks()) {
             if (!pack.enabled() || !modules.containsKey(pack.namespace())) continue;
-            var catalog = byPack.computeIfAbsent(pack.namespace(), ignored -> new GameplayCatalog());
+            var catalog = byPack.computeIfAbsent(pack.namespace(), ignored -> new GameplayCatalog(modules.get(pack.namespace())));
             for (var folder : pack.configurationFolders()) folders.put(folder.toAbsolutePath().normalize(), catalog);
         }
         // A provider may supply recipes for another module's machines, or items using legacy
         // namespaces. Ownership follows the actual pack path, never the parser or item prefix.
         Map<Path, GameplayCatalog> sources = new HashMap<>();
+        Set<String> displayItems = new HashSet<>();
         for (var entry : BuiltInRegistries.CONFIG_PARSER.entrySet()) {
             if (!(entry.getValue() instanceof IdConfigParser parser)) continue;
             Kind kind = kind(parser);
             if (kind == null) continue;
             for (Key key : parser.registeredKeys()) {
-                if (kind == Kind.ITEMS && (key.namespace().equals("show") || key.namespace().equals("cb")
-                        || key.namespace().equals("minecraft"))) continue;
+                if (kind == Kind.ITEMS && key.namespace().equals("minecraft")) continue;
                 Path path = parser.pathById(key);
-                if (path == null || (kind == Kind.ITEMS && key.value().contains("_display_")
-                        && path.getFileName().toString().equals("dish_models.yml"))) continue;
+                if (path == null) continue;
                 var catalog = sources.computeIfAbsent(path, source -> {
                     for (Path p = source.toAbsolutePath().normalize().getParent(); p != null; p = p.getParent()) {
                         var owner = folders.get(p);
@@ -69,6 +76,18 @@ public final class GameplayCatalog {
                 });
                 if (catalog == null) continue;
                 String id = key.asString();
+                // Match only definitions from participating pack folders, not another pack's show: items.
+                if (kind == Kind.ITEMS && (key.namespace().equals("show") || key.namespace().equals("cb")
+                        || catalog.extraDisplays.contains(id) || STAGE.matcher(key.value()).matches() || key.value().startsWith("browser_")
+                        || key.value().equals("recipe_quality_hint") || key.value().equals("trashcan_helmet")
+                        || key.value().endsWith("_bag_eating") || key.value().endsWith("_bag_drinking"))) {
+                    displayItems.add(id);
+                }
+                // Keep the gameplay configuration contract independent of browser visibility.
+                if (kind == Kind.ITEMS && (key.namespace().equals("show") || key.namespace().equals("cb")
+                        || key.value().contains("_display_") && path.getFileName().toString().equals("dish_models.yml"))) {
+                    continue;
+                }
                 String note = switch (kind) {
                     case ITEMS -> "";
                     case RECIPES -> LibLang.text("gameplay.note.recipe_source", path.getFileName());
@@ -79,8 +98,18 @@ public final class GameplayCatalog {
                 catalog.rows(kind).put(id, note);
             }
         }
+        // CE expands internal:all before the reload event. Keep renderer items registered, but
+        // never offer their intermediate states as takeable items in the built-in browser.
+        var browser = CraftEngine.instance().itemBrowserManager();
+        if (browser != null && !displayItems.isEmpty()) {
+            browser.byId(Key.of("internal:all")).ifPresent(all -> all.members().removeIf(id ->
+                    displayItems.contains(id) || id.startsWith("internal:next_page_") || id.startsWith("internal:previous_page_")
+                    || id.startsWith("internal:next_recipe_") || id.startsWith("internal:previous_recipe_")
+                    || id.equals("internal:return") || id.equals("internal:exit") || id.equals("internal:get_item")
+                    || id.equals("internal:cooking_info") || id.startsWith("minecraft:destroy_stage_")));
+        }
         for (var module : modules.entrySet()) {
-            var catalog = byPack.computeIfAbsent(module.getKey(), ignored -> new GameplayCatalog());
+            var catalog = byPack.computeIfAbsent(module.getKey(), ignored -> new GameplayCatalog(module.getValue()));
             for (Kind kind : Kind.values()) module.getValue().append(kind, catalog.rows(kind), GameplayCatalog::label);
         }
     }

@@ -152,15 +152,23 @@ blocks:
       template: default:loot_table/self
 items:
   show:kaleidoscopecookery/kitchen_shelf/single:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.kitchen_shelf>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/kitchen_shelf/single
   show:kaleidoscopecookery/kitchen_shelf/left:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.kitchen_shelf>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/kitchen_shelf/left
   show:kaleidoscopecookery/kitchen_shelf/middle:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.kitchen_shelf>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/kitchen_shelf/middle
   show:kaleidoscopecookery/kitchen_shelf/right:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.kitchen_shelf>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/kitchen_shelf/right
   kaleidoscopecookery:kitchen_shelf:

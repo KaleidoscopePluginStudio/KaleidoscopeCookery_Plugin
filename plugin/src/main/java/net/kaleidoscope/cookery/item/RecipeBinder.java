@@ -28,7 +28,7 @@ public final class RecipeBinder implements Listener {
     private static final String DATA = ID.asString();
     private static final int CAPACITY = 32;
     private record Pages(List<Item> items, int selected) { }
-    private record Selection(ItemStack original, int index, long until) { }
+    private record Selection(ItemStack original, List<Component> titles, int index, long until) { }
     private final Map<UUID, Selection> sessions = new ConcurrentHashMap<>();
     public static boolean isBinder(Item item) { return item != null && !item.isEmpty() && item.id().equals(ID); }
     private static boolean binder(ItemStack stack) {
@@ -103,18 +103,31 @@ public final class RecipeBinder implements Listener {
     private static void sound(Player player, String name) {
         player.playSound(player.getLocation(), "kaleidoscopecookery:item.recipe_binder." + name, .8f, 1);
     }
-    private void preview(Player player, ItemStack held, Pages pages, int index) {
-        sessions.put(player.getUniqueId(), new Selection(held.clone(), index, System.nanoTime() + 15_000_000_000L));
-        player.sendActionBar(Component.text((index + 1) + "/" + pages.items.size() + "  ").insertion("kc:binder/preview")
-                .append(ItemStackUtils.getBukkitStack(pages.items.get(index)).displayName()));
+    private void preview(Player player, ItemStack original, List<Component> titles, int index) {
+        sessions.put(player.getUniqueId(), new Selection(original, titles, index, System.nanoTime() + 15_000_000_000L));
+        player.sendActionBar(Component.text((index + 1) + "/" + titles.size() + "  ").insertion("kc:binder/preview")
+                .append(titles.get(index)));
+    }
+    private static void closePreview(Player player) {
+        player.sendActionBar(Component.empty().insertion("kc:binder/close"));
+        sound(player, "close");
+    }
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void cancelPreview(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !event.getAction().isRightClick()) return;
+        Player player = event.getPlayer();
+        Selection selection = sessions.remove(player.getUniqueId());
+        if (selection == null || selection.until <= System.nanoTime() || !selection.original.equals(event.getItem())) return;
+        event.setCancelled(true);
+        closePreview(player);
     }
     @EventHandler(priority = EventPriority.HIGH)
     public void select(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || !binder(event.getItem()) || !ItemPolicy.usable(DATA)) return;
         var player = event.getPlayer();
         var held = player.getInventory().getItemInMainHand();
-        var previous = sessions.remove(player.getUniqueId());
         if (event.getAction() != Action.LEFT_CLICK_AIR && event.getAction() != Action.LEFT_CLICK_BLOCK) return;
+        var previous = sessions.remove(player.getUniqueId());
         event.setCancelled(true);
         if (!binder(held)) return;
         var item = ItemStackUtils.wrap(held.clone());
@@ -122,10 +135,11 @@ public final class RecipeBinder implements Listener {
         if (pages == null || pages.items.isEmpty()) { player.sendActionBar(Component.text("0 / 32")); return; }
         if (previous != null && previous.until > System.nanoTime() && previous.original.equals(held) && previous.index < pages.items.size()) {
             player.getInventory().setItemInMainHand(store(item, pages.items, previous.index));
-            player.sendActionBar(Component.empty().insertion("kc:binder/close"));
-            sound(player,"close");
+            closePreview(player);
         } else {
-            preview(player, held, pages, Math.max(0, pages.selected));
+            // Cache immutable labels only. Always re-read and validate the real stack on commit.
+            List<Component> titles = pages.items.stream().map(page -> ItemStackUtils.getBukkitStack(page).displayName()).toList();
+            preview(player, held.clone(), titles, Math.max(0, pages.selected));
             sound(player,"open");
         }
     }
@@ -137,11 +151,13 @@ public final class RecipeBinder implements Listener {
         ItemStack held = player.getInventory().getItemInMainHand();
         if (!previous.original.equals(held)) return;
         int step = Math.floorMod(event.getNewSlot() - event.getPreviousSlot(), 9);
-        if (step != 1 && step != 8) return;
-        var pages = read(ItemStackUtils.wrap(held));
-        if (pages == null || pages.items.isEmpty()) return;
+        if (step != 1 && step != 8) {
+            closePreview(player);
+            return;
+        }
         event.setCancelled(true);
-        preview(player, held, pages, Math.floorMod(previous.index + (step == 1 ? 1 : -1), pages.items.size()));
+        int next = Math.floorMod(previous.index + (step == 1 ? 1 : -1), previous.titles.size());
+        preview(player, previous.original, previous.titles, next);
         sound(player,"flip");
     }
     @EventHandler public void quit(PlayerQuitEvent event) { sessions.remove(event.getPlayer().getUniqueId()); }

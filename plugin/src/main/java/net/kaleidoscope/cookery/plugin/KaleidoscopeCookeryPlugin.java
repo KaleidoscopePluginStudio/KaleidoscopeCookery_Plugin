@@ -142,6 +142,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         ClientEnhancedHandshake.instance().ensureStarted(this);
         ClientShapes.instance().start(this);
         ClientShapes.instance().register(this, net.kaleidoscope.cookery.block.behavior.SteamerBehavior.class,
+                ict.minesunshineone.cookery.bench.LongBenchBehavior.class,
                 net.kaleidoscope.cookery.block.behavior.LanternString.class,
                 net.kaleidoscope.cookery.block.behavior.TeapotBehavior.class,
                 net.kaleidoscope.cookery.block.behavior.OilPotBehavior.class,

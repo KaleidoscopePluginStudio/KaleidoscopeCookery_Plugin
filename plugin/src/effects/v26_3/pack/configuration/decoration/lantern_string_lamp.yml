@@ -1,4 +1,6 @@
 items:
   show:kaleidoscopecookery/lantern_lamp:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.red_lantern_string>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/lantern_string_lamp

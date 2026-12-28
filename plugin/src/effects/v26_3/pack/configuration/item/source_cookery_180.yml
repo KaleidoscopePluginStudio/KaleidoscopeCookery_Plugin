@@ -23,15 +23,23 @@ items:
     behavior:
       type: kaleidoscopecookery:red_lantern_string
   show:kaleidoscopecookery/lantern_knot:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.red_lantern_string>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/red_lantern_string_anchor
   show:kaleidoscopecookery/lantern_cord:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.red_lantern_string>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/lantern_cord
   show:kaleidoscopecookery/binder_open:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.recipe_binder>
     material: minecraft:paper
     texture: kaleidoscope_cookery:item/recipe_binder_open
   show:kaleidoscopecookery/binder_selected:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.recipe_binder>
     material: minecraft:paper
     texture: kaleidoscope_cookery:item/recipe_binder_selected
   kaleidoscopecookery:pan_seared_monster_meat:

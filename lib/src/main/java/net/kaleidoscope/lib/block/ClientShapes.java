@@ -15,7 +15,11 @@ import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.event.CraftEngineReloadEvent;
+import net.momirealms.craftengine.core.block.ImmutableBlockState;
+import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
+import net.momirealms.craftengine.core.world.BlockPos;
+import net.momirealms.craftengine.core.world.chunk.CEChunk;
 import net.momirealms.craftengine.core.world.chunk.CESection;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -70,7 +74,14 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         }
     }
 
-    /** Only opt in behaviors with geometry fully determined by their immutable CE state. */
+    /** Optional finite set of native shapes selected by already-loaded block entity data.
+     * The same cached shape instances must be used for selection and collision. */
+    public interface Variants {
+        List<Object> shapes(ImmutableBlockState state);
+        Object current(BlockEntity entity);
+    }
+
+    /** Opt in state-only geometry or delegates providing a finite dictionary of variants. */
     public AutoCloseable register(Plugin plugin, Class<?>... behaviors) {
         var provider = new Provider(plugin, List.of(behaviors));
         providers.add(provider);
@@ -218,7 +229,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
                          cy <= Math.min(y+RADIUS, world.getMaxHeight()-1)>>4; cy++) {
                         var section = chunk.sectionById(cy);
                         if (section == null || section.isEmpty() || !section.statesContainer.hasAny(known)) continue;
-                        int size = read(section, x-(cx<<4), y-(cy<<4), z-(cz<<4));
+                        int size = read(chunk, cy, section, x-(cx<<4), y-(cy<<4), z-(cz<<4));
                         if (size > 0) publish(new ShapeWire.Section(cx,cy,cz), size, now);
                     }
                 }
@@ -234,7 +245,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
             }
         }
 
-        private int read(CESection section, int x, int y, int z) {
+        private int read(CEChunk chunk, int cy, CESection section, int x, int y, int z) {
             if (cells == null) { cells = new int[CAPACITY]; delta = new int[CAPACITY]; }
             var data = section.statesContainer.dataAcquire();
             var palette = data.palette();
@@ -242,7 +253,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
             boolean localPalette = entries <= 256 && !(palette instanceof net.momirealms.craftengine.core.world.chunk.IdListPalette<?>);
             if (localPalette) {
                 if (shapeIds == null) shapeIds = new int[256];
-                Arrays.fill(shapeIds, 0, entries, -1);
+                Arrays.fill(shapeIds, 0, entries, Integer.MIN_VALUE);
             }
             int size = 0;
             for (int iy = Math.max(0,y-RADIUS); iy <= Math.min(15,y+RADIUS); iy++) {
@@ -254,8 +265,14 @@ public final class ClientShapes implements Listener, PluginMessageListener {
                         int id;
                         if (localPalette && index >= 0 && index < entries) {
                             id = shapeIds[index];
-                            if (id < 0) shapeIds[index] = id = known.id(palette.get(index));
+                            if (id == Integer.MIN_VALUE) shapeIds[index] = id = known.id(palette.get(index));
                         } else id = known.id(palette.get(index));
+                        // Only the selector is palette-wide. Joined shapes differ at each position.
+                        if (id < 0) {
+                            long pos = BlockPos.asLong((chunk.chunkPos().x() << 4) + ix, (cy << 4) + iy,
+                                    (chunk.chunkPos().z() << 4) + iz);
+                            id = known.resolve(id, chunk.getBlockEntity(pos));
+                        }
                         if (id != 0) cells[size++] = (local << 16) | id;
                     }
                 }

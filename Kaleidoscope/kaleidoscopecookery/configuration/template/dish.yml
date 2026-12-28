@@ -616,6 +616,8 @@ templates:
 
   #菜品阶段展示模型
   kaleidoscopecookery:dish/display:
+    data:
+      item_name: "<!i><lang:item.kaleidoscopecookery.${name}>"
     material: minecraft:nether_brick
     model:
       type: minecraft:model

@@ -40,6 +40,9 @@ public final class DatapackVersioner {
      * (e.g., 12101 for 1.21.1, 12111 for 1.21.11, 260100 for 26.1, 260300 for 26.3).
      */
     public static int packFormatForVersion(int mcVersion) {
+        if (mcVersion >= 260400) {
+            return 129;
+        }
         if (mcVersion >= 260300) {
             return 121;
         }
@@ -75,7 +78,7 @@ public final class DatapackVersioner {
 
     public static int[] tupleFormatForVersion(int mcVersion) {
         if (mcVersion >= 260300) {
-            return new int[]{121, 0};
+            return new int[]{packFormatForVersion(mcVersion), 0};
         }
         if (mcVersion >= 260200) {
             return new int[]{107, 0};

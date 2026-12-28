@@ -95,11 +95,18 @@ final class SharedCarrier {
         if (app.getValue().size() != 2 || !path.matches("[a-z0-9_.-]+:block/[a-z0-9_./-]+") || !id.contains(":"))
             throw new IOException("Unsupported shared carrier: " + id);
         if (!(child(doc, "items") instanceof MappingNode items)) throw new IOException("Missing display items section: " + id);
-        String item = "show:" + id.substring(0, id.indexOf(':')) + "/shared/" + path.replace(':', '/');
+        // Two blocks can share the same mesh (e.g. lamp chains) but have different names.
+        String item = "show:" + id.replace(':', '/') + "/shared/" + path.replace(':', '/');
         if (child(items, item) == null) {
-            var definition = new LinkedHashMap<String, String>();
+            var definition = new LinkedHashMap<String, Object>();
             definition.put("material", "minecraft:paper");
             definition.put("model", path);
+            String label = "";
+            if (child(items, id) instanceof MappingNode original && child(original, "data") instanceof MappingNode data) {
+                label = scalar(child(data, "item_name"));
+            }
+            if (label.isBlank()) label = "<!i><white><lang:block." + id.replace(':', '.') + ">";
+            definition.put("data", Map.of("item_name", label));
             put(items, item, yaml.represent(definition));
         }
         app.getValue().clear();

@@ -1,14 +1,22 @@
 items:
   show:kaleidoscopecookery/source_stockpot/default_cooking:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.stockpot>
     material: minecraft:paper
     model: kaleidoscopecookery:source_stockpot/default_cooking
   show:kaleidoscopecookery/source_stockpot/default_finished:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.stockpot>
     material: minecraft:paper
     model: kaleidoscopecookery:source_stockpot/default_finished
   show:kaleidoscopecookery/source_stockpot/rice_finished:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.stockpot>
     material: minecraft:paper
     model: kaleidoscopecookery:source_stockpot/rice_finished
   show:kaleidoscopecookery/source_stockpot/sugar_syrup_finished:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.stockpot>
     material: minecraft:paper
     model: kaleidoscopecookery:source_stockpot/sugar_syrup_finished
 stock_visuals:

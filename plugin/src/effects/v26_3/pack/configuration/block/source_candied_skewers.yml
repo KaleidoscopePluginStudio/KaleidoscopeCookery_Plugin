@@ -3186,209 +3186,347 @@ blocks:
                 - type: kaleidoscopecookery:candied_skewer_drop
 items:
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_1
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_2
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_3
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_4
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/upright_5:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/upright_5
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/side_1
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/side_2
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/side_3
   show:kaleidoscopecookery/candied_skewers/candied_apple_skewer/side_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_apple_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_apple_skewer/side_4
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_1
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_2
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_3
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_4
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_5:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_5
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_6:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_6
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_7:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_7
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_8:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_8
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_9:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_9
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_10:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_10
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_11:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_11
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/upright_12:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/upright_12
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_1
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_2
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_3
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_4
   show:kaleidoscopecookery/candied_skewers/candied_sweet_berry_skewer/side_5:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_sweet_berry_skewer/side_5
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_1
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_2
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_3
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_4
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_5:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_5
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_6:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_6
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_7:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_7
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_8:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_8
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_9:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_9
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_10:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_10
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_11:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_11
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/upright_12:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/upright_12
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_1
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_2
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_3
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_4
   show:kaleidoscopecookery/candied_skewers/candied_glow_berry_skewer/side_5:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_glow_berry_skewer/side_5
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_1
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_2
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_3
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_4
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/upright_5:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/upright_5
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/side_1
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/side_2
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/side_3
   show:kaleidoscopecookery/candied_skewers/candied_chorus_fruit_skewer/side_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_chorus_fruit_skewer/side_4
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_1
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_2
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_3
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_4
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_5:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_5
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_6:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_6
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_7:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_7
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_8:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_8
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_9:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_9
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_10:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_10
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_11:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_11
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/upright_12:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/upright_12
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_1:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_1
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_2:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_2
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_3:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_3
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_4:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_4
   show:kaleidoscopecookery/candied_skewers/candied_caterpillar_skewer/side_5:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/candied_skewers/candied_caterpillar_skewer/side_5

@@ -1,14 +1,22 @@
 items:
   show:kaleidoscopecookery/source_ingredient/rice:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.cooked_rice>
     material: minecraft:paper
     model: kaleidoscopecookery:source_ingredient/rice
   show:kaleidoscopecookery/source_ingredient/honey:
+    data:
+      item_name: <!i><white><lang:item.minecraft.honey_bottle>
     material: minecraft:paper
     model: kaleidoscopecookery:source_ingredient/honey
   show:kaleidoscopecookery/source_ingredient/egg:
+    data:
+      item_name: <!i><white><lang:item.minecraft.egg>
     material: minecraft:paper
     model: kaleidoscopecookery:source_ingredient/egg
   show:kaleidoscopecookery/source_ingredient/oil_in_millstone:
+    data:
+      item_name: <!i><white><lang:item.kaleidoscopecookery.oil_pot>
     material: minecraft:paper
     model: kaleidoscopecookery:source_ingredient/oil_in_millstone
 ingredient_models:

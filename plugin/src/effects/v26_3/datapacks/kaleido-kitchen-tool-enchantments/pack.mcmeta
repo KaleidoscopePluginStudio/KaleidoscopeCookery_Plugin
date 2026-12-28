@@ -1,8 +1,8 @@
 {
   "pack": {
-    "description": "Kaleidoscope Cookery source tool enchantments (26.4)",
+    "description": "Kaleidoscope Cookery source tool enchantments (26.3–26.4)",
     "min_format": [
-      129,
+      121,
       0
     ],
     "max_format": [

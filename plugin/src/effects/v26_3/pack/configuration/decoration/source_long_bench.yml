@@ -110,15 +110,23 @@ blocks:
           appearance: z_3
 items:
   show:kaleidoscopecookery/bench/single:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.long_bench>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/long_bench/single
   show:kaleidoscopecookery/bench/left:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.long_bench>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/long_bench/left
   show:kaleidoscopecookery/bench/middle:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.long_bench>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/long_bench/middle
   show:kaleidoscopecookery/bench/right:
+    data:
+      item_name: <!i><white><lang:block.kaleidoscopecookery.long_bench>
     material: minecraft:paper
     model: kaleidoscope_cookery:block/long_bench/right
   kaleidoscopecookery:long_bench:

@@ -79,7 +79,8 @@ public final class GameplaySettings {
     }
 
     static synchronized AutoCloseable registerModule(JavaPlugin owner, String namespace) {
-        var module = new ModuleGameplayFiles(owner.getDataFolder().toPath(), owner.getLogger());
+        var module = new ModuleGameplayFiles(owner.getDataFolder().toPath(), owner.getLogger(),
+                owner instanceof GameplayCatalog.DisplayItems displays ? displays.catalogDisplayItems() : java.util.Set.of());
         if (MODULES.containsKey(namespace)) throw new IllegalStateException("Duplicate module: " + namespace);
         CropSettings.register(owner, namespace);
         MODULES.put(namespace, module);
