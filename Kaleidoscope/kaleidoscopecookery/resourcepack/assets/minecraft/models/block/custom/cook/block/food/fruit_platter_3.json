@@ -5,7 +5,7 @@
 	"render_type": "minecraft:cutout",
 	"textures": {
 		"0": "minecraft:block/custom/cook/block/food/fruit_platter",
-		"particle": "minecraft:block/custom/cook/block/porcelain_plate"
+		"particle": "minecraft:block/custom/cook/block/food/porcelain_plate"
 	},
 	"elements": [
 		{

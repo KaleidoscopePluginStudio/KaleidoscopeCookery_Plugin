@@ -1,0 +1,6 @@
+Chair carpet models and textures © 2025 Kaleidoscope Official Production Team.
+Source: Kaleidoscope Cookery 1.8.0, NeoForge 1.21.1, https://modrinth.com/mod/kaleidoscope-cookery/version/pTm5tO2z
+assets/kaleidoscope_cookery/{models,textures}/block/carpet/chair/
+The 16 textures are unchanged. The shared display mesh preserves the source geometry and UVs;
+paths are remapped and unused item transforms and editor metadata omitted.
+CC BY-NC-SA 4.0 International: https://creativecommons.org/licenses/by-nc-sa/4.0/

@@ -19,6 +19,9 @@ public final class KitchenShapes {
                 ChoppingBoardBehavior.class, KitchenwareRacksBehavior.class, EnamelBasinBehavior.class,
                 ShawarmaSpitBehavior.class, HangingStringBehavior.class, StockpotBehavior.class, FruitBasketBehavior.class);
 
+        ClientShapes.instance().registerBlock(plugin, NS + "red_lantern");
+        shapes.add(StateBlockShape.outlineOnly(NS + "red_lantern", new double[][]{{0, 0, 0, 16, 12, 16}}));
+
         // Keep the carrier's physics where a taller collision would roll back vanilla movement.
         shapes.add(StateBlockShape.outlineOnly(NS + "teapot", new double[][]{{3, 0, 3, 13, 6, 13}, {5, 6, 5, 11, 8, 11}}));
         shapes.add(StateBlockShape.outlineOnly(NS + "oil_pot", new double[][]{{5, 0, 5, 11, 10, 11}}));

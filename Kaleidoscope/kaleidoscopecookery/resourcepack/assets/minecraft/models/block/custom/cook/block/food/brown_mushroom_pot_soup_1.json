@@ -244,7 +244,7 @@
 		},
 		{
 			"name": "bb_main",
-			"from": [6, 0, 6],
+			"from": [6, 1, 6],
 			"to": [7, 4, 7],
 			"rotation": {"angle": 0, "axis": "y", "origin": [8, -2, 8]},
 			"faces": {

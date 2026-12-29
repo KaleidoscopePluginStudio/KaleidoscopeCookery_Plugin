@@ -129,7 +129,7 @@ public class PotController extends BlockEntityController {
         super(entity);
         this.behavior = behavior;
         this.element = new PotElement(this, new WorldPosition(
-                null, (float) entity.pos.x() + 0.5f, (float) entity.pos.y() + 0.1f, (float) entity.pos.z() + 0.5f
+                null, entity.pos.x() + 0.5, entity.pos.y() + 0.1, entity.pos.z() + 0.5
         ));
         CookeryExtensionRegistry.instance().firePotCreated(this);
     }

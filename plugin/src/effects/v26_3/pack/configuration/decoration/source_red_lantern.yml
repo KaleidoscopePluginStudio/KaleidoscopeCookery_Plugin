@@ -1,7 +1,8 @@
 # Source: KaleidoscopeCookery 4d39e36c, red_lantern. See licenses/source_red_lantern.
-# These two extended upward piston bases have identical native shapes and display model.
+# A piston base hides the floor on vanilla clients. Unlit campfires ignore signal_fire
+# visually; reserve only the dry, south-facing (unrotated) variant.
 block_state_mappings:
-  "minecraft:sticky_piston[extended=true,facing=up]": "minecraft:piston[extended=true,facing=up]"
+  "minecraft:campfire[facing=south,lit=false,signal_fire=true,waterlogged=false]": "minecraft:campfire[facing=south,lit=false,signal_fire=false,waterlogged=false]"
 blocks:
   kaleidoscopecookery:red_lantern:
     settings:
@@ -22,7 +23,7 @@ blocks:
         hit: minecraft:block.wool.hit
         fall: minecraft:block.wool.fall
     state:
-      state: "minecraft:sticky_piston[extended=true,facing=up]"
+      state: "minecraft:campfire[facing=south,lit=false,signal_fire=true,waterlogged=false]"
       model: kaleidoscope_cookery:block/red_lantern
     loot:
       template: default:loot_table/self

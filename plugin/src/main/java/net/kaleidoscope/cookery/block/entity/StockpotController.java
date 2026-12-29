@@ -165,9 +165,9 @@ public class StockpotController extends BlockEntityController {
         this.dirtyTick = Math.floorMod(blockEntity.pos.x() * 31 + blockEntity.pos.z(), 20);
         this.element = new StockpotElement(this, new WorldPosition(
                 null,
-                (float) super.blockEntity.pos.x() + 0.5f,
-                (float) super.blockEntity.pos.y() + 0.1f,
-                (float) super.blockEntity.pos.z() + 0.5f
+                super.blockEntity.pos.x() + 0.5,
+                super.blockEntity.pos.y() + 0.1,
+                super.blockEntity.pos.z() + 0.5
         ));
         CookeryExtensionRegistry.instance().fireStockpotCreated(this);
     }

@@ -163,7 +163,7 @@
 		{
 			"name": "ysbb",
 			"from": [4.8, 1.1, 11.4],
-			"to": [7.2, 10.2, 9],
+			"to": [7.2, 10.2, 9.1],
 			"shade": false,
 			"rotation": {"angle": -22.5, "axis": "z", "origin": [6, 5.5, 10]},
 			"faces": {

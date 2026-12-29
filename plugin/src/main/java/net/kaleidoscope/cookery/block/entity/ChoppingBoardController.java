@@ -55,9 +55,9 @@ public class ChoppingBoardController extends BlockEntityController {
         this.behavior = behavior;
         // 展示实体置于方块中心上方
         this.element = new ChoppingBoardElement(this, new WorldPosition(
-                null, (float) super.blockEntity.pos.x() + 0.5f,
-                (float) super.blockEntity.pos.y() + DISPLAY_HEIGHT,
-                (float) super.blockEntity.pos.z() + 0.5f
+                null, super.blockEntity.pos.x() + 0.5,
+                super.blockEntity.pos.y() + DISPLAY_HEIGHT,
+                super.blockEntity.pos.z() + 0.5
         ));
     }
 

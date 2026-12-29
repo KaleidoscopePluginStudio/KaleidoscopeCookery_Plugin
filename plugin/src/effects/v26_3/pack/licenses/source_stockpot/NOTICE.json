@@ -92,14 +92,16 @@
   "outputs_sha256": {
     "resourcepack/assets/kaleidoscopecookery/textures/item/source_stockpot/default_cooking.png": "1611dae29fd6ac9569b077e4fe934173262b8b61b1e12c608b41be7a278471df",
     "resourcepack/assets/kaleidoscopecookery/textures/item/source_stockpot/default_cooking.png.mcmeta": "d947e6371a5bb46ab733722fac72f7aae2832fc94ecc8a1ab55c3e1471cbf4f4",
-    "resourcepack/assets/kaleidoscopecookery/models/source_stockpot/default_cooking.json": "75325813e0354be11ce744e1876754146596a7747ff594502c617ed05df94c67",
+    "resourcepack/assets/kaleidoscopecookery/models/source_stockpot/default_cooking.json": "5a4014dd7c92312a26b97102582e4cdd34d3dbaacb981fdd32cadf162b720cb5",
     "resourcepack/assets/kaleidoscopecookery/textures/item/source_stockpot/default_finished.png": "f398d30b83b87abda550d48539de1448efb24a2f8712c0d5d9ce94c541270943",
     "resourcepack/assets/kaleidoscopecookery/textures/item/source_stockpot/default_finished.png.mcmeta": "37ca1f757a42143edbc722b8933dc7ccb1b797ee3eaa4278783583d79858937d",
-    "resourcepack/assets/kaleidoscopecookery/models/source_stockpot/default_finished.json": "086269d328cdbacb1439173e3dded66bffaf47556addc789ee06398888f81adf",
+    "resourcepack/assets/kaleidoscopecookery/models/source_stockpot/default_finished.json": "61208915cc76b492e0db1c2566a4d61ef22c3ea1b736139616c2ed5780109a00",
     "resourcepack/assets/kaleidoscopecookery/textures/item/source_stockpot/rice_finished.png": "aee6916b437bde267f96a4270ef6522268edebea801d62fbe24f11c878b6d661",
-    "resourcepack/assets/kaleidoscopecookery/models/source_stockpot/rice_finished.json": "2fc8949fc5d935b01390e806ab42f1c22cf6e0cf50f02cc16262ce33c53c121a",
-    "configuration/recipe/source_stockpot_visuals.yml": "486c72e4b0e81c091bf545027178fd20daa162a53200cc180569ddbf08cffbfa",
-    "licenses/source_stockpot/LICENSE-ASSETS": "9779f7520aa9bb4888d8216933e482722d6b2c839e96ca338322e11c9fd3c286"
+    "resourcepack/assets/kaleidoscopecookery/models/source_stockpot/rice_finished.json": "c6c3b5c47a979470b3616888310981afd7177e6a08c5d9b8a6b55fcd60e3d5a8",
+    "configuration/recipe/source_stockpot_visuals.yml": "1fdaf495cf52c9341c3835a103df2fb67b74e2dbc8f0f5e9412c0dec7729eb17",
+    "licenses/source_stockpot/LICENSE-ASSETS": "9779f7520aa9bb4888d8216933e482722d6b2c839e96ca338322e11c9fd3c286",
+    "resourcepack/assets/kaleidoscopecookery/models/source_stockpot/sugar_syrup_finished.json": "466d6dbe63df056bc71e661384342274ef1fa3ab4048b0c2e41d7d9d68630ad9",
+    "resourcepack/assets/kaleidoscopecookery/textures/item/source_stockpot/sugar_syrup_finished.png": "9124384019420b53b088d86505519bb970e8079040494a121aaa6421ea6ad9ac"
   },
   "source_recipes": 77,
   "rice_recipes": [
@@ -124,7 +126,7 @@
       "finished": "show:kaleidoscopecookery/source_stockpot/rice_finished"
     }
   },
-  "scope": "Original default cooking/finished and rice finished sprites, selected once per batch and persisted in its CookingPlan; legacy plans without visuals keep prior display behavior.",
+  "scope": "Default cooking, finished, rice and sugar syrup surfaces. The item models sample the same 10 x 10 region per 16 x 16 frame as ISoupBaseRender.renderSurface. Textures are unchanged.",
   "remaining": [
     "source bubble particle shapes/colors",
     "connected-client rendering, full cross-region/protection and multiplayer acceptance"

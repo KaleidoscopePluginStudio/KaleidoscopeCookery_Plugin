@@ -24,9 +24,9 @@
 		},
 		{
 			"name": "bb_main2",
-			"from": [4, 1.5, 8],
-			"to": [8, 5.5, 12],
-			"rotation": {"angle": -45, "axis": "z", "origin": [6, 4, 10]},
+			"from": [4, 1.6875, 8],
+			"to": [8, 5.6875, 12],
+			"rotation": {"angle": -45, "axis": "z", "origin": [6, 4.1875, 10]},
 			"faces": {
 				"north": {"uv": [2, 10.5, 4, 12.5], "texture": "#0"},
 				"east": {"uv": [2, 10.5, 4, 12.5], "texture": "#0"},
@@ -38,9 +38,9 @@
 		},
 		{
 			"name": "bb_main2",
-			"from": [8, 1.5, 4],
-			"to": [12, 5.5, 8],
-			"rotation": {"angle": 22.5, "axis": "z", "origin": [10, 4, 6]},
+			"from": [8, 1.58, 4],
+			"to": [12, 5.58, 8],
+			"rotation": {"angle": 22.5, "axis": "z", "origin": [10, 4.08, 6]},
 			"faces": {
 				"north": {"uv": [2, 10.5, 4, 12.5], "texture": "#0"},
 				"east": {"uv": [2, 10.5, 4, 12.5], "texture": "#0"},

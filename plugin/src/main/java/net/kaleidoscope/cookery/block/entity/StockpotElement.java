@@ -37,6 +37,8 @@ import java.util.*;
 public final class StockpotElement implements BlockEntityElement {
     private static final byte ITEM_TRANSFORM_HEAD = 5;
     private static final int LIQUID_INTERPOLATION = 5;
+    // A 10 px surface starts at the model origin and ItemDisplay turns it 180° around Y.
+    private static final double SURFACE_OFFSET = (16 - 10) / 32.0;
 
     private final StockpotController controller;
     private final WorldPosition basePos;
@@ -61,12 +63,14 @@ public final class StockpotElement implements BlockEntityElement {
         return SoupBaseRegistry.instance().showModel(controller.soupBaseId());
     }
 
-    // FINISHED 时液面随剩余份数下降 高度比例最低 0.1
+    // The packet origin is 0.1 blocks up; the local plane is at -0.5. Keep the last serving above the 2px floor.
     private float liquidYOffset() {
-        if (controller.stage() != StockpotStage.FINISHED) return 0f;
-        int max = Math.max(1, controller.finishedMax());
-        float fraction = Math.max(0.1f, (float) controller.takeoutCount() / max);
-        return -(1f - fraction) * 0.3f;
+        float height = 0.38f;
+        if (controller.stage() == StockpotStage.FINISHED) {
+            height = controller.syrupUses() > 0 ? 0.13f + controller.syrupUses() / 30f
+                    : 0.065f + 0.315f * controller.takeoutCount() / Math.max(1, controller.finishedMax());
+        }
+        return 0.4f + Math.clamp(height, 2.125f / 16, 0.437f);
     }
 
     private static float ingredientX(int hash) {
@@ -171,7 +175,7 @@ public final class StockpotElement implements BlockEntityElement {
         if (hasSoupBase) {
             this.liquidSpawnPacket = ClientboundAddEntityPacketProxy.INSTANCE.newInstance(
                     liquidEntityId, liquidUuid,
-                    basePos.x - 0.2f, basePos.y + 0.8f, basePos.z - 0.2f,
+                    basePos.x - SURFACE_OFFSET, basePos.y, basePos.z - SURFACE_OFFSET,
                     0, 0, EntityTypesProxy.ITEM_DISPLAY, 0, Vec3Proxy.ZERO, 0
             );
         } else {
