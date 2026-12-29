@@ -151,10 +151,9 @@ public class LunchBagListener implements Listener {
     // 阻止将进食态放进展示框、悦灵或盔甲架
     @EventHandler(ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
-        org.bukkit.entity.Player player = event.getPlayer();
-        if (isEatingForm(player.getInventory().getItem(event.getHand()))
-                || isEatingForm(player.getInventory().getItemInMainHand())
-                || isEatingForm(player.getInventory().getItemInOffHand())) {
+        var player = event.getPlayer();
+        var inventory = player.getInventory();
+        if (isEatingForm(inventory.getItemInMainHand()) || isEatingForm(inventory.getItemInOffHand())) {
             event.setCancelled(true);
             LunchBagEating.restore(player);
         }
@@ -162,13 +161,7 @@ public class LunchBagListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onInteractAtEntity(PlayerInteractAtEntityEvent event) {
-        org.bukkit.entity.Player player = event.getPlayer();
-        if (isEatingForm(player.getInventory().getItem(event.getHand()))
-                || isEatingForm(player.getInventory().getItemInMainHand())
-                || isEatingForm(player.getInventory().getItemInOffHand())) {
-            event.setCancelled(true);
-            LunchBagEating.restore(player);
-        }
+        onInteractEntity(event);
     }
 
     // 任何实体拾取进食态掉落物时先还原为单件收纳态，杜绝进食态流入或堆叠复制

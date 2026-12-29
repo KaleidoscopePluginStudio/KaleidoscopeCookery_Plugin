@@ -11,7 +11,6 @@ import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.util.Key;
-import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
 import net.momirealms.craftengine.libraries.antigrieflib.Flag;
@@ -40,35 +39,25 @@ public class GuardedBlockItemBehavior extends BlockItemBehavior {
         this.itemId = item.asString();
     }
 
-    private static boolean known(Location at) {
-        return at.getWorld() != null
-                && at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)
-                && Bukkit.isOwnedByCurrentRegion(at);
-    }
-
-    private boolean known(UseOnContext context, BlockPos pos) {
-        return known(new Location((World) context.getLevel().platformWorld(), pos.x(), pos.y(), pos.z()));
-    }
-
     @Override
     public InteractionResult useOnBlock(UseOnContext context) {
-        if (!known(context, context.getClickedPos())
-                || !known(context, context.getClickedPos().relative(context.getClickedFace()))) {
-            return InteractionResult.FAIL;
-        }
-        return super.useOnBlock(context);
+        if (!StructurePlacement.local(context)) return InteractionResult.FAIL;
+        // A successful placement must not also activate the vanilla food or tool in this hand.
+        InteractionResult result = super.useOnBlock(context);
+        return result.success() ? InteractionResult.SUCCESS_AND_CANCEL : result;
     }
 
     @Override
     public InteractionResult place(BlockPlaceContext context) {
-        if (!ItemPolicy.placeable(itemId) || !known(context, context.getClickedPos())
-                || !known(context, context.getAgainstPos())
+        World world = (World) context.getLevel().platformWorld();
+        var against = context.getAgainstPos();
+        if (!ItemPolicy.placeable(itemId) || !BlockControllers.owned(world, context.getClickedPos())
+                || !BlockControllers.ownedChunk(world, against.x() >> 4, against.z() >> 4)
                 || context.getPlayer() == null) {
             return InteractionResult.FAIL;
         }
         Player actor = (Player) context.getPlayer().platformPlayer();
-        BlockPos pos = context.getClickedPos();
-        Location at = new Location((World) context.getLevel().platformWorld(), pos.x(), pos.y(), pos.z());
+        Location at = StructurePlacement.clicked(context);
         if (!Bukkit.isOwnedByCurrentRegion(actor)
                 || actor.getWorld() != at.getWorld()
                 || !actor.isValid()
@@ -103,7 +92,7 @@ public class GuardedBlockItemBehavior extends BlockItemBehavior {
         Player actor = (Player) context.getPlayer().platformPlayer();
         EquipmentSlot slot = context.getHand() == InteractionHand.MAIN_HAND ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
         if (!Bukkit.isOwnedByCurrentRegion(actor)
-                || !known(at)
+                || !BlockControllers.owned(at)
                 || actor.getWorld() != at.getWorld()
                 || !actor.isValid()
                 || actor.isDead()
@@ -111,7 +100,7 @@ public class GuardedBlockItemBehavior extends BlockItemBehavior {
                 || !context.getLevel().getBlock(context.getClickedPos()).canBeReplaced(context)
                 || !BukkitCraftEngine.instance().antiGriefProvider().test(actor, Flag.PLACE, at)
                 || !Bukkit.isOwnedByCurrentRegion(actor)
-                || !known(at)
+                || !BlockControllers.owned(at)
                 || !actor.getInventory().getItem(slot).equals(placement.held())) {
             throw new Rejected();
         }
@@ -121,7 +110,7 @@ public class GuardedBlockItemBehavior extends BlockItemBehavior {
             }
             return true;
         } catch (RuntimeException failure) {
-            if (known(at) && CraftEngineBlocks.getCustomBlockState(at.getBlock()) == state) {
+            if (BlockControllers.owned(at) && CraftEngineBlocks.getCustomBlockState(at.getBlock()) == state) {
                 for (BlockState old : revert) {
                     old.update(true, false);
                 }

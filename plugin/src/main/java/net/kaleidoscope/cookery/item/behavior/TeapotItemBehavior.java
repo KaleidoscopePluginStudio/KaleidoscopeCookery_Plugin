@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.item.behavior;
 
+import net.kaleidoscope.lib.block.StructurePlacement;
 import net.kaleidoscope.lib.recipe.ItemPolicy;
 
 import net.kaleidoscope.cookery.block.entity.TeacupCoasterController;
@@ -39,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.Path;
 import java.util.Map;
 
-// 茶壶物品 潜行右键方块放置 普通右键盛水/岩浆或向杯垫/茶盘倒茶
+// 普通右键优先取液或倒茶，其余方块走正常放置；潜行仍可跳过取液和倒茶。
 public class TeapotItemBehavior extends BlockItemBehavior {
     public static final ItemBehaviorFactory<TeapotItemBehavior> FACTORY = new Factory();
     private static final double REACH = 5.0;
@@ -67,17 +68,13 @@ public class TeapotItemBehavior extends BlockItemBehavior {
         if (!ItemPolicy.usable(player.getItemInHand(hand).id().asString())) {
             return InteractionResult.FAIL;
         }
-        if (player.isSecondaryUseActive()) {
-            BlockPlaceContext placeContext = new BlockPlaceContext(context);
-            if (!InteractGuard.canPlace(player, context.getLevel(), placeContext.getClickedPos())) {
-                return InteractionResult.PASS;
-            }
-            return super.useOnBlock(context);
-        }
-        if (tryFill(player, hand) || tryPour(context, player, hand)) {
+        if (!player.isSecondaryUseActive() && (tryFill(player, hand) || tryPour(context, player, hand))) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
-        return InteractionResult.PASS;
+        if (!StructurePlacement.local(context)) return InteractionResult.FAIL;
+        BlockPlaceContext placement = new BlockPlaceContext(context);
+        return InteractGuard.canPlace(player, context.getLevel(), placement.getClickedPos())
+                ? place(placement) : InteractionResult.FAIL;
     }
 
     // 手持完成态茶壶右键杯垫 倒入首个空杯 倒一份扣一份 倒空恢复空壶

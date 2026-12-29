@@ -42,7 +42,11 @@ public final class StateBlockShape implements BlockShape, Listener, AutoCloseabl
 
     /** Replace the selection outline, leaving stock clients and the server on CE's physical shape. */
     public static StateBlockShape outlineOnly(String id, double[][] outline) {
-        return new StateBlockShape(id, state -> outline, false, true);
+        return outlineOnly(id, state -> outline);
+    }
+
+    public static StateBlockShape outlineOnly(String id, Function<ImmutableBlockState, double[][]> outline) {
+        return new StateBlockShape(id, outline, false, true);
     }
 
     private StateBlockShape(String id, Function<ImmutableBlockState, double[][]> boxes, boolean collision, boolean keepCarrier) {

@@ -826,8 +826,10 @@ public final class RecipeHub {
                 RecipeEntry entry = indexed.entry();
                 Item icon = buildResultItem(entry.result(), viewer);
                 GuiIcons.appendLore(icon, List.of(GuiIcons.gray(LibLang.text(viewer, "hub.view_detail_lore"))));
+                CraftCatalog.appendTakeHint(icon, viewer);
                 page.add(new ItemWithAction(icon, (element, click) -> {
                     click.cancel();
+                    if (!indexed.visibleTo(bukkitPlayer) || CraftCatalog.tryTake(click, GuiIcons.parseKey(entry.result().itemId()))) return;
                     int pageAtClick = element.gui().currentPage();
                     openDetailSync(bukkitPlayer, indexed, () -> openTabbedStationListSync(
                             bukkitPlayer, addon, activeStation, normalizedQuery, back, tabPage, pageAtClick));
@@ -969,8 +971,10 @@ public final class RecipeHub {
                 }
                 extra.add(GuiIcons.gray(LibLang.text(viewer, "hub.view_detail_lore")));
                 GuiIcons.appendLore(icon, extra);
+                CraftCatalog.appendTakeHint(icon, viewer);
                 page.add(new ItemWithAction(icon, (element, click) -> {
                     click.cancel();
+                    if (!indexed.visibleTo(bukkitPlayer) || CraftCatalog.tryTake(click, GuiIcons.parseKey(entry.result().itemId()))) return;
                     int pageNumberAtClick = element.gui().currentPage();
                     openDetailSync(bukkitPlayer, indexed, () -> openRecipeListSync(bukkitPlayer, scope, title,
                             source, normalizedQuery, showStationTag, back, tabPage, pageNumberAtClick, null));

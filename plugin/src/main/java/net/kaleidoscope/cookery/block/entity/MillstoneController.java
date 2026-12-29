@@ -47,10 +47,10 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.data.type.Stairs;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockSupport;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 import org.joml.Vector3f;
 
@@ -514,16 +514,7 @@ public class MillstoneController extends FurnitureController {
     }
 
     public static boolean isFullCubeTop(Block block) {
-        if (block.getBlockData() instanceof Stairs) {
-            return false;
-        }
-        BoundingBox box = block.getBoundingBox();
-        double eps = 1e-6;
-        return (box.getMinX() - block.getX()) <= eps
-                && (box.getMaxX() - block.getX()) >= 1 - eps
-                && (box.getMinZ() - block.getZ()) <= eps
-                && (box.getMaxZ() - block.getZ()) >= 1 - eps
-                && (box.getMaxY() - block.getY()) >= 1 - eps;
+        return block.getBlockData().isFaceSturdy(BlockFace.UP, BlockSupport.FULL);
     }
 
     public void stopSpinning() {

@@ -21,7 +21,7 @@ public final class TeapotBar {
         }
         teapot.loreComponent(List.of(
                 AdventureHelper.miniMessage().deserialize("<!i>" + barStr),
-                PlacementTooltips.sneakPlaceable()));
+                PlacementTooltips.placeable()));
     }
 
     public static String build(Key fluid) {

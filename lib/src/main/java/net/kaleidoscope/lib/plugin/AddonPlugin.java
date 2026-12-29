@@ -639,6 +639,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
 
         if (this.dollsEnabled) {
             this.dolls = new DollContent(this, namespace());
+            manage(net.kaleidoscope.lib.block.ClientShapes.instance().register(this, net.kaleidoscope.lib.doll.DollBehavior.class));
             registerShapeRestore(this.dolls::restoreShapes);
         }
 

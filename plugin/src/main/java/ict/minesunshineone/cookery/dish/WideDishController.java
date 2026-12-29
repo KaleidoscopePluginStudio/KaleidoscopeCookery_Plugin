@@ -11,6 +11,8 @@ import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.entity.*;
 import net.kaleidoscope.lib.block.BlockControllers;
 import net.kaleidoscope.lib.block.StructureNeighbors;
+import net.kaleidoscope.lib.block.TabletopBehavior;
+import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.chunk.ChunkSubscription;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
@@ -143,6 +145,14 @@ public final class WideDishController extends SourceDishController {
         if (!WideDishStructure.matches(state, neighbor)) {
             boolean drops = WideDishStructure.part(state) == 1 && GameRuleCompat.blockDrops(at.getWorld());
             CraftEngineBlocks.remove(at.getBlock(), null, false, drops, false);
+            return;
+        }
+        // Always break the loot-owning half, including when only the other support disappeared.
+        Object level = blockEntity.world.world().minecraftWorld();
+        if (!TabletopBehavior.supported(state.customBlockState().minecraftState(), level, LocationUtils.toBlockPos(blockEntity.pos))
+                || !TabletopBehavior.supported(neighbor.customBlockState().minecraftState(), level, LocationUtils.toBlockPos(BlockControllers.pos(other)))) {
+            Location anchor = WideDishStructure.anchor(at, state);
+            CraftEngineBlocks.remove(anchor.getBlock(), null, false, GameRuleCompat.blockDrops(at.getWorld()), false);
             return;
         }
         if (neighbor != WideDishStructure.otherState(state)) {

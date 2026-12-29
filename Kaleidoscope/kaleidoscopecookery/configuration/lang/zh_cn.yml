@@ -273,7 +273,7 @@ lang#items:
     tooltip.kaleidoscopecookery.kitchen_knife: "击杀猪/猪灵/疣猪兽获得油脂"
     tooltip.kaleidoscopecookery.kitchen_shovel: "炒菜的工具，也可作为锹"
     tooltip.kaleidoscopecookery.placeable: "可放置"
-    tooltip.kaleidoscopecookery.placeable_sneak: "[潜行 + 右键] 放置"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[右键] 放置"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "原料："
     tooltip.kaleidoscopecookery.recipe_item.output: "输出："
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "所需汤底："

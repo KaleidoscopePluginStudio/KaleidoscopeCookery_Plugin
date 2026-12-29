@@ -24,6 +24,7 @@ import net.momirealms.craftengine.core.item.recipe.Recipe;
 import net.momirealms.craftengine.core.item.recipe.RecipeManager;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.plugin.context.PlayerOptionalContext;
+import net.momirealms.craftengine.core.plugin.gui.Click;
 import net.momirealms.craftengine.core.plugin.gui.Gui;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;
 import net.momirealms.craftengine.core.plugin.gui.GuiLayout;
@@ -575,12 +576,14 @@ public final class CraftCatalog {
             boolean usage = hasCraftUsage(itemKey) || RecipeHub.hasMatchingRecipes(
                     bukkitPlayer, itemKey.asString(), RecipeHub.LookupMode.USAGE);
             appendLookupHint(icon, result, usage, viewer);
+            appendTakeHint(icon, viewer);
         }
         return new ItemWithAction(icon, (element, click) -> {
             click.cancel();
             if (!RecipeHub.canBrowseAddon(bukkitPlayer, activeAddon)) {
                 return;
             }
+            if (tryTake(click, itemKey)) return;
             int pageAtClick = element.gui().currentPage();
             Runnable reopen = () -> reopenAtPage.accept(pageAtClick);
             boolean usage = isRightClick(click.type());
@@ -757,11 +760,10 @@ public final class CraftCatalog {
                 || RecipeHub.hasMatchingRecipes(bukkitPlayer, itemId.asString(), RecipeHub.LookupMode.USAGE, excludeRecipeId);
         Item display = item.copy();
         appendLookupHint(display, hasRecipe, hasUsage, viewer);
-        if (!hasRecipe && !hasUsage) {
-            return GuiIcons.button(display, null);
-        }
+        appendTakeHint(display, viewer);
         return GuiElement.constant(display, (element, click) -> {
             click.cancel();
+            if (tryTake(click, itemId)) return;
             if (isLeftClick(click.type()) && hasRecipe) {
                 openItemLookup(bukkitPlayer, itemId, false, element.gui(), excludeRecipeId, reopenCurrent);
             } else if (isRightClick(click.type()) && hasUsage) {
@@ -816,6 +818,7 @@ public final class CraftCatalog {
                 boolean hasUsage = hasCraftUsage(key)
                         || RecipeHub.hasMatchingRecipes(bukkitPlayer, key.asString(), RecipeHub.LookupMode.USAGE, excludeRecipeId);
                 appendLookupHint(copy, hasRecipe, hasUsage, viewer);
+                appendTakeHint(copy, viewer);
                 keyByItem.put(copy, key);
             }
             annotated.add(copy);
@@ -826,8 +829,8 @@ public final class CraftCatalog {
                 return;
             }
             Item current = element.item();
-            Key key = keyByItem.getOrDefault(current, safeItemId(current));
-            if (key == null) {
+            Key key = keyByItem.get(current);
+            if (key == null || tryTake(click, key)) {
                 return;
             }
             if (isLeftClick(click.type())) {
@@ -836,6 +839,32 @@ public final class CraftCatalog {
                 openItemLookup(bukkitPlayer, key, true, element.gui(), excludeRecipeId, reopenCurrent);
             }
         });
+    }
+
+    private static boolean canTake(Player viewer, Key key) {
+        if (viewer == null || key == null || !viewer.isCreativeMode()
+                || !viewer.hasPermission(ItemBrowserManager.GET_ITEM_PERMISSION)) return false;
+        String owner = GameplayCatalog.itemOwner(key);
+        return owner != null && RecipeHub.findVisibleAddon((org.bukkit.entity.Player) viewer.platformPlayer(), owner) != null;
+    }
+
+    public static void appendTakeHint(Item icon, Player viewer) {
+        if (!ItemUtils.isEmpty(icon) && canTake(viewer, icon.id())) {
+            GuiIcons.appendLore(icon, List.of(GuiIcons.gray(LibLang.text(viewer, "catalog.hint_take"))));
+        }
+    }
+
+    /** Caller cancels the GUI click. Build a fresh item, never hand out a decorated preview. */
+    public static boolean tryTake(Click click, Key key) {
+        boolean stack = "SHIFT_RIGHT".equals(click.type());
+        if (!stack && !"SHIFT_LEFT".equals(click.type())) return false;
+        Player viewer = click.clicker();
+        if (!canTake(viewer, key)) return false;
+        Item item = GuiIcons.createOrEmpty(key, viewer);
+        if (!ItemUtils.isEmpty(item) && key.equals(item.id())) {
+            viewer.giveItem(item.copyWithCount(stack ? item.maxStackSize() : 1));
+        }
+        return true;
     }
 
     public static boolean isLeftClick(String type) {

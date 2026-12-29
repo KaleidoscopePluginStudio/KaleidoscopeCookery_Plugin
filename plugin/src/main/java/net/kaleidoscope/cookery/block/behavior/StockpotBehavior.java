@@ -558,20 +558,16 @@ public final class StockpotBehavior extends BukkitBlockBehavior implements Entit
         Object level = context.getLevel().minecraftWorld();
         Object clickedPos = LocationUtils.toBlockPos(context.getClickedPos());
 
-        Object abovePos = LocationUtils.above(clickedPos);
-        Object aboveState = BlockGetterProxy.INSTANCE.getBlockState(level, abovePos);
-        boolean shouldHaveChains = canHangChains(level, abovePos, aboveState);
-
-        String targetMount;
-        if (shouldHaveChains) {
-            targetMount = MOUNT_CHAINS;
-        } else {
-            Object belowPos = LocationUtils.below(clickedPos);
-            Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
-            targetMount = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) ? MOUNT_BASE : MOUNT_NONE;
+        if (context.getClickedFace() == Direction.DOWN) {
+            Object abovePos = LocationUtils.above(clickedPos);
+            if (canHangChains(level, abovePos, BlockGetterProxy.INSTANCE.getBlockState(level, abovePos))) {
+                return state.with(this.mountProperty, MOUNT_CHAINS);
+            }
         }
-
-        return state.with(this.mountProperty, targetMount);
+        Object belowPos = LocationUtils.below(clickedPos);
+        Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
+        return state.with(this.mountProperty, SupportStateUtils.isSturdyUp(level, belowPos, belowState)
+                ? MOUNT_NONE : MOUNT_BASE);
     }
 
     private boolean canHangChains(Object level, Object abovePos, Object aboveState) {

@@ -170,7 +170,7 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
         };
     }
 
-    // 上方有铁链显示链子 否则脚下无支撑显示底座 链子优先 与汤锅一致
+    // 仅点击可承重的底面时挂链；低矮空间内点击灶台仍然落地。
     @Override
     public ImmutableBlockState updateStateForPlacement(BlockPlaceContext context, ImmutableBlockState state) {
         Direction facing = context.getHorizontalDirection().opposite();
@@ -179,18 +179,16 @@ public final class TeapotBehavior extends BukkitBlockBehavior implements EntityB
 
         Object level = context.getLevel().minecraftWorld();
         Object clickedPos = LocationUtils.toBlockPos(context.getClickedPos());
-        Object abovePos = LocationUtils.above(clickedPos);
-        Object aboveState = BlockGetterProxy.INSTANCE.getBlockState(level, abovePos);
-        boolean shouldHaveChains = canHangChains(level, abovePos, aboveState);
-        String targetMount;
-        if (shouldHaveChains) {
-            targetMount = MOUNT_CHAINS;
-        } else {
-            Object belowPos = LocationUtils.below(clickedPos);
-            Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
-            targetMount = !SupportStateUtils.isSturdyUp(level, belowPos, belowState) ? baseMount(facing) : MOUNT_NONE;
+        if (context.getClickedFace() == Direction.DOWN) {
+            Object abovePos = LocationUtils.above(clickedPos);
+            if (canHangChains(level, abovePos, BlockGetterProxy.INSTANCE.getBlockState(level, abovePos))) {
+                return state.with(this.mountProperty, MOUNT_CHAINS);
+            }
         }
-        return state.with(this.mountProperty, targetMount);
+        Object belowPos = LocationUtils.below(clickedPos);
+        Object belowState = BlockGetterProxy.INSTANCE.getBlockState(level, belowPos);
+        return state.with(this.mountProperty, SupportStateUtils.isSturdyUp(level, belowPos, belowState)
+                ? MOUNT_NONE : baseMount(facing));
     }
 
     @Override

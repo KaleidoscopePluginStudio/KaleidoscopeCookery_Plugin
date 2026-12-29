@@ -72,12 +72,8 @@ public final class TrackedPlayers {
         if (copy.isEmpty()) {
             return List.of();
         }
-        List<Player> out = new ArrayList<>(copy.size());
-        for (Player player : copy) {
-            if (withinChunkRange(player, srcChunkX, srcChunkZ, chunkRadius)) {
-                out.add(player);
-            }
-        }
-        return out;
+        // Every nonempty snapshot is our own mutable copy, never the live tracking collection.
+        copy.removeIf(player -> !withinChunkRange(player, srcChunkX, srcChunkZ, chunkRadius));
+        return copy;
     }
 }

@@ -25,14 +25,9 @@ items:
           template: default:loot_table/self
         settings:
           template: kaleidoscopecookery:settings/metal_appliance
+          arguments:
+            solid: false
         behaviors:
-          - type: sturdy_base_block
-            direction: down
-            support_types:
-              - full
-            stackable: false
-            max_height: 0
-            delay: 0
           - type: kaleidoscopecookery:chopping_board
             knives:
               - "#kaleidoscopecookery:kitchen_knife"

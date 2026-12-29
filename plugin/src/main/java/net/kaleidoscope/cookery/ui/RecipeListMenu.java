@@ -220,14 +220,22 @@ public final class RecipeListMenu {
         return page;
     }
 
+    private static ItemWithAction entry(org.bukkit.entity.Player player, Player viewer, ApplianceRecipes recipes,
+                                        boolean editable, Item icon, java.util.function.IntConsumer open) {
+        if (!editable) CraftCatalog.appendTakeHint(icon, viewer);
+        return new ItemWithAction(icon, (element, click) -> {
+            click.cancel();
+            if (!RecipeMenus.canOpenList(player, editable) || !recipes.current()) return;
+            if (!editable && CraftCatalog.tryTake(click, icon.id())) return;
+            open.accept(element.gui().currentPage());
+        });
+    }
+
     private static ItemWithAction exactEntry(org.bukkit.entity.Player bukkitPlayer, Player viewer,
                                              ExactFoodRecipe recipe, ApplianceRecipes recipes,
                                              boolean editable, Runnable back, int tabPage) {
         Item icon = MenuIcons.nativePreview(recipe.result(), viewer); icon.count(recipe.resultCount());
-        return new ItemWithAction(icon, (element, click) -> {
-            click.cancel();
-            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
-            int pageAtClick = element.gui().currentPage();
+        return entry(bukkitPlayer, viewer, recipes, editable, icon, pageAtClick -> {
             RecipeDetailMenu.openExact(bukkitPlayer, recipe,
                     () -> open(bukkitPlayer, recipe.cook(), editable, back, tabPage, pageAtClick));
         });
@@ -238,13 +246,10 @@ public final class RecipeListMenu {
                                                 boolean editable, Runnable back, int tabPage) {
         Key icon = recipe.results().isEmpty() ? recipe.input() : recipe.results().get(0).key();
         Item item = MenuIcons.nativePreview(icon, viewer);
-        return new ItemWithAction(item, (element, click) -> {
-            click.cancel();
-            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
+        return entry(bukkitPlayer, viewer, recipes, editable, item, pageAtClick -> {
             if (editable) {
                 ChoppingEditMenu.open(bukkitPlayer, ChoppingRecipeDraft.editing(recipe));
             } else {
-                int pageAtClick = element.gui().currentPage();
                 RecipeDetailMenu.openChopping(bukkitPlayer, recipe,
                         () -> open(bukkitPlayer, ApplianceType.CHOPPING_BOARD, false, back, tabPage, pageAtClick));
             }
@@ -256,13 +261,10 @@ public final class RecipeListMenu {
                                               boolean editable, Runnable back, int tabPage) {
         Item item = MenuIcons.teapotYield(MenuIcons.nativePreview(recipe.result(), viewer),
                 recipe.resultCount(), recipe.fixedServings());
-        return new ItemWithAction(item, (element, click) -> {
-            click.cancel();
-            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
+        return entry(bukkitPlayer, viewer, recipes, editable, item, pageAtClick -> {
             if (editable) {
                 TeapotEditMenu.open(bukkitPlayer, TeapotRecipeDraft.editing(recipe));
             } else {
-                int pageAtClick = element.gui().currentPage();
                 RecipeDetailMenu.openTeapot(bukkitPlayer, recipe,
                         () -> open(bukkitPlayer, ApplianceType.TEAPOT, false, back, tabPage, pageAtClick));
             }
@@ -273,13 +275,10 @@ public final class RecipeListMenu {
                                                 AccurateFoodRecipe recipe, ApplianceRecipes recipes,
                                                 boolean editable, Runnable back, int tabPage) {
         Item icon = MenuIcons.nativePreview(recipe.primaryResult(), viewer);
-        return new ItemWithAction(icon, (element, click) -> {
-            click.cancel();
-            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
+        return entry(bukkitPlayer, viewer, recipes, editable, icon, pageAtClick -> {
             if (editable) {
                 AccurateEditMenu.open(bukkitPlayer, AccurateRecipeDraft.editing(recipe));
             } else {
-                int pageAtClick = element.gui().currentPage();
                 RecipeDetailMenu.openAccurate(bukkitPlayer, recipe,
                         () -> open(bukkitPlayer, recipe.cook(), false, back, tabPage, pageAtClick));
             }
@@ -290,13 +289,10 @@ public final class RecipeListMenu {
                                             FlexFoodRecipe recipe, ApplianceRecipes recipes,
                                             boolean editable, Runnable back, int tabPage) {
         Item icon = MenuIcons.nativePreview(recipe.result(), viewer);
-        return new ItemWithAction(icon, (element, click) -> {
-            click.cancel();
-            if (!RecipeMenus.canOpenList(bukkitPlayer, editable) || !recipes.current()) return;
+        return entry(bukkitPlayer, viewer, recipes, editable, icon, pageAtClick -> {
             if (editable) {
                 FlexEditMenu.open(bukkitPlayer, FlexRecipeDraft.editing(recipe));
             } else {
-                int pageAtClick = element.gui().currentPage();
                 RecipeDetailMenu.openFlex(bukkitPlayer, recipe,
                         () -> open(bukkitPlayer, recipe.cook(), false, back, tabPage, pageAtClick));
             }

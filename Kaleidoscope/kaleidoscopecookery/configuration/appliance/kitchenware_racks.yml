@@ -27,9 +27,10 @@ items:
           template: default:loot_table/self
         settings:
           template: kaleidoscopecookery:settings/metal_appliance
+          arguments:
+            solid: false
         behaviors:
           - type: kaleidoscopecookery:kitchenware_racks
-          - type: directional_attached_block
         states:
           properties:
             facing:

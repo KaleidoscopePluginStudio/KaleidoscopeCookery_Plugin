@@ -540,7 +540,7 @@ items:
         id: kaleidoscopecookery:empty_cup
       item_name: "<!i><lang:item.kaleidoscopecookery.sakura_fubuki>"
       lore:
-        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       components:
         minecraft:max_stack_size: 16
         minecraft:food:

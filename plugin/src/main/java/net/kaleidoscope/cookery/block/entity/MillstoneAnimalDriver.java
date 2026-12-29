@@ -365,12 +365,9 @@ final class MillstoneAnimalDriver {
     }
 
     private void acquireSourceContact() {
-        if (this.controller.furniture().trackedBy().isEmpty()) {
-            return;
-        }
         World world = this.controller.getBukkitWorld();
         int interval = (this.controller.hasProcessableGrind() || !this.controller.outputs.isEmpty()) ? 5 : 20;
-        if (world.getGameTime() % interval != 4) {
+        if (world.getGameTime() % interval != 4 || this.controller.furniture().trackedBy().isEmpty()) {
             return;
         }
         WorldPosition p = this.controller.position();

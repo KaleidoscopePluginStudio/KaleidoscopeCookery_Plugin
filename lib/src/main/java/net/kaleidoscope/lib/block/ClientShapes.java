@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import net.kaleidoscope.lib.hud.ClientEnhancedHandshake;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
@@ -21,6 +22,7 @@ import net.momirealms.craftengine.core.plugin.CraftEngine;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.chunk.CEChunk;
 import net.momirealms.craftengine.core.world.chunk.CESection;
+import net.momirealms.craftengine.core.world.chunk.PackedIntegerArray;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -39,12 +41,13 @@ public final class ClientShapes implements Listener, PluginMessageListener {
     private static final ClientShapes INSTANCE = new ClientShapes();
     private static final ClientEnhancedHandshake HANDSHAKE = ClientEnhancedHandshake.instance();
     private static final String ACK = ClientEnhancedHandshake.NAMESPACE + ":" + ShapeWire.OFFER;
+    private static final String APPEND = ClientEnhancedHandshake.NAMESPACE + ":" + ShapeWire.APPEND;
     private static final byte[] EMPTY = new byte[0];
     // Cover vanilla block reach plus movement between samples. Do not send a whole world's geometry.
     private static final int RADIUS = 7, PERIOD = 4;
     private static final int SIDE = 2 * RADIUS + 1, CAPACITY = SIDE * SIDE * SIDE;
     private static final long RENEW = 1_000_000_000L, SNAPSHOT = 2_500_000_000L;
-    private record Provider(Plugin owner, List<Class<?>> behaviors) { }
+    private record Provider(Plugin owner, Predicate<ImmutableBlockState> matches) { }
     private static final class Sent {
         final int[] cells;
         final long snapshot;
@@ -67,6 +70,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         if (owner != null) throw new IllegalStateException("Shape service already started");
         owner = plugin;
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, ACK, this);
+        plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, APPEND, this);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         HANDSHAKE.onEnhanced(plugin, this::offer);
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -75,15 +79,27 @@ public final class ClientShapes implements Listener, PluginMessageListener {
     }
 
     /** Optional finite set of native shapes selected by already-loaded block entity data.
-     * The same cached shape instances must be used for selection and collision. */
+     * Return cached selection shapes; non-solid displays can override the collision separately. */
     public interface Variants {
         List<Object> shapes(ImmutableBlockState state);
         Object current(BlockEntity entity);
+        default Object collision(Object outline) { return outline; }
     }
 
     /** Opt in state-only geometry or delegates providing a finite dictionary of variants. */
     public AutoCloseable register(Plugin plugin, Class<?>... behaviors) {
-        var provider = new Provider(plugin, List.of(behaviors));
+        var types = List.of(behaviors);
+        return register(plugin, state -> types.stream().anyMatch(t -> state.behavior().getFirst(t) != null));
+    }
+
+    /** Select one block when its behavior is shared with unrelated workstations. */
+    public AutoCloseable registerBlock(Plugin plugin, String id) {
+        var key = net.momirealms.craftengine.core.util.Key.of(id);
+        return register(plugin, state -> state.owner().matchesKey(key));
+    }
+
+    private AutoCloseable register(Plugin plugin, Predicate<ImmutableBlockState> matches) {
+        var provider = new Provider(plugin, matches);
         providers.add(provider);
         if (loaded) rebuild();
         return () -> { if (providers.remove(provider) && loaded) rebuild(); };
@@ -105,15 +121,16 @@ public final class ClientShapes implements Listener, PluginMessageListener {
             if (CraftEngine.instance().isReloading()) { rebuild(); return; }
             ShapePalette next;
             try {
-                var types = providers.stream().filter(p -> p.owner.isEnabled()).flatMap(p -> p.behaviors.stream()).toList();
-                next = ShapePalette.build(types);
+                var active = providers.stream().filter(p -> p.owner.isEnabled()).toList();
+                next = ShapePalette.build(state -> active.stream().anyMatch(p -> p.matches.test(state)), plugin.getLogger());
             } catch (RuntimeException | LinkageError error) {
                 plugin.getLogger().log(Level.WARNING, "Could not resolve native shapes; reverting to vanilla prediction", error);
                 next = ShapePalette.EMPTY;
             }
             if (ticket == generation.get() && owner == plugin) {
                 palette = next;
-                plugin.getLogger().info("Client shapes: " + next.ids().size() + " states, dictionary " + next.wire().length + " bytes");
+                plugin.getLogger().info("Client shapes: " + next.ids().size() + " states, "
+                        + next.definitions().size() + " shapes (per-player dictionary)");
             }
         }, 1);
     }
@@ -126,11 +143,13 @@ public final class ClientShapes implements Listener, PluginMessageListener {
     }
 
     @Override public synchronized void onPluginMessageReceived(String channel, Player player, byte[] data) {
-        if (owner == null || !ACK.equals(channel) || data.length != 0 || !HANDSHAKE.isEnhanced(player)) return;
+        if (owner == null || data.length != 0 || !HANDSHAKE.isEnhanced(player)) return;
         UUID id = player.getUniqueId();
         Session session = sessions.get(id);
         if (session == null || session.actor != player || session.task != null) return;
-        startSync(id, session);
+        // Capability precedes the ordinary empty ACK. Without it we stay on the original v1 stream.
+        if (APPEND.equals(channel)) session.pages = true;
+        else if (ACK.equals(channel)) startSync(id, session);
     }
 
     private void startSync(UUID id, Session session) {
@@ -166,6 +185,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         if (old == null || old.actor != player || old.task == null || !HANDSHAKE.isEnhanced(player)) return;
         old.stop();
         Session next = new Session(player);
+        next.pages = old.pages;
         sessions.put(id, next);
         startSync(id, next);
     }
@@ -183,6 +203,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         generation.incrementAndGet();
         HandlerList.unregisterAll(this);
         plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, ACK, this);
+        plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, APPEND, this);
         sessions.values().forEach(Session::stop);
         sessions.clear();
         providers.clear();
@@ -193,8 +214,13 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         final Player actor;
         ScheduledTask task;
         volatile boolean reset;
+        boolean pages;
         // Region-thread confined, lazily allocated after both handshakes.
         private int[] cells, delta;
+        private final ShapeWire.Section[] sections = new ShapeWire.Section[8];
+        private final int[] ends = new int[8];
+        private ShapeWire.LocalDictionary dictionary;
+        private final java.util.function.Consumer<byte[]> transmit = this::send;
         // Scratch belongs to one player and one section read. Never reuse a palette ID across scans.
         private int[] shapeIds;
         private final Map<ShapeWire.Section, Sent> sent = new HashMap<>();
@@ -213,12 +239,14 @@ public final class ClientShapes implements Listener, PluginMessageListener {
                 world = cursor.getWorld();
                 known = palette;
                 sent.clear();
-                send(known.wire());
+                dictionary = null;
+                send(EMPTY);
             }
             if (known.ids().isEmpty()) return;
             var storage = BukkitAdaptor.adapt(world).storageWorld();
             int x = cursor.getBlockX(), y = cursor.getBlockY(), z = cursor.getBlockZ();
             long now = System.nanoTime();
+            int count = 0, used = 0;
             // At most eight neighboring sections. Empty sections and unrelated palettes never scan cells.
             for (int cx = (x-RADIUS)>>4; cx <= (x+RADIUS)>>4; cx++) {
                 for (int cz = (z-RADIUS)>>4; cz <= (z+RADIUS)>>4; cz++) {
@@ -229,9 +257,21 @@ public final class ClientShapes implements Listener, PluginMessageListener {
                          cy <= Math.min(y+RADIUS, world.getMaxHeight()-1)>>4; cy++) {
                         var section = chunk.sectionById(cy);
                         if (section == null || section.isEmpty() || !section.statesContainer.hasAny(known)) continue;
-                        int size = read(chunk, cy, section, x-(cx<<4), y-(cy<<4), z-(cz<<4));
-                        if (size > 0) publish(new ShapeWire.Section(cx,cy,cz), size, now);
+                        int end = read(chunk, cy, section, x-(cx<<4), y-(cy<<4), z-(cz<<4), used);
+                        if (end > used) {
+                            sections[count] = new ShapeWire.Section(cx, cy, cz);
+                            ends[count++] = used = end;
+                        }
                     }
+                }
+            }
+            if (used > 0) {
+                if (dictionary == null) dictionary = new ShapeWire.LocalDictionary(known.definitions(), pages);
+                if (dictionary.prepare(cells, used, transmit)) sent.clear();
+                for (int i = 0; i < count; i++) {
+                    // Compact toward index zero after each publish; unread ranges start beyond the output.
+                    int size = dictionary.encode(cells, i == 0 ? 0 : ends[i-1], ends[i], cells);
+                    if (size > 0) publish(sections[i], size, now);
                 }
             }
             // Only retain sections observed during this pass, including immediately after a teleport.
@@ -245,7 +285,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
             }
         }
 
-        private int read(CEChunk chunk, int cy, CESection section, int x, int y, int z) {
+        private int read(CEChunk chunk, int cy, CESection section, int x, int y, int z, int size) {
             if (cells == null) { cells = new int[CAPACITY]; delta = new int[CAPACITY]; }
             var data = section.statesContainer.dataAcquire();
             var palette = data.palette();
@@ -255,13 +295,29 @@ public final class ClientShapes implements Listener, PluginMessageListener {
                 if (shapeIds == null) shapeIds = new int[256];
                 Arrays.fill(shapeIds, 0, entries, Integer.MIN_VALUE);
             }
-            int size = 0;
+            // CE packs whole palette entries per long. Skip empty runs only when index zero
+            // has no shape; a non-empty zero, global palette or singular storage uses get().
+            var storage = data.storage();
+            long[] words = localPalette && entries > 0 && storage instanceof PackedIntegerArray
+                    && known.id(palette.get(0)) == 0 ? storage.getData() : null;
+            int stride = words == null ? 0 : Long.SIZE / storage.getElementBits();
+            int minX = Math.max(0, x - RADIUS), maxX = Math.min(15, x + RADIUS);
+            int wordEnd = -1;
+            boolean skip = false;
             for (int iy = Math.max(0,y-RADIUS); iy <= Math.min(15,y+RADIUS); iy++) {
                 for (int iz = Math.max(0,z-RADIUS); iz <= Math.min(15,z+RADIUS); iz++) {
                     int row = (iy<<8) | (iz<<4);
-                    for (int ix = Math.max(0,x-RADIUS); ix <= Math.min(15,x+RADIUS); ix++) {
+                    for (int ix = minX; ix <= maxX; ix++) {
                         int local = row | ix;
-                        int index = data.storage().get(local);
+                        if (words != null) {
+                            if (local > wordEnd) {
+                                int word = local / stride;
+                                wordEnd = (word + 1) * stride - 1;
+                                skip = words[word] == 0;
+                            }
+                            if (skip) { ix = wordEnd - row; continue; }
+                        }
+                        int index = storage.get(local);
                         int id;
                         if (localPalette && index >= 0 && index < entries) {
                             id = shapeIds[index];

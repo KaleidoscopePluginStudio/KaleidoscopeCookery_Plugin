@@ -100,16 +100,19 @@ public final class MillstoneElement implements FurnitureElement {
     }
 
     public void updateRotation(float targetAngle, int durationTicks) {
+        invalidateMeta();
+        var viewers = TrackedPlayers.snapshotInRange(controller.furniture().getTrackedBy(), srcChunkX, srcChunkZ,
+                controller.behavior().animChunkRadius);
+        if (viewers.isEmpty()) return;
         float yaw = baseYawRad();
         Object bundlePacket = PacketBundles.of(List.of(
                 model.stick1Meta(stick1Id, yaw, targetAngle, durationTicks),
                 model.stick2Meta(stick2Id, yaw, targetAngle, durationTicks),
                 model.stoneMeta(stoneId, yaw, targetAngle, durationTicks)));
 
-        for (Player p : TrackedPlayers.snapshotInRange(controller.furniture().getTrackedBy(), srcChunkX, srcChunkZ, controller.behavior().animChunkRadius)) {
+        for (Player p : viewers) {
             p.sendPacket(bundlePacket, false);
         }
-        invalidateMeta();
     }
 
     public void updateFinalRotation(float angle) {

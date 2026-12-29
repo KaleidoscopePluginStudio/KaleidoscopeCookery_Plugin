@@ -3,10 +3,15 @@ package net.kaleidoscope.lib.block;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /** Shape protocol v1. Coordinates are signed 1/256 block units, not model pixels. */
 final class ShapeWire {
     static final int MAX_IDS = 512;
+    static final int MAX_LOCAL = 4096; // More than the 15³ distinct cells observable in a single pass.
+    static final String APPEND = "shape/append/v1";
+    private static final Pattern CARRIER = Pattern.compile("minecraft:[a-z0-9_./-]+");
     static final int MAX_BOXES = 16;
     static final String OFFER = "shape/offer/v1", SECTION = "shape/section/v1";
     record Box(int x0, int y0, int z0, int x1, int y1, int z1) {
@@ -21,11 +26,11 @@ final class ShapeWire {
     }
     record Definition(String carrier, List<Box> outline, List<Box> collision) {
         Definition {
-            if (carrier.length() > 64 || !carrier.matches("minecraft:[a-z0-9_./-]+")
+            if (carrier.length() > 64 || !CARRIER.matcher(carrier).matches()
                     || outline.size() > MAX_BOXES || collision.size() > MAX_BOXES)
                 throw new IllegalArgumentException("Invalid shape definition: " + carrier);
             outline = List.copyOf(outline);
-            collision = List.copyOf(collision);
+            collision = outline.equals(collision) ? outline : List.copyOf(collision);
         }
     }
     record Section(int x, int y, int z) {
@@ -37,19 +42,92 @@ final class ShapeWire {
     }
 
     static byte[] dictionary(List<Definition> shapes) {
-        if (shapes.size() > MAX_IDS) throw new IllegalArgumentException("Shape dictionary too large");
-        int bytes = 3;
-        for (var d : shapes) bytes += 5 + d.carrier.length() + 12 * (d.outline.size() + d.collision.size());
-        var buf = ByteBuffer.allocate(bytes).put((byte)1).putShort((short)shapes.size());
+        return dictionary(shapes, 0);
+    }
+
+    // A nonzero first ID denotes a contiguous page. Page 1 starts a fresh dictionary.
+    private static byte[] dictionary(List<Definition> shapes, int first) {
+        if (shapes.size() > MAX_IDS) throw new IllegalArgumentException("Shape dictionary page too large");
+        boolean page = first != 0;
+        int bytes = page ? 5 : 3;
+        for (var d : shapes) {
+            int collision = page && d.collision == d.outline ? 0 : d.collision.size();
+            bytes += (page ? 3 : 5) + d.carrier.length() + 12 * (d.outline.size() + collision);
+        }
+        var buf = ByteBuffer.allocate(bytes).put((byte)(page ? 5 : 1));
+        if (page) buf.putShort((short)first);
+        buf.putShort((short)shapes.size());
         int id = 0;
         for (var d : shapes) {
-            buf.putShort((short)++id).put((byte)d.carrier.length()).put(d.carrier.getBytes(StandardCharsets.US_ASCII));
+            if (!page) buf.putShort((short)++id);
+            buf.put((byte)d.carrier.length()).put(d.carrier.getBytes(StandardCharsets.US_ASCII));
             buf.put((byte)d.outline.size());
             for (var box : d.outline) box.write(buf);
-            buf.put((byte)d.collision.size());
-            for (var box : d.collision) box.write(buf);
+            if (page && d.collision == d.outline) buf.put((byte)0xff);
+            else {
+                buf.put((byte)d.collision.size());
+                for (var box : d.collision) box.write(buf);
+            }
         }
         return buf.array();
+    }
+
+    /** Protocol v1 IDs are per connection. Only assign IDs to shapes seen within reach. */
+    static final class LocalDictionary {
+        private final List<Definition> definitions;
+        private final int[] ids;
+        private final java.util.ArrayList<Definition> local = new java.util.ArrayList<>();
+        private final boolean pages;
+        private int lastSize;
+        private List<Definition> lastFull;
+
+        LocalDictionary(List<Definition> definitions, boolean pages) {
+            this.pages = pages;
+            this.definitions = definitions;
+            ids = new int[definitions.size() + 1];
+        }
+
+        // True only when old section IDs have been invalidated. Incremental pages retain leases.
+        boolean prepare(int[] cells, int size, Consumer<byte[]> send) {
+            int from = lastSize;
+            if (!include(cells, size)) {
+                java.util.Arrays.fill(ids, 0);
+                local.clear();
+                include(cells, size);
+                if (!pages && local.equals(lastFull)) return false;
+                from = 0;
+            } else if (lastSize == local.size()) return false;
+            lastSize = local.size();
+            if (!pages) {
+                lastFull = lastSize == MAX_IDS ? List.copyOf(local) : null;
+                send.accept(dictionary(local));
+                return true;
+            }
+            for (int i = from; i < lastSize; i += MAX_IDS) {
+                send.accept(dictionary(local.subList(i, Math.min(lastSize, i + MAX_IDS)), i + 1));
+            }
+            return from == 0;
+        }
+
+        private boolean include(int[] cells, int size) {
+            for (int i = 0; i < size; i++) {
+                int id = cells[i] & 0xffff;
+                if (ids[id] != 0) continue;
+                if (local.size() == (pages ? MAX_LOCAL : MAX_IDS)) return false;
+                local.add(definitions.get(id - 1));
+                ids[id] = local.size();
+            }
+            return true;
+        }
+
+        int encode(int[] cells, int start, int end, int[] output) {
+            int size = 0;
+            for (int i = start; i < end; i++) {
+                int id = ids[cells[i] & 0xffff];
+                if (id != 0) output[size++] = (cells[i] & 0xffff0000) | id;
+            }
+            return size;
+        }
     }
 
     // Sorted sparse cells: high 16 bits = local YZX, low 16 bits = dictionary index. Zero clears a cell.

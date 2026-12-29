@@ -19,7 +19,7 @@ items:
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.butter_tea>
       lore:
-        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       components:
         minecraft:food:
           nutrition: 0
@@ -41,7 +41,7 @@ items:
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.mystery_tea>
       lore:
-        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       components:
         minecraft:food:
           nutrition: 0

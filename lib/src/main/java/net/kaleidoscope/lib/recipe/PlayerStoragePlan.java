@@ -1,9 +1,7 @@
 package net.kaleidoscope.lib.recipe;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -18,27 +16,24 @@ public record PlayerStoragePlan(List<ItemStack> inventory, ItemStack excess) {
         for (ItemStack stack : before) {
             next.add(stack.clone());
         }
+        ItemStack excess = insert(next, selected, incoming);
+        return new PlayerStoragePlan(List.copyOf(next), excess);
+    }
+
+    /** Insert into an owned planning copy, never the live inventory. Offhand is merge-only. */
+    public static ItemStack insert(List<ItemStack> next, int selected, ItemStack incoming) {
         ItemStack rest = incoming.clone();
-        Set<Integer> order = new LinkedHashSet<>();
-        order.add(selected);
-        order.add(36);
-        for (int slot = 0; slot < 36; slot++) {
-            order.add(slot);
-        }
-        for (int slot : order) {
-            if (rest.isEmpty()) {
-                break;
-            }
-            if (!next.get(slot).isEmpty()) {
-                rest = merge(next, slot, rest);
-            }
+        if (!next.get(selected).isEmpty()) rest = merge(next, selected, rest);
+        if (!rest.isEmpty() && !next.get(36).isEmpty()) rest = merge(next, 36, rest);
+        for (int slot = 0; slot < 36 && !rest.isEmpty(); slot++) {
+            if (slot != selected && !next.get(slot).isEmpty()) rest = merge(next, slot, rest);
         }
         for (int slot = 0; slot < 36 && !rest.isEmpty(); slot++) {
             if (next.get(slot).isEmpty()) {
                 rest = merge(next, slot, rest);
             }
         }
-        return new PlayerStoragePlan(List.copyOf(next), rest);
+        return rest;
     }
 
     private static ItemStack merge(List<ItemStack> next, int slot, ItemStack rest) {
@@ -47,9 +42,8 @@ public record PlayerStoragePlan(List<ItemStack> inventory, ItemStack excess) {
                 ? 0
                 : Math.max(0, rest.getMaxStackSize() - (stored.isEmpty() ? 0 : stored.getAmount()));
         int moved = Math.min(Math.max(0, rest.getAmount()), room);
-        if (moved > 0) {
-            next.set(slot, rest.asQuantity((stored.isEmpty() ? 0 : stored.getAmount()) + moved));
-        }
+        if (moved == 0) return rest;
+        next.set(slot, rest.asQuantity((stored.isEmpty() ? 0 : stored.getAmount()) + moved));
         return rest.asQuantity(rest.getAmount() - moved);
     }
 }

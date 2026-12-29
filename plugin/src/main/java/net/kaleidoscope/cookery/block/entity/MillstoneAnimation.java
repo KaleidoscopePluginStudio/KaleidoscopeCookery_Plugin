@@ -22,7 +22,8 @@ final class MillstoneAnimation {
     }
 
     static Vector3f stoneTranslation(float baseYawRad, float angleY) {
-        return new Vector3f(0f, 1.4f, 0.5f).rotateY(armYaw(baseYawRad, angleY));
+        // The roller's 6 px radius rests on the 15 px center of the mill.
+        return new Vector3f(0f, 21 / 16f, 0.5f).rotateY(armYaw(baseYawRad, angleY));
     }
 
     static Quaternionf stoneRotation(float baseYawRad, float angleY) {
@@ -32,7 +33,7 @@ final class MillstoneAnimation {
     // 研磨槽 八个槽沿环形均布并朝内倾斜
     static Vector3f grindTranslation(int slot) {
         float rad = (float) Math.toRadians(slot * 45f);
-        return new Vector3f(0.6f, 0.9f, 0f).rotateY(rad);
+        return new Vector3f(0.6f, 14 / 16f, 0f).rotateY(rad);
     }
 
     static Quaternionf grindRotation(int slot) {

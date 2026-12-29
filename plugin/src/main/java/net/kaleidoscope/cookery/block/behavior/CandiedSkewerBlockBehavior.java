@@ -3,6 +3,7 @@ package net.kaleidoscope.cookery.block.behavior;
 import net.kaleidoscope.cookery.util.BehaviorConfig;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.recipe.ItemPolicy;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -45,17 +46,18 @@ public final class CandiedSkewerBlockBehavior extends BukkitBlockBehavior implem
     public static final Key DROP_LOOT = Key.of("kaleidoscopecookery:candied_skewer_drop");
     public static final BlockBehaviorFactory<CandiedSkewerBlockBehavior> FACTORY = new Factory();
 
-    private static final Object OUTLINE_SHAPE = ShapesProxy.INSTANCE.create(
-            AABBProxy.INSTANCE.newInstance(0.0, 0.0, 0.0, 1.0, 1.0, 1.0));
-    private static final Object EMPTY_SHAPE = ShapesProxy.INSTANCE.create(
-            AABBProxy.INSTANCE.newInstance(0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+    private static final Object UPRIGHT = ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(0, 0, 0, 1, 1.25, 1));
+    private static final Object LARGE = ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(-.25, 0, -.25, 1.25, 1.25, 1.25));
+    private static final Object SIDE = ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(0, 0, 0, 1, 1.5, 1));
 
+    private final boolean upright;
     private final Key item;
     private final int maxCount;
     private final IntegerProperty countProperty;
 
-    private CandiedSkewerBlockBehavior(BlockDefinition block, Key item, int maxCount, IntegerProperty countProperty) {
+    private CandiedSkewerBlockBehavior(BlockDefinition block, Key item, int maxCount, IntegerProperty countProperty, boolean upright) {
         super(block);
+        this.upright = upright;
         this.item = item;
         this.maxCount = maxCount;
         this.countProperty = countProperty;
@@ -152,6 +154,7 @@ public final class CandiedSkewerBlockBehavior extends BukkitBlockBehavior implem
             if (count >= this.maxCount) {
                 return InteractionResult.PASS;
             }
+            if (!ItemPolicy.placeable(this.item.asString())) return InteractionResult.FAIL;
             ImmutableBlockState next = state.with(this.countProperty, count + 1);
             if (!CraftEngineBlocks.place(at, next, false)) {
                 return InteractionResult.FAIL;
@@ -190,17 +193,19 @@ public final class CandiedSkewerBlockBehavior extends BukkitBlockBehavior implem
 
     @Override
     public Object getShape(Object block, Object state, Object world, Object pos, Object context) {
-        return OUTLINE_SHAPE;
+        if (!upright) return SIDE;
+        var placed = BlockStateUtils.getNullableCustomBlockState(state);
+        return placed != null && !placed.isEmpty() && placed.get(countProperty) > 4 ? LARGE : UPRIGHT;
     }
 
     @Override
     public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) {
-        return EMPTY_SHAPE;
+        return ShapesProxy.INSTANCE.empty();
     }
 
     @Override
     public Object getSupportShape(Object block, Object state, Object world, Object pos) {
-        return EMPTY_SHAPE;
+        return ShapesProxy.INSTANCE.empty();
     }
 
     @Override
@@ -230,7 +235,7 @@ public final class CandiedSkewerBlockBehavior extends BukkitBlockBehavior implem
             }
             int configuredMax = BehaviorConfig.getInt(section, intProp.max, MAX_COUNT_KEYS);
             int maxCount = Math.max(intProp.min, Math.min(intProp.max, configuredMax));
-            return new CandiedSkewerBlockBehavior(block, item, maxCount, intProp);
+            return new CandiedSkewerBlockBehavior(block, item, maxCount, intProp, section.getBoolean("upright", true));
         }
     }
 }

@@ -6,7 +6,6 @@ import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.scheduler.SchedulerTask;
 import net.momirealms.craftengine.core.world.WorldPosition;
-import net.momirealms.craftengine.core.world.chunk.CEChunk;
 import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundBundlePacketProxy;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Quaternionf;
@@ -136,15 +135,15 @@ public final class PotElement implements BlockEntityElement {
     }
 
     public void playStirFryAnimation() {
-        CEChunk chunk = controller.blockEntity().world.getChunkAtIfLoaded(controller.blockEntity().pos.x >> 4, controller.blockEntity().pos.z >> 4);
         int ingredientCount = controller.ingredients().size();
-        if (chunk == null || ingredientCount == 0) {
+        if (ingredientCount == 0) {
             return;
         }
         cancelAnimationTasks();
 
         // 动画开始时快照一次接收者 整段 8 帧复用 远处玩家不渲染动画就不发
         List<Player> recipients = TrackedPlayers.snapshotInRange(controller.blockEntity(), controller.animChunkRadius());
+        if (recipients.isEmpty()) return;
 
         ThreadLocalRandom random = ThreadLocalRandom.current();
         float[] jumpH = new float[ingredientCount];

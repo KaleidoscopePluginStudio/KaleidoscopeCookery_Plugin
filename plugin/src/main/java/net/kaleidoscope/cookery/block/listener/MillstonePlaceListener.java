@@ -9,7 +9,7 @@ import org.bukkit.block.Block;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
-// 石磨只能放在占满整格的完整方块上 否则拉磨轨道高度不平整会导致推磨异常
+// 拉磨轨道按整数高度计算；只要求完整上表面，倒置楼梯和上半砖也可承托。
 public class MillstonePlaceListener implements Listener {
 
     @EventHandler

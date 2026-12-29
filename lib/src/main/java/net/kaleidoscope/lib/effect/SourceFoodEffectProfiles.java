@@ -114,8 +114,7 @@ public final class SourceFoodEffectProfiles extends RetainingSectionParser imple
             if (!validDuration(ticks, sourceQuality, effect)
                     || amplifier < 0 || amplifier > 255
                     || !Double.isFinite(chance) || chance < 0.0 || chance > 1.0
-                    || (effect.startsWith("minecraft:")
-                    && (!sourceQuality || resolvePotion(effect) == null))) {
+                    || (effect.startsWith("minecraft:") && resolvePotion(effect) == null)) {
                 throw new IllegalArgumentException("Invalid source food effect profile");
             }
             var tuned = GameplaySettings.tune(id.asString(), effect, ticks, amplifier, chance);

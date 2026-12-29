@@ -27,6 +27,7 @@ import net.momirealms.craftengine.core.world.context.UseOnContext;
 import net.momirealms.craftengine.libraries.nbt.CompoundTag;
 import net.momirealms.craftengine.libraries.nbt.ListTag;
 import net.momirealms.craftengine.proxy.minecraft.world.level.block.BlocksProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.level.block.state.BlockBehaviourProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.phys.AABBProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.phys.shapes.ShapesProxy;
 import org.bukkit.Bukkit;
@@ -62,10 +63,13 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
     }
     @Override public Object getCollisionShape(Object b,Object s,Object w,Object p,Object ctx) { return ShapesProxy.INSTANCE.empty(); }
     @Override public Object getSupportShape(Object b,Object s,Object w,Object p) { return ShapesProxy.INSTANCE.empty(); }
+    private static boolean supportsKnot(Object state) {
+        return !BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isAir(state) && !BlockStateUtils.isReplaceable(state);
+    }
     @Override public Object updateShape(Object b, Object[] args) {
         var state = BlockStateUtils.getNullableCustomBlockState(args[0]);
         if (state != null && !state.isEmpty() && DirectionUtils.fromNMSDirection(args[updateShape$direction]) == face(state).opposite()
-                && args[updateShape$neighborState] == BlocksProxy.AIR$defaultState) return BlocksProxy.AIR$defaultState;
+                && !supportsKnot(args[updateShape$neighborState])) return BlocksProxy.AIR$defaultState;
         return args[0];
     }
     private static Knot knot(World world, BlockPos p) {
@@ -77,11 +81,12 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
     private record End(BlockPos pos, Direction face) {
         boolean valid(World world, org.bukkit.entity.Player player) {
             if (!BlockControllers.owned(world, pos) || !BlockControllers.owned(world, pos.relative(face.opposite()))) return false;
+            var support = BlockControllers.location(world, pos.relative(face.opposite())).getBlock();
+            if (!supportsKnot(BlockStateUtils.getBlockState(support))) return false;
             var at = BlockControllers.location(world, pos);
             var old = knot(world, pos);
             return old != null ? !old.removing && old.links.size() < MAX_LINKS && InteractGuard.canInteract(player, at)
-                    : at.getBlock().getType().isAir() && !BlockControllers.location(world,pos.relative(face.opposite())).getBlock().isEmpty()
-                    && InteractGuard.canPlace(player, at);
+                    : at.getBlock().getType().isAir() && InteractGuard.canPlace(player, at);
         }
         Knot create(World world) {
             var old = knot(world,pos);

@@ -127,7 +127,7 @@ items:
       item_name: "<!i><lang:item.kaleidoscopecookery.candied_apple_skewer>"
       lore:
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_apple_skewer>"
-        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       attribute_modifiers:
         - type: minecraft:attack_knockback
           slot: mainhand
@@ -164,7 +164,7 @@ items:
       item_name: "<!i><lang:item.kaleidoscopecookery.candied_sweet_berry_skewer>"
       lore:
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_sweet_berry_skewer>"
-        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       attribute_modifiers:
         - type: minecraft:attack_knockback
           slot: mainhand
@@ -201,7 +201,7 @@ items:
       item_name: "<!i><lang:item.kaleidoscopecookery.candied_glow_berry_skewer>"
       lore:
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_glow_berry_skewer>"
-        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       attribute_modifiers:
         - type: minecraft:attack_knockback
           slot: mainhand
@@ -241,7 +241,7 @@ items:
       item_name: "<!i><lang:item.kaleidoscopecookery.candied_chorus_fruit_skewer>"
       lore:
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_chorus_fruit_skewer>"
-        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       attribute_modifiers:
         - type: minecraft:attack_knockback
           slot: mainhand
@@ -278,7 +278,7 @@ items:
       item_name: "<!i><lang:item.kaleidoscopecookery.candied_caterpillar_skewer>"
       lore:
         - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.candied_caterpillar_skewer>"
-        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable_sneak>"
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
       attribute_modifiers:
         - type: minecraft:attack_knockback
           slot: mainhand

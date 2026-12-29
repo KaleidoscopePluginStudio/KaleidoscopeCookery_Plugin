@@ -22,6 +22,8 @@ items:
           template: default:loot_table/door
         settings:
           template: kaleidoscopecookery:settings/metal_appliance
+          arguments:
+            solid: false
         behaviors:
           - type: double_high_block
           - type: kaleidoscopecookery:shawarma_spit

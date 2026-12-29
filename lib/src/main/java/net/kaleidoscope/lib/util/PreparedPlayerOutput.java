@@ -55,11 +55,8 @@ public final class PreparedPlayerOutput {
             if (output.isEmpty()) {
                 continue;
             }
-            PlayerStoragePlan added = PlayerStoragePlan.add(storage, selected, output);
-            storage = new ArrayList<>(added.inventory());
-            if (!added.excess().isEmpty()) {
-                excess.add(added.excess());
-            }
+            ItemStack remaining = PlayerStoragePlan.insert(storage, selected, output);
+            if (!remaining.isEmpty()) excess.add(remaining);
         }
         for (int slot = 0; slot < 36; slot++) {
             next.set(slot, storage.get(slot));
@@ -161,10 +158,10 @@ public final class PreparedPlayerOutput {
             int selected = inventory.getHeldItemSlot();
             List<ItemStack> before = snapshot(inventory);
             BooleanSupplier ready = () -> active(player, inventory, plugin, activation, generation)
-                    && origin.equals(player.getLocation())
+                    && player.getWorld() == origin.getWorld() && player.getLocation().distanceSquared(origin) == 0
                     && mode == player.getGameMode()
                     && selected == inventory.getHeldItemSlot();
-            if (!sourceValid.getAsBoolean() || !ready.getAsBoolean() || !same(before, snapshot(inventory))) {
+            if (!sourceValid.getAsBoolean() || !ready.getAsBoolean() || !matchesInventory(inventory, before)) {
                 return false;
             }
             int handSlot = hand == null ? -1 : (hand == EquipmentSlot.HAND ? selected : 40);
@@ -200,7 +197,7 @@ public final class PreparedPlayerOutput {
                 }
             }
             if (!ready.getAsBoolean() || !sourceValid.getAsBoolean()
-                    || !ready.getAsBoolean() || !same(before, snapshot(inventory))) {
+                    || !ready.getAsBoolean() || !matchesInventory(inventory, before)) {
                 return false;
             }
             if (!dropsValid(offered, plan.excess())) {
@@ -208,7 +205,7 @@ public final class PreparedPlayerOutput {
             }
             BooleanSupplier owned = () -> Bukkit.isOwnedByCurrentRegion(player) && player.getInventory() == inventory;
             committed = commitSource(inventory, before, plan.inventory(), owned, () -> {
-                if (!ready.getAsBoolean() || !same(plan.inventory(), snapshot(inventory))
+                if (!ready.getAsBoolean() || !matchesInventory(inventory, plan.inventory())
                         || !dropsValid(offered, plan.excess())) {
                     return false;
                 }
@@ -250,6 +247,15 @@ public final class PreparedPlayerOutput {
         return List.copyOf(result);
     }
 
+    // Read live slots without cloning another 41 stacks for each pre/post-callback check.
+    private static boolean matchesInventory(PlayerInventory inventory, List<ItemStack> expected) {
+        for (int slot = 0; slot < expected.size(); slot++) {
+            ItemStack item = inventory.getItem(slot);
+            if (item == null ? !expected.get(slot).isEmpty() : !sameItem(expected.get(slot), item)) return false;
+        }
+        return true;
+    }
+
     public static boolean same(List<ItemStack> first, List<ItemStack> second) {
         if (first.size() != second.size()) {
             return false;
@@ -274,6 +280,11 @@ public final class PreparedPlayerOutput {
 
     public static void commitInventory(PlayerInventory inventory, List<ItemStack> before,
                                        List<ItemStack> after, BooleanSupplier owned) {
+        applyInventory(inventory, before, after, owned);
+    }
+
+    private static List<Integer> applyInventory(PlayerInventory inventory, List<ItemStack> before,
+                                                List<ItemStack> after, BooleanSupplier owned) {
         if (before.size() < 41 || after.size() != before.size() || !owned.getAsBoolean()) {
             throw new IllegalStateException("Output inventory commit requires its owner region");
         }
@@ -288,6 +299,7 @@ public final class PreparedPlayerOutput {
                     inventory.setItem(slot, after.get(slot));
                 }
             }
+            return applied;
         } catch (RuntimeException failure) {
             try {
                 rollback(inventory, before, after, owned, applied);
@@ -300,13 +312,7 @@ public final class PreparedPlayerOutput {
 
     public static boolean commitSource(PlayerInventory inventory, List<ItemStack> before,
                                        List<ItemStack> after, BooleanSupplier owned, BooleanSupplier source) {
-        commitInventory(inventory, before, after, owned);
-        List<Integer> changed = new ArrayList<>();
-        for (int slot = 0; slot < 41; slot++) {
-            if (!sameItem(before.get(slot), after.get(slot))) {
-                changed.add(slot);
-            }
-        }
+        List<Integer> changed = applyInventory(inventory, before, after, owned);
         try {
             if (!owned.getAsBoolean()) {
                 throw new IllegalStateException("Output lost inventory owner before source commit");

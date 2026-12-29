@@ -771,6 +771,8 @@ KaleidoscopeCookeryAPI.entityProperties().register(
 
 首页、全局查询、`/kcfood craft`、`/kcguide`、附属快捷命令与命令补全均按当前浏览权限过滤。更改授权后请重新打开菜单。编辑仍须单独授予 `kaleidoscopecookery.recipe.edit`。
 
+在 `/kcrecipe`、`/kcfood` 和 `/kcguide` 的浏览页，创造模式玩家同时拥有物品所属模块的浏览权限与 `craftengine.browser.get_item` 时，可以对带领取提示的物品按 **Shift + 左键** 取一个、**Shift + 右键** 取一组。按物品定义生成，不复制预览名称、配方说明或临时状态。生存模式、仅浏览权限以及编辑按钮不提供此操作。
+
 ### 🎨 改食谱菜单（`/kcrecipe`）
 
 有三种改法，从简单到彻底：**改配置** → **调 API 换皮** → **自己写整个界面**。三者可以混用。
@@ -958,7 +960,7 @@ dish_carrier:
 | **长板凳** `kaleidoscopecookery:long_bench` | `bench_axis`（`x` / `z`）、`position`（`0..3`，对应 `single`/`left`/`middle`/`right`） | 共 8 态自动沿同轴拼接，配合 `seat_block` 提供坐姿交互与原生半高碰撞箱 |
 | **茶旗** `kaleidoscopecookery:tea_banner` | 仅 `wall`（boolean，`false` 落地 / `true` 挂墙） | 水平朝向 `facing`、16 色底布与 9 种旗帜图案全部存于 `TeaBannerController` BlockEntity NBT；透明藤蔓载体无实体碰撞，破坏时由 `kaleidoscopecookery:tea_banner_state` 掉落函数保留外观到物品 |
 | **厨架** `kaleidoscopecookery:kitchen_shelf` | `facing`（4-direction）、`part`（`single` / `left` / `middle` / `right`） | 单种物品最高存 256 件、潜行独立放置标记（不拼接）与红石边沿状态全部存于 `KitchenShelfController` BlockEntity NBT；支持非正面相邻容器每 83 tick 自动补货（单次最多 16 件）、红石上升沿 4 tick 延迟整排发射、以及手持已记录菜谱右键通过 `KitchenShelfDispense` 跨整排厨架按需全量配料发射 |
-| **糖葫芦/裹糖串** `kaleidoscopecookery:candied_skewer_block` | `facing`（4-direction）、`count`（int，依串类上限如 `1..5` / `1..4` / `1..12`） | 无碰撞（`sugar_cane` 透明载体），潜行右键方块顶面放立式方块、侧面放侧式方块，支持叠加与 `kaleidoscopecookery:candied_skewer_drop` 按 `count` 全量掉落 |
+| **糖葫芦/裹糖串** `kaleidoscopecookery:candied_skewer_block` | `facing`（4-direction）、`count`（int，依串类上限如 `1..5` / `1..4` / `1..12`） | 无碰撞（`sugar_cane` 透明载体），右键方块顶面放立式方块、侧面放侧式方块，支持叠加与 `kaleidoscopecookery:candied_skewer_drop` 按 `count` 全量掉落 |
 | **八仙桌 / 竹匾 / 茶树** | 八仙桌：`facing` + `part`（2×2 四格）；竹匾：`stand`（boolean）；茶树：`age`（`0..5`） | 八仙桌基于 `kaleidoscope-lib` 的 `GridMultiBlockStructure` 实现原子化 2×2 放置与破坏权限保护；竹匾由 BlockEntity 管理 4 槽晾晒；茶树支持骨粉催熟与采摘茶叶 |
 
 ---
@@ -1371,7 +1373,7 @@ behaviors:
 
 ### 🍡 糖葫芦与裹糖水果串 `kaleidoscopecookery:candied_skewer_item` / `kaleidoscopecookery:candied_skewer_block`
 
-物品行为用于潜行放置（普通右键照常食用），并可附加近战命中药水效果；方块行为支持同款叠加、空手单根取回与破坏按 `count` 全量掉落（配合掉落函数 `kaleidoscopecookery:candied_skewer_drop`）。
+对准方块右键放置，对空气长按右键食用，并可附加近战命中药水效果；方块行为支持同款叠加、空手单根取回与破坏按 `count` 全量掉落（配合掉落函数 `kaleidoscopecookery:candied_skewer_drop`）。
 
 ```yaml
 # 物品行为
@@ -1402,7 +1404,7 @@ behavior:
 | `kaleidoscopecookery:fruit_basket` | 果篮 | 8 槽收纳，支持与午餐袋双向转移与猫咪互动 |
 | `kaleidoscopecookery:table` | 餐桌 | 餐桌拼接与 16 色桌布 |
 | `kaleidoscopecookery:transmutation_lunch_bag` | 嬗变饭袋 | 24 槽混合食物与药水便携袋 |
-| `kaleidoscopecookery:teapot_item` | 茶壶物品 | 手持茶壶倒茶与潜行放置 |
+| `kaleidoscopecookery:teapot_item` | 茶壶物品 | 手持茶壶优先倒茶，否则右键放置 |
 | `kaleidoscopecookery:source_dish` / `source_dish_item` | 原版风格盘菜方块与物品 | 参数：`bites`、`nutrition`、`saturation-modifier`、`always-edible`、`wide`、`effects`、`shape`；品质存于 BE NBT |
 | `kaleidoscopecookery:source_teacup` / `source_teacup_item` | 茶杯托盘方块与物品 | 参数：`item`、`max-cups`（4 或 6）、`empty` |
 | `kaleidoscopecookery:source_milk_tea` | 砂锅奶茶方块 | 可摆放与饮用的砂锅奶茶 |

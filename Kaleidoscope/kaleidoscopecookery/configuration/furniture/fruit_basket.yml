@@ -24,6 +24,8 @@ items:
       block:
         settings:
           template: kaleidoscopecookery:settings/metal_appliance
+          arguments:
+            solid: false
           overrides:
             push_reaction: popped
         behaviors:

@@ -24,17 +24,17 @@ final class MillstoneModel {
     }
 
     Object stick1Meta(int entityId, float baseYawRad, float angleY, int durationTicks) {
-        return armMeta(entityId, InventoryUtils.createOrEmpty(behavior.stickItem), 0.9f, baseYawRad, angleY, durationTicks);
+        return armMeta(entityId, InventoryUtils.createOrEmpty(behavior.stickItem), baseYawRad, angleY, durationTicks);
     }
 
     Object stick2Meta(int entityId, float baseYawRad, float angleY, int durationTicks) {
-        return armMeta(entityId, InventoryUtils.createOrEmpty(behavior.stick2Item), 0.6f, baseYawRad, angleY, durationTicks);
+        return armMeta(entityId, InventoryUtils.createOrEmpty(behavior.stick2Item), baseYawRad, angleY, durationTicks);
     }
 
-    private Object armMeta(int entityId, Item item, float height, float baseYawRad, float angleY, int durationTicks) {
+    private Object armMeta(int entityId, Item item, float baseYawRad, float angleY, int durationTicks) {
         ItemDisplayPackets packets = ItemDisplayPackets.builder()
                 .item(item)
-                .translation(0f, height, 0f)
+                .translation(0f, 0.5f, 0f)
                 .scale(1f, 1f, 1f)
                 .leftRotation(MillstoneAnimation.armRotation(baseYawRad, angleY))
                 .itemTransform((byte) 8);

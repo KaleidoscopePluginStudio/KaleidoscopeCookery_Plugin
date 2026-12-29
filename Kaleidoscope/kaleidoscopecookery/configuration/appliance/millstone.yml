@@ -1,18 +1,10 @@
 templates:
 
-  #石磨底盘碰撞箱
+  # 四个闭合碰撞箱无缝拼合，顶面为磨盘中心高度 15/16；旋转推杆不阻挡行走。
   kaleidoscopecookery:hitbox/millstone_base:
     template: kaleidoscopecookery:hitbox/shulker
     arguments:
-      scale: 0.95
-
-  #石磨上盘碰撞箱
-  kaleidoscopecookery:hitbox/millstone_top:
-    template: kaleidoscopecookery:hitbox/shulker
-    arguments:
-      position: 0,1,0
-      scale: 0.68
-      peek: 100
+      scale: 0.9375
 
 items:
 
@@ -46,17 +38,16 @@ items:
               hitboxes:
                 - template: kaleidoscopecookery:hitbox/millstone_base
                   arguments:
-                    position: 0.5,0,0.5
+                    position: 0.46875,0,0.46875
                 - template: kaleidoscopecookery:hitbox/millstone_base
                   arguments:
-                    position: 0.5,0,-0.5
+                    position: 0.46875,0,-0.46875
                 - template: kaleidoscopecookery:hitbox/millstone_base
                   arguments:
-                    position: -0.5,0,-0.5
+                    position: -0.46875,0,-0.46875
                 - template: kaleidoscopecookery:hitbox/millstone_base
                   arguments:
-                    position: -0.5,0,0.5
-                - template: kaleidoscopecookery:hitbox/millstone_top
+                    position: -0.46875,0,0.46875
 
 config_factory#millstone_displays:
   instances:

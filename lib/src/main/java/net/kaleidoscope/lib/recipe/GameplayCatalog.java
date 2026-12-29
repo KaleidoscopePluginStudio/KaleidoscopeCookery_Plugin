@@ -31,11 +31,14 @@ public final class GameplayCatalog {
     private static final java.util.regex.Pattern STAGE = java.util.regex.Pattern.compile(
             ".+_display_(?:(?:left|right)_)?[0-9]+|chopping_board/[^/]+/[0-9]+");
     private static final Map<String, Set<String>> EFFECT_NAMES = new ConcurrentHashMap<>();
+    // Restrict creative grants to real items of loaded packs, including legacy namespace aliases.
+    private static volatile Map<String, String> itemOwners = Map.of();
+    static String itemOwner(Key id) { return itemOwners.get(id.asString()); }
     private static volatile boolean collecting;
     private final Set<String> extraDisplays;
     private GameplayCatalog(ModuleGameplayFiles module) { extraDisplays = module.displayItems; }
 
-    static void begin() { EFFECT_NAMES.clear(); collecting = true; }
+    static void begin() { itemOwners = Map.of(); EFFECT_NAMES.clear(); collecting = true; }
     static void finish() { collecting = false; EFFECT_NAMES.clear(); }
     static void noteEffect(String item, String effect) {
         if (!collecting) return;
@@ -108,10 +111,15 @@ public final class GameplayCatalog {
                     || id.equals("internal:return") || id.equals("internal:exit") || id.equals("internal:get_item")
                     || id.equals("internal:cooking_info") || id.startsWith("minecraft:destroy_stage_")));
         }
+        Map<String, String> owners = new HashMap<>();
         for (var module : modules.entrySet()) {
             var catalog = byPack.computeIfAbsent(module.getKey(), ignored -> new GameplayCatalog(module.getValue()));
+            for (String id : catalog.rows(Kind.ITEMS).keySet()) {
+                if (!displayItems.contains(id)) owners.put(id, module.getKey());
+            }
             for (Kind kind : Kind.values()) module.getValue().append(kind, catalog.rows(kind), GameplayCatalog::label);
         }
+        itemOwners = Map.copyOf(owners);
     }
 
     private static Kind kind(IdConfigParser parser) {

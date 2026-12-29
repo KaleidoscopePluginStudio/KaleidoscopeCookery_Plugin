@@ -79,9 +79,10 @@ public abstract class GridBlockItemBehavior extends BlockItemBehavior {
         Placement placement = active.get();
         BlockPlaceContext context = placement.context();
         Location anchor = cells.getFirst().at();
+        // Protection hooks can change the hand. Validate once on each side of the callback batch.
+        if (!placement.valid(anchor)) return false;
         for (var cell : cells) {
-            if (!placement.valid(anchor) || !GridMultiBlockStructure.known(cell.at())
-                    || !StructurePlacement.permitted(context, cell.at())) return false;
+            if (!StructurePlacement.permitted(context, cell.at())) return false;
         }
         if (!placement.valid(anchor)) return false;
         for (var cell : cells) {

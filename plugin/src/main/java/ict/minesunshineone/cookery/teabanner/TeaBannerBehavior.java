@@ -1,6 +1,7 @@
 package ict.minesunshineone.cookery.teabanner;
 
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.block.ClientShapes;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
@@ -45,13 +46,14 @@ import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.inventory.EquipmentSlot;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Stateful original Tea Banner; only the outline is solid to ray tests. */
-public final class TeaBannerBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape {
+public final class TeaBannerBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape, ClientShapes.Variants {
     public static final Key TYPE = Key.of("kaleidoscopecookery:tea_banner");
     private static final Key LOOT = Key.of("kaleidoscopecookery:tea_banner_state");
     private static final long PENDING_TTL_NANOS = 5_000_000_000L;
@@ -110,11 +112,21 @@ public final class TeaBannerBehavior extends BukkitBlockBehavior implements Enti
         return Direction.NORTH;
     }
 
+    @Override public List<Object> shapes(ImmutableBlockState state) {
+        return wall(state) ? List.of(longX, longZ) : List.of();
+    }
+    @Override public Object current(BlockEntity entity) {
+        var controller = entity.controller.get(TeaBannerController.class, controllerId);
+        return controller == null ? null : wallOutline(controller.facing());
+    }
+    @Override public Object collision(Object outline) { return empty; }
+    private Object wallOutline(Direction facing) { return facing.axis() == Direction.Axis.X ? longX : longZ; }
+
     private Object outline(Object raw, Object world, Object pos) {
         var state = BlockStateUtils.getOptionalCustomBlockState(raw).orElse(null);
         if (state == null || !wall(state)) return floor;
         Direction facing = pos == null ? Direction.NORTH : facingAt(world, LocationUtils.fromBlockPos(pos));
-        return facing.axis()==Direction.Axis.X ? longX : longZ;
+        return wallOutline(facing);
     }
     @Override public Object getShape(Object block, Object state, Object world, Object pos, Object ctx) { return outline(state, world, pos); }
     @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object ctx) { return empty; }

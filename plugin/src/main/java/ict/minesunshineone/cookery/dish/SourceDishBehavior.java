@@ -5,7 +5,7 @@ import net.kaleidoscope.lib.recipe.ItemPolicy;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.lib.compat.GameRuleCompat;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
-import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
+import net.kaleidoscope.lib.block.TabletopBehavior;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.momirealms.craftengine.core.block.*;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviorFactory;
@@ -32,7 +32,7 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Source serving rules, driven only by interactions; dish quality lives in non-ticking BlockEntity NBT. */
-public class SourceDishBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape {
+public class SourceDishBehavior extends TabletopBehavior implements EntityBlock, BlockShape {
     public static final Key TYPE = Key.of("kaleidoscopecookery:source_dish");
     public static final BlockBehaviorFactory<SourceDishBehavior> FACTORY = (block, section) -> section.getBoolean("wide", false)
             ? new WideSourceDishBehavior(block, section) : new SourceDishBehavior(block, section);

@@ -10,6 +10,7 @@ import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
 import net.momirealms.craftengine.bukkit.util.DirectionUtils;
 import net.momirealms.craftengine.bukkit.util.LocationUtils;
 import net.momirealms.craftengine.core.block.BlockDefinition;
+import net.momirealms.craftengine.core.block.BlockShape;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviorFactory;
 import net.momirealms.craftengine.core.block.behavior.EntityBlock;
@@ -31,9 +32,18 @@ import net.momirealms.craftengine.core.world.context.BlockPlaceContext;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
 import net.momirealms.craftengine.proxy.minecraft.core.BlockPosProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.level.BlockGetterProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.phys.AABBProxy;
+import net.momirealms.craftengine.proxy.minecraft.world.phys.shapes.ShapesProxy;
 
 // 桌子沿一个水平轴自由拼接
-public final class TableBehavior extends BukkitBlockBehavior implements EntityBlock {
+public final class TableBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape {
+    private static final Object OUTLINE = ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(0, 0, 0, 1, 1, 1));
+    private static final Object TOP = ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(0, 14 / 16d, 0, 1, 1, 1));
+
+    @Override public Object getShape(Object block, Object state, Object world, Object pos, Object context) { return OUTLINE; }
+    @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object context) { return TOP; }
+    @Override public Object getSupportShape(Object block, Object state, Object world, Object pos) { return TOP; }
+
     public static final BlockBehaviorFactory<TableBehavior> FACTORY = new Factory();
 
     public static final int LINE_X = 0;

@@ -117,7 +117,19 @@ final class BambooTrayController extends BlockEntityController implements Invent
         for (Item item : items) if (!item.isEmpty()) return false;
         return true;
     }
-    private void syncTicker(){ if (empty()) ticker.sleep(); else ticker.wakeUp(); }
+    private void syncTicker() {
+        // The tray table is fixed. Display-only cargo never needs a weather or dripstone query.
+        for (int s = 0; s < items.length; s++) {
+            if (items[s].isEmpty()) continue;
+            var id = items[s].id();
+            if (ticks[s] > 0 || BambooTrayRecipes.find(Stage.DRYING, id) != null
+                    || BambooTrayRecipes.find(Stage.WETTING, id) != null) {
+                ticker.wakeUp();
+                return;
+            }
+        }
+        ticker.sleep();
+    }
     private static boolean same(Item a,Item b){return !a.isEmpty()&&!b.isEmpty()&&ItemStackUtils.getBukkitStack(a).isSimilar(ItemStackUtils.getBukkitStack(b));}
     private void reset(int slot){stages[slot]=Stage.NONE;ticks[slot]=0;}
     private void changed(boolean render){

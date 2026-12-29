@@ -6,7 +6,7 @@ import net.kaleidoscope.cookery.item.behavior.TeapotItemBehavior;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
-import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
+import net.kaleidoscope.lib.block.TabletopBehavior;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.block.*;
 import net.momirealms.craftengine.core.block.behavior.BlockBehaviorFactory;
@@ -21,7 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.EquipmentSlot;
 
-public final class TeaTrayBehavior extends BukkitBlockBehavior {
+public final class TeaTrayBehavior extends TabletopBehavior {
     public static final Key TYPE = Key.of("kaleidoscopecookery:source_teacup");
     public static final Key EMPTY_BLOCK = Key.of("kaleidoscopecookery:empty_cup_stack");
     public static final Key EMPTY_ITEM = Key.of("kaleidoscopecookery:empty_cup");

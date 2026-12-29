@@ -44,8 +44,8 @@ public final class SourceDishItemBehavior extends BlockItemBehavior {
         finally { if (previous == null) active.remove(); else active.set(previous); }
     }
     @Override protected ImmutableBlockState updateBlockStateProperties(ImmutableBlockState state, Item item) {
-        state = state.with(state.<Integer>getProperty("bites"), 0);
-        return WideDishStructure.wide(state) ? state.with(state.<Integer>getProperty("position"), 1) : state;
+        // Keep the block's placement state (fresh bites and correct half for dishes; facing only for milk tea).
+        return state;
     }
     @Override protected boolean canPlace(BlockPlaceContext context, ImmutableBlockState state) {
         return fitsOther(context, state, true) && super.canPlace(context, state);
@@ -59,6 +59,8 @@ public final class SourceDishItemBehavior extends BlockItemBehavior {
                 || !InteractGuard.canPlace(actor, other) || !Bukkit.isOwnedByCurrentRegion(actor) || !WideDishStructure.known(other)) return false;
         if (!StructurePlacement.replaceable(context, other)) return false;
         var otherState = WideDishStructure.otherState(state);
+        if (!net.kaleidoscope.lib.block.TabletopBehavior.supported(otherState.customBlockState().minecraftState(),
+                context.getLevel().minecraftWorld(), net.momirealms.craftengine.bukkit.util.LocationUtils.toBlockPos(BlockControllers.pos(other)))) return false;
         boolean fits = StructurePlacement.unobstructed(context, other, otherState);
         if (event) {
             Object raw = otherState.customBlockState().minecraftState();
@@ -77,11 +79,12 @@ public final class SourceDishItemBehavior extends BlockItemBehavior {
                 || !Bukkit.isOwnedByCurrentRegion(player) || player.getWorld() != at.getWorld()
                 || context.getItem().isEmpty() || !context.getItem().id().equals(item)
                 || !player.getInventory().getItem(hand).equals(ItemStackUtils.getBukkitStack(context.getItem()))) throw new Rejected();
-        int quality = SourceDishQuality.read(context.getItem());
+        boolean dish = SourceDishBehavior.from(state) != null;
+        int quality = dish ? SourceDishQuality.read(context.getItem()) : SourceDishController.DEFAULT_QUALITY;
         Location other = WideDishStructure.wide(state) ? WideDishStructure.other(at, state) : null;
         var anchor = new Cell(at, state);
         var cells = other == null ? List.of(anchor) : List.of(anchor, new Cell(other, WideDishStructure.otherState(state)));
         return StructurePlacement.commit(cells, revert, () -> super.placeBlock(at, state, revert),
-                target -> SourceDishController.writeQuality(target, quality));
+                target -> { if (dish) SourceDishController.writeQuality(target, quality); });
     }
 }

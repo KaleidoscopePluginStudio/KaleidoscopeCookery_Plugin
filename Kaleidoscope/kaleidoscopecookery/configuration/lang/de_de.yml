@@ -270,7 +270,7 @@ lang#items:
     subtitles.kaleidoscopecookery.block.trash_can: "Mülleimer klappert"
     subtitles.kaleidoscopecookery.item.dough_transform: "Teig wird gezogen"
     tooltip.kaleidoscopecookery.placeable: "Platzierbar"
-    tooltip.kaleidoscopecookery.placeable_sneak: "[Schleichen + Rechtsklick] Platzieren"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[Rechtsklick] Platzieren"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "Zutaten:"
     tooltip.kaleidoscopecookery.recipe_item.output: "Ergebnis:"
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "Benötigte Grundlage:"

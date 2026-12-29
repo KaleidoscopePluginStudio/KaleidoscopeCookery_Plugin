@@ -8,6 +8,7 @@ import net.momirealms.craftengine.core.block.behavior.EntityBlock;
 import net.momirealms.craftengine.core.block.entity.*;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.plugin.config.ConfigSection;
+import net.momirealms.craftengine.core.util.Direction;
 import net.momirealms.craftengine.core.world.*;
 import net.momirealms.craftengine.core.world.context.*;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EntityProxy;
@@ -52,9 +53,12 @@ public final class WideSourceDishBehavior extends SourceDishBehavior implements 
     }
     @Override public Object updateShape(Object block, Object[] args) {
         var state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);
-        if (!WideDishStructure.wide(state) || DirectionUtils.fromNMSDirection(args[updateShape$direction]) != WideDishStructure.otherDirection(state)) return args[0];
+        if (!WideDishStructure.wide(state)) return args[0];
+        Direction side = DirectionUtils.fromNMSDirection(args[updateShape$direction]);
+        if (side != Direction.DOWN && side != WideDishStructure.otherDirection(state)) return args[0];
         var pos = LocationUtils.fromBlockPos(args[updateShape$blockPos]); Location at = new Location(LevelProxy.INSTANCE.getWorld(args[updateShape$level]), pos.x(), pos.y(), pos.z());
         if (WideDishStructure.editing(at, state)) return args[0];
+        if (side == Direction.DOWN) { WideDishController.request(at); return args[0]; }
         if (!WideDishStructure.known(at) || !WideDishStructure.known(WideDishStructure.other(at, state))) { WideDishController.request(at); return args[0]; }
         var other = BlockStateUtils.getOptionalCustomBlockState(args[updateShape$neighborState]).orElse(null);
         if (!WideDishStructure.matches(state, other)) return BlockStateUtils.blockDataToBlockState(org.bukkit.Material.AIR.createBlockData());

@@ -179,6 +179,7 @@ public class StockpotController extends BlockEntityController {
 
     // 连续动画只发视距内玩家 远处不渲染插值
     public void refreshAnimation(int interpDuration) {
+        if (ingredients.isEmpty()) return;
         List<Player> viewers = TrackedPlayers.snapshotInRange(super.blockEntity, behavior.animChunkRadius);
         if (viewers.isEmpty()) {
             return;

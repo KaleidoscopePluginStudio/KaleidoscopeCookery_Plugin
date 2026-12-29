@@ -299,21 +299,38 @@ public final class ScarecrowController extends FurnitureController {
         if (parrot == null) {
             return;
         }
-        // 家具 ticker 跑在本家具的实体调度器上 鹦鹉又限定在同一区块 两者必然同 region
-        // 再往实体调度器投递会推迟一 tick 期间鹦鹉可能飞进别的 region perchUuid 就成了跨线程写
+        // 在同一次区域回调内上肩，避免延迟后鹦鹉已移动到其他区域。
         perch(world, position, parrot);
     }
 
-    // 只扫稻草人自己所在的区块 区块必然完整属于一个 region 不会撞 getEntities 的跨 region 检查
     private Parrot findParrot(World world, WorldPosition position) {
-        int chunkX = (int) Math.floor(position.x) >> 4;
-        int chunkZ = (int) Math.floor(position.z) >> 4;
+        int cx = Location.locToBlock(position.x) >> 4;
+        int cz = Location.locToBlock(position.z) >> 4;
+        double range = this.behavior.parrotPickupRange;
+        Parrot local = findParrotInChunk(world, position, cx, cz, range);
+        if (local != null) return local;
+
+        // 仅补查距离范围触及的相邻区块，不让异常配置把周期扫描放大为全区遍历。
+        int minX = Math.max(cx - 1, Location.locToBlock(position.x - range) >> 4);
+        int maxX = Math.min(cx + 1, Location.locToBlock(position.x + range) >> 4);
+        int minZ = Math.max(cz - 1, Location.locToBlock(position.z - range) >> 4);
+        int maxZ = Math.min(cz + 1, Location.locToBlock(position.z + range) >> 4);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (x == cx && z == cz) continue;
+                Parrot nearby = findParrotInChunk(world, position, x, z, range);
+                if (nearby != null) return nearby;
+            }
+        }
+        return null;
+    }
+
+    private static Parrot findParrotInChunk(World world, WorldPosition position, int chunkX, int chunkZ, double range) {
         if (!Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ) || !world.isChunkLoaded(chunkX, chunkZ)) {
             return null;
         }
-        double range = this.behavior.parrotPickupRange;
         var chunk = world.getChunkAt(chunkX, chunkZ, false);
-        if (!chunk.isEntitiesLoaded()) return null;
+        if (chunk == null || !chunk.isEntitiesLoaded()) return null;
         for (Entity entity : chunk.getEntities()) {
             if (!(entity instanceof Parrot parrot) || !Bukkit.isOwnedByCurrentRegion(parrot)) {
                 continue;

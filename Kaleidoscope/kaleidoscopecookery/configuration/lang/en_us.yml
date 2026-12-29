@@ -273,7 +273,7 @@ lang#items:
     tooltip.kaleidoscopecookery.kitchen_knife: "Used to kill pigs/piglins/hoglins to get oil."
     tooltip.kaleidoscopecookery.kitchen_shovel: "Cooking tool; also usable as a shovel."
     tooltip.kaleidoscopecookery.placeable: "Placeable"
-    tooltip.kaleidoscopecookery.placeable_sneak: "[Sneak + Right-click] Place"
+    tooltip.kaleidoscopecookery.placeable_sneak: "[Right-click] Place"
     tooltip.kaleidoscopecookery.recipe_item.ingredient: "Ingredients:"
     tooltip.kaleidoscopecookery.recipe_item.output: "Output:"
     tooltip.kaleidoscopecookery.recipe_item.required_liquid: "Required soup base:"

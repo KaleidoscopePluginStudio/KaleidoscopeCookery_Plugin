@@ -20,6 +20,8 @@ items:
     texture: kaleidoscope_cookery:item/red_lantern_string
     data:
       item_name: <!i><lang:item.kaleidoscopecookery.red_lantern_string>
+      lore:
+        - "<dark_gray><i><lang:tooltip.kaleidoscopecookery.placeable>"
     behavior:
       type: kaleidoscopecookery:red_lantern_string
   show:kaleidoscopecookery/lantern_knot:

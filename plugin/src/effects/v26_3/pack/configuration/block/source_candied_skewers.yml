@@ -261,6 +261,7 @@ blocks:
         fall: minecraft:block.wood.fall
     behavior:
       type: kaleidoscopecookery:candied_skewer_block
+      upright: false
       item: kaleidoscopecookery:candied_apple_skewer
       max_count: 4
       count_property: count
@@ -985,6 +986,7 @@ blocks:
         fall: minecraft:block.wood.fall
     behavior:
       type: kaleidoscopecookery:candied_skewer_block
+      upright: false
       item: kaleidoscopecookery:candied_sweet_berry_skewer
       max_count: 5
       count_property: count
@@ -1753,6 +1755,7 @@ blocks:
         fall: minecraft:block.wood.fall
     behavior:
       type: kaleidoscopecookery:candied_skewer_block
+      upright: false
       item: kaleidoscopecookery:candied_glow_berry_skewer
       max_count: 5
       count_property: count
@@ -2237,6 +2240,7 @@ blocks:
         fall: minecraft:block.wood.fall
     behavior:
       type: kaleidoscopecookery:candied_skewer_block
+      upright: false
       item: kaleidoscopecookery:candied_chorus_fruit_skewer
       max_count: 4
       count_property: count
@@ -2961,6 +2965,7 @@ blocks:
         fall: minecraft:block.wood.fall
     behavior:
       type: kaleidoscopecookery:candied_skewer_block
+      upright: false
       item: kaleidoscopecookery:candied_caterpillar_skewer
       max_count: 5
       count_property: count
