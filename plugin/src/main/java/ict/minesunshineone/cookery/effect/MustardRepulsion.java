@@ -3,11 +3,15 @@ package ict.minesunshineone.cookery.effect;
 import com.destroystokyo.paper.entity.ai.Goal;
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
+import java.lang.ref.WeakReference;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
@@ -24,13 +28,12 @@ public final class MustardRepulsion implements AutoCloseable {
 
     private record Carrier(UUID world, LivingEntity actor) { }
 
-    private record Binding(Creeper actor, Avoid goal) { }
-
     private final JavaPlugin plugin;
     private final KitchenCompatBridge compat;
     private final Map<UUID, Carrier> carriers = new ConcurrentHashMap<>();
     private final Map<UUID, Set<UUID>> worlds = new ConcurrentHashMap<>();
-    private final Map<UUID, Binding> bindings = new ConcurrentHashMap<>();
+    // The creeper owns its goal. Kept when it leaves the world: the same one may come back with its goals.
+    private final Map<Creeper, WeakReference<Avoid>> installed = Collections.synchronizedMap(new WeakHashMap<>());
     private volatile boolean closed;
 
     public MustardRepulsion(JavaPlugin plugin, KitchenCompatBridge compat) {
@@ -67,20 +70,21 @@ public final class MustardRepulsion implements AutoCloseable {
 
     public void departed(LivingEntity actor) {
         this.carrier(actor, false);
-        if (actor instanceof Creeper) {
-            this.bindings.remove(actor.getUniqueId());
-        }
     }
 
     public void install(LivingEntity entity) {
         if (this.closed || !(entity instanceof Creeper creeper) || !Bukkit.isOwnedByCurrentRegion(creeper)) {
             return;
         }
-        Bukkit.getMobGoals().removeGoal(creeper, KEY);
         Goal<Creeper> delegate = this.compat.createMustardAvoidGoal(creeper, this.carriers::containsKey);
         Avoid goal = new Avoid(creeper, delegate);
+        WeakReference<Avoid> previous = this.installed.put(creeper, new WeakReference<>(goal));
+        Avoid old = previous == null ? null : previous.get();
+        if (old != null) {
+            // Not by key: that wraps every goal of the mob, which throws for mobs and goals that other plugins implement natively.
+            Bukkit.getMobGoals().removeGoal(creeper, old);
+        }
         Bukkit.getMobGoals().addGoal(creeper, 3, goal);
-        this.bindings.put(creeper.getUniqueId(), new Binding(creeper, goal));
     }
 
     private final class Avoid implements Goal<Creeper> {
@@ -167,23 +171,28 @@ public final class MustardRepulsion implements AutoCloseable {
         this.carriers.clear();
         this.worlds.clear();
         Plugin schedulerOwner = Bukkit.getPluginManager().getPlugin("CraftEngine");
-        for (Binding binding : List.copyOf(this.bindings.values())) {
+        List<Avoid> goals;
+        synchronized (this.installed) {
+            goals = this.installed.values().stream().map(WeakReference::get).filter(Objects::nonNull).toList();
+            this.installed.clear();
+        }
+        for (Avoid goal : goals) {
+            Creeper actor = goal.actor;
             Runnable remove = () -> {
-                if (!binding.actor.isValid()) {
+                if (!actor.isValid()) {
                     return;
                 }
-                boolean running = binding.goal.running;
-                Bukkit.getMobGoals().removeGoal(binding.actor, binding.goal);
+                boolean running = goal.running;
+                Bukkit.getMobGoals().removeGoal(actor, goal);
                 if (running) {
-                    binding.actor.getPathfinder().stopPathfinding();
+                    actor.getPathfinder().stopPathfinding();
                 }
             };
-            if (Bukkit.isOwnedByCurrentRegion(binding.actor)) {
+            if (Bukkit.isOwnedByCurrentRegion(actor)) {
                 remove.run();
             } else if (schedulerOwner != null && schedulerOwner.isEnabled()) {
-                binding.actor.getScheduler().run(schedulerOwner, task -> remove.run(), null);
+                actor.getScheduler().run(schedulerOwner, task -> remove.run(), null);
             }
         }
-        this.bindings.clear();
     }
 }
