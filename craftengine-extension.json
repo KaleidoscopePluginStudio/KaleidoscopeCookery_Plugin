@@ -1,0 +1,13 @@
+{
+  "name": {
+    "en": "Kaleidoscope Cookery",
+    "zh-Hans": "森罗物语：厨房"
+  },
+  "author": "Kaleidoscope Plugin Studio",
+  "description": {
+    "en": "Core Kaleidoscope Cookery port with cookware, crops, and plated food.",
+    "zh-Hans": "森罗物语：厨房核心插件，还原中式厨具、农作与摆盘烹饪玩法。"
+  },
+  "accent": "#e07a2b",
+  "qq": "713747443"
+}
