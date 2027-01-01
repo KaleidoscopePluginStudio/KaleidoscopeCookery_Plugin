@@ -27,6 +27,7 @@ import net.kaleidoscope.cookery.hud.CookeryBlockHudProvider;
 import net.kaleidoscope.cookery.entity.cat.FruitBasketCatGoal;
 import net.kaleidoscope.cookery.entity.cat.FruitBasketCatListener;
 import net.kaleidoscope.cookery.item.listener.CaterpillarListener;
+import net.kaleidoscope.cookery.item.listener.FarmerArmorListener;
 import net.kaleidoscope.cookery.item.listener.BaoziThrowListener;
 import net.kaleidoscope.cookery.item.listener.DishCarrierListener;
 import net.kaleidoscope.cookery.item.listener.CandiedSkewerCombatListener;
@@ -42,6 +43,7 @@ import net.kaleidoscope.cookery.recipe.FoodRecipeManager;
 import net.kaleidoscope.cookery.ui.RecipeMenuConfig;
 import net.kaleidoscope.cookery.ui.RecipeMenus;
 import net.kaleidoscope.cookery.ui.input.AnvilTextPrompt;
+import net.kaleidoscope.lib.ui.input.SignTextPrompt;
 import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.cookery.item.ItemIcons;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
@@ -141,6 +143,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         net.kaleidoscope.lib.recipe.CraftingRecipeGate.install();
         getServer().getPluginManager().registerEvents(new net.kaleidoscope.lib.recipe.ItemPolicyListener(), this);
         this.effectRuntime = new KitchenEffectRuntime(this);
+        new FarmerArmorListener(this);
         ClientEnhancedHandshake.instance().ensureStarted(this);
         ClientShapes.instance().start(this);
         ClientShapes.instance().register(this, TeaTrayShapes.STATE_SHAPES.toArray(Class<?>[]::new));
@@ -196,6 +199,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
             TrashCanRespawnListener.registerBukkitEvents(this);
         }
         AnvilTextPrompt.ensureRegistered(this);
+        SignTextPrompt.start(this);
         RecipeMenus.registerInRecipeHub(this);
         LootFormulas.register();
         net.kaleidoscope.lib.plugin.FeatureCondition.register("kaleidoscopecookery", getName());
@@ -290,6 +294,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         FruitBasketCatGoal.clearAll();
         FruitBasketController.clearIndex();
         ItemDisplaySet.clearAll();
+        SignTextPrompt.stop();
         AnvilTextPrompt.clearAll();
         PlacementGuard.clear();
         unregisterPlaceholders();

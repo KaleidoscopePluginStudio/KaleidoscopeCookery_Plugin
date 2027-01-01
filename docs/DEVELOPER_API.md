@@ -1,8 +1,8 @@
-# 森罗厨房 · 开发者 API 与共享核心库（`kaleidoscope-lib` API 14）手册
+# 森罗厨房 · 开发者 API 与共享核心库（`kaleidoscope-lib` API 17）手册
 
 [返回首页](../README.md) · [服主配置字段表](SETTINGS.md) · [CE 内容与配置手册](CONFIGURATION_GUIDE.md) · [种植参数说明](CROPS.md)
 
-本文档面向基于 `KaleidoscopeCookeryPlugin` 开发附属插件或生态联动的 Java 开发者，涵盖共享运行库 **`net.kaleidoscope:kaleidoscope-lib`**（当前 **`API_LEVEL = 14`**、版本 **`26.12.20`**）与主插件公开接口 **`net.kaleidoscope.cookery.api.*`** 的完整接入契约。
+本文档面向基于 `KaleidoscopeCookeryPlugin` 开发附属插件或生态联动的 Java 开发者，涵盖共享运行库 **`net.kaleidoscope:kaleidoscope-lib`**（当前 **`API_LEVEL = 17`**、版本 **`27.1.1`**）与主插件公开接口 **`net.kaleidoscope.cookery.api.*`** 的完整接入契约。
 
 ## 1. Maven 坐标、类加载契约与 `paper-plugin.yml`
 
@@ -16,8 +16,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly("net.kaleidoscope:kaleidoscope-lib:26.12.20")
-    compileOnly("net.kaleidoscope:kaleidoscope-cookery:26.12.20")
+    compileOnly("net.kaleidoscope:kaleidoscope-lib:27.1.1")
+    compileOnly("net.kaleidoscope:kaleidoscope-cookery:27.1.1")
 }
 ```
 
@@ -63,9 +63,12 @@ permissions:
 ## 2. ABI 版本校验与 `AddonPlugin` 统一基类
 
 ### 2.1 `KaleidoscopeLibVersion`（`net.kaleidoscope.lib.plugin`）
-- `KaleidoscopeLibVersion.API_LEVEL`：当前整数 ABI 等级（`14`）。
+- `KaleidoscopeLibVersion.API_LEVEL`：当前整数 ABI 等级（`17`）。
+- API 17 的 `net.kaleidoscope.lib.ui.input.SignTextPrompt.tryOpen(owner, player, initial, submit)` 提供原版四行短文本输入。仅向编辑者显示临时告示牌，不写世界或申请方块状态；支持时使用 CE 26.12.2+ 的编辑器发包接口，较早的 CE 改用 Paper 虚拟告示牌。没有可用的 Paper 事件、附近没有空气格或原文不适合四行输入时返回 `false`，调用方应打开原编辑器，不得截断原文。回调仅传纯文本，实际写入前仍须检查区块归属、编辑权限、版本号及长度。
+- API 16 提供 `net.kaleidoscope.lib.compat.PacketTransport.send(user, packet)` 和 `sendAll(user, packets)`，在加载时适配 CE 26.12.3 前后的发包接口。使用这些接口的附属需将 `requiredLibApiLevel()` 设为 16 或更高。
+- `AddonPlugin.managedPackFilter(base)` 只在启动时处理内置资源，先调用 `base.apply` 并保留其返回的 `null`；请勿直接覆盖服主维护的文件。
 - `KaleidoscopeLibVersion.RECOMMENDED_SERVER_SIDE_BLOCKS`：推荐的 CraftEngine `block.serverside-blocks` 配额（`16000`）。
-- `KaleidoscopeLibVersion.requireApiLevel(minApiLevel, consumerName)`：在 Bootstrap 或 `onLoad` 中校验运行期共享库版本，不满足时抛出带明确升级指引的异常。
+- `KaleidoscopeLibVersion.requireApiLevel(plugin, minApiLevel)`：在 Bootstrap 或 `onLoad` 中校验运行期共享库版本，不满足时抛出带明确升级指引的异常。
 
 ### 2.2 `AddonPlugin`（`net.kaleidoscope.lib.plugin`）
 
@@ -90,7 +93,7 @@ public final class ExampleAddonPlugin extends AddonPlugin {
 
     @Override
     protected int requiredLibApiLevel() {
-        return 14;
+        return 17;
     }
 
     @Override

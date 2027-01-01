@@ -1,4 +1,5 @@
 package net.kaleidoscope.cookery.block.entity;
+import net.kaleidoscope.lib.compat.PacketTransport;
 import net.kaleidoscope.cookery.util.FoliaUtil;
 
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
@@ -79,7 +80,7 @@ public final class PotElement implements BlockEntityElement {
                 packets.add(ItemDisplayPackets.builder().brightness(brightness).meta(display.id(i)));
             }
         }
-        if (!packets.isEmpty()) player.sendPacket(ClientboundBundlePacketProxy.INSTANCE.newInstance(packets), false);
+        if (!packets.isEmpty()) PacketTransport.send(player, ClientboundBundlePacketProxy.INSTANCE.newInstance(packets));
     }
 
     private boolean shouldShowResult() {
@@ -176,7 +177,7 @@ public final class PotElement implements BlockEntityElement {
                 Object bundle = ClientboundBundlePacketProxy.INSTANCE.newInstance(packetList);
                 for (Player p : recipients) {
                     if (isViewerReady(p, expectedWorld)) {
-                        p.sendPacket(bundle, false);
+                        PacketTransport.send(p, bundle);
                     }
                 }
             };

@@ -66,6 +66,9 @@ public final class CropRendering {
         try {
             int version = DatapackVersioner.detectCurrentMcVersion();
             var ce = kitchen.getDataFolder().toPath().resolveSibling("CraftEngine");
+            // Tripwire rewrites its four connection bits during local break prediction. These
+            // bits encode other crops, before a server correction can reach a vanilla client.
+            boolean wireCrops = config.getBoolean("rendering.crops.tripwire", false);
             var ledger = new CropCarrierBudget(ce, config, version, balanced);
             boolean samples = CropCarrierBudget.samplesEnabled(ce);
             var direct = new TreeMap<String, List<List<String>>>();
@@ -126,6 +129,7 @@ public final class CropRendering {
                     }
                 }
                 wires.removeAll(keys);
+                if (!wireCrops) continue; // SharedCarrier emits a static display instead.
                 if (!keys.isEmpty() && ledger.claim(Map.of("tripwire", keys)).isEmpty()) keep.addAll(blocks);
                 else {
                     constrained.add("tripwire");
@@ -134,6 +138,7 @@ public final class CropRendering {
             }
             var order = new ArrayList<>(providers.keySet());
             if (order.remove(kitchen.getName())) order.addFirst(kitchen.getName());
+            var fields = new LinkedHashMap<String, List<Entry>>();
             for (String name : order) {
                 var batches = new LinkedHashMap<String, List<Entry>>();
                 for (Entry entry : providers.get(name)) {
@@ -144,7 +149,10 @@ public final class CropRendering {
                         boolean enabled = !group.equals("trellis") || version >= 260100;
                         if (!config.getBoolean("rendering.crops." + group, enabled)) continue;
                     }
-                    // Keep all segments of a plant, including wet and dry variants, on a consistent path.
+                    if (!wireCrops && entry.pool.equals("tripwire")) {
+                        if (group.equals("farmland")) fields.computeIfAbsent(name, ignored -> new ArrayList<>()).add(entry);
+                        continue; // Keep dry rice displays; the submerged base has its own wet pool.
+                    }
                     String batch = group.equals("farmland") || group.equals("full-cube") ? entry.block : group;
                     batches.computeIfAbsent(batch, ignored -> new ArrayList<>()).add(entry);
                 }
@@ -167,6 +175,19 @@ public final class CropRendering {
                     for (Entry entry : batch.getValue()) files.computeIfAbsent(entry.file, ignored -> new ArrayList<>()).add(entry);
                 }
             }
+            // Use only leftover cane after tea and vines. Never split a plant between models
+            // and displays, or borrow climbable vines (including unlit cave vines) for farmland.
+            fields.forEach((name, candidates) -> {
+                for (Entry field : candidates) {
+                    var stable = new Entry(field.file, field.block, field.group, "sugar_cane", field.models);
+                    var keys = new HashSet<String>();
+                    stable.models.forEach((label, model) -> keys.add(stable.key(label, model)));
+                    if (ledger.claim(Map.of(stable.pool, keys)).isEmpty()) {
+                        PLANS.computeIfAbsent(name, ignored -> new HashMap<>())
+                                .computeIfAbsent(stable.file, ignored -> new ArrayList<>()).add(stable);
+                    }
+                }
+            });
             // Remaining direct wires are high decorations with shared upper parts. Claim once,
             // last, against BOTH capacities. Ordinary plants must never borrow climbable vines.
             highTerrain = performance && !wires.isEmpty() && ledger.claim(Map.of(

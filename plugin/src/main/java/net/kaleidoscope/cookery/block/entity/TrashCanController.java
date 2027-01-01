@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import net.kaleidoscope.cookery.block.behavior.TrashCanBehavior;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.InventoryUtils;
@@ -336,7 +337,7 @@ public class TrashCanController extends FurnitureController {
         for (Player p : recipients) {
             if (p.platformPlayer() instanceof org.bukkit.entity.Player bp
                     && bp.isOnline() && bp.isValid() && bp.getWorld() == expectedWorld) {
-                p.sendPacket(packet, false);
+                PacketTransport.send(p, packet);
             }
         }
     }
@@ -519,7 +520,7 @@ public class TrashCanController extends FurnitureController {
     // 一次性静态姿态走这里 必须发给全部追踪玩家 走 rangePlayers 会让视距外的桶永久卡在开盖姿态
     // 只有多帧动画的插值帧才用 rangePlayers 过滤
     private void sendToTracked(Object meta) {
-        TrackedPlayers.forEach(furniture().trackedBy(), p -> p.sendPacket(meta, false));
+        TrackedPlayers.forEach(furniture().trackedBy(), p -> PacketTransport.send(p, meta));
     }
 
     // 退出垃圾桶 解除相机 还原模式与头盔 传送回桶顶 恢复交互与掉落物显示

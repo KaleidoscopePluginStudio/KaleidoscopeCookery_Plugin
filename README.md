@@ -82,7 +82,7 @@
 - [服主配置字段表（`docs/SETTINGS.md`）](docs/SETTINGS.md) —— `config.yml` 默认值、取值范围、命令权限速查、逐件开关与作物设置
 - [作物平衡与种植参数（`docs/CROPS.md`）](docs/CROPS.md) —— 全服共用 `crops.yml` 所有字段、倍率叠乘顺序与数值范围
 - [配置与开发手册（`docs/CONFIGURATION_GUIDE.md`）](docs/CONFIGURATION_GUIDE.md) —— CE 目录结构、方块状态契约、模板与工厂、标签、行为参数、配方规则与 PAPI 变量
-- [开发者 API 手册（`docs/DEVELOPER_API.md`）](docs/DEVELOPER_API.md) —— `kaleidoscope-lib`（API 15）核心服务、`AddonPlugin`、`KaleidoscopeCookeryAPI`、`CookeryExtensionRegistry`、菜单扩展与 Bukkit 事件参考
+- [开发者 API 手册（`docs/DEVELOPER_API.md`）](docs/DEVELOPER_API.md) —— `kaleidoscope-lib`（API 17）核心服务、`AddonPlugin`、`KaleidoscopeCookeryAPI`、`CookeryExtensionRegistry`、菜单扩展与 Bukkit 事件参考
 - [多原料精确配方（`docs/EXACT_RECIPES.md`）](docs/EXACT_RECIPES.md) —— `pot_exact_foods` / `stock_exact_foods`、糖浆锅配方与原版配方数据说明
 - [炉灶与被动悬挂串（`docs/BLOCK_COMPAT.md`）](docs/BLOCK_COMPAT.md) —— 炉灶与 `hanging_string` 通用扩展行为说明
 - [原版分口盘菜与茶杯托盘（`docs/source-dishes.md`](docs/source-dishes.md) · [`docs/source-tea-trays.md`）](docs/source-tea-trays.md) —— `source_dish`（NBT 品质）、`source_teacup`（`cups` / `cup_count`）与旧档升级说明
@@ -105,18 +105,22 @@
 - **原版模组与版权归属**：[**森罗物语：厨房 (Kaleidoscope Cookery)**](https://modrinth.com/mod/kaleidoscope-cookery) · 作者：`ysbbbbbb`, `tartaric_acid`, `Azumic`（Kaleidoscope Official Production Team）· [上游源码](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) · [MC百科 #20850](https://www.mcmod.cn/class/20850.html)
 - **许可协议**：遵循上游双许可——代码采用 `BSD-3-Clause`，原版美术、文本与音效资源采用 `CC BY-NC-SA 4.0`；完整许可与声明文件随 `plugin/src/main/resources/licenses/` 及产物 JAR 内 `licenses/` 附带。
 
+### 农夫套装
+
+普通草帽或缀花草帽搭配农夫上衣、裤子和靴子，入水后每 20 刻续上 25 刻的海豚的恩惠 I。离水或换下任一件后停止续期，不清除海豚或其他来源施加的效果。上游设置隐藏状态图标，水中移动加速仍生效。无需客户端增强模组。
+
 ### 农场渲染与兼容模式
 
-番茄、生菜、辣椒、茶树和水稻默认优先随区块绘制，不需要安装客户端模组。修改 `config.yml` 现有的 `rendering.profile`，不要重复添加 `rendering:` 节。
+默认不使用会自动连接的绊线显示耕地作物，不需要安装客户端模组。修改 `config.yml` 现有的 `rendering.profile`，不要重复添加 `rendering:` 节。
 
 | 模式 | 适用情况 |
 | --- | --- |
-| `balanced`（默认） | 先给密集种植的作物分配外观，吊灯共享透明底板。绊线额外保留 4 格，其他相关池保留 1 格。 |
+| `balanced`（默认） | 茶树和果藤分配后，耕地作物按整株使用空闲甘蔗槽，容量不足时使用静态展示。水稻水下段保留海带模型，干段使用展示。 |
 | `performance`（兼容旧名 `terrain`） | 大量放置设备、吊灯时使用。取消上述安全余量；容量足够时，受支持的整方块本体和吊灯也随区块渲染，动态物品仍单独展示。 |
 | `shared` | 混装排障用。绕开绊线和甘蔗池，增加静态展示数量；不建议密集农场常开。 |
 | `compact` | 旧版展示方案，部分内容仍需绊线和甘蔗。 |
 
-前两档会检查 CE 的现有映射、历史占位和已声明的预算，空间不足时按整株或整组退回展示，不用可攀爬的藤替代普通耕地作物。`rendering.crops` 下原有分组支持 `auto`、`true`、`false`；`compact` 和 `shared` 优先于分组设置。水稻保留水体、隐藏顶段和所有阶段。共享底板使用厨房已有的 `minecraft:potatoes[age=6]` → `age=4` 原版回退；若其他包也覆写该状态，先排除冲突。增强端可同步精确选框，原版客户端按载体选取。确保 CE 的 `restore-custom-blocks-on-chunk-load` 已开启。
+前两档默认 `rendering.crops.tripwire: false`。如需恢复旧的高密度地形渲染可显式设为 `true`，代价是连续收割时邻株可能因原版客户端预测短暂变样。前两档会检查 CE 的现有映射、历史占位和已声明的预算，空间不足时按整株或整组退回展示，不用可攀爬的藤替代普通耕地作物。`rendering.crops` 下原有分组支持 `auto`、`true`、`false`；`compact` 和 `shared` 优先于分组设置。水稻保留水体、隐藏顶段和所有阶段。共享底板使用厨房已有的 `minecraft:potatoes[age=6]` → `age=4` 原版回退；若其他包也覆写该状态，先排除冲突。增强端可同步精确选框，原版客户端按载体选取。确保 CE 的 `restore-custom-blocks-on-chunk-load` 已开启。
 
 **不使用 CE 示例内容的新服**：停服后将 `plugins/CraftEngine/resources/default_assets/pack.yml` 的顶层 `enable` 设为 `false`（没有该项就新增）。保留 `internal` 和 `default_templates`，后者提供掉落、声音等模板；示例地物包 `default_feature_populator` 保持关闭。厨房会读取开关，不会替服主改动 CE 文件。旧服须先排查世界、物品、配方和其他包对示例内容的依赖，停服完整备份，在副本验证后再切换。关闭示例包不会自动释放历史占位。
 

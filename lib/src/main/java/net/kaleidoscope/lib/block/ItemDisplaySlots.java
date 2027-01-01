@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.block;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -446,8 +447,8 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                 }
             }
             try {
-                if (entry.removePacket() != null) entry.player().sendPacket(entry.removePacket(), false);
-                if (entry.packets() != null) entry.player().sendPackets(entry.packets(), false);
+                if (entry.removePacket() != null) PacketTransport.send(entry.player(), entry.removePacket());
+                if (entry.packets() != null) PacketTransport.sendAll(entry.player(), entry.packets());
             } catch (RuntimeException | LinkageError error) {
                 if (!this.sendFailureReported) {
                     this.sendFailureReported = true;

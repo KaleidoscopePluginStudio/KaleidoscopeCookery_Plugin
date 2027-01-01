@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity.render;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -173,16 +174,16 @@ public final class ItemDisplaySet {
     public void showSlot(Player player, int index) {
         Slot slot = this.frame[index];
         if (slot.spawn() != null) {
-            player.sendPackets(List.of(slot.spawn(), slot.meta()), false);
+            PacketTransport.sendAll(player, List.of(slot.spawn(), slot.meta()));
         }
     }
 
     public void removeSlot(Player player, int index) {
-        player.sendPacket(this.removePackets[index], false);
+        PacketTransport.send(player, this.removePackets[index]);
     }
 
     public void removeAll(Player player) {
-        player.sendPacket(this.removeAllPacket, false);
+        PacketTransport.send(player, this.removeAllPacket);
     }
 
     // 有内容的槽整帧发出 合成一个 Bundle 客户端才会在同一帧一起应用

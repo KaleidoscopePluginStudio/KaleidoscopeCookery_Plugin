@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import com.mojang.datafixers.util.Pair;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -39,10 +40,10 @@ final class TrashCanPacketInterceptor {
     static void sendFakeHelmet(org.bukkit.entity.Player player, ItemStack helmet) {
         Object nmsHelmet = ItemStackUtils.unwrap(helmet);
         Player cePlayer = BukkitAdaptor.adapt(player);
-        cePlayer.sendPacket(ClientboundContainerSetSlotPacketProxy.INSTANCE.newInstance(
-                PLAYER_INVENTORY_CONTAINER_ID, 0, HELMET_SLOT, nmsHelmet), false);
-        cePlayer.sendPacket(ClientboundSetEquipmentPacketProxy.INSTANCE.newInstance(
-                player.getEntityId(), List.of(new Pair<>(EquipmentSlotProxy.HEAD, nmsHelmet))), false);
+        PacketTransport.send(cePlayer, ClientboundContainerSetSlotPacketProxy.INSTANCE.newInstance(
+                PLAYER_INVENTORY_CONTAINER_ID, 0, HELMET_SLOT, nmsHelmet));
+        PacketTransport.send(cePlayer, ClientboundSetEquipmentPacketProxy.INSTANCE.newInstance(
+                player.getEntityId(), List.of(new Pair<>(EquipmentSlotProxy.HEAD, nmsHelmet))));
     }
 
     static void clearFakeHelmet(org.bukkit.entity.Player player) {

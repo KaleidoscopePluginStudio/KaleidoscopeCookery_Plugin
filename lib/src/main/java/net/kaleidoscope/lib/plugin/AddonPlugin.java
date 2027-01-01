@@ -274,6 +274,11 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
         }
     }
 
+    /** Transform bundled defaults before hashing, never files already edited by an administrator. */
+    protected ContentInstaller.EntryFilter managedPackFilter(ContentInstaller.EntryFilter base) throws IOException {
+        return base;
+    }
+
     protected boolean useManagedContentInstaller() {
         return false;
     }
@@ -511,7 +516,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
                 if (list != null) retired = new String(list.readAllBytes(), StandardCharsets.UTF_8).lines()
                         .filter(line -> !line.isBlank()).collect(java.util.stream.Collectors.toUnmodifiableSet());
             }
-            Set<String> conflicts = ContentInstaller.install(getResource("pack.zip"), root, hasKitchen, CropRendering.wrap(this, filter), stockHashes, retired);
+            Set<String> conflicts = ContentInstaller.install(getResource("pack.zip"), root, hasKitchen, CropRendering.wrap(this, managedPackFilter(filter)), stockHashes, retired);
             for (String path : conflicts) if (path.startsWith("configuration/crop/") || path.equals("configuration/block/kitchen_blocks.yml")
                     || CropRendering.usesCarrier() && path.startsWith("configuration/")) {
                 getLogger().warning("Preserved customized block file; compare " + path + ".new");

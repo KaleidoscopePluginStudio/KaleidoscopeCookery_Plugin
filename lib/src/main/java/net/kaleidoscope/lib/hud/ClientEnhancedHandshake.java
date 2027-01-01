@@ -1,5 +1,6 @@
 package net.kaleidoscope.lib.hud;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import io.netty.buffer.Unpooled;
 import java.util.Map;
@@ -154,7 +155,7 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
                 path -> IdentifierCompat.of(NAMESPACE, path));
         Object body = DiscardedPayloadProxy.PAPER_PATCH ? bytes : Unpooled.wrappedBuffer(bytes);
         Object payload = DiscardedPayloadProxy.CONSTRUCTOR.newInstance(channelId, body);
-        user.sendPacket(ClientboundCustomPayloadPacketProxy.INSTANCE.newInstance(payload), false);
+        PacketTransport.send(user, ClientboundCustomPayloadPacketProxy.INSTANCE.newInstance(payload));
     }
 
     /**

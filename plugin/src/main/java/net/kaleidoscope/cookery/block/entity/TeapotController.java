@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import net.kaleidoscope.cookery.util.MessageKeys;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.BlockStates;
@@ -497,18 +498,18 @@ public final class TeapotController extends BlockEntityController {
                 element.lidBounceMeta(boilFlip ? LID_RISE : 0f, ANIM_INTERVAL),
                 element.bodyBounceMeta(boilFlip ? 0f : BODY_RISE, ANIM_INTERVAL)));
         for (Player p : viewers) {
-            p.sendPacket(bundle, false);
+            PacketTransport.send(p, bundle);
         }
     }
 
     private void broadcast(Object packet) {
         for (Player p : TrackedPlayers.snapshotInRange(blockEntity, behavior.animChunkRadius)) {
-            p.sendPacket(packet, false);
+            PacketTransport.send(p, packet);
         }
     }
 
     private void broadcastAll(Object packet) {
-        TrackedPlayers.forEach(blockEntity, p -> p.sendPacket(packet, false));
+        TrackedPlayers.forEach(blockEntity, p -> PacketTransport.send(p, packet));
     }
 
     // 模糊配方产量 加入量/要求量 * 满格 整数除法向下取整 有加就最少 1 格

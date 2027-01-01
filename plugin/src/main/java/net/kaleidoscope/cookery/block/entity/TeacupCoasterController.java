@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.BlockStates;
 import net.kaleidoscope.cookery.block.behavior.TeacupCoasterBehavior;
@@ -147,7 +148,7 @@ public final class TeacupCoasterController extends BlockEntityController {
             markChanged();
             element.rebuildPackets();
             int idx = i;
-            TrackedPlayers.forEach(blockEntity, p -> p.sendPacket(element.cupMeta(idx), false));
+            TrackedPlayers.forEach(blockEntity, p -> PacketTransport.send(p, element.cupMeta(idx)));
             pourEffects();
             return true;
         }

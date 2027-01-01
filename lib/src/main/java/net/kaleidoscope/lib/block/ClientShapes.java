@@ -84,6 +84,7 @@ public final class ClientShapes implements Listener, PluginMessageListener {
         List<Object> shapes(ImmutableBlockState state);
         Object current(BlockEntity entity);
         default Object collision(Object outline) { return outline; }
+        default Object collision(ImmutableBlockState state, Object outline) { return collision(outline); }
     }
 
     /** Opt in state-only geometry or delegates providing a finite dictionary of variants. */

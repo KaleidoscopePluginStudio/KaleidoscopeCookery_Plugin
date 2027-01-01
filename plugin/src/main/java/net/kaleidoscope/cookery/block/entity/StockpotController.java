@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.entity;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import net.kaleidoscope.cookery.block.behavior.KitchenPort;
 import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
@@ -190,7 +191,7 @@ public class StockpotController extends BlockEntityController {
         }
         animationRunning = true;
         for (Player player : viewers) {
-            player.sendPacket(bundle, false);
+            PacketTransport.send(player, bundle);
         }
     }
 
@@ -201,7 +202,7 @@ public class StockpotController extends BlockEntityController {
         animationRunning = false;
         Object bundle = element.buildStaticIngredientBundle();
         if (bundle != null) {
-            TrackedPlayers.forEach(super.blockEntity, player -> player.sendPacket(bundle, false));
+            TrackedPlayers.forEach(super.blockEntity, player -> PacketTransport.send(player, bundle));
         }
     }
 

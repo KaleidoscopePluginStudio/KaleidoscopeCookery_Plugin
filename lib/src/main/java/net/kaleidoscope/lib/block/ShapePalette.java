@@ -73,7 +73,7 @@ record ShapePalette(Map<BlockStateWrapper, Binding> ids, List<Selector> selector
                     if (!alternatives.isEmpty()) {
                         var choices = new IdentityHashMap<Object, Integer>();
                         for (var shape : alternatives) {
-                            choices.put(shape, index(definitions, carrier, shape, variants.collision(shape)));
+                            choices.put(shape, index(definitions, carrier, shape, variants.collision(state, shape)));
                         }
                         selectors.add(new Selector(block.id(), variants, choices, new AtomicBoolean()));
                         id = -selectors.size();

@@ -1,5 +1,6 @@
 package net.kaleidoscope.cookery.block.behavior;
 
+import net.kaleidoscope.lib.compat.PacketTransport;
 import java.util.*;
 import java.util.function.Consumer;
 import net.kaleidoscope.cookery.block.entity.render.*;
@@ -283,7 +284,7 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
             for (var strand : strands) strand.collectSwingPackets(packets, angle, ticks);
             if (packets.isEmpty()) return;
             Object packet = packets.size() == 1 ? packets.get(0) : PacketBundles.of(packets);
-            for (var viewer : viewers) viewer.sendPacket(packet, false);
+            for (var viewer : viewers) PacketTransport.send(viewer, packet);
         }
         @Override public boolean hasElement() { return true; }
         @Override public void gatherElements(Consumer<BlockEntityElement> sink) { sink.accept(this); }
