@@ -286,12 +286,6 @@ public final class RecipeHub {
         }
     }
 
-    public static void clearForTest() {
-        INSTANCE.addons.clear();
-        CraftCatalog.clearForTest();
-        invalidateRecipes();
-    }
-
     private static boolean isActive(AddonEntry entry) {
         return entry.owner() == null || entry.owner().isEnabled();
     }
@@ -389,6 +383,12 @@ public final class RecipeHub {
     private static boolean canBrowse(org.bukkit.entity.Player player, AddonEntry addon) {
         // A replacement with the same namespace must not revive an old menu's suppliers or entries.
         return findAddon(addon.id()) == addon && hasBrowsePermission(player, addon);
+    }
+
+    /** Public pack label; never exposes station contents or bypasses browse permissions. */
+    public static String displayName(String namespace) {
+        AddonEntry addon = findAddon(namespace);
+        return addon == null ? namespace : addon.title();
     }
 
     private static AddonEntry findAddon(String addonId) {

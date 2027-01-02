@@ -1,8 +1,8 @@
 package ict.minesunshineone.cookery.recipe;
 
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
-import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.kaleidoscope.cookery.api.ItemTags;
+import net.kaleidoscope.lib.item.Items;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -12,16 +12,20 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Source inventory gates for the explicitly migrated, otherwise normal native recipes. */
 public final class StoveRecipeDiscovery implements Listener, AutoCloseable {
@@ -51,9 +55,17 @@ public final class StoveRecipeDiscovery implements Listener, AutoCloseable {
         return Map.copyOf(gates);
     }
 
-    private record InventoryGates(Map<Key, List<NamespacedKey>> items, Map<Key, List<NamespacedKey>> tags) { }
+    private record IndexedRoute(int bit, List<NamespacedKey> recipes) { }
+    private record IndexedTag(int bit, Key tag, List<NamespacedKey> recipes) { }
+    private record InventoryGates(
+            Map<Material, IndexedRoute> vanilla,
+            Map<Key, IndexedRoute> items,
+            List<IndexedTag> tags,
+            int totalBits) { }
+
     private final JavaPlugin owner;
-    private final InventoryGates remaining;
+    private final InventoryGates gates;
+    private final Map<UUID, BitSet> completedByPlayer = new ConcurrentHashMap<>();
 
     private static InventoryGates readInventoryGates(JavaPlugin owner) {
         var source = Objects.requireNonNull(owner.getResource("source-kitchen-remaining-discovery.json"), "Kitchen discovery table");
@@ -61,13 +73,26 @@ public final class StoveRecipeDiscovery implements Listener, AutoCloseable {
         if (!document.getKeys(false).equals(java.util.Set.of("items", "tags"))) {
             throw new IllegalArgumentException("Unexpected source discovery document sections");
         }
-        var items = readSection(document, "items");
-        var tags = readSection(document, "tags");
+        var itemsRaw = readSection(document, "items");
+        var tagsRaw = readSection(document, "tags");
         var ids = new HashSet<NamespacedKey>();
-        items.values().forEach(ids::addAll);
-        tags.values().forEach(ids::addAll);
-        if (ids.size() != 54 || tags.size() != 2) throw new IllegalArgumentException("Incomplete source discovery table");
-        return new InventoryGates(items, tags);
+        itemsRaw.values().forEach(ids::addAll);
+        tagsRaw.values().forEach(ids::addAll);
+        if (ids.size() != 54 || tagsRaw.size() != 2) throw new IllegalArgumentException("Incomplete source discovery table");
+        int bit = 0;
+        Map<Material, IndexedRoute> vanilla = new HashMap<>(BY_INPUT.size());
+        for (var entry : BY_INPUT.entrySet()) {
+            vanilla.put(entry.getKey(), new IndexedRoute(bit++, entry.getValue()));
+        }
+        Map<Key, IndexedRoute> items = new HashMap<>(itemsRaw.size());
+        for (var entry : itemsRaw.entrySet()) {
+            items.put(entry.getKey(), new IndexedRoute(bit++, entry.getValue()));
+        }
+        var tags = new java.util.ArrayList<IndexedTag>(tagsRaw.size());
+        for (var entry : tagsRaw.entrySet()) {
+            tags.add(new IndexedTag(bit++, entry.getKey(), entry.getValue()));
+        }
+        return new InventoryGates(Map.copyOf(vanilla), Map.copyOf(items), List.copyOf(tags), bit);
     }
 
     private static Map<Key, List<NamespacedKey>> readSection(YamlConfiguration document, String name) {
@@ -93,7 +118,7 @@ public final class StoveRecipeDiscovery implements Listener, AutoCloseable {
 
     public StoveRecipeDiscovery(JavaPlugin owner) {
         this.owner = owner;
-        this.remaining = readInventoryGates(owner);
+        this.gates = readInventoryGates(owner);
         Bukkit.getPluginManager().registerEvents(this, owner);
     }
 
@@ -102,37 +127,55 @@ public final class StoveRecipeDiscovery implements Listener, AutoCloseable {
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
+    public void quit(PlayerQuitEvent event) {
+        completedByPlayer.remove(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
     public void changed(PlayerInventorySlotChangeEvent event) {
         var player = event.getPlayer();
         var stack = event.getNewItemStack();
         if (!owner.isEnabled() || stack.isEmpty() || !player.isValid() || !Bukkit.isOwnedByCurrentRegion(player)) return;
+        BitSet done = completedByPlayer.computeIfAbsent(player.getUniqueId(), ignored -> new BitSet(gates.totalBits()));
+        if (done.cardinality() >= gates.totalBits()) return;
         var material = stack.getType();
-        var item = ItemStackUtils.wrap(stack);
-        var id = item.id();
-        var vanillaRoutes = BY_INPUT.get(material);
+        var id = Items.key(stack);
+        var vanillaRoute = gates.vanilla().get(material);
         // Custom items can share the vanilla carrier but must never match its inventory trigger.
-        if (vanillaRoutes != null && id.asString().equals(material.key().toString())) discover(player, vanillaRoutes);
-        var direct = remaining.items().get(id);
-        if (direct != null) discover(player, direct);
+        if (vanillaRoute != null && !done.get(vanillaRoute.bit()) && id.equals(Items.vanillaKey(material))) {
+            if (discover(player, vanillaRoute.recipes())) done.set(vanillaRoute.bit());
+        }
+        var direct = gates.items().get(id);
+        if (direct != null && !done.get(direct.bit())) {
+            if (discover(player, direct.recipes())) done.set(direct.bit());
+        }
         // Same tag semantics as the source advancements, including optional addon membership.
         // These are Kitchen item_tags, shared with addon recipe serializers, not CE's vanilla tag index.
         // Match the logical ID so a custom item's vanilla carrier cannot satisfy the tag by itself.
         var tags = ItemTags.instance();
-        for (var rule : remaining.tags().entrySet()) {
-            if (tags.matchesId(rule.getKey(), id)) {
-                discover(player, rule.getValue());
+        for (var rule : gates.tags()) {
+            if (!done.get(rule.bit()) && tags.matchesId(rule.tag(), id)) {
+                if (discover(player, rule.recipes())) done.set(rule.bit());
             }
         }
     }
 
-    private static void discover(org.bukkit.entity.Player player, List<NamespacedKey> recipes) {
+    private static boolean discover(org.bukkit.entity.Player player, List<NamespacedKey> recipes) {
+        boolean allPresent = true;
         for (var recipe : recipes) {
-            if (!player.hasDiscoveredRecipe(recipe) && Bukkit.getRecipe(recipe) != null) player.discoverRecipe(recipe);
+            if (player.hasDiscoveredRecipe(recipe)) continue;
+            if (Bukkit.getRecipe(recipe) != null) {
+                player.discoverRecipe(recipe);
+            } else {
+                allPresent = false;
+            }
         }
+        return allPresent;
     }
 
     @Override
     public void close() {
         HandlerList.unregisterAll(this);
+        completedByPlayer.clear();
     }
 }

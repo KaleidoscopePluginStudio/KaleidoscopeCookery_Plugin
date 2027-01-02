@@ -115,11 +115,6 @@ public final class CraftCatalog {
         CATEGORY_CACHE.clear();
     }
 
-    static void clearForTest() {
-        EXPLICIT_CATEGORIES.clear();
-        CATEGORY_CACHE.clear();
-    }
-
     /**
      * Pure category resolution function:
      * 1) explicit category id -> 2) {@code <addonId>:catalog} -> 3) first top-level category in {@code addonId}.

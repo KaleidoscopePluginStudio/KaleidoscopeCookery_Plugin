@@ -193,19 +193,24 @@ public final class ItemDisplaySet {
         if (seen == null) {
             return;
         }
-        List<Object> packets = new ArrayList<>(current.length * 2);
+        List<Object> packets = null;
         synchronized (seen) {
             for (int index = 0; index < current.length; index++) {
                 Slot slot = current[index];
                 if (slot.spawn() == null) {
                     continue;
                 }
+                if (packets == null) {
+                    packets = new ArrayList<>(current.length * 2);
+                }
                 packets.add(slot.spawn());
                 packets.add(slot.meta());
                 seen[index] = slot.version();
             }
         }
-        PacketBundles.send(player, packets);
+        if (packets != null) {
+            PacketBundles.send(player, packets);
+        }
     }
 
     // 按槽差异补包 已生成的只补元数据 重发 spawn 会让客户端重建实体丢插值
@@ -216,12 +221,15 @@ public final class ItemDisplaySet {
         if (seen == null) {
             return;
         }
-        List<Object> packets = new ArrayList<>(current.length * 2);
+        List<Object> packets = null;
         synchronized (seen) {
             for (int index = 0; index < current.length; index++) {
                 Slot slot = current[index];
                 if (slot.spawn() == null) {
                     if (seen[index] != 0) {
+                        if (packets == null) {
+                            packets = new ArrayList<>(current.length * 2);
+                        }
                         packets.add(this.removePackets[index]);
                         seen[index] = 0;
                     }
@@ -230,6 +238,9 @@ public final class ItemDisplaySet {
                 if (seen[index] == slot.version()) {
                     continue;
                 }
+                if (packets == null) {
+                    packets = new ArrayList<>(current.length * 2);
+                }
                 if (seen[index] == 0) {
                     packets.add(slot.spawn());
                 }
@@ -237,7 +248,9 @@ public final class ItemDisplaySet {
                 seen[index] = slot.version();
             }
         }
-        PacketBundles.send(player, packets);
+        if (packets != null) {
+            PacketBundles.send(player, packets);
+        }
     }
 
     public void hide(Player player) {

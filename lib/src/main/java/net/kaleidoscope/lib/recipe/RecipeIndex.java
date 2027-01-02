@@ -20,6 +20,8 @@ final class RecipeIndex implements Supplier<List<RecipeEntry>> {
         this.source = Objects.requireNonNull(source);
     }
 
+    static Object revision() { return epoch; }
+
     static void invalidate() {
         epoch = new Object();
     }

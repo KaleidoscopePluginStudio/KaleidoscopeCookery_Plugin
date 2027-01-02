@@ -2,8 +2,10 @@ package net.kaleidoscope.cookery.item.listener;
 
 import net.kaleidoscope.cookery.block.behavior.FruitBasketBehavior;
 import net.kaleidoscope.cookery.item.ItemKeys;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.recipe.ItemPolicy;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import net.kaleidoscope.cookery.item.LunchBagContents;
 import net.kaleidoscope.cookery.item.LunchBagEating;
@@ -86,7 +88,7 @@ public class LunchBagListener implements Listener {
     // 没吃完就松手
     @EventHandler(ignoreCancelled = true)
     public void onStopUsing(PlayerStopUsingItemEvent event) {
-        if (LunchBagContents.isEatingForm(wrap(event.getItem()))) {
+        if (isEatingForm(event.getItem())) {
             LunchBagEating.restore(event.getPlayer());
         }
     }
@@ -95,7 +97,7 @@ public class LunchBagListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onHeldChange(PlayerItemHeldEvent event) {
         ItemStack previous = event.getPlayer().getInventory().getItem(event.getPreviousSlot());
-        if (LunchBagContents.isEatingForm(wrap(previous))) {
+        if (isEatingForm(previous)) {
             LunchBagEating.restore(event.getPlayer());
         }
     }
@@ -113,7 +115,7 @@ public class LunchBagListener implements Listener {
     // 若改成把掉落物换成收纳态 会和 restore 各自生成一个 直接刷物品
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
-        if (!LunchBagContents.isEatingForm(wrap(event.getItemDrop().getItemStack()))) {
+        if (!isEatingForm(event.getItemDrop().getItemStack())) {
             return;
         }
         event.setCancelled(true);
@@ -167,10 +169,11 @@ public class LunchBagListener implements Listener {
     // 任何实体拾取进食态掉落物时先还原为单件收纳态，杜绝进食态流入或堆叠复制
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityPickup(EntityPickupItemEvent event) {
-        Item wrapped = wrap(event.getItem().getItemStack());
-        if (!LunchBagContents.isEatingForm(wrapped)) {
+        ItemStack stack = event.getItem().getItemStack();
+        if (!isEatingForm(stack)) {
             return;
         }
+        Item wrapped = wrap(stack);
         int extras = Math.max(0, wrapped.count() - 1);
         Item restored = LunchBagContents.toBagForm(wrapped);
         if (ItemUtils.isEmpty(restored)) {
@@ -317,7 +320,19 @@ public class LunchBagListener implements Listener {
                 return;
             }
         }
-        scheduleSanitize(event.getWhoClicked());
+        // Only schedule post-drag sanitization if any touched slot already holds a lunch bag
+        // (avoids scanning every player's entire inventory on every ordinary item drag).
+        Inventory top = event.getView().getTopInventory();
+        Inventory bottom = event.getView().getBottomInventory();
+        for (int rawSlot : event.getRawSlots()) {
+            ItemStack existing = rawSlot < top.getSize()
+                    ? (rawSlot >= 0 ? top.getItem(rawSlot) : null)
+                    : bottom.getItem(event.getView().convertSlot(rawSlot));
+            if (isLunchBag(existing) || isEatingForm(existing)) {
+                scheduleSanitize(event.getWhoClicked());
+                return;
+            }
+        }
     }
 
     // 原版塞入路径不止一条 逐个事件拦容易漏 这里事后扫一遍把不该在袋里的挑出来还给玩家
@@ -326,8 +341,8 @@ public class LunchBagListener implements Listener {
         if (!(human instanceof org.bukkit.entity.Player bukkitPlayer)) {
             return;
         }
-        FoliaUtil.runLater(
-                () -> LunchBagContents.sanitizeInventory(bukkitPlayer), null, 1L, bukkitPlayer);
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer,
+                () -> LunchBagContents.sanitizeInventory(bukkitPlayer), 1L);
     }
 
     // 潜行左键倒出全部 (LEFT_CLICK_AIR 在 Bukkit 中默认以 cancelled 到达，仅检查 useItemInHand)
@@ -344,7 +359,11 @@ public class LunchBagListener implements Listener {
         if (!bukkitPlayer.isSneaking() || !Bukkit.isOwnedByCurrentRegion(bukkitPlayer)) {
             return;
         }
-        Item bag = wrap(event.getItem());
+        ItemStack held = event.getItem();
+        if (!isLunchBag(held) || held.getAmount() != 1) {
+            return;
+        }
+        Item bag = wrap(held);
         if (!LunchBagContents.isLunchBag(bag) || bag.count() != 1) {
             return;
         }
@@ -357,11 +376,11 @@ public class LunchBagListener implements Listener {
     }
 
     private boolean isLunchBag(ItemStack stack) {
-        return LunchBagContents.isLunchBag(wrap(stack));
+        return stack != null && !stack.isEmpty() && ItemKeys.TRANSMUTATION_LUNCH_BAG.equals(Items.key(stack));
     }
 
     private boolean isEatingForm(ItemStack stack) {
-        return LunchBagContents.isEatingForm(wrap(stack));
+        return stack != null && !stack.isEmpty() && ItemKeys.TRANSMUTATION_LUNCH_BAG_EATING.equals(Items.key(stack));
     }
 
     private Item wrap(ItemStack stack) {

@@ -89,14 +89,6 @@ public final class EffectService {
         ensureCraftEngineRegistered(definition.id());
     }
 
-    /**
-     * Registers a definition for offline testing without touching CraftEngine registries.
-     */
-    public void registerDefinitionOffline(Plugin owner, EffectDefinition definition) {
-        Objects.requireNonNull(definition, "definition");
-        this.entries.put(definition.idString(), new Entry(owner, definition, EffectHandler.NOOP, null));
-    }
-
     @FunctionalInterface
     public interface DamageReduction {
         /** Fraction of damage retained, or 1 when this source is not covered. */
@@ -136,15 +128,6 @@ public final class EffectService {
         this.backends.removeIf(backend -> backend.plugin() == owner);
         this.interceptors.removeIf(e -> e.owner() == owner);
         this.reductions.removeIf(e -> e.owner() == owner);
-    }
-
-    /** Clears all entries (for isolated unit tests). */
-    public void resetForTest() {
-        this.entries.clear();
-        this.backends.clear();
-        this.interceptors.clear();
-        this.reductions.clear();
-        this.stackReductions = false;
     }
 
     public boolean isRegistered(String id) {

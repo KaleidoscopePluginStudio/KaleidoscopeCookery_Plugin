@@ -4,7 +4,7 @@ import net.kaleidoscope.cookery.block.entity.FruitBasketController;
 import com.destroystokyo.paper.entity.ai.Goal;
 import com.destroystokyo.paper.entity.ai.GoalKey;
 import com.destroystokyo.paper.entity.ai.GoalType;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.core.util.Key;
@@ -137,6 +137,7 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
     }
 
     private final Cat cat;
+    private final Plugin plugin;
     private final GoalKey<Cat> key;
     private final NamespacedKey prevSilentKey;
     private final NamespacedKey prevCollidableKey;
@@ -153,6 +154,7 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
 
     public FruitBasketCatGoal(Cat cat, Plugin plugin) {
         this.cat = cat;
+        this.plugin = plugin;
         this.key = GoalKey.of(Cat.class, new NamespacedKey(plugin, "fruit_basket_lie"));
         this.prevSilentKey = prevSilentKey(plugin);
         this.prevCollidableKey = prevCollidableKey(plugin);
@@ -289,7 +291,7 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
                     catLoc.getYaw(), 0f);
             teleporting = true;
             // 趴下姿态与状态提交必须等传送落地再设 否则 Folia 下跨 Region 传送未完成时就会进入 lying 引发跨 Region 方块读
-            FoliaUtil.teleportThen(cat, on, () -> {
+            SafeScheduler.teleportThen(this.plugin, cat, on, () -> {
                 teleporting = false;
                 if (this.target != expectedTarget || cat.isDead() || !cat.isValid()) {
                     return;
@@ -343,7 +345,7 @@ public final class FruitBasketCatGoal implements Goal<Cat> {
                     && world.getBlockAt(tx, ty, tz).isPassable()) {
                 Location safe = cat.getLocation();
                 safe.setY(ty);
-                FoliaUtil.teleport(cat, safe);
+                SafeScheduler.teleportThen(this.plugin, cat, safe, null);
             }
         }
         cat.removePotionEffect(PotionEffectType.REGENERATION);

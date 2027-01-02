@@ -6,12 +6,13 @@ import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import net.kaleidoscope.lib.compat.RegistryCompat;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.cookery.util.Hands;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
-import net.momirealms.craftengine.core.plugin.scheduler.SchedulerTask;
 import org.bukkit.Location;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
@@ -51,6 +52,7 @@ import java.util.function.BiPredicate;
 public final class BaoziThrowListener implements Listener, AutoCloseable {
     private static final long COOLDOWN_NANOS = TimeUnit.MILLISECONDS.toNanos(250L);
     private static final long LIFETIME_TICKS = 100L;
+    private final Plugin plugin;
     private final NamespacedKey marker;
     private final BiConsumer<Player, String> award;
     private final BiPredicate<Player, Location> canInteract;
@@ -64,6 +66,7 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
 
     public BaoziThrowListener(Plugin plugin, BiConsumer<Player, String> award,
                               BiPredicate<Player, Location> canInteract) {
+        this.plugin = plugin;
         this.marker = new NamespacedKey(plugin, "thrown_baozi");
         this.award = award;
         this.canInteract = canInteract;
@@ -138,10 +141,10 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
             projectile.remove();
             return;
         }
-        flight.timeout = FoliaUtil.runLater(() -> {
+        flight.timeout = SafeScheduler.runEntityDelayed(plugin, projectile, () -> {
             flights.remove(projectile.getUniqueId(), flight);
             projectile.remove();
-        }, () -> flights.remove(projectile.getUniqueId(), flight), LIFETIME_TICKS, projectile);
+        }, () -> flights.remove(projectile.getUniqueId(), flight), LIFETIME_TICKS);
         origin.getWorld().playSound(origin, Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.5f, 0.7f);
         Hands.swing(player, hand);
     }
@@ -175,24 +178,15 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
         impact.getWorld().playSound(impact, Sound.BLOCK_SNOW_HIT, SoundCategory.NEUTRAL, 1, 1);
         if (event.getHitEntity() instanceof Wolf wolf) {
             // Wait until all hit listeners finish; heal on the wolf's owning region.
-            FoliaUtil.runLater(() -> {
+            SafeScheduler.runEntityDelayed(plugin, wolf, () -> {
                 if (!closed && !event.isCancelled()) feedWolf(flight.player, wolf);
-            }, () -> {}, 1, wolf);
-        }
-    }
-
-    private static final class MaxHealthHolder {
-        static final Attribute INSTANCE = resolve();
-
-        private static Attribute resolve() {
-            Attribute attr = org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.minecraft("max_health"));
-            return attr != null ? attr : org.bukkit.Registry.ATTRIBUTE.get(org.bukkit.NamespacedKey.minecraft("generic.max_health"));
+            }, 1L);
         }
     }
 
     private void feedWolf(Player player, Wolf wolf) {
         if (!player.isOnline() || !wolf.isValid() || wolf.isDead() || !canInteract.test(player, wolf.getLocation())) return;
-        Attribute maxHealthAttr = MaxHealthHolder.INSTANCE;
+        Attribute maxHealthAttr = RegistryCompat.maxHealth();
         org.bukkit.attribute.AttributeInstance attribute = maxHealthAttr == null ? null : wolf.getAttribute(maxHealthAttr);
         if (attribute == null) return;
         double missing = Math.max(0, attribute.getValue() - wolf.getHealth());
@@ -202,7 +196,7 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
         if (!Double.isFinite(amount) || amount < 0 || (missing > 0 && amount == 0)) return;
         wolf.setHealth(Math.min(attribute.getValue(), wolf.getHealth() + amount));
         wolf.getWorld().spawnParticle(Particle.HEART, wolf.getLocation().add(0, 0.5, 0), 7, 0.3, 0.2, 0.3, 0);
-        FoliaUtil.runEntity(player, () -> {
+        SafeScheduler.runEntityOrNow(plugin, player, () -> {
             if (!closed && player.isOnline()) award.accept(player, "meat_buns_beat_dogs");
         });
     }
@@ -223,8 +217,8 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
         closed = true;
         for (Flight flight : flights.values()) {
             if (flight.timeout != null) flight.timeout.cancel();
-            if (FoliaUtil.isFolia()) {
-                // CE remains enabled during our disable; do not use FoliaUtil's shutdown gate.
+            if (SafeScheduler.isFolia()) {
+                // CE remains enabled during our disable; do not use our plugin's disabled scheduler.
                 BukkitCraftEngine.instance().scheduler().platform().run(flight.projectile::remove, () -> {}, flight.projectile);
             } else flight.projectile.remove();
         }
@@ -235,7 +229,7 @@ public final class BaoziThrowListener implements Listener, AutoCloseable {
     private static final class Flight {
         final Snowball projectile;
         final Player player;
-        volatile SchedulerTask timeout;
+        volatile ScheduledTask timeout;
 
         Flight(Snowball projectile, Player player) {
             this.projectile = projectile;

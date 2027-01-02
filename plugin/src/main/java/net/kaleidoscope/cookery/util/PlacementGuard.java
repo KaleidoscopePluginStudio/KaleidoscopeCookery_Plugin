@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.util;
 
-import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.event.CustomBlockAttemptPlaceEvent;
 import net.momirealms.craftengine.bukkit.api.event.CustomBlockPlaceEvent;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
@@ -50,9 +51,9 @@ public final class PlacementGuard {
         Object token = new Object();
         PENDING.put(key, token);
         // 放置成功时由 CustomBlockPlaceEvent MONITOR 立即清掉；此处仅作为事件取消回滚的 1 tick 兜底清理
-        FoliaUtil.runLater(
-                () -> PENDING.remove(key, token), 1L,
-                BukkitAdaptor.adapt(world), location.getBlockX() >> 4, location.getBlockZ() >> 4);
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(),
+                world, location.getBlockX() >> 4, location.getBlockZ() >> 4,
+                () -> PENDING.remove(key, token), 1L);
     }
 
     public static void endPlace(Location location) {

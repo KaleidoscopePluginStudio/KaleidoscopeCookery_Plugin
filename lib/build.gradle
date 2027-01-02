@@ -3,7 +3,7 @@ plugins {
     id 'maven-publish'
 }
 
-version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('27.1.1').get()
+version = providers.gradleProperty('libVersion').orElse(providers.gradleProperty('version')).orElse('27.1.2').get()
 
 def craftEngineVersion = providers.gradleProperty('craftEngineVersion').get()
 def serverDir = providers.gradleProperty('serverDir')

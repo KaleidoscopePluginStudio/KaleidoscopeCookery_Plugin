@@ -13,7 +13,7 @@ import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import net.kaleidoscope.cookery.api.ItemTags;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
@@ -192,7 +192,7 @@ public final class UltimateAdvancementIntegration implements AdvancementTracker,
 
     private void award(Player player, List<AdvancementCatalog.Match> matches) {
         if (matches.isEmpty() || closed) return;
-        FoliaUtil.runEntity(player, () -> awardOnPlayerThread(player, matches));
+        SafeScheduler.runEntityOrNow(this.plugin, player, () -> awardOnPlayerThread(player, matches));
     }
 
     private void awardOnPlayerThread(Player player, List<AdvancementCatalog.Match> matches) {
@@ -221,7 +221,7 @@ public final class UltimateAdvancementIntegration implements AdvancementTracker,
     }
 
     private void loadPlayer(Player player) {
-        FoliaUtil.runEntity(player, () -> {
+        SafeScheduler.runEntityOrNow(this.plugin, player, () -> {
             State current = state;
             if (current == null || closed || !player.isOnline() || !api.isLoaded(player)) return;
             synchronized (this) {

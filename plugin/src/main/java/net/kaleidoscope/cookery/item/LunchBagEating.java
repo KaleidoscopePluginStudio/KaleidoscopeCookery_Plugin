@@ -4,7 +4,8 @@ import net.kaleidoscope.lib.recipe.ItemPolicy;
 
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -67,8 +68,8 @@ public final class LunchBagEating {
         player.setItemInHand(hand, eating);
 
         org.bukkit.entity.Player bukkitPlayer = (org.bukkit.entity.Player) player.platformPlayer();
-        FoliaUtil.runLater(
-                () -> cancelIfNotEating(bukkitPlayer), null, START_GRACE_TICKS, bukkitPlayer);
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer,
+                () -> cancelIfNotEating(bukkitPlayer), START_GRACE_TICKS);
     }
 
     // 吃完一口 扣掉第一格的一个并结算营养 直接把收纳态写回手上

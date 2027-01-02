@@ -79,10 +79,12 @@
 
 ## 进阶文档
 
+- [客户端目录、配方权限和瞄准提示](docs/CLIENT_GUIDE.md)
+
 - [服主配置字段表（`docs/SETTINGS.md`）](docs/SETTINGS.md) —— `config.yml` 默认值、取值范围、命令权限速查、逐件开关与作物设置
 - [作物平衡与种植参数（`docs/CROPS.md`）](docs/CROPS.md) —— 全服共用 `crops.yml` 所有字段、倍率叠乘顺序与数值范围
 - [配置与开发手册（`docs/CONFIGURATION_GUIDE.md`）](docs/CONFIGURATION_GUIDE.md) —— CE 目录结构、方块状态契约、模板与工厂、标签、行为参数、配方规则与 PAPI 变量
-- [开发者 API 手册（`docs/DEVELOPER_API.md`）](docs/DEVELOPER_API.md) —— `kaleidoscope-lib`（API 17）核心服务、`AddonPlugin`、`KaleidoscopeCookeryAPI`、`CookeryExtensionRegistry`、菜单扩展与 Bukkit 事件参考
+- [开发者 API 手册（`docs/DEVELOPER_API.md`）](docs/DEVELOPER_API.md) —— `kaleidoscope-lib`（API 18）核心服务、`AddonPlugin`、`KaleidoscopeCookeryAPI`、`CookeryExtensionRegistry`、菜单扩展与 Bukkit 事件参考
 - [多原料精确配方（`docs/EXACT_RECIPES.md`）](docs/EXACT_RECIPES.md) —— `pot_exact_foods` / `stock_exact_foods`、糖浆锅配方与原版配方数据说明
 - [炉灶与被动悬挂串（`docs/BLOCK_COMPAT.md`）](docs/BLOCK_COMPAT.md) —— 炉灶与 `hanging_string` 通用扩展行为说明
 - [原版分口盘菜与茶杯托盘（`docs/source-dishes.md`](docs/source-dishes.md) · [`docs/source-tea-trays.md`）](docs/source-tea-trays.md) —— `source_dish`（NBT 品质）、`source_teacup`（`cups` / `cup_count`）与旧档升级说明

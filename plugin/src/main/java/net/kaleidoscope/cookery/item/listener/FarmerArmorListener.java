@@ -34,41 +34,37 @@ public final class FarmerArmorListener implements Listener {
         this.plugin = plugin;
         Bukkit.getPluginManager().registerEvents(this, plugin);
         EquipmentChangeCompat.register(plugin, EnumSet.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST,
-                EquipmentSlot.LEGS, EquipmentSlot.FEET), this::checkMob);
-        for (Player player : Bukkit.getOnlinePlayers()) watch(player);
+                EquipmentSlot.LEGS, EquipmentSlot.FEET), this::checkEntity);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            SafeScheduler.runEntityOrNow(plugin, player, () -> checkEntity(player));
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void joined(PlayerJoinEvent event) { watch(event.getPlayer()); }
+    public void joined(PlayerJoinEvent event) { checkEntity(event.getPlayer()); }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    public void respawned(PlayerPostRespawnEvent event) { watch(event.getPlayer()); }
+    public void respawned(PlayerPostRespawnEvent event) { checkEntity(event.getPlayer()); }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void added(EntityAddToWorldEvent event) {
-        if (event.getEntity() instanceof LivingEntity living) checkMob(living);
+        if (event.getEntity() instanceof LivingEntity living) checkEntity(living);
     }
 
-    private void checkMob(LivingEntity actor) {
-        if (!(actor instanceof Player) && Bukkit.isOwnedByCurrentRegion(actor) && equipped(actor.getEquipment())) watch(actor);
+    private void checkEntity(LivingEntity actor) {
+        if (Bukkit.isOwnedByCurrentRegion(actor) && equipped(actor.getEquipment())) watch(actor);
     }
 
     private void watch(LivingEntity actor) {
         UUID id = actor.getUniqueId();
         if (!watching.add(id)) return;
-        // EntityScheduler follows region changes. Older servers have no reliable armor-change
-        // event for command/dispenser equips, so check players only when actually in water.
         ScheduledTask task = SafeScheduler.runEntityAtFixedRate(plugin, actor, tick -> {
-            boolean wet = actor.isInWater();
-            if (!wet && actor instanceof Player) return;
             if (!equipped(actor.getEquipment())) {
-                if (!(actor instanceof Player)) {
-                    watching.remove(id);
-                    tick.cancel();
-                }
+                watching.remove(id);
+                tick.cancel();
                 return;
             }
-            if (!wet || actor.isDead()) return;
+            if (!actor.isInWater() || actor.isDead()) return;
             var current = actor.getPotionEffect(GRACE.getType());
             if (current == null || (current.getAmplifier() == 0 && !current.isInfinite()
                     && current.getDuration() < GRACE.getDuration())) {

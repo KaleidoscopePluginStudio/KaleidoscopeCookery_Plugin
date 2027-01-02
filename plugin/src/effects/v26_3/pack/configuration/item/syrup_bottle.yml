@@ -1,0 +1,10 @@
+items:
+  kaleidoscopecookery:sugar_syrup_bottle:
+    material: minecraft:paper
+    data:
+      item_name: '<!i><lang:item.kaleidoscopecookery.sugar_syrup_bottle>'
+      components:
+        minecraft:max_stack_size: 16
+    model: kaleidoscopecookery:item/preserved_syrup
+    settings:
+      craft_remainder: minecraft:glass_bottle

@@ -58,7 +58,7 @@ public final class KitchenEffects extends LivingEffects {
     private final MustardRepulsion mustard;
     private final ProjectileDodge dodge;
     private final AutoCloseable coldClient;
-    private final AutoCloseable coldTracked;
+    private final TrackedLivingEffect coldTracked;
     private final TrackedLivingEffect flatulenceTracked;
     private final Set<UUID> coldUsers = ConcurrentHashMap.newKeySet();
     private boolean tundraHookActive;
@@ -79,7 +79,7 @@ public final class KitchenEffects extends LivingEffects {
         this.mustard = new MustardRepulsion(plugin, compat);
         this.sulfur = new SulfurRepulsion(compat);
         this.coldClient = compat.startTundraSnow(plugin);
-        this.coldTracked = compat.startTundraTracked(plugin);
+        this.coldTracked = new TrackedLivingEffect(plugin, ict.minesunshineone.kaleido.tundra.TundraPredictionWire.TRACKED_CHANNEL);
         this.flatulenceTracked = new TrackedLivingEffect(plugin, "flatulence_self/v1");
     }
 
@@ -119,7 +119,7 @@ public final class KitchenEffects extends LivingEffects {
             this.coldUsers.remove(actor.getUniqueId());
         }
         syncTundraActive();
-        this.compat.tundraTrackedUpdate(this.coldTracked, actor, cold);
+        this.coldTracked.update(actor, cold);
         this.flatulenceTracked.update(actor, this.has(actor, FLATULENCE));
         if (actor instanceof Player player) {
             this.compat.tundraSnowUpdate(this.coldClient, player, cold);
@@ -149,7 +149,7 @@ public final class KitchenEffects extends LivingEffects {
         this.compat.smeltingForget(this.smelting, actor);
         this.coldUsers.remove(actor.getUniqueId());
         syncTundraActive();
-        this.compat.tundraTrackedDeparted(this.coldTracked, actor);
+        this.coldTracked.departed(actor);
         this.flatulenceTracked.departed(actor);
         this.satiatedUsers.remove(actor.getUniqueId());
         syncSatiatedActive();
@@ -169,6 +169,7 @@ public final class KitchenEffects extends LivingEffects {
     @Override
     public void start() {
         super.start();
+        this.coldTracked.start();
         this.flatulenceTracked.start();
         Bukkit.getPluginManager().registerEvents(this.vitality, this.plugin);
         this.sneakListener = InputCompat.onSneakPress(this.plugin, player -> {

@@ -1,5 +1,6 @@
 package ict.minesunshineone.cookery.effect;
 
+import net.kaleidoscope.lib.compat.CompatLoader;
 import com.destroystokyo.paper.entity.ai.Goal;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -21,12 +22,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public interface KitchenCompatBridge {
     static KitchenCompatBridge create() {
-        try {
-            Class<?> impl = Class.forName("ict.minesunshineone.cookery.compat.KitchenCompatRuntime");
-            return (KitchenCompatBridge) impl.getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Cannot initialize KitchenCompatRuntime", error);
-        }
+        return CompatLoader.create("ict.minesunshineone.cookery.compat.KitchenCompatRuntime", KitchenCompatBridge.class);
     }
 
     AutoCloseable startInstantSmelting(JavaPlugin plugin, ToIntFunction<LivingEntity> amplifier);
@@ -52,12 +48,6 @@ public interface KitchenCompatBridge {
     boolean rollVitalityVillager(LivingEntity victim);
 
     void warmthTick(LivingEntity actor);
-
-    AutoCloseable startTundraTracked(JavaPlugin plugin);
-
-    void tundraTrackedUpdate(AutoCloseable tracked, LivingEntity actor, boolean active);
-
-    void tundraTrackedDeparted(AutoCloseable tracked, LivingEntity actor);
 
     AutoCloseable startTundraSnow(JavaPlugin plugin);
 

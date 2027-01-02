@@ -21,6 +21,15 @@ public final class MenuInput {
         AnvilTextPrompt.open(player, title, initial, onConfirm, onCancel);
     }
 
+    public static void requestText(Player player, String title, String label, String initial, int maxLength,
+                                   Consumer<String> onConfirm, Runnable onCancel) {
+        if (VersionHelper.isOrAbove1_21_6) {
+            DialogTextPrompt.open(player, title, label, initial, maxLength, onConfirm, onCancel);
+            return;
+        }
+        AnvilTextPrompt.open(player, title, initial, onConfirm, onCancel);
+    }
+
     public static void requestInt(Player player, String title, String label, int initial,
                                   int min, int max, IntConsumer onConfirm, Runnable onCancel) {
         requestText(player, title, label, String.valueOf(initial), raw -> {

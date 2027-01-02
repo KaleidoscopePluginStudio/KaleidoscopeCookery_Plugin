@@ -49,6 +49,7 @@ public final class BlockHudService {
         final Consumer<byte[]> sender = this::send;
         volatile ScheduledTask task;
         final BlockHudDelivery delivery = new BlockHudDelivery();
+        final InspectionTarget inspection = new InspectionTarget();
         long tick;
         long revision;
         Location lastEye;
@@ -67,6 +68,7 @@ public final class BlockHudService {
             idlePolls = 0;
             lastEye = null;
             lastHit = null;
+            inspection.clear(player);
             delivery.update(null, tick, sender);
         }
 
@@ -231,7 +233,7 @@ public final class BlockHudService {
         boolean stationary = revision == session.revision && reach == session.lastReach && eye.equals(session.lastEye)
                 && player.locale().equals(session.locale);
         // Only empty space can skip the ray entirely. Movement, rotation and provider changes bypass backoff.
-        if (stationary && !session.delivery.visible() && session.idlePolls > 0) {
+        if (stationary && !session.delivery.visible() && !session.inspection.visible() && session.idlePolls > 0) {
             session.idlePolls--;
             return;
         }
@@ -244,6 +246,7 @@ public final class BlockHudService {
         RayTraceResult blockHit = player.rayTraceBlocks(reach, FluidCollisionMode.NEVER);
         RayTraceResult furnitureHit = world.rayTraceEntities(eye, direction, reach, 0.05,
                 entity -> entity instanceof Interaction && Bukkit.isOwnedByCurrentRegion(entity) && entity.isValid());
+        int interactionId = 0;
         Block block;
         BlockFace face;
         Location hitLocation;
@@ -260,6 +263,7 @@ public final class BlockHudService {
                 session.clear();
                 return;
             }
+            interactionId = entity.getEntityId();
             block = origin.getBlock();
             face = BlockFace.SELF;
             hitLocation = furnitureHit.getHitPosition().toLocation(world);
@@ -291,6 +295,9 @@ public final class BlockHudService {
         if (revision != providerRevision || !target.eligible()) {
             clearSafely(session);
             return;
+        }
+        if (ClientEnhancedHandshake.instance().inspecting(player)) {
+            session.inspection.update(player, block, interactionId, target, snapshot, session.tick, revision);
         }
         boolean changed = session.delivery.update(snapshot, session.tick, session.sender);
         remember(session, eye, reach, revision);

@@ -1,0 +1,86 @@
+# Whole-container exchanges, in mB. Only unmodified items are accepted.
+kaleidoscopecookery:fluid_containers:
+  minecraft:water_bucket:
+    fluid: minecraft:water
+    empty: minecraft:bucket
+    amount: 1000
+    label: "水"
+    rgb: 4159204
+  minecraft:lava_bucket:
+    fluid: minecraft:lava
+    empty: minecraft:bucket
+    amount: 1000
+    label: "熔岩"
+    rgb: 16738834
+  minecraft:honey_bottle:
+    fluid: minecraft:honey
+    empty: minecraft:glass_bottle
+    amount: 250
+    label: "蜂蜜"
+    rgb: 15836182
+  minecraft:milk_bucket:
+    fluid: minecraft:milk
+    empty: minecraft:bucket
+    amount: 1000
+    label: "牛奶"
+    rgb: 16774883
+  kaleidoscopecookery:barley_tea:
+    fluid: kaleidoscopecookery:barley_tea
+    empty: kaleidoscopecookery:empty_cup
+    amount: 250
+    label: "大麦茶"
+    rgb: 13272371
+  kaleidoscopecookery:biluochun:
+    fluid: kaleidoscopecookery:biluochun
+    empty: kaleidoscopecookery:empty_cup
+    amount: 250
+    label: "碧螺春"
+    rgb: 11520614
+  kaleidoscopecookery:oolong:
+    fluid: kaleidoscopecookery:oolong
+    empty: kaleidoscopecookery:empty_cup
+    amount: 250
+    label: "乌龙茶"
+    rgb: 11692334
+  kaleidoscopecookery:flower_tea:
+    fluid: kaleidoscopecookery:flower_tea
+    empty: kaleidoscopecookery:empty_cup
+    amount: 250
+    label: "花茶"
+    rgb: 15253581
+  kaleidoscopecookery:tieguanyin:
+    fluid: kaleidoscopecookery:tieguanyin
+    empty: kaleidoscopecookery:empty_cup
+    amount: 250
+    label: "铁观音"
+    rgb: 12439661
+  kaleidoscopecookery:sakura_fubuki:
+    fluid: kaleidoscopecookery:sakura_fubuki
+    empty: kaleidoscopecookery:empty_cup
+    amount: 250
+    label: "樱吹雪"
+    rgb: 15313338
+  kaleidoscopecookery:pork_bone_soup:
+    fluid: kaleidoscopecookery:pork_bone_soup
+    empty: minecraft:bowl
+    amount: 250
+    label: "猪骨汤"
+    rgb: 12616263
+  kaleidoscopecookery:four_joy_meatball_soup:
+    fluid: kaleidoscopecookery:four_joy_meatball_soup
+    empty: minecraft:bowl
+    amount: 250
+    label: "四喜丸子汤"
+    rgb: 12616263
+  kaleidoscopecookery:fearsome_thick_soup:
+    fluid: kaleidoscopecookery:fearsome_thick_soup
+    empty: minecraft:bowl
+    amount: 250
+    label: "恐怖浓汤"
+    rgb: 12616263
+  kaleidoscopecookery:sugar_syrup_bottle:
+    fluid: kaleidoscopecookery:sugar_syrup
+    empty: minecraft:glass_bottle
+    amount: 250
+    label: "糖浆"
+    rgb: 14985519

@@ -1,12 +1,14 @@
 package net.kaleidoscope.cookery.ui;
 import net.kaleidoscope.cookery.api.ui.MenuButton;
 
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.AccurateFoodRecipe;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.WeightedResult;
 import net.kaleidoscope.cookery.recipe.edit.AccurateRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.RecipeEditService;
-import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.lib.ui.MenuTasks;
+import net.kaleidoscope.lib.ui.input.MenuInput;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.BasicGuiImpl;
@@ -238,7 +240,7 @@ public final class AccurateEditMenu {
             if (!RecipeMenus.requireEdit(bukkitPlayer)) {
                 return;
             }
-            ConfirmMenu.open(bukkitPlayer, "改为百分百产出",
+            MenuIcons.confirm(bukkitPlayer, "改为百分百产出",
                     List.of("只保留第一个成品", "其余 " + (results.size() - 1) + " 个会被移除"),
                     () -> {
                         if (!RecipeMenus.requireEdit(bukkitPlayer)) {
@@ -281,7 +283,7 @@ public final class AccurateEditMenu {
             var saving = RecipeEditSaves.save(draft, () -> RecipeEditService.saveAccurate(draft));
             if (saving == null) return;
             saving.thenAccept(error ->
-                    MenuTasks.runFor(bukkitPlayer, () -> {
+                    MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                         if (RecipeEditService.isClosed()) return;
                         if (error != null) {
                             RecipeMenus.message(bukkitPlayer, error);
@@ -306,7 +308,7 @@ public final class AccurateEditMenu {
             if (!RecipeMenus.requireEdit(bukkitPlayer)) {
                 return;
             }
-            ConfirmMenu.open(bukkitPlayer, "删除食谱",
+            MenuIcons.confirm(bukkitPlayer, "删除食谱",
                     List.of(draft.originalId().asString()),
                     () -> {
                         if (!RecipeMenus.requireEdit(bukkitPlayer)) {
@@ -321,7 +323,7 @@ public final class AccurateEditMenu {
                         }
                         RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
                         RecipeEditService.deleteAccurate(existing).thenAccept(success ->
-                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                                     RecipeMenus.message(bukkitPlayer, success
                                             ? "已删除 " + draft.originalId().asString()
                                             : "配置文件写入失败，食谱未删除");

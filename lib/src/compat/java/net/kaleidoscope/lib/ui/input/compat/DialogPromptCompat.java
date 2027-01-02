@@ -65,6 +65,12 @@ public final class DialogPromptCompat {
 
     public static void openText(Player player, String title, String label, String initial,
                                 Consumer<String> onConfirm, Runnable onCancel) {
+        openText(player, title, label, initial, MAX_LENGTH, onConfirm, onCancel);
+    }
+
+    public static void openText(Player player, String title, String label, String initial, int maxLength,
+                                Consumer<String> onConfirm, Runnable onCancel) {
+        int resolvedMaxLength = maxLength > 0 ? maxLength : MAX_LENGTH;
         ClickCallback.Options options = ClickCallback.Options.builder()
                 .uses(1)
                 .lifetime(CALLBACK_LIFETIME)
@@ -87,7 +93,7 @@ public final class DialogPromptCompat {
                         .canCloseWithEscape(true)
                         .inputs(List.of(DialogInput.text(INPUT_KEY, Component.text(label))
                                 .initial(initial)
-                                .maxLength(MAX_LENGTH)
+                                .maxLength(resolvedMaxLength)
                                 .build()))
                         .build())
                 .type(DialogType.confirmation(

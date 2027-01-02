@@ -569,6 +569,7 @@ public abstract class AddonPlugin extends JavaPlugin implements TabCompleter, Fe
         if (!this.hasDollProfile) saveDefaultConfig();
         FeatureCondition.register(namespace(), getName());
         manage(net.kaleidoscope.lib.recipe.CraftingPolicy.registerPack(this, namespace()));
+        registerManagedParser(manage(new net.kaleidoscope.lib.fluid.FluidContainerParser(this, namespace())));
         int metricsId = bstatsPluginId();
         if (metricsId > 0) {
             if (getConfig().getBoolean("metrics.enabled", true)) {

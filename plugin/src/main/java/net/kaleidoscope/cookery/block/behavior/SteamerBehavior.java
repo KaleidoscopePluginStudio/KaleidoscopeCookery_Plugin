@@ -607,7 +607,13 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
             controller.markFallingAway();
         }
 
-        Object fallingBlockEntity = FallingBlockEntityGenerator.fall(level, blockPos, blockState);
+        Object fallingBlockEntity;
+        net.kaleidoscope.cookery.block.listener.SteamerTransientBlockListener.beginFall();
+        try {
+            fallingBlockEntity = FallingBlockEntityGenerator.fall(level, blockPos, blockState);
+        } finally {
+            net.kaleidoscope.cookery.block.listener.SteamerTransientBlockListener.endFall();
+        }
         var airborne = customState.with(hasBaseProperty, false);
         if (waterloggedProperty != null) airborne = airborne.with(waterloggedProperty, false);
         PendingData pending = new PendingData(tag, airborne, this.controllerId);

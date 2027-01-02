@@ -2,7 +2,8 @@ package net.kaleidoscope.cookery.advancement;
 
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.block.behavior.RiceCropBehavior;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.CraftEngineItems;
 import net.momirealms.craftengine.bukkit.item.BukkitItemManager;
@@ -51,7 +52,7 @@ public final class AdvancementGameplayListener implements Listener {
         if (definition == null || !NOODLES.equals(definition.settings().consumeReplacement())
                 || !CraftEngineItems.loadedItems().containsKey(NOODLES)) return;
         int remainingDough = event.getPlayer().getInventory().getItem(event.getHand()).getAmount() - 1;
-        FoliaUtil.runLater(() -> {
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), event.getPlayer(), () -> {
             if (event.isCancelled() || !DOUGH.equals(CraftEngineItems.getCustomItemId(event.getItem()))) return;
             // A single dough becomes noodles in hand. A stack keeps its remaining dough;
             // CraftEngine gives the noodles separately after vanilla consumes one copy.
@@ -60,7 +61,7 @@ public final class AdvancementGameplayListener implements Listener {
             Key id = CraftEngineItems.getCustomItemId(replacement);
             if (NOODLES.equals(id) || (DOUGH.equals(id) && remainingDough > 0
                     && replacement.getAmount() == remainingDough)) award.accept(event.getPlayer(), "pull_the_dough");
-        }, null, 1, event.getPlayer());
+        }, 1L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -72,7 +73,8 @@ public final class AdvancementGameplayListener implements Listener {
         var release = new BucketRelease(event, type, event.getBlock().getLocation());
         releases.put(thread, release);
         // Failed or cancelled spawns must not leave a candidate for a later action.
-        FoliaUtil.runLater(() -> releases.remove(thread, release), 1, release.location());
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), release.location(),
+                () -> releases.remove(thread, release), 1L);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -91,23 +93,23 @@ public final class AdvancementGameplayListener implements Listener {
         if (release == null || event.isCancelled() || release.event().isCancelled()
                 || event.getEntityType() != release.type() || !sameBlock(event.getLocation(), release.location())) return;
         var fish = event.getEntity();
-        FoliaUtil.runLater(() -> {
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), fish, () -> {
             if (event.isCancelled() || release.event().isCancelled() || !fish.isValid()) return;
             // Match the mod's 3 x 3 x 1 search, dispatching each block to its owning region.
             AtomicBoolean awarded = new AtomicBoolean();
             for (int x = -1; x <= 1; x++) {
                 for (int z = -1; z <= 1; z++) {
                     Location location = release.location().clone().add(x, 0, z);
-                    FoliaUtil.run(() -> {
+                    SafeScheduler.runRegion(KaleidoscopeCookeryPlugin.instance(), location, () -> {
                         var state = CraftEngineBlocks.getCustomBlockState(location.getBlock());
                         RiceCropBehavior rice = state == null ? null : state.behavior().getFirst(RiceCropBehavior.class);
                         if (rice != null && rice.isGrowthBooster(release.type()) && awarded.compareAndSet(false, true)) {
                             award.accept(release.event().getPlayer(), "place_fish_in_rice_field");
                         }
-                    }, location);
+                    });
                 }
             }
-        }, null, 1, fish);
+        }, 1L);
     }
 
     private static boolean sameBlock(Location first, Location second) {

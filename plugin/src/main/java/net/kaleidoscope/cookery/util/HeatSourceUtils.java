@@ -35,43 +35,37 @@ public final class HeatSourceUtils {
 
         if (StateHolderProxy.INSTANCE.hasProperty(blockState, LIT_PROPERTY)) {
             Object litValue = StateHolderProxy.INSTANCE.getValue(blockState, LIT_PROPERTY);
-            if (litValue instanceof Boolean && (Boolean) litValue) {
+            if (Boolean.TRUE.equals(litValue)) {
                 return true;
             }
         }
 
         Key blockId = BlockStateUtils.getBlockOwnerIdFromState(blockState);
-        if (isHeatSourceBlockId(blockId)) {
-            if (blockId.equals(CAMPFIRE) || blockId.equals(SOUL_CAMPFIRE)) {
-                if (StateHolderProxy.INSTANCE.hasProperty(blockState, LIT_PROPERTY)) {
-                    Object litValue = StateHolderProxy.INSTANCE.getValue(blockState, LIT_PROPERTY);
-                    return litValue instanceof Boolean && (Boolean) litValue;
-                }
-            }
+        if (isAlwaysLitHeatSource(blockId)) {
             return true;
+        }
+        // Unlit campfires already failed the LIT_PROPERTY check above.
+        if (blockId.equals(CAMPFIRE) || blockId.equals(SOUL_CAMPFIRE)) {
+            return false;
         }
 
         return isCustomHeatSource(blockState);
     }
 
-    private static boolean isHeatSourceBlockId(Key blockId) {
+    private static boolean isAlwaysLitHeatSource(Key blockId) {
         return blockId.equals(MAGMA_BLOCK)
                 || blockId.equals(FIRE)
                 || blockId.equals(SOUL_FIRE)
-                || blockId.equals(LAVA)
-                || blockId.equals(CAMPFIRE)
-                || blockId.equals(SOUL_CAMPFIRE);
+                || blockId.equals(LAVA);
     }
 
     private static boolean isCustomHeatSource(Object blockState) {
         try {
-            var optionalCustomState = BlockStateUtils.getOptionalCustomBlockState(blockState);
-            if (optionalCustomState.isPresent()) {
-                ImmutableBlockState state = optionalCustomState.get();
+            ImmutableBlockState state = BlockStateUtils.getNullableCustomBlockState(blockState);
+            if (state != null) {
                 var litProperty = state.owner().value().getProperty("lit");
                 if (litProperty != null) {
-                    Object litValue = state.get(litProperty);
-                    return litValue instanceof Boolean && (Boolean) litValue;
+                    return Boolean.TRUE.equals(state.get(litProperty));
                 }
             }
             return false;

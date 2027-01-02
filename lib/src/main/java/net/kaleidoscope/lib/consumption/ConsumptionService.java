@@ -127,16 +127,6 @@ public final class ConsumptionService {
         uninstallIfUnused();
     }
 
-    /** Clears all handlers (for isolated unit tests). */
-    public void resetForTest() {
-        this.gates.clear();
-        this.replacements.clear();
-        this.beforeHandlers.clear();
-        this.consumeHandlers.clear();
-        this.afterHandlers.clear();
-        this.nestedHandlers.clear();
-    }
-
     public boolean hasActiveHooks() {
         return !this.gates.isEmpty()
                 || !this.replacements.isEmpty()

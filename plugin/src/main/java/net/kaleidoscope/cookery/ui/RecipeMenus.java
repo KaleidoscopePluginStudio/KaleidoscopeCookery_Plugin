@@ -22,7 +22,7 @@ import net.kaleidoscope.cookery.recipe.edit.AccurateRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.ChoppingRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.TeapotRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.FlexRecipeDraft;
-import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.lib.ui.input.MenuInput;
 import net.kaleidoscope.lib.recipe.RecipeEntry;
 import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.lib.ui.GuiIcons;

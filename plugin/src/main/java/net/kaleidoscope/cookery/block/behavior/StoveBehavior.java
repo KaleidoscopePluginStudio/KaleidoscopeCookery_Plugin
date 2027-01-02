@@ -291,8 +291,10 @@ public class StoveBehavior extends BukkitBlockBehavior implements EntityBlock {
             if (BlockGetterProxy.INSTANCE.getBlockState(args[0], pos) != args[1]) return;
             if (LevelWriterProxy.INSTANCE.setBlock(args[0], pos, state.with(litProperty, true).customBlockState().minecraftState(), 3)
                     && projectile.getShooter() instanceof org.bukkit.entity.Player shooter)
-                net.kaleidoscope.cookery.util.FoliaUtil.runEntity(shooter, () -> KaleidoscopeAdvancements.recordEvent(
-                        net.momirealms.craftengine.bukkit.api.BukkitAdaptor.adapt(shooter), "lit_the_stove"));
+                net.kaleidoscope.lib.scheduler.SafeScheduler.runEntityOrNow(
+                        net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin.instance(), shooter,
+                        () -> KaleidoscopeAdvancements.recordEvent(
+                                net.momirealms.craftengine.bukkit.api.BukkitAdaptor.adapt(shooter), "lit_the_stove"));
         } catch (Throwable error) {
             if (error instanceof Error err) throw err;
             throw new IllegalStateException("Cannot ignite stove from projectile", error);

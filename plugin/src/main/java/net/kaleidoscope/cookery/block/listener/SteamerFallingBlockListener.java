@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.block.listener;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 
 import io.papermc.paper.event.player.PlayerTrackEntityEvent;
 import io.papermc.paper.event.player.PlayerUntrackEntityEvent;
@@ -106,11 +108,12 @@ public class SteamerFallingBlockListener implements Listener {
         Object blockPos = LocationUtils.toBlockPos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
         // 延迟一 tick 再掉落 成功落地时 onLand 会在本 tick 内清掉 pendingData
         // 下一 tick 若仍在 pendingData 才说明确实丢失 避免与正常落地重复掉落
-        FoliaUtil.runLater(() -> {
-            if (SteamerBehavior.pendingData.containsKey(nmsEntity)) {
-                SteamerBehavior.dropPendingSteamer(level, blockPos, nmsEntity);
-            }
-        }, 1L, ceWorld.world(), loc.getBlockX() >> 4, loc.getBlockZ() >> 4);
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), bukkitWorld,
+                loc.getBlockX() >> 4, loc.getBlockZ() >> 4, () -> {
+                    if (SteamerBehavior.pendingData.containsKey(nmsEntity)) {
+                        SteamerBehavior.dropPendingSteamer(level, blockPos, nmsEntity);
+                    }
+                }, 1L);
     }
 
     private static boolean isNonDestructiveCause(EntityRemoveEvent.Cause cause) {

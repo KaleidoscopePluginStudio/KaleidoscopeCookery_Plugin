@@ -201,16 +201,36 @@ public final class SafeScheduler {
     }
 
     public static void teleportThen(Plugin plugin, Entity entity, Location destination, Runnable after) {
-        if (plugin == null || !plugin.isEnabled() || entity == null || destination == null) return;
+        teleportThen(plugin, entity, destination, after, null);
+    }
+
+    public static void teleportThen(Plugin plugin, Entity entity, Location destination, Runnable after, Runnable onFailed) {
+        if (plugin == null || !plugin.isEnabled() || entity == null || destination == null) {
+            if (onFailed != null && plugin != null && plugin.isEnabled() && entity != null) {
+                runEntityOrNow(plugin, entity, onFailed);
+            }
+            return;
+        }
         if (!Bukkit.isOwnedByCurrentRegion(entity)) {
             Location target = destination.clone();
-            runEntity(plugin, entity, () -> teleportThen(plugin, entity, target, after));
+            if (!runEntity(plugin, entity, () -> teleportThen(plugin, entity, target, after, onFailed), onFailed)
+                    && onFailed != null) {
+                onFailed.run();
+            }
             return;
         }
         var result = entity.teleportAsync(destination);
-        if (after != null) {
-            result.thenAccept(success -> {
-                if (Boolean.TRUE.equals(success)) runEntityOrNow(plugin, entity, after);
+        if (after != null || onFailed != null) {
+            result.whenComplete((success, error) -> {
+                if (error == null && Boolean.TRUE.equals(success)) {
+                    if (after != null) {
+                        runEntityOrNow(plugin, entity, after);
+                    }
+                } else if (onFailed != null) {
+                    if (!runEntity(plugin, entity, onFailed, onFailed)) {
+                        runEntityOrNow(plugin, entity, onFailed);
+                    }
+                }
             });
         }
     }

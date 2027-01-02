@@ -78,7 +78,17 @@ public final class DataComponentCompat {
     }
 
     public static Key potionId(ItemStack stack) {
-        Object value = getJavaComponent(stack, DataComponentKeys.POTION_CONTENTS);
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        return potionId(wrap(stack));
+    }
+
+    public static Key potionId(Item item) {
+        if (item == null || item.isEmpty()) {
+            return null;
+        }
+        Object value = item.getComponentAsJava(DataComponentKeys.POTION_CONTENTS);
         if (value instanceof String text) {
             return Key.of(text);
         }

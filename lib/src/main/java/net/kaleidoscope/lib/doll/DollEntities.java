@@ -930,6 +930,19 @@ public final class DollEntities implements Listener, AutoCloseable {
                     && System.nanoTime() >= state.bounceUntil
                     && DollNativeBridge.isStationaryAt(raw, last.x(), last.y(), last.z(), last.yaw(), last.pitch())) {
                 state.sleepTicks--;
+                if (state.sleepTicks == 0) {
+                    int bx = (int) Math.floor(last.x());
+                    int by = (int) Math.floor(last.y() - 0.05);
+                    int bz = (int) Math.floor(last.z());
+                    World world = entity.getWorld();
+                    if (by >= world.getMinHeight() && by < world.getMaxHeight()
+                            && Bukkit.isOwnedByCurrentRegion(world, bx >> 4, bz >> 4)
+                            && world.isChunkLoaded(bx >> 4, bz >> 4)
+                            && !world.getBlockAt(bx, by, bz).isPassable()
+                            && !entity.isInWater() && !entity.isInLava()) {
+                        state.sleepTicks = 20;
+                    }
+                }
                 return;
             }
             state.wake();

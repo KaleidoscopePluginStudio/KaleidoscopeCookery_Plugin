@@ -3,6 +3,8 @@ package net.kaleidoscope.lib.hud;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
+import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
+import net.momirealms.craftengine.core.block.ImmutableBlockState;
 import net.momirealms.craftengine.bukkit.plugin.BukkitCraftEngine;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.plugin.CraftEngine;
@@ -25,6 +27,8 @@ public final class BlockHudAccess {
     private final Location location;
     private BlockEntity entity;
     private boolean resolved;
+    private ImmutableBlockState state;
+    private boolean stateResolved;
 
     private BlockHudAccess(Player viewer, Block block, Location location) {
         this.viewer = viewer;
@@ -53,6 +57,16 @@ public final class BlockHudAccess {
             if (previous == null) CURRENT.remove();
             else CURRENT.set(previous);
         }
+    }
+
+    /** Shared by all providers for the current authorized dispatch, including negative results. */
+    public ImmutableBlockState state() {
+        if (!eligible()) return null;
+        if (!stateResolved) {
+            state = CraftEngineBlocks.getCustomBlockState(block);
+            stateResolved = true;
+        }
+        return state;
     }
 
     public BlockEntity entity() {

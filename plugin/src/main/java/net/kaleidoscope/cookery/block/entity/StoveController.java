@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.block.entity;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.util.BlockStates;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 
 import net.kaleidoscope.cookery.block.behavior.StoveBehavior;
 import net.kaleidoscope.cookery.block.entity.render.Particles;
@@ -9,6 +10,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntity;
 import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.block.entity.tick.BlockEntityTicker;
 import net.momirealms.craftengine.core.block.property.Property;
+import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.sound.SoundSource;
 import net.momirealms.craftengine.core.util.Direction;
 import net.momirealms.craftengine.core.util.Key;
@@ -19,10 +21,13 @@ import net.momirealms.craftengine.core.world.World;
 import net.momirealms.craftengine.core.world.chunk.CEChunk;
 import org.bukkit.Particle;
 
+import java.util.Collection;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class StoveController extends BlockEntityController {
     private static final Key CRACKLE = Key.of("minecraft:block.campfire.crackle");
+    private static final double PARTICLE_RANGE_SQ = (Particles.RECEIVER_RADIUS + 2.0) * (Particles.RECEIVER_RADIUS + 2.0);
+    private static final double SOUND_RANGE_SQ = 18.0 * 18.0;
 
     private final StoveBehavior behavior;
     private int tickCount;
@@ -54,22 +59,50 @@ public final class StoveController extends BlockEntityController {
         int chunkX = pos.x() >> 4;
         int chunkZ = pos.z() >> 4;
         CEChunk chunk = ceWorld.getChunkAtIfLoaded(chunkX, chunkZ);
-        if (chunk == null || chunk.getTrackedBy().isEmpty()) {
+        if (chunk == null) {
+            return;
+        }
+        Collection<Player> tracked = chunk.getTrackedBy();
+        if (tracked.isEmpty()) {
             return;
         }
 
-        ThreadLocalRandom random = ThreadLocalRandom.current();
         double x = pos.x() + 0.5;
         double y = pos.y() + 0.5;
         double z = pos.z() + 0.5;
 
+        boolean emitParticles = Particles.applianceEnabled();
+        boolean nearParticle = false;
+        boolean nearSound = false;
+        for (Player viewer : tracked) {
+            double dx = viewer.x() - x;
+            double dy = viewer.y() - y;
+            double dz = viewer.z() - z;
+            double distSq = dx * dx + dy * dy + dz * dz;
+            if (distSq <= SOUND_RANGE_SQ) {
+                nearSound = true;
+                if (emitParticles && distSq <= PARTICLE_RANGE_SQ) {
+                    nearParticle = true;
+                    break;
+                }
+            }
+        }
+        if (!nearSound) {
+            return;
+        }
+
+        ThreadLocalRandom random = ThreadLocalRandom.current();
         boolean crackle = random.nextInt(10) == 0;
+        if (!nearParticle && !crackle) {
+            return;
+        }
         float volume = 0.5f + random.nextFloat();
         float pitch = random.nextFloat() * 0.7f + 0.6f;
 
-        if (!Particles.applianceEnabled()) {
-            if (crackle) FoliaUtil.run(() -> level.playSound(new Vec3d(x, y, z), CRACKLE, volume, pitch, SoundSource.BLOCK),
-                    level, chunkX, chunkZ);
+        org.bukkit.World bukkitWorld = (org.bukkit.World) level.platformWorld();
+        if (!nearParticle) {
+            SafeScheduler.runRegion(KaleidoscopeCookeryPlugin.instance(), bukkitWorld, chunkX, chunkZ,
+                    () -> level.playSound(new Vec3d(x, y, z), CRACKLE, volume, pitch, SoundSource.BLOCK));
             return;
         }
         double sx = x + random.nextDouble() / 3 * (random.nextBoolean() ? 1 : -1);
@@ -91,13 +124,12 @@ public final class StoveController extends BlockEntityController {
         double fz = z + zOffset;
 
         int count = behavior.particleCount;
-        // 末两参是区块坐标 会原样喂给 Bukkit.getRegionScheduler() 传方块坐标会调度到错误的 region
-        FoliaUtil.run(() -> {
+        SafeScheduler.runRegion(KaleidoscopeCookeryPlugin.instance(), bukkitWorld, chunkX, chunkZ, () -> {
             if (crackle) {
                 level.playSound(new Vec3d(x, y, z), CRACKLE, volume, pitch, SoundSource.BLOCK);
             }
             Particles.emit(ceWorld, Particle.SMOKE, sx, sy, sz, count, 0.08, 0.12, 0.08, 0.02, null);
             Particles.emit(ceWorld, Particle.FLAME, fx, fy, fz, count, 0.05, 0.06, 0.05, 0.0, null);
-        }, level, chunkX, chunkZ);
+        });
     }
 }

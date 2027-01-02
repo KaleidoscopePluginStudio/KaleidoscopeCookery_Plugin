@@ -8,7 +8,7 @@ import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.api.MillstoneAnimals;
 import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.util.Localization;
@@ -156,7 +156,7 @@ final class MillstoneAnimalDriver {
             WorldPosition fp = this.controller.position();
             Location furnitureLoc = new Location(
                     (World) fp.world().platformWorld(), fp.x, fp.y, fp.z);
-            FoliaUtil.runLater(this::restoreAnimal, 1L, furnitureLoc);
+            SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), furnitureLoc, this::restoreAnimal, 1L);
         }
     }
 
@@ -349,7 +349,7 @@ final class MillstoneAnimalDriver {
     private boolean ownsLoadedBounds(BoundingBox b) {
         World world = this.controller.getBukkitWorld();
         // Native queries visit neighbouring sections for entities overlapping the box.
-        double margin = FoliaUtil.isFolia() ? 2.0 : 0.0;
+        double margin = SafeScheduler.isFolia() ? 2.0 : 0.0;
         int x0 = ((int) Math.floor(b.getMinX() - margin)) >> 4;
         int x1 = ((int) Math.floor(b.getMaxX() + margin)) >> 4;
         int z0 = ((int) Math.floor(b.getMinZ() - margin)) >> 4;
@@ -437,7 +437,7 @@ final class MillstoneAnimalDriver {
             return;
         }
         Object raw = this.pullingAnimalRaw;
-        if (raw == null || FoliaUtil.isFolia()) {
+        if (raw == null || SafeScheduler.isFolia()) {
             raw = CraftEntityProxy.INSTANCE.getEntity(animal);
             this.pullingAnimalRaw = raw;
         }
@@ -585,7 +585,7 @@ final class MillstoneAnimalDriver {
 
         if (doInitialTeleport) {
             AnimalMovement initial = new AnimalMovement(this.controller.orbitAngle, 0);
-            if (FoliaUtil.isFolia()) {
+            if (SafeScheduler.isFolia()) {
                 this.animalMovement = initial;
                 animal.teleportAsync(initialLocation).whenComplete((success, error) ->
                         initial.finish(error == null && Boolean.TRUE.equals(success)));
@@ -666,7 +666,7 @@ final class MillstoneAnimalDriver {
             this.controller.stopSpinning();
             return;
         }
-        if (FoliaUtil.isFolia()) {
+        if (SafeScheduler.isFolia()) {
             AnimalMovement initial = new AnimalMovement(this.controller.orbitAngle, 0);
             this.animalMovement = initial;
             living.teleportAsync(loc).whenComplete((success, error) ->
@@ -694,7 +694,8 @@ final class MillstoneAnimalDriver {
         if (recipient == null) {
             this.controller.ejectLead();
         } else if (recipient.platformPlayer() instanceof org.bukkit.entity.Player player) {
-            FoliaUtil.runEntity(player, () -> InventoryUtils.give(recipient, InventoryUtils.createOrEmpty(ItemKeys.LEAD)));
+            SafeScheduler.runEntityOrNow(KaleidoscopeCookeryPlugin.instance(), player,
+                    () -> InventoryUtils.give(recipient, InventoryUtils.createOrEmpty(ItemKeys.LEAD)));
         } else {
             InventoryUtils.give(recipient, InventoryUtils.createOrEmpty(ItemKeys.LEAD));
         }
@@ -838,7 +839,7 @@ final class MillstoneAnimalDriver {
     }
 
     private static void restoreReleasedAnimal(LivingEntity animal, boolean previousAI, boolean previousGravity) {
-        FoliaUtil.runEntity(animal, () -> {
+        SafeScheduler.runEntityOrNow(KaleidoscopeCookeryPlugin.instance(), animal, () -> {
             if (!animal.isValid() || MillstoneController.ACTIVE_ANIMAL_PULLERS.containsKey(animal.getUniqueId())) {
                 return;
             }

@@ -1,6 +1,6 @@
 package net.kaleidoscope.cookery.block.listener;
 
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.cookery.api.MillstoneAnimals;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.block.entity.MillstoneController;
@@ -35,8 +35,8 @@ public class MillstoneAnimalListener implements Listener {
         MillstoneController ctrl = MillstoneController.ACTIVE_ANIMAL_PULLERS.get(uuid);
         if (ctrl == null) return;
         // retired 表示实体已永久移除 只能做纯内存清理 stopSpinning 会写实体状态并掉落拴绳
-        FoliaUtil.run(
-                ctrl::stopSpinning, ctrl::releaseAnimalRefs, event.getEntity());
+        SafeScheduler.runEntity(KaleidoscopeCookeryPlugin.instance(), event.getEntity(),
+                ctrl::stopSpinning, ctrl::releaseAnimalRefs);
     }
 
     // 禁止玩家骑乘正在拉磨的生物

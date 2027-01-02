@@ -8,11 +8,12 @@ import net.kaleidoscope.cookery.block.entity.TeapotBar;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.TeapotLiquid;
-import net.kaleidoscope.cookery.ui.input.DialogChoicePrompt;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.util.Localization;
 import net.kaleidoscope.lib.lang.LibLang;
+import net.kaleidoscope.lib.ui.ConfirmMenu;
 import net.kaleidoscope.lib.ui.GuiIcons;
+import net.kaleidoscope.lib.ui.input.DialogChoicePrompt;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;
@@ -207,6 +208,20 @@ public final class MenuIcons {
     // 按钮一律先 cancel 再跑逻辑 任何一条分支漏 cancel 都是刷物品口子
     public static GuiElement button(Item item, Runnable action) {
         return GuiIcons.button(item, action);
+    }
+
+    public static void confirm(org.bukkit.entity.Player bukkitPlayer, String title, List<String> detail,
+                               Runnable onConfirm, Runnable onCancel) {
+        ConfirmMenu.open(
+                bukkitPlayer,
+                title,
+                detail,
+                iconKey(MenuButton.FILLER),
+                iconKey(MenuButton.DELETE),
+                iconKey(MenuButton.BACK),
+                onConfirm,
+                onCancel
+        );
     }
 
     public static GuiElement back(Player viewer, Runnable action) {

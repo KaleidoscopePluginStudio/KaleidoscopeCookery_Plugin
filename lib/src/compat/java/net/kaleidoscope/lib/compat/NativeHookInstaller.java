@@ -18,9 +18,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import net.kaleidoscope.lib.hook.ActiveHook;
 import net.kaleidoscope.lib.hook.BridgeBytecode;
 import net.kaleidoscope.lib.hook.NativeHookRegistry;
 import net.momirealms.craftengine.core.util.ReflectionUtils;
@@ -60,6 +62,14 @@ public final class NativeHookInstaller {
     public @interface HookSlot { }
 
     /**
+     * Transform-time parameter annotation for binding a target {@link Class} constant into
+     * ByteBuddy {@link Advice} methods via {@link #adviceForSlot(Class, int, Class)}.
+     */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target(ElementType.PARAMETER)
+    public @interface TargetClass { }
+
+    /**
      * Handle for a ByteBuddy retransformation hook with atomic rollback on incomplete transformation
      * and idempotent {@link #close()}.
      */
@@ -89,7 +99,7 @@ public final class NativeHookInstaller {
      * Handle for a {@link NativeHookRegistry}-backed slotted retransformation hook.
      * Owns slot allocation, activation toggling, binding, retransformation, and atomic rollback/cleanup.
      */
-    public static final class SlottedHook implements AutoCloseable {
+    public static final class SlottedHook implements ActiveHook {
         private final ClassLoader serverLoader;
         private final int slot;
         private final Object callback;
@@ -107,6 +117,7 @@ public final class NativeHookInstaller {
             return this.slot;
         }
 
+        @Override
         public synchronized void setActive(boolean active) {
             if (!this.closed) {
                 setSlotActive(this.serverLoader, this.slot, active);
@@ -124,6 +135,66 @@ public final class NativeHookInstaller {
                 this.hook.close();
             } finally {
                 unbindSlot(this.serverLoader, this.slot, this.callback);
+            }
+        }
+    }
+
+    /**
+     * Handle for a {@link NativeHookRegistry}-backed multi-slot retransformation hook sharing one
+     * synchronized active toggle and atomic rollback/cleanup across 2 or more slots.
+     */
+    public static final class MultiSlottedHook implements ActiveHook {
+        private final ClassLoader serverLoader;
+        private final int[] slots;
+        private final Object[] callbacks;
+        private final InstalledHook hook;
+        private boolean active;
+        private boolean closed;
+
+        private MultiSlottedHook(ClassLoader serverLoader, int[] slots, Object[] callbacks,
+                                 boolean initiallyActive, InstalledHook hook) {
+            this.serverLoader = serverLoader;
+            this.slots = slots;
+            this.callbacks = callbacks;
+            this.active = initiallyActive;
+            this.hook = hook;
+        }
+
+        public int slot(int index) {
+            return this.slots[index];
+        }
+
+        public int slotCount() {
+            return this.slots.length;
+        }
+
+        @Override
+        public synchronized void setActive(boolean active) {
+            if (this.closed || this.active == active) {
+                return;
+            }
+            this.active = active;
+            for (int slot : this.slots) {
+                setSlotActive(this.serverLoader, slot, active);
+            }
+        }
+
+        @Override
+        public synchronized void close() {
+            if (this.closed) {
+                return;
+            }
+            this.closed = true;
+            this.active = false;
+            for (int slot : this.slots) {
+                setSlotActive(this.serverLoader, slot, false);
+            }
+            try {
+                this.hook.close();
+            } finally {
+                for (int i = 0; i < this.slots.length; i++) {
+                    unbindSlot(this.serverLoader, this.slots[i], this.callbacks[i]);
+                }
             }
         }
     }
@@ -318,6 +389,13 @@ public final class NativeHookInstaller {
 
     public static Advice adviceForSlot(Class<?> adviceClass, int slot) {
         return Advice.withCustomMapping().bind(HookSlot.class, slot).to(adviceClass);
+    }
+
+    public static Advice adviceForSlot(Class<?> adviceClass, int slot, Class<?> targetClass) {
+        return Advice.withCustomMapping()
+                .bind(HookSlot.class, slot)
+                .bind(TargetClass.class, Objects.requireNonNull(targetClass, "targetClass"))
+                .to(adviceClass);
     }
 
     public static InstalledHook retransform(String description,
@@ -537,6 +615,88 @@ public final class NativeHookInstaller {
         } catch (Throwable error) {
             setSlotActive(serverLoader, slot, false);
             unbindSlot(serverLoader, slot, callback);
+            throw error;
+        }
+    }
+
+    public static MultiSlottedHook installMultiSlotted(ClassLoader serverLoader,
+                                                       String description,
+                                                       String[] keys,
+                                                       Object[] callbacks,
+                                                       ElementMatcher<? super TypeDescription> typeMatcher,
+                                                       int expectedCount,
+                                                       boolean disableTypeValidation,
+                                                       boolean initiallyActive,
+                                                       Function<int[], AgentBuilder.Transformer> transformerFactory) {
+        Objects.requireNonNull(serverLoader, "serverLoader");
+        Objects.requireNonNull(description, "description");
+        Objects.requireNonNull(keys, "keys");
+        Objects.requireNonNull(callbacks, "callbacks");
+        Objects.requireNonNull(transformerFactory, "transformerFactory");
+        if (keys.length == 0 || keys.length != callbacks.length) {
+            throw new IllegalArgumentException("Hook keys and callbacks must be non-empty and equal length");
+        }
+        int[] slots = new int[keys.length];
+        Object[] copiedCallbacks = callbacks.clone();
+        int bound = 0;
+        try {
+            for (int i = 0; i < keys.length; i++) {
+                Objects.requireNonNull(keys[i], "hook key");
+                Objects.requireNonNull(copiedCallbacks[i], "hook callback");
+                slots[i] = allocateSlot(serverLoader, keys[i]);
+                bindSlot(serverLoader, slots[i], copiedCallbacks[i]);
+                setSlotActive(serverLoader, slots[i], initiallyActive);
+                bound = i + 1;
+            }
+            InstalledHook installed = retransform(
+                    description, typeMatcher, expectedCount, disableTypeValidation, transformerFactory.apply(slots.clone()));
+            return new MultiSlottedHook(serverLoader, slots, copiedCallbacks, initiallyActive, installed);
+        } catch (Throwable error) {
+            for (int i = 0; i < bound; i++) {
+                setSlotActive(serverLoader, slots[i], false);
+                unbindSlot(serverLoader, slots[i], copiedCallbacks[i]);
+            }
+            throw error;
+        }
+    }
+
+    public static MultiSlottedHook installMultiSlotted(ClassLoader serverLoader,
+                                                       String description,
+                                                       String[] keys,
+                                                       Object[] callbacks,
+                                                       Set<String> expectedTypes,
+                                                       boolean disableTypeValidation,
+                                                       boolean initiallyActive,
+                                                       Function<int[], AgentBuilder.Transformer> transformerFactory) {
+        Objects.requireNonNull(serverLoader, "serverLoader");
+        Objects.requireNonNull(description, "description");
+        Objects.requireNonNull(keys, "keys");
+        Objects.requireNonNull(callbacks, "callbacks");
+        Objects.requireNonNull(expectedTypes, "expectedTypes");
+        Objects.requireNonNull(transformerFactory, "transformerFactory");
+        if (keys.length == 0 || keys.length != callbacks.length) {
+            throw new IllegalArgumentException("Hook keys and callbacks must be non-empty and equal length");
+        }
+        int[] slots = new int[keys.length];
+        Object[] copiedCallbacks = callbacks.clone();
+        int bound = 0;
+        try {
+            for (int i = 0; i < keys.length; i++) {
+                Objects.requireNonNull(keys[i], "hook key");
+                Objects.requireNonNull(copiedCallbacks[i], "hook callback");
+                slots[i] = allocateSlot(serverLoader, keys[i]);
+                bindSlot(serverLoader, slots[i], copiedCallbacks[i]);
+                setSlotActive(serverLoader, slots[i], initiallyActive);
+                bound = i + 1;
+            }
+            InstalledHook installed = retransform(
+                    description, expectedTypes, disableTypeValidation, transformerFactory.apply(slots.clone()));
+            return new MultiSlottedHook(serverLoader, slots, copiedCallbacks, initiallyActive, installed);
+        } catch (Throwable error) {
+            for (int i = 0; i < bound; i++) {
+                setSlotActive(serverLoader, slots[i], false);
+                unbindSlot(serverLoader, slots[i], copiedCallbacks[i]);
+            }
             throw error;
         }
     }

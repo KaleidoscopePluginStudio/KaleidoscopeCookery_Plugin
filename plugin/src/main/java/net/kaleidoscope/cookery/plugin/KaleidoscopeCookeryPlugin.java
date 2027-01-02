@@ -42,13 +42,13 @@ import net.kaleidoscope.cookery.recipe.FoodGroups;
 import net.kaleidoscope.cookery.recipe.FoodRecipeManager;
 import net.kaleidoscope.cookery.ui.RecipeMenuConfig;
 import net.kaleidoscope.cookery.ui.RecipeMenus;
-import net.kaleidoscope.cookery.ui.input.AnvilTextPrompt;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.kaleidoscope.lib.ui.input.AnvilTextPrompt;
 import net.kaleidoscope.lib.ui.input.SignTextPrompt;
 import net.kaleidoscope.lib.recipe.RecipeHub;
 import net.kaleidoscope.cookery.item.ItemIcons;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.ConsoleMessages;
-import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.UUIDUtils;
 
@@ -102,6 +102,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
     private final List<net.kaleidoscope.lib.block.StateBlockShape> blockShapes = new ArrayList<>();
     private net.kaleidoscope.lib.block.NativeShapeUnload shapeUnload;
     private AutoCloseable recipePack;
+    private net.kaleidoscope.lib.fluid.FluidContainerParser fluidContainers;
     private volatile KitchenEffectRuntime effectRuntime;
     private final List<ManagedConfigParser> managedParsers = new ArrayList<>();
 
@@ -129,7 +130,6 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
 
     @Override
     public void onEnable() {
-        FoliaUtil.reset();
         VillageKitchenLifecycle.enable(this);
         instance = this;
         warmUpShutdownClasses();
@@ -158,6 +158,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
                 .ignoreOP(true)
                 .bypassPermission("kaleidoscopecookery.antigrief.bypass")
                 .build();
+        this.fluidContainers = new net.kaleidoscope.lib.fluid.FluidContainerParser(this, "kaleidoscopecookery");
+        registerManagedParser(this.fluidContainers);
         FoodRecipeManager.registerParsers();
         MillstoneAnimals.registerParser();
         ItemTags.registerParser();
@@ -193,7 +195,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.item.RecipeBinder(), this);
         getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.item.CookeryManual(this), this);
         getServer().getPluginManager().registerEvents(new CraftEngineRegistryCheckListener(this), this);
-        if (FoliaUtil.isFolia()) {
+        if (SafeScheduler.isFolia()) {
             TrashCanRespawnListener.registerFoliaPackets(this);
         } else {
             TrashCanRespawnListener.registerBukkitEvents(this);
@@ -262,6 +264,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
             }
         }
         retireManagedParsers();
+        closeQuietly(this.fluidContainers);
+        this.fluidContainers = null;
         closeQuietly(this.recipePack);
         this.recipePack = null;
         net.kaleidoscope.lib.recipe.GameplaySettings.stop();
@@ -282,9 +286,8 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         if (steamerTransients != null) steamerTransients.close();
         if (baoziThrows != null) baoziThrows.close();
         closeAdvancements();
-        FoliaUtil.shutdown();
         // 关服时把还在垃圾桶里的玩家放出来 还原模式与头盔
-        if (FoliaUtil.isFolia()) {
+        if (SafeScheduler.isFolia()) {
             TrashCanRespawnListener.uninstallAll();
         }
         TrashCanController.releaseAll();

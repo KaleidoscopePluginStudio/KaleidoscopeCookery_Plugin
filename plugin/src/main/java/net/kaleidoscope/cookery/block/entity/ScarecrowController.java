@@ -9,7 +9,6 @@ import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.ChunkIndex;
 import net.kaleidoscope.cookery.util.DropUtils;
-import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.util.LightBlocks;
@@ -371,7 +370,7 @@ public final class ScarecrowController extends FurnitureController {
         if (!Bukkit.isOwnedByCurrentRegion(anchor) || !anchor.isValid()
                 || !Bukkit.isOwnedByCurrentRegion(parrot) || !parrot.isValid() || parrot.getWorld() != world
                 || parrot.isInsideVehicle() || !anchor.addPassenger(parrot)) {
-            FoliaUtil.runEntity(anchor, anchor::remove);
+            SafeScheduler.runEntityOrNow(KaleidoscopeCookeryPlugin.instance(), anchor, anchor::remove);
             return;
         }
         this.perchUuid = anchor.getUniqueId();
@@ -393,7 +392,7 @@ public final class ScarecrowController extends FurnitureController {
             anchor.remove();
         };
         if (unloading) SafeScheduler.runEntity(KaleidoscopeCookeryPlugin.instance(), anchor, release);
-        else FoliaUtil.runEntity(anchor, release);
+        else SafeScheduler.runEntityOrNow(KaleidoscopeCookeryPlugin.instance(), anchor, release);
     }
 
 

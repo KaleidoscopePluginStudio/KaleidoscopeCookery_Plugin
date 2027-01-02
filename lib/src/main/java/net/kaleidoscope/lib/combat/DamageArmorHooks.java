@@ -112,12 +112,6 @@ public final class DamageArmorHooks {
         syncNativeActive();
     }
 
-    /** Clears all entries (for isolated unit tests). */
-    public void resetForTest() {
-        this.armorEntries.clear();
-        this.magicEntries.clear();
-    }
-
     public Float evaluate(Stage stage, Object nativeLivingEntity, Object nativeDamageSource, float damage) {
         CopyOnWriteArrayList<Entry> list = stage == Stage.ARMOR ? this.armorEntries : this.magicEntries;
         for (Entry entry : list) {

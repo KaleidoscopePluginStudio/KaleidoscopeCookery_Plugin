@@ -279,6 +279,56 @@ public final class FruitBasketController extends BlockEntityController {
         return putOn(item);
     }
 
+    /** Region-local, one-shot transaction. Stage both directions without changing a live slot or display. */
+    public final class Batch {
+        private final List<Item> before = snapshotSlots();
+        // insert() replaces, never mutates, occupied stacks. Keep the initial copies for the stale check.
+        private final Item[] next = before.toArray(Item[]::new);
+        private boolean committed;
+        private boolean changed;
+
+        private Batch() { }
+
+        public int insert(Item stack) {
+            int moved = FruitBasketController.insert(next, stack);
+            changed |= moved > 0;
+            return moved;
+        }
+
+        public Item get(int slot) {
+            return next[slot].isEmpty() ? Item.empty() : next[slot].copy();
+        }
+
+        public void take(int slot, int count) {
+            Item stack = next[slot];
+            if (count <= 0 || count > stack.count()) throw new IllegalArgumentException("Invalid basket debit");
+            next[slot] = count == stack.count() ? Item.empty() : stack.copyWithCount(stack.count() - count);
+            changed = true;
+        }
+
+        public boolean ready() {
+            if (!changed || committed || removed || !isOwnedByRegion()) return false;
+            for (int i = 0; i < SLOTS; i++) {
+                Item expected = before.get(i), actual = items[i];
+                if (expected.isEmpty() ? !actual.isEmpty() : actual.isEmpty()
+                        || expected.count() != actual.count() || !expected.isSimilar(actual)) return false;
+            }
+            return true;
+        }
+
+        public boolean commit() {
+            if (!ready()) return false;
+            committed = true;
+            System.arraycopy(next, 0, items, 0, SLOTS);
+            refresh();
+            return true;
+        }
+    }
+
+    public Batch beginBatch() {
+        return !removed && isOwnedByRegion() ? new Batch() : null;
+    }
+
     /** Extracts up to {@code maxAmount} items from {@code slot} and refreshes displays. */
     public Item extractSlot(int slot, int maxAmount) {
         if (!isOwnedByRegion() || slot < 0 || slot >= SLOTS || maxAmount <= 0 || this.items[slot].isEmpty()) {

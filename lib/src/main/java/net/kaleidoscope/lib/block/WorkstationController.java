@@ -269,6 +269,12 @@ public class WorkstationController extends BlockEntityController {
         });
     }
 
+    /** Like exchange, but a stale source may veto the commit and roll the inventory back. */
+    protected final boolean exchangeConfirmed(Player player, EquipmentSlot hand, ItemStack reward,
+                                              BooleanSupplier valid, BooleanSupplier commit) {
+        return transfer(player, List.of(reward), hand, false, false, valid, commit);
+    }
+
     protected final boolean consume(Player player, EquipmentSlot hand, List<ItemStack> rewards, BooleanSupplier valid, Runnable remove) {
         return transfer(player, rewards, hand, true, false, valid, () -> {
             remove.run();

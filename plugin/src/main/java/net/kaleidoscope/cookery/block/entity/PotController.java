@@ -40,7 +40,8 @@ import net.kaleidoscope.cookery.recipe.CookingPlan;
 import net.kaleidoscope.cookery.recipe.ExactFoodRecipe;
 import net.kaleidoscope.cookery.util.Localization;
 import net.kaleidoscope.cookery.util.EventUtils;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.item.ItemNames;
 import net.kaleidoscope.cookery.api.PotCookConditions;
@@ -517,7 +518,7 @@ public class PotController extends BlockEntityController {
 
     private void notifyCooker(Player player, net.momirealms.craftengine.libraries.adventure.text.Component message) {
         if (player.platformPlayer() instanceof org.bukkit.entity.Player bukkitPlayer) {
-            FoliaUtil.runEntity(bukkitPlayer, () -> player.sendActionBar(message));
+            SafeScheduler.runEntityOrNow(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> player.sendActionBar(message));
         } else {
             player.sendActionBar(message);
         }

@@ -5,7 +5,6 @@ import net.kaleidoscope.cookery.block.behavior.TrashCanBehavior;
 import net.kaleidoscope.cookery.util.BlockEntityNbt;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.kaleidoscope.cookery.util.InteractGuard;
-import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.block.entity.render.Particles;
 import net.kaleidoscope.cookery.block.entity.render.TrackedPlayers;
 import net.kaleidoscope.lib.effect.TrackedLivingEffect;
@@ -323,11 +322,11 @@ public class TrashCanController extends FurnitureController {
             if (delay <= 0) {
                 send.run();
             } else {
-                FoliaUtil.runLater(send, delay, loc);
+                SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), loc, send, delay);
             }
         }
         int totalTicks = (int) frames[frames.length - 1][0];
-        FoliaUtil.runLater(() -> animating = false, totalTicks, loc);
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), loc, () -> animating = false, totalTicks);
     }
 
     private void sendToReadyRecipients(List<Player> recipients, World expectedWorld, Object packet) {
@@ -401,21 +400,21 @@ public class TrashCanController extends FurnitureController {
         scheduleHelmetResend(gen, player);
         Entity cam = gen.camera;
         TrashCanPacketInterceptor.addTeleportBlocker(player);
-        FoliaUtil.runLater(() -> {
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), player, () -> {
             if (seat == gen && player.isOnline() && player.getGameMode() == GameMode.SPECTATOR
                     && Bukkit.isOwnedByCurrentRegion(cam) && cam.isValid() && player.getWorld() == cam.getWorld()) {
                 player.setSpectatorTarget(cam);
             } else if (seat == gen) {
                 exit();
             }
-        }, null, 1L, player);
+        }, null, 1L);
 
         element.setItemsHidden(true);
         clearNearbyHostility(player);
         playEnterAnimation();
         // 进入摆动结束后转入占用待机 盖子微抬 眼睛冒出 并开始微动循环
         int enterEnd = (int) LID_ENTER[LID_ENTER.length - 1][0] + 1;
-        FoliaUtil.runLater(() -> beginOccupiedIdle(gen), enterEnd, topCenter());
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), topCenter(), () -> beginOccupiedIdle(gen), enterEnd);
     }
 
     // 进桶头盔
@@ -442,8 +441,8 @@ public class TrashCanController extends FurnitureController {
     // 南瓜遮罩由客户端读自己背包的头盔槽渲染 必须发容器槽位包 装备包另发一份让旁人可见
     private void scheduleHelmetResend(Seat gen, org.bukkit.entity.Player player) {
         TrashCanPacketInterceptor.sendFakeHelmet(player, helmetStack());
-        FoliaUtil.runLater(
-                () -> occupancyTick(gen, player), null, HELMET_RESEND_INTERVAL, player);
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), player,
+                () -> occupancyTick(gen, player), null, HELMET_RESEND_INTERVAL);
     }
 
     private void occupancyTick(Seat gen, org.bukkit.entity.Player player) {
@@ -457,8 +456,8 @@ public class TrashCanController extends FurnitureController {
             return;
         }
         TrashCanPacketInterceptor.sendFakeHelmet(player, helmetStack());
-        FoliaUtil.runLater(
-                () -> occupancyTick(gen, player), null, HELMET_RESEND_INTERVAL, player);
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), player,
+                () -> occupancyTick(gen, player), null, HELMET_RESEND_INTERVAL);
     }
 
     private boolean isSpectatingCamera(Seat gen, org.bukkit.entity.Player player) {
@@ -488,7 +487,7 @@ public class TrashCanController extends FurnitureController {
         } else {
             playEyeTrack(EYE_SWAY);
         }
-        FoliaUtil.runLater(() -> scheduleIdle(gen), IDLE_PERIOD, topCenter());
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), topCenter(), () -> scheduleIdle(gen), IDLE_PERIOD);
     }
 
     // 播放一条眼睛轨道 每个关键帧把下一帧目标发给追踪玩家 Y 叠加在冒出基准上
@@ -553,7 +552,7 @@ public class TrashCanController extends FurnitureController {
     private void exit(boolean shutdown, boolean defer) {
         Seat current = seat;
         if (current == null) return;
-        if (shutdown && FoliaUtil.isFolia() && Bukkit.isStopping()) {
+        if (shutdown && SafeScheduler.isFolia() && Bukkit.isStopping()) {
             // Neither scheduler is guaranteed to tick. The display is transient; keep the PDC for login.
             detach(current);
             return;
@@ -575,7 +574,7 @@ public class TrashCanController extends FurnitureController {
                         if (Bukkit.isOwnedByCurrentRegion(player)) restoreMode(current);
                         else SafeScheduler.runEntity(owner, player, () -> restoreMode(current));
                     };
-                    FoliaUtil.teleportThen(player, out, restore, restore);
+                    SafeScheduler.teleportThen(owner, player, out, restore, restore);
                 }
             } finally {
                 clearSeat(current, shutdown);
@@ -617,7 +616,7 @@ public class TrashCanController extends FurnitureController {
     private void clearSeat(Seat current, boolean shutdown) {
         var owner = shutdown ? Bukkit.getPluginManager().getPlugin("CraftEngine") : KaleidoscopeCookeryPlugin.instance();
         // Retirement and chunk unloading can run inside entity removal; defer world mutations.
-        if (shutdown && !FoliaUtil.isFolia()) current.camera.remove();
+        if (shutdown && !SafeScheduler.isFolia()) current.camera.remove();
         else SafeScheduler.runEntity(owner, current.camera, current.camera::remove);
         if (!shutdown && current.exit.isWorldLoaded()) SafeScheduler.runRegion(owner, current.exit, () -> {
             if (seat != null || !isRegisteredAtBlock()) return;
@@ -665,8 +664,8 @@ public class TrashCanController extends FurnitureController {
         }
         // 延后一 tick 待重生完成再还原游戏模式 否则可能被重生逻辑盖掉
         // 重生会换位置 必须走实体调度器 按坐标排会落到旧 region
-        FoliaUtil.runLater(
-                () -> restoreIfCrashed(player), null, 1L, player);
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), player,
+                () -> restoreIfCrashed(player), null, 1L);
     }
 
     // 只松开占用/相机/拦截 不传送不改模式(交给上面延后的 restoreIfCrashed) 先移除登记再解旁观避免重入
@@ -689,7 +688,7 @@ public class TrashCanController extends FurnitureController {
     private static final double HOSTILITY_CLEAR_RADIUS = 32;
 
     private void clearNearbyHostility(org.bukkit.entity.Player player) {
-        if (FoliaUtil.isFolia()) {
+        if (SafeScheduler.isFolia()) {
             return;
         }
         for (Entity e : player.getWorld().getNearbyEntities(
@@ -734,7 +733,7 @@ public class TrashCanController extends FurnitureController {
             scheduleFrame(send, delay, loc);
         }
         int total = (int) LID_ENTER[LID_ENTER.length - 1][0];
-        FoliaUtil.runLater(() -> animating = false, total, loc);
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), loc, () -> animating = false, total);
     }
 
     private void scheduleFrame(Runnable send, int delay, Location loc) {
@@ -742,9 +741,9 @@ public class TrashCanController extends FurnitureController {
             send.run();
         } else {
             Seat current = seat;
-            FoliaUtil.runLater(() -> {
+            SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), loc, () -> {
                 if (seat == current && current != null && !this.removed && furniture().isValid()) send.run();
-            }, delay, loc);
+            }, delay);
         }
     }
 
@@ -756,13 +755,13 @@ public class TrashCanController extends FurnitureController {
         if (ctrl == null || ctrl.isOccupied() || ctrl.isAnimating() || !ctrl.canHide(player)) {
             return;
         }
-        FoliaUtil.runLater(() -> {
+        SafeScheduler.runEntityDelayed(KaleidoscopeCookeryPlugin.instance(), player, () -> {
             if (player.isOnline() && !player.isDead() && Bukkit.isOwnedByCurrentRegion(landing)
                     && findUnder(player.getLocation()) == ctrl
                     && !ctrl.isOccupied() && !ctrl.isAnimating()) {
                 ctrl.enter(player);
             }
-        }, null, 1L, player);
+        }, null, 1L);
     }
 
     // 按玩家脚下方块查询唯一垃圾桶 脚下方块或其下一格 检测到多个则返回 null 不进入

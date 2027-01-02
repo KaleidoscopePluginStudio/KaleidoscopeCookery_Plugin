@@ -1,11 +1,12 @@
 package net.kaleidoscope.cookery.block.entity;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.lib.compat.PacketTransport;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 
 import net.momirealms.craftengine.core.block.entity.render.element.BlockEntityElement;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
-import net.momirealms.craftengine.core.plugin.scheduler.SchedulerTask;
 import net.momirealms.craftengine.core.world.WorldPosition;
 import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundBundlePacketProxy;
 import org.jetbrains.annotations.NotNull;
@@ -26,7 +27,7 @@ public final class PotElement implements BlockEntityElement {
     private final WorldPosition basePos;
     private final ItemDisplaySet display = new ItemDisplaySet(SLOTS);
     private final float[] randomAngles = new float[SLOTS];
-    private final List<SchedulerTask> animationTasks = new ArrayList<>();
+    private final List<ScheduledTask> animationTasks = new ArrayList<>();
 
     public PotElement(@NotNull PotController controller, @NotNull WorldPosition position) {
         this.controller = controller;
@@ -107,6 +108,36 @@ public final class PotElement implements BlockEntityElement {
     }
 
     private void buildSlotPacket(int index, Item item) {
+        ItemDisplayPackets packets = prepareSlotPackets(index, item);
+        display.setPackets(index, packets.spawn(display.id(index), display.uuid(index)), packets.meta(display.id(index)));
+    }
+
+    public void refreshPackets() {
+        display.batch(batch -> {
+            if (shouldShowResult()) {
+                buildSlotPacket(batch, 0, controller.result());
+                for (int i = 1; i < SLOTS; i++) {
+                    batch.clear(i);
+                }
+                return;
+            }
+            List<Item> items = controller.ingredients();
+            for (int i = 0; i < SLOTS; i++) {
+                if (i < items.size()) {
+                    buildSlotPacket(batch, i, items.get(i));
+                } else {
+                    batch.clear(i);
+                }
+            }
+        });
+    }
+
+    private void buildSlotPacket(ItemDisplaySet.Batch batch, int index, Item item) {
+        ItemDisplayPackets packets = prepareSlotPackets(index, item);
+        batch.setPackets(index, packets.spawn(display.id(index), display.uuid(index)), packets.meta(display.id(index)));
+    }
+
+    private ItemDisplayPackets prepareSlotPackets(int index, Item item) {
         Random random = new Random(controller.seed() + index);
         float stackHeight = index * 0.025f;
         float angle = (float) Math.toRadians(index * 45 + random.nextFloat() * 90);
@@ -123,11 +154,7 @@ public final class PotElement implements BlockEntityElement {
         if (controller.stage() == PotStage.BURNT) {
             packets.brightness(burntBrightness(controller.currentTick(), controller.burntToCharcoalTime()));
         }
-        display.setPackets(index, packets.spawn(display.id(index), display.uuid(index)), packets.meta(display.id(index)));
-    }
-
-    public void refreshPackets() {
-        for (int i = 0; i < SLOTS; i++) refreshSlotPacket(i);
+        return packets;
     }
 
     public static int burntBrightness(int currentTick, int totalBurnTime) {
@@ -182,9 +209,11 @@ public final class PotElement implements BlockEntityElement {
                 }
             };
             if (delay == 0) phaseRunnable.run();
-            else animationTasks.add(FoliaUtil.runLater(phaseRunnable, delay, world, chunkX, chunkZ));
+            else animationTasks.add(SafeScheduler.runRegionDelayed(
+                    KaleidoscopeCookeryPlugin.instance(), expectedWorld, chunkX, chunkZ, phaseRunnable, delay));
         }
-        animationTasks.add(FoliaUtil.runLater(animationTasks::clear, stepDuration * 8L, world, chunkX, chunkZ));
+        animationTasks.add(SafeScheduler.runRegionDelayed(
+                KaleidoscopeCookeryPlugin.instance(), expectedWorld, chunkX, chunkZ, animationTasks::clear, stepDuration * 8L));
     }
 
     private static boolean isViewerReady(Player p, org.bukkit.World expectedWorld) {
@@ -206,7 +235,7 @@ public final class PotElement implements BlockEntityElement {
 
     private void cancelAnimationTasks() {
         animationTasks.forEach(task -> {
-            if (task != null && !task.cancelled()) task.cancel();
+            if (task != null && !task.isCancelled()) task.cancel();
         });
         animationTasks.clear();
     }

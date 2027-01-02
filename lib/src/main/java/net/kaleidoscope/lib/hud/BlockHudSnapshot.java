@@ -206,6 +206,24 @@ public record BlockHudSnapshot(
         return "@tr:" + key + "|" + fallback;
     }
 
+    public static String formatSeconds(int seconds) {
+        int clamped = Math.max(0, seconds);
+        if (clamped >= 60) {
+            int mins = clamped / 60;
+            int secs = clamped % 60;
+            return mins + "m " + (secs < 10 ? "0" : "") + secs + "s";
+        }
+        return clamped + "s";
+    }
+
+    public static String formatTicks(int ticks) {
+        return formatSeconds(Math.max(0, (ticks + 19) / 20));
+    }
+
+    public static boolean isChinese(Player player) {
+        return player != null && "zh".equals(player.locale().getLanguage());
+    }
+
     public static Builder builder(String title) {
         return new Builder(title);
     }

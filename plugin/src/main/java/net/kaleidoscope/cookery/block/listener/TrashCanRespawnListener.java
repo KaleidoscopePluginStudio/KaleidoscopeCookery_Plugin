@@ -1,5 +1,7 @@
 package net.kaleidoscope.cookery.block.listener;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -101,15 +103,11 @@ public final class TrashCanRespawnListener {
             boolean respawn = NmsCompat.isPerformRespawnPacket(msg);
             super.channelRead(ctx, msg);
             if (respawn) {
-                FoliaUtil.run(
-                        () -> {
-                            if (player.isOnline()) {
-                                TrashCanController.handleRespawn(player);
-                            }
-                        },
-                        null,
-                        player
-                );
+                SafeScheduler.runEntity(KaleidoscopeCookeryPlugin.instance(), player, () -> {
+                    if (player.isOnline()) {
+                        TrashCanController.handleRespawn(player);
+                    }
+                }, null);
             }
         }
     }

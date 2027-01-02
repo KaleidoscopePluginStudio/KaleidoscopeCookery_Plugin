@@ -2,14 +2,16 @@ package net.kaleidoscope.cookery.ui;
 import net.kaleidoscope.cookery.api.ui.MenuButton;
 
 import net.kaleidoscope.cookery.item.ItemKeys;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.FlexFoodRecipe;
 import net.kaleidoscope.cookery.recipe.FoodGroups;
 import net.kaleidoscope.cookery.recipe.SoupBaseRegistry;
 import net.kaleidoscope.cookery.recipe.edit.FlexRecipeDraft;
 import net.kaleidoscope.cookery.recipe.edit.RecipeEditService;
-import net.kaleidoscope.cookery.ui.input.DialogChoicePrompt;
-import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.lib.ui.MenuTasks;
+import net.kaleidoscope.lib.ui.input.DialogChoicePrompt;
+import net.kaleidoscope.lib.ui.input.MenuInput;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.BasicGuiImpl;
@@ -379,7 +381,7 @@ public final class FlexEditMenu {
             var saving = RecipeEditSaves.save(draft, () -> RecipeEditService.saveFlex(draft));
             if (saving == null) return;
             saving.thenAccept(error ->
-                    MenuTasks.runFor(bukkitPlayer, () -> {
+                    MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                         if (RecipeEditService.isClosed()) return;
                         if (error != null) {
                             RecipeMenus.message(bukkitPlayer, error);
@@ -404,7 +406,7 @@ public final class FlexEditMenu {
             if (!RecipeMenus.requireEdit(bukkitPlayer)) {
                 return;
             }
-            ConfirmMenu.open(bukkitPlayer, "删除食谱",
+            MenuIcons.confirm(bukkitPlayer, "删除食谱",
                     List.of(draft.originalId().asString()),
                     () -> {
                         if (!RecipeMenus.requireEdit(bukkitPlayer)) {
@@ -419,7 +421,7 @@ public final class FlexEditMenu {
                         }
                         RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
                         RecipeEditService.deleteFlex(existing).thenAccept(success ->
-                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                                     RecipeMenus.message(bukkitPlayer, success
                                             ? "已删除 " + draft.originalId().asString()
                                             : "配置文件写入失败，食谱未删除");

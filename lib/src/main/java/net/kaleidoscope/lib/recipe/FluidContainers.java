@@ -27,11 +27,16 @@ public final class FluidContainers<C extends FluidContainers.Container> {
     }
 
     /** Only value data crosses plugin boundaries, never live item stacks or addon classes. */
-    public record Mapping(String fluid, String filled, String empty, int amount, String label) implements Container {
+    public record Mapping(String fluid, String filled, String empty, int amount, String label, int rgb) implements Container {
+        /** Source and binary compatibility for existing providers. */
+        public Mapping(String fluid, String filled, String empty, int amount, String label) {
+            this(fluid, filled, empty, amount, label, 0x80B8D4);
+        }
+
         private static final Pattern ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 
         public Mapping {
-            if (amount <= 0 || !ID.matcher(fluid).matches() || !ID.matcher(filled).matches()
+            if (amount <= 0 || rgb < 0 || rgb > 0xFFFFFF || fluid.length() > 256 || !ID.matcher(fluid).matches() || !ID.matcher(filled).matches()
                     || !ID.matcher(empty).matches() || filled.equals(empty)) {
                 throw new IllegalArgumentException("Invalid fluid container: " + filled);
             }
@@ -71,13 +76,23 @@ public final class FluidContainers<C extends FluidContainers.Container> {
 
     private static final Map<Provider, List<Mapping>> PROVIDERS = new LinkedHashMap<>();
     private static volatile List<Mapping> shared = List.of();
+    private static volatile FluidContainers<Mapping> storage = new FluidContainers<>(List.of());
 
-    /** The list identity changes on publication; consumers can cache a merged local view by identity. */
+    /** Includes storage-only containers. Never implicitly turn a drink or a dish into a brewing ingredient. */
+    public static FluidContainers<Mapping> storage() { return storage; }
+
+    public static Provider registerStorage(Plugin owner) { return register(owner, true); }
+
+    /** List identity changes only when the shared mappings change, independently of storage-only reloads. */
     public static List<Mapping> shared() { return shared; }
 
     /** Manage the returned registration for the owner's lifetime. Earlier providers win filled-ID conflicts. */
     public static Provider register(Plugin owner) {
-        Provider provider = new Provider(Objects.requireNonNull(owner));
+        return register(owner, false);
+    }
+
+    private static Provider register(Plugin owner, boolean storageOnly) {
+        Provider provider = new Provider(Objects.requireNonNull(owner), storageOnly);
         synchronized (PROVIDERS) {
             PROVIDERS.put(provider, List.of());
         }
@@ -86,11 +101,15 @@ public final class FluidContainers<C extends FluidContainers.Container> {
 
     public static final class Provider implements AutoCloseable {
         private final Plugin owner;
-        private Provider(Plugin owner) { this.owner = owner; }
+        private final boolean storageOnly;
+        private Provider(Plugin owner, boolean storageOnly) {
+            this.owner = owner;
+            this.storageOnly = storageOnly;
+        }
 
         /** Replace one owner's entire generation, including an intentionally empty reload. */
         public void replace(Collection<Mapping> mappings) {
-            var next = List.copyOf(mappings);
+            var next = new FluidContainers<>(mappings).all();
             synchronized (PROVIDERS) {
                 if (!PROVIDERS.containsKey(this)) return; // A late reload must not resurrect a closed provider.
                 PROVIDERS.put(this, next);
@@ -108,11 +127,21 @@ public final class FluidContainers<C extends FluidContainers.Container> {
     private static void rebuild() {
         Map<String, Mapping> merged = new LinkedHashMap<>();
         PROVIDERS.forEach((provider, values) -> {
-            if (provider.owner.isEnabled()) {
+            if (!provider.storageOnly && provider.owner.isEnabled()) {
                 for (Mapping value : values) merged.putIfAbsent(value.filled(), value);
             }
         });
-        shared = List.copyOf(merged.values());
-        RecipeHub.invalidateRecipes();
+        var brewing = List.copyOf(merged.values());
+        boolean brewingChanged = !shared.equals(brewing);
+        if (brewingChanged) shared = brewing;
+        PROVIDERS.forEach((provider, values) -> {
+            if (provider.storageOnly && provider.owner.isEnabled()) {
+                for (Mapping value : values) merged.putIfAbsent(value.filled(), value);
+            }
+        });
+        // Storage stations key their indexes by the new identity; only brewing changes affect other views.
+        var previous = storage;
+        storage = new FluidContainers<>(merged.values());
+        if (brewingChanged || !previous.all().equals(storage.all())) RecipeHub.invalidateRecipes();
     }
 }

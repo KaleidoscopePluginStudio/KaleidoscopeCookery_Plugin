@@ -2,7 +2,7 @@ package net.kaleidoscope.cookery.ui;
 
 import net.kaleidoscope.cookery.api.ui.MenuButton;
 import net.kaleidoscope.cookery.recipe.ApplianceType;
-import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.lib.ui.input.MenuInput;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.plugin.gui.GuiElement;
 import net.momirealms.craftengine.libraries.adventure.text.format.NamedTextColor;

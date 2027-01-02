@@ -5,6 +5,7 @@ import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.logging.Level;
+import net.kaleidoscope.lib.compat.EntityClassResolver;
 import net.kaleidoscope.lib.compat.RegistryCompat;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.core.util.Key;
@@ -43,6 +45,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.BoundingBox;
 
 /**
  * Unified base class for plugin-owned custom living status effects with Folia-safe tick scheduling,
@@ -82,6 +85,10 @@ public abstract class LivingEffects implements Listener {
         }
     }
 
+    private static final class NativeEntityHolder {
+        static final Class<?> ENTITY = EntityClassResolver.resolve("net.minecraft.world.entity.Entity");
+    }
+
     private record ParticleHandle(AutoCloseable instance, MethodHandle update, MethodHandle remove) {
         static ParticleHandle create(Plugin plugin) {
             try {
@@ -89,8 +96,10 @@ public abstract class LivingEffects implements Listener {
                 Constructor<?> ctor = type.getConstructor(Plugin.class);
                 AutoCloseable instance = (AutoCloseable) ctor.newInstance(plugin);
                 MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-                MethodHandle update = lookup.unreflect(type.getMethod("update", LivingEntity.class, List.class));
-                MethodHandle remove = lookup.unreflect(type.getMethod("remove", LivingEntity.class));
+                MethodHandle update = lookup.unreflect(type.getMethod("update", LivingEntity.class, List.class))
+                        .asType(MethodType.methodType(void.class, Object.class, LivingEntity.class, List.class));
+                MethodHandle remove = lookup.unreflect(type.getMethod("remove", LivingEntity.class))
+                        .asType(MethodType.methodType(void.class, Object.class, LivingEntity.class));
                 return new ParticleHandle(instance, update, remove);
             } catch (ReflectiveOperationException error) {
                 throw new IllegalStateException("Cannot initialize NativeEffectParticles", error);
@@ -99,7 +108,7 @@ public abstract class LivingEffects implements Listener {
 
         void update(LivingEntity entity, List<Integer> rgb) {
             try {
-                this.update.invoke(this.instance, entity, rgb);
+                this.update.invokeExact((Object) this.instance, entity, rgb);
             } catch (Throwable error) {
                 if (error instanceof Error err) {
                     throw err;
@@ -110,7 +119,7 @@ public abstract class LivingEffects implements Listener {
 
         void remove(LivingEntity entity) {
             try {
-                this.remove.invoke(this.instance, entity);
+                this.remove.invokeExact((Object) this.instance, entity);
             } catch (Throwable error) {
                 if (error instanceof Error err) {
                     throw err;
@@ -855,39 +864,22 @@ public abstract class LivingEffects implements Listener {
     }
 
     protected void nearby(Location origin, double radius, Consumer<Entity> action) {
-        World world = origin.getWorld();
-        if (world == null) {
+        World world = origin == null ? null : origin.getWorld();
+        if (world == null || radius < 0.0 || inactive() || !Bukkit.isOwnedByCurrentRegion(origin)) {
             return;
         }
-        int minCx = (int) Math.floor((origin.getX() - radius) / 16.0);
-        int maxCx = (int) Math.floor((origin.getX() + radius) / 16.0);
-        int minCz = (int) Math.floor((origin.getZ() - radius) / 16.0);
-        int maxCz = (int) Math.floor((origin.getZ() + radius) / 16.0);
-        for (int cx = minCx; cx <= maxCx; cx++) {
-            for (int cz = minCz; cz <= maxCz; cz++) {
-                int x = cx;
-                int z = cz;
-                if (!world.isChunkLoaded(x, z)) {
-                    continue;
-                }
-                SafeScheduler.runRegion(this.plugin, world, x, z, () -> {
-                    if (!world.isChunkLoaded(x, z)) {
-                        return;
-                    }
-                    for (Entity entity : world.getChunkAt(x, z).getEntities()) {
-                        if (!Bukkit.isOwnedByCurrentRegion(entity) || !entity.isValid()) {
-                            continue;
-                        }
-                        Location position = entity.getLocation();
-                        if (Math.abs(position.getX() - origin.getX()) <= radius
-                                && Math.abs(position.getY() - origin.getY()) <= radius
-                                && Math.abs(position.getZ() - origin.getZ()) <= radius) {
-                            action.accept(entity);
-                        }
-                    }
-                });
+        double ox = origin.getX();
+        double oy = origin.getY();
+        double oz = origin.getZ();
+        BoundingBox box = new BoundingBox(ox - radius, oy - radius, oz - radius, ox + radius, oy + radius, oz + radius);
+        EffectEntities.visit(this.plugin, origin, box, NativeEntityHolder.ENTITY, Entity.class, () -> !inactive(), entity -> {
+            double ex = entity.getX();
+            double ey = entity.getY();
+            double ez = entity.getZ();
+            if (Math.abs(ex - ox) <= radius && Math.abs(ey - oy) <= radius && Math.abs(ez - oz) <= radius) {
+                action.accept(entity);
             }
-        }
+        });
     }
 
     public void close() {

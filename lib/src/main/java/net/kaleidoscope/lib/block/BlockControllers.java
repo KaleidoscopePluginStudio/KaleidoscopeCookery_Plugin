@@ -32,8 +32,27 @@ public final class BlockControllers {
         return world != null && Bukkit.isOwnedByCurrentRegion(world, x, z) && world.isChunkLoaded(x, z);
     }
 
-    private static boolean owned(World world, int x, int y, int z) {
+    public static boolean owned(World world, int x, int y, int z) {
         return ownedChunk(world, x >> 4, z >> 4) && y >= world.getMinHeight() && y < world.getMaxHeight();
+    }
+
+    /** Zero-allocation check that every chunk intersecting the inclusive block rectangle is loaded and region-owned. */
+    public static boolean ownedArea(World world, int minX, int minZ, int maxX, int maxZ) {
+        if (world == null) {
+            return false;
+        }
+        int cMinX = Math.min(minX, maxX) >> 4;
+        int cMaxX = Math.max(minX, maxX) >> 4;
+        int cMinZ = Math.min(minZ, maxZ) >> 4;
+        int cMaxZ = Math.max(minZ, maxZ) >> 4;
+        for (int cx = cMinX; cx <= cMaxX; cx++) {
+            for (int cz = cMinZ; cz <= cMaxZ; cz++) {
+                if (!ownedChunk(world, cx, cz)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** A Bukkit chunk can exist before its CE storage has been attached. */

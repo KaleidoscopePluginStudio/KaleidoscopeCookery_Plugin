@@ -32,7 +32,7 @@ public final class FoodRecipeRegistry {
     private boolean loadFailed;
     private final List<Runnable> afterLoad = new ArrayList<>();
     private final List<Runnable> loadEdits = new ArrayList<>();
-    private long generation;
+    private volatile long generation;
     private long loadSequence;
     private RawGroupSource groupBackup;
 
@@ -215,7 +215,7 @@ public final class FoodRecipeRegistry {
     public boolean isConfigurationWriter() { return loading != null && writer.get() == loading; }
     public boolean isConfigurationLoading() { return loading != null; }
 
-    public long generation() { synchronized (publicationLock) { return generation; } }
+    public long generation() { return generation; }
 
     /** All related registry mutations become visible in one immutable publication. */
     public void atomicUpdate(Runnable action) { update(() -> { action.run(); return null; }); }

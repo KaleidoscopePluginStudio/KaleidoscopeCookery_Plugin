@@ -1,6 +1,7 @@
 package net.kaleidoscope.cookery.item;
 
 import net.kaleidoscope.lib.item.ContainerGuards;
+import net.kaleidoscope.lib.item.Items;
 import net.kaleidoscope.lib.recipe.ItemPolicy;
 
 import net.kaleidoscope.cookery.api.ItemTags;
@@ -260,7 +261,7 @@ public final class LunchBagContents {
         Player cePlayer = sanitizeSlots(bukkitPlayer, bukkitPlayer.getInventory(), null);
 
         ItemStack cursor = bukkitPlayer.getItemOnCursor();
-        if (cursor != null && !cursor.getType().isAir()) {
+        if (cursor != null && !cursor.getType().isAir() && isAnyBagStack(cursor)) {
             Item bag = wrap(cursor);
             if (isLunchBag(bag) || isEatingForm(bag)) {
                 List<Item> removed = stripDisallowed(bag);
@@ -283,11 +284,16 @@ public final class LunchBagContents {
         }
     }
 
+    private static boolean isAnyBagStack(ItemStack stack) {
+        Key id = Items.key(stack);
+        return ItemKeys.TRANSMUTATION_LUNCH_BAG.equals(id) || ItemKeys.TRANSMUTATION_LUNCH_BAG_EATING.equals(id);
+    }
+
     private static Player sanitizeSlots(org.bukkit.entity.Player bukkitPlayer, Inventory inventory, Player cePlayer) {
         ItemStack[] contents = inventory.getContents();
         for (int slot = 0; slot < contents.length; slot++) {
             ItemStack stack = contents[slot];
-            if (stack == null || stack.getType().isAir()) {
+            if (stack == null || stack.getType().isAir() || !isAnyBagStack(stack)) {
                 continue;
             }
             Item bag = wrap(stack);

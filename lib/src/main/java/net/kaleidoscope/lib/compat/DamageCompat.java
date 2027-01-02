@@ -19,6 +19,43 @@ public final class DamageCompat {
     }
 
     /**
+     * Returns the pre-absorption damage amount ({@code finalDamage - absorptionModifier}) for a damage event,
+     * or {@code Double.NaN} if the value is not finite or negative.
+     */
+    @SuppressWarnings("deprecation")
+    public static double preDamageAmount(EntityDamageEvent event) {
+        boolean hasAbsorption = event.isApplicable(EntityDamageEvent.DamageModifier.ABSORPTION);
+        double before = event.getFinalDamage()
+                - (hasAbsorption ? event.getDamage(EntityDamageEvent.DamageModifier.ABSORPTION) : 0.0);
+        return Double.isFinite(before) && before >= 0.0 ? before : Double.NaN;
+    }
+
+    /**
+     * Applies a pre-absorption damage reduction and updated absorption spend without recalculating armor.
+     * Modifies {@code MAGIC} when applicable, falling back to {@code BASE}.
+     */
+    @SuppressWarnings("deprecation")
+    public static boolean applyPreDamage(EntityDamageEvent event, double reduced, double absorbed) {
+        boolean hasAbsorption = event.isApplicable(EntityDamageEvent.DamageModifier.ABSORPTION);
+        double before = event.getFinalDamage()
+                - (hasAbsorption ? event.getDamage(EntityDamageEvent.DamageModifier.ABSORPTION) : 0.0);
+        if (!Double.isFinite(before) || before < 0.0) {
+            return false;
+        }
+        EntityDamageEvent.DamageModifier modifier = event.isApplicable(EntityDamageEvent.DamageModifier.MAGIC)
+                ? EntityDamageEvent.DamageModifier.MAGIC
+                : EntityDamageEvent.DamageModifier.BASE;
+        if (!event.isApplicable(modifier)) {
+            return false;
+        }
+        event.setDamage(modifier, event.getDamage(modifier) + reduced - before);
+        if (hasAbsorption) {
+            event.setDamage(EntityDamageEvent.DamageModifier.ABSORPTION, -Math.max(0.0, absorbed));
+        }
+        return true;
+    }
+
+    /**
      * Adjusts final damage by delta using MAGIC when applicable, falling back to BASE
      * so effects never silently skip damage types lacking MAGIC/ABSORPTION modifiers.
      */

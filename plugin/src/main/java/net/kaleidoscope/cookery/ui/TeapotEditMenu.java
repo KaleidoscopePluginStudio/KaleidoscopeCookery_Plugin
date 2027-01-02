@@ -7,8 +7,10 @@ import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.recipe.TeapotRecipe;
 import net.kaleidoscope.cookery.recipe.edit.RecipeEditService;
 import net.kaleidoscope.cookery.recipe.edit.TeapotRecipeDraft;
-import net.kaleidoscope.cookery.ui.input.DialogChoicePrompt;
-import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.ui.MenuTasks;
+import net.kaleidoscope.lib.ui.input.DialogChoicePrompt;
+import net.kaleidoscope.lib.ui.input.MenuInput;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.BasicGuiImpl;
@@ -232,7 +234,7 @@ public final class TeapotEditMenu {
             var saving = RecipeEditSaves.save(draft, () -> RecipeEditService.saveTeapot(draft));
             if (saving == null) return;
             saving.thenAccept(error ->
-                    MenuTasks.runFor(bukkitPlayer, () -> {
+                    MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                         if (RecipeEditService.isClosed()) return;
                         if (error != null) {
                             RecipeMenus.message(bukkitPlayer, error);
@@ -256,7 +258,7 @@ public final class TeapotEditMenu {
             if (!RecipeMenus.requireEdit(bukkitPlayer)) {
                 return;
             }
-            ConfirmMenu.open(bukkitPlayer, "删除茶壶食谱",
+            MenuIcons.confirm(bukkitPlayer, "删除茶壶食谱",
                     List.of(draft.originalId().asString()),
                     () -> {
                         if (!RecipeMenus.requireEdit(bukkitPlayer)) {
@@ -270,7 +272,7 @@ public final class TeapotEditMenu {
                         }
                         RecipeMenus.message(bukkitPlayer, "正在删除食谱...");
                         RecipeEditService.deleteTeapot(existing).thenAccept(success ->
-                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                                     RecipeMenus.message(bukkitPlayer, success
                                             ? "已删除 " + draft.originalId().asString()
                                             : "配置文件写入失败，食谱未删除");

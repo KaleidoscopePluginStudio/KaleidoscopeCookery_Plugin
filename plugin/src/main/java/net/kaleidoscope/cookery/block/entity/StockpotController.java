@@ -4,7 +4,7 @@ import net.kaleidoscope.lib.compat.PacketTransport;
 import net.kaleidoscope.cookery.block.behavior.KitchenPort;
 import net.kaleidoscope.cookery.api.CookeryExtensionRegistry;
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 
 import net.kaleidoscope.cookery.block.behavior.StockpotBehavior;
 
@@ -55,7 +55,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public class StockpotController extends BlockEntityController {
+public class StockpotController extends BlockEntityController implements net.kaleidoscope.lib.fluid.FluidPort {
     public static final int MAX_INGREDIENTS = 9;
     private static final int ANIM_INTERVAL = 4;
     private static final Key[] STOCKPOT_SOUNDS = {
@@ -111,6 +111,8 @@ public class StockpotController extends BlockEntityController {
     private long seed = System.currentTimeMillis();
     private boolean animationRunning;
     private boolean removed;
+    private Object deniedPlanPolicyRevision;
+    private long deniedPlanRecipeGeneration = -1L;
     private Map<String, Object> extensionData;
     private Map<String, CompoundTag> preservedExtensionTags;
 
@@ -300,8 +302,16 @@ public class StockpotController extends BlockEntityController {
         }
 
         if (stage == StockpotStage.PUT_INGREDIENT && !ingredients.isEmpty() && Math.floorMod(gameTime + posStagger(), 5) == 0) {
+            Object policyRev = net.kaleidoscope.lib.recipe.CraftingPolicy.revision();
+            long recipeGen = FoodRecipeRegistry.instance().generation();
+            if (deniedPlanPolicyRevision == policyRev && deniedPlanRecipeGeneration == recipeGen) return;
             CookingPlan next = buildCookingPlan();
-            if (!next.valid() || (!next.matched() && !DeviceCrafting.allowedResult(behavior.failedResultItem))) return;
+            if (!next.valid() || (!next.matched() && !DeviceCrafting.allowedResult(behavior.failedResultItem))) {
+                deniedPlanPolicyRevision = policyRev;
+                deniedPlanRecipeGeneration = recipeGen;
+                return;
+            }
+            invalidateDeniedPlan();
             cookingPlan = next;
             stage = StockpotStage.COOKING;
             currentTick = cookingPlan.workRequired();
@@ -396,6 +406,12 @@ public class StockpotController extends BlockEntityController {
                 + ": saved recipe or result is unavailable; ingredients retained.");
     }
 
+    // The policy token is compared by identity. Replacing an ingredient between ticks can
+    // leave the count unchanged, so invalidate on the edit itself, not on the next scan.
+    private void invalidateDeniedPlan() {
+        deniedPlanPolicyRevision = null;
+    }
+
     private CookingPlan buildCookingPlan() {
         long worldSeed = ((World) blockEntity.world.world().platformWorld()).getSeed();
         CookingPlan plan = FoodRecipeRegistry.instance()
@@ -429,12 +445,13 @@ public class StockpotController extends BlockEntityController {
         this.ticker.wakeUp();
         this.refreshRendering();
         super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
-        FoliaUtil.runLater(() -> {
-            if (super.blockEntity.isValid() && hasLid()) {
-                refreshDynamicElement(StockpotElement::hide);
-            }
-        }, 2L, super.blockEntity.world.world(),
-                        super.blockEntity.pos.x >> 4, super.blockEntity.pos.z >> 4);
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(),
+                (World) super.blockEntity.world.world().platformWorld(),
+                super.blockEntity.pos.x >> 4, super.blockEntity.pos.z >> 4, () -> {
+                    if (super.blockEntity.isValid() && hasLid()) {
+                        refreshDynamicElement(StockpotElement::hide);
+                    }
+                }, 2L);
         return true;
     }
 
@@ -458,6 +475,7 @@ public class StockpotController extends BlockEntityController {
         if (!ingredients.isEmpty()) return null;
 
         Key soupBaseId = this.soupBaseId;
+        invalidateDeniedPlan();
         this.soupBaseId = ItemKeys.WATER;
         this.stage = StockpotStage.PUT_SOUP_BASE;
         this.seed = System.currentTimeMillis();
@@ -486,6 +504,7 @@ public class StockpotController extends BlockEntityController {
         if (stage != StockpotStage.PUT_SOUP_BASE) return false;
         if (hasLid()) return false;
 
+        invalidateDeniedPlan();
         this.soupBaseId = soupBaseId;
         this.stage = StockpotStage.PUT_INGREDIENT;
         this.seed = System.currentTimeMillis();
@@ -517,6 +536,7 @@ public class StockpotController extends BlockEntityController {
         if (stage != StockpotStage.PUT_INGREDIENT && stage != StockpotStage.COOKING) return false;
         if (ingredients.size() >= MAX_INGREDIENTS || ItemUtils.isEmpty(item) || StockpotIngredientRules.blocks(item)) return false;
 
+        invalidateDeniedPlan();
         ingredients.add(item);
         if (stage == StockpotStage.COOKING) {
             stage = StockpotStage.PUT_INGREDIENT;
@@ -546,6 +566,7 @@ public class StockpotController extends BlockEntityController {
         if (ingredients.isEmpty()) return Item.empty();
 
         boolean wasCooking = stage == StockpotStage.COOKING;
+        invalidateDeniedPlan();
         Item extracted = ingredients.remove(ingredients.size() - 1);
 
         if (wasCooking) {
@@ -592,6 +613,7 @@ public class StockpotController extends BlockEntityController {
     }
 
     public void markDirty() {
+        invalidateDeniedPlan();
         this.ticker.wakeUp();
         if (super.blockEntity.world != null) {
             super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
@@ -663,11 +685,70 @@ public class StockpotController extends BlockEntityController {
         return CookeryExtensionRegistry.instance().transformStockpotServedItem(this, output.copyWithCount(1));
     }
 
+    private static final String SYRUP = "kaleidoscopecookery:sugar_syrup";
+    private static final Key SUGAR = Key.of("minecraft:sugar");
+    private static final int PORTION = 250;
+
+    // Only plain sugar/water batches can be transported. Do not flatten custom recipes or cooked dishes.
+    @Override public String fluid() { return amount() > 0 ? SYRUP : ""; }
+    @Override public int amount() {
+        if (stage != StockpotStage.FINISHED || syrupUses <= 0 || syrupUses != takeoutCount
+                || syrupUses > MAX_INGREDIENTS || !ItemKeys.WATER_BUCKET.equals(soupBaseId)
+                || lastCookedIngredients.isEmpty()) return 0;
+        for (int i = 0; i < lastCookedIngredients.size(); i++) if (!SUGAR.equals(lastCookedIngredients.get(i))) return 0;
+        return syrupUses * PORTION;
+    }
+    @Override public int capacity() { return MAX_INGREDIENTS * PORTION; }
+    @Override public int serving() { return PORTION; }
+    private boolean portReady(CookeryExtensionRegistry.TransferKind kind) {
+        var owner = KaleidoscopeCookeryPlugin.instance();
+        return !removed && owner != null && owner.isEnabled() && blockEntity.world != null && blockEntity.isValid()
+                && net.kaleidoscope.lib.block.BlockControllers.owned((World) blockEntity.world.world().platformWorld(), blockEntity.pos)
+                && blockEntity.world.getBlockEntityAtIfLoaded(blockEntity.pos, false) == blockEntity
+                && !net.momirealms.craftengine.core.plugin.CraftEngine.instance().isReloading() && !hasLid()
+                && !CookeryExtensionRegistry.instance().isStockpotIngredientTransferGuarded(this, kind);
+    }
+    @Override public boolean extractExact(String id, int volume, boolean simulate) {
+        if (!SYRUP.equals(id) || volume != PORTION || !portReady(CookeryExtensionRegistry.TransferKind.EXTRACT) || amount() < volume) return false;
+        if (!simulate) useSyrupPortion();
+        return true;
+    }
+    @Override public boolean insertExact(String id, int volume, boolean simulate) {
+        if (!SYRUP.equals(id) || volume != PORTION || !portReady(CookeryExtensionRegistry.TransferKind.ADD) || !ingredients.isEmpty()) return false;
+        int current = amount();
+        if (stage != StockpotStage.PUT_SOUP_BASE && (current == 0 || current >= capacity())) return false;
+        int portions = current / PORTION + 1;
+        var sugars = Collections.nCopies(portions, SUGAR);
+        var recipe = FoodRecipeRegistry.instance().findExactRecipe(ApplianceType.STOCKPOT, sugars, ItemKeys.WATER_BUCKET)
+                .filter(net.kaleidoscope.cookery.recipe.ExactFoodRecipe::syrup);
+        if (recipe.isEmpty()) return false;
+        if (simulate) return true;
+        var preview = InventoryUtils.createOrEmpty(recipe.get().result());
+        if (preview.isEmpty()) return false;
+        stage = StockpotStage.FINISHED;
+        lastCookedIngredients.clear();
+        lastCookedIngredients.addAll(sugars);
+        invalidateDeniedPlan();
+        soupBaseId = ItemKeys.WATER_BUCKET;
+        syrupUses = takeoutCount = finishedMax = portions;
+        resultCarrier = recipe.get().carrier();
+        result = preview;
+        refreshRendering();
+        refreshDynamicElement(StockpotElement::onFinished);
+        blockEntity.world.blockEntityChanged(blockEntity.pos);
+        return true;
+    }
+
     public Item takeOutSyrupResult(Key carrier) {
         Item toReturn = peekSyrupResult(carrier);
         if (toReturn.isEmpty()) {
             return Item.empty();
         }
+        useSyrupPortion();
+        return toReturn;
+    }
+
+    private void useSyrupPortion() {
         syrupUses--;
         takeoutCount--;
         if (syrupUses <= 0 || takeoutCount <= 0) {
@@ -677,7 +758,6 @@ public class StockpotController extends BlockEntityController {
             refreshDynamicElement(StockpotElement::refreshLiquidLevel);
             super.blockEntity.world.blockEntityChanged(super.blockEntity.pos);
         }
-        return toReturn;
     }
 
     public Item takeOutResult() {
@@ -711,6 +791,7 @@ public class StockpotController extends BlockEntityController {
         this.takeoutCount = 0;
         this.finishedMax = 0;
         this.syrupUses = 0;
+        invalidateDeniedPlan();
         this.soupBaseId = ItemKeys.WATER;
         this.seed = System.currentTimeMillis();
         this.renderTracker.reset();
@@ -821,6 +902,7 @@ public class StockpotController extends BlockEntityController {
 
     @Override
     public void loadCustomData(CompoundTag tag) {
+        invalidateDeniedPlan();
         progressDirty = false;
         heatCacheInitialized = false;
         if (this.preservedExtensionTags != null) {

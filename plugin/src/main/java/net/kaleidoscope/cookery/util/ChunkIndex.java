@@ -3,8 +3,6 @@ package net.kaleidoscope.cookery.util;
 import org.bukkit.Chunk;
 import org.bukkit.World;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -26,7 +24,7 @@ public final class ChunkIndex<T> {
     }
 
     // alive 是漏掉注销时的兜底 跨 region 线程读 只能读普通字段 禁止碰 Bukkit 实体状态
-    public void register(T value, BooleanSupplier alive, World world, int blockX, int blockZ, int radius) {
+    public synchronized void register(T value, BooleanSupplier alive, World world, int blockX, int blockZ, int radius) {
         unregister(value);
         UUID worldId = world.getUID();
         int minChunkX = (blockX - radius) >> 4;
@@ -48,7 +46,7 @@ public final class ChunkIndex<T> {
         }
     }
 
-    public void unregister(T value) {
+    public synchronized void unregister(T value) {
         Registration registration = this.registrations.remove(value);
         if (registration == null) {
             return;
@@ -67,6 +65,7 @@ public final class ChunkIndex<T> {
                 buckets.remove(chunkKey, bucket);
             }
         }
+        if (buckets.isEmpty()) byWorld.remove(registration.worldId, buckets);
     }
 
     public void forEach(World world, int blockX, int blockZ, Consumer<T> action) {
@@ -74,15 +73,12 @@ public final class ChunkIndex<T> {
         if (bucket == null) {
             return;
         }
-        List<T> stale = null;
         for (T value : bucket) {
             if (!isAlive(value)) {
-                stale = markStale(stale, value);
                 continue;
             }
             action.accept(value);
         }
-        dropStale(bucket, stale);
     }
 
     public boolean anyMatch(World world, int blockX, int blockZ, Predicate<T> predicate) {
@@ -90,11 +86,9 @@ public final class ChunkIndex<T> {
         if (bucket == null) {
             return false;
         }
-        List<T> stale = null;
         boolean matched = false;
         for (T value : bucket) {
             if (!isAlive(value)) {
-                stale = markStale(stale, value);
                 continue;
             }
             if (predicate.test(value)) {
@@ -102,7 +96,6 @@ public final class ChunkIndex<T> {
                 break;
             }
         }
-        dropStale(bucket, stale);
         return matched;
     }
 
@@ -115,27 +108,17 @@ public final class ChunkIndex<T> {
     }
 
     private boolean isAlive(T value) {
-        Registration registration = this.registrations.get(value);
-        return registration != null && registration.alive.getAsBoolean();
-    }
-
-    private List<T> markStale(List<T> stale, T value) {
-        List<T> out = stale == null ? new ArrayList<>(2) : stale;
-        out.add(value);
-        return out;
-    }
-
-    private void dropStale(Set<T> bucket, List<T> stale) {
-        if (stale == null) {
-            return;
+        Registration checked = registrations.get(value);
+        if (checked == null) return false;
+        if (checked.alive.getAsBoolean()) return true;
+        // A region may already have re-registered the same value while the predicate ran.
+        synchronized (this) {
+            if (registrations.get(value) == checked) unregister(value);
         }
-        for (T value : stale) {
-            unregister(value);
-            bucket.remove(value);
-        }
+        return false;
     }
 
-    public void clear() {
+    public synchronized void clear() {
         this.byWorld.clear();
         this.registrations.clear();
     }

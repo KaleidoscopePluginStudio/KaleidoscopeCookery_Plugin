@@ -2,7 +2,6 @@ package net.kaleidoscope.lib.hud;
 
 import net.kaleidoscope.lib.compat.PacketTransport;
 import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
-import io.netty.buffer.Unpooled;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -13,10 +12,9 @@ import java.util.logging.Level;
 import net.kaleidoscope.lib.compat.IdentifierCompat;
 import net.kaleidoscope.lib.effect.EffectService;
 import net.kaleidoscope.lib.scheduler.SafeScheduler;
+import net.kaleidoscope.lib.recipe.GuideService;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.plugin.user.BukkitServerPlayer;
-import net.momirealms.craftengine.proxy.minecraft.network.protocol.common.ClientboundCustomPayloadPacketProxy;
-import net.momirealms.craftengine.proxy.minecraft.network.protocol.common.custom.DiscardedPayloadProxy;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -43,6 +41,10 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
     public static final String EFFECT_SYNC_PATH = "effect_sync/v1";
     public static final String BLOCK_HUD_PATH = "block_hud/v1";
 
+    static final String INSPECT_OFFER = "inspect_offer/v1";
+    static final String INSPECT = "inspect/v1";
+    private static final String INSPECT_ACK = NAMESPACE + ":" + INSPECT_OFFER;
+
     private static final byte[] EMPTY = new byte[0];
     private static final ClientEnhancedHandshake INSTANCE = new ClientEnhancedHandshake();
 
@@ -53,6 +55,7 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
         final Player player;
         Boolean requested;
         boolean queued;
+        volatile boolean inspect;
 
         Offer(Player player) {
             this.player = player;
@@ -63,6 +66,7 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
     private final Map<UUID, Player> enhanced = new ConcurrentHashMap<>();
     private final CopyOnWriteArrayList<CallbackEntry> callbacks = new CopyOnWriteArrayList<>();
     private volatile Plugin owner;
+    private volatile GuideService guide;
 
     private ClientEnhancedHandshake() { }
 
@@ -86,7 +90,9 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
         this.owner = plugin;
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, HANDSHAKE_CHANNEL, this);
         plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, NO_HUD_CHANNEL, this);
+        plugin.getServer().getMessenger().registerIncomingPluginChannel(plugin, INSPECT_ACK, this);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        this.guide = new GuideService(plugin);
         BlockHudService.instance().ensureStarted(plugin);
         for (Player player : Bukkit.getOnlinePlayers()) {
             SafeScheduler.runEntity(plugin, player, () -> offer(player));
@@ -104,6 +110,9 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
 
     private void stopInternal(Plugin plugin) {
         this.owner = null;
+        GuideService currentGuide = this.guide;
+        this.guide = null;
+        if (currentGuide != null) currentGuide.close();
         HandlerList.unregisterAll(this);
         try {
             plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, HANDSHAKE_CHANNEL, this);
@@ -113,6 +122,7 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
             plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, NO_HUD_CHANNEL, this);
         } catch (RuntimeException ignored) {
         }
+        plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin, INSPECT_ACK, this);
         BlockHudService.instance().stop(plugin);
         this.offered.clear();
         this.enhanced.clear();
@@ -120,6 +130,11 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
 
     public boolean isEnhanced(Player player) {
         return player != null && this.enhanced.get(player.getUniqueId()) == player;
+    }
+
+    boolean inspecting(Player player) {
+        Offer offer = this.offered.get(player.getUniqueId());
+        return offer != null && offer.player == player && offer.inspect;
     }
 
     public boolean isEnhanced(UUID playerId) {
@@ -147,15 +162,12 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
             return;
         }
         BukkitServerPlayer user = BukkitAdaptor.adapt(player);
-        if (user == null || DiscardedPayloadProxy.CONSTRUCTOR == null) {
+        if (user == null) {
             return;
         }
-        byte[] bytes = data == null ? EMPTY : data;
         Object channelId = this.channelIds.computeIfAbsent(channelPath,
                 path -> IdentifierCompat.of(NAMESPACE, path));
-        Object body = DiscardedPayloadProxy.PAPER_PATCH ? bytes : Unpooled.wrappedBuffer(bytes);
-        Object payload = DiscardedPayloadProxy.CONSTRUCTOR.newInstance(channelId, body);
-        PacketTransport.send(user, ClientboundCustomPayloadPacketProxy.INSTANCE.newInstance(payload));
+        PacketTransport.sendCustomPayload(user, channelId, data == null ? EMPTY : data);
     }
 
     /**
@@ -190,6 +202,8 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
         Offer offer = this.offered.get(id);
         if (offer != null && offer.player == player) this.offered.remove(id, offer);
         this.enhanced.remove(id, player);
+        GuideService currentGuide = this.guide;
+        if (currentGuide != null) currentGuide.quit(player);
         BlockHudService.instance().onPlayerQuit(player);
     }
 
@@ -222,6 +236,13 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] data) {
         Plugin activeOwner = this.owner;
+        if (INSPECT_ACK.equals(channel)) {
+            if (data != null && data.length == 0 && isEnhanced(player)) {
+                Offer offer = this.offered.get(player.getUniqueId());
+                if (offer != null && offer.player == player) offer.inspect = true;
+            }
+            return;
+        }
         Boolean enabled = blockHudPreference(channel, data);
         if (activeOwner == null || !activeOwner.isEnabled() || player == null || enabled == null) return;
         Offer offer = this.offered.get(player.getUniqueId());
@@ -256,6 +277,9 @@ public final class ClientEnhancedHandshake implements Listener, PluginMessageLis
         } catch (RuntimeException | LinkageError error) {
             activeOwner.getLogger().log(Level.WARNING, "Failed to sync effects after enhanced client handshake", error);
         }
+        sendPayload(player, INSPECT_OFFER, EMPTY);
+        GuideService currentGuide = this.guide;
+        if (currentGuide != null) currentGuide.offer(player);
         for (CallbackEntry entry : this.callbacks) {
             if (!entry.owner().isEnabled()) {
                 continue;

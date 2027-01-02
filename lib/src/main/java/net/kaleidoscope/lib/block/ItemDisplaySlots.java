@@ -103,10 +103,11 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
         }
 
         boolean sameModel(Appearance other) {
-            return Objects.equals(this.item, other.item)
-                    && this.scale.equals(other.scale)
-                    && this.context == other.context
-                    && this.brightness == other.brightness;
+            return scale.equals(other.scale) && sameMaterial(other);
+        }
+
+        boolean sameMaterial(Appearance other) {
+            return context == other.context && brightness == other.brightness && Objects.equals(item, other.item);
         }
     }
 
@@ -144,6 +145,7 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     private Slot[] frame;
     private ArrayDeque<PendingSend> outbox;
     private boolean draining;
+    private boolean scaledFrame;
     private boolean sendFailureReported;
     private final int interpolationTicks;
     private final float viewRange;
@@ -321,10 +323,14 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
     }
 
     private Object metadata(int index, Draw draw, boolean full) {
-        List<Object> data = new ArrayList<>(full ? 11 : 4);
-        if (full) {
-            Appearance appearance = draw.appearance();
-            if (this.viewRange != 1.0f) {
+        return metadata(index, draw, full, false);
+    }
+
+    private Object metadata(int index, Draw draw, boolean full, boolean scaled) {
+        List<Object> data = new ArrayList<>(full ? 11 : scaled ? 7 : 4);
+        Appearance appearance = draw.appearance();
+        if (full || scaled) {
+            if (full && this.viewRange != 1.0f) {
                 DisplayData.ItemDisplayData.ViewRange.addEntityData(this.viewRange, data);
             }
             if (this.width > 0.0f && this.height > 0.0f) {
@@ -335,8 +341,10 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                 DisplayData.ItemDisplayData.Width.addEntityData(Math.min(64.0f, Math.max(this.width, horizExtent)), data);
                 DisplayData.ItemDisplayData.Height.addEntityData(Math.min(64.0f, Math.max(this.height, vertExtent)), data);
             }
-            DisplayData.ItemDisplayData.ItemStack.addEntityData(appearance.item().minecraftItem(), data);
             DisplayData.ItemDisplayData.Scale.addEntityData(appearance.scale(), data);
+        }
+        if (full) {
+            DisplayData.ItemDisplayData.ItemStack.addEntityData(appearance.item().minecraftItem(), data);
             DisplayData.ItemDisplayData.ItemTransform.addEntityData(appearance.context(), data);
             DisplayData.ItemDisplayData.BrightnessOverride.addEntityData(appearance.brightness(), data);
         }
@@ -347,18 +355,24 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
         return ClientboundSetEntityDataPacketProxy.INSTANCE.newInstance(this.capacity.ids()[index], data);
     }
 
-    public void publish(List<Draw> draws) {
+    public void publish(List<Draw> draws) { publish(draws, false); }
+
+    /** A single variable-scale model. Every delta carries the complete current transform for late viewers. */
+    public void publishScaled(Draw draw) { publish(List.of(draw), true); }
+
+    private void publish(List<Draw> draws, boolean scaled) {
         synchronized (this) {
             int size = draws.size();
             while (size > 0 && draws.get(size - 1) == null) size--;
             if (size == 0 && this.frame.length == 0) return;
             ensureCapacity(size);
             Slot[] previous = this.frame;
+            boolean switchMode = scaled != scaledFrame;
             Slot[] next = null;
             for (int i = 0; i < previous.length; i++) {
                 Draw draw = i < size ? draws.get(i) : null;
                 Slot old = previous[i];
-                if (Objects.equals(old == null ? null : old.draw(), draw)) continue;
+                if ((!switchMode || old == null) && Objects.equals(old == null ? null : old.draw(), draw)) continue;
                 if (next == null) next = previous.clone();
                 if (draw == null) {
                     this.capacity.generations()[i]++;
@@ -366,19 +380,22 @@ public final class ItemDisplaySlots implements BlockEntityElement, FurnitureElem
                     continue;
                 }
                 long version = ++this.capacity.generations()[i];
-                boolean modelChanged = old == null || !old.draw().appearance().sameModel(draw.appearance());
+                boolean modelChanged = old == null || switchMode || !(scaled
+                        ? old.draw().appearance().sameMaterial(draw.appearance())
+                        : old.draw().appearance().sameModel(draw.appearance()));
                 long appearance = modelChanged ? ++this.capacity.appearances()[i] : this.capacity.appearances()[i];
                 next[i] = new Slot(
                         draw,
                         old == null ? spawn(i) : old.spawn(),
                         modelChanged ? metadata(i, draw, true) : old.full(),
-                        modelChanged ? null : metadata(i, draw, false),
+                        modelChanged ? null : metadata(i, draw, false, scaled),
                         version,
                         appearance,
                         modelChanged ? version : old.fullVersion()
                 );
             }
             if (next == null) return;
+            scaledFrame = scaled;
             this.frame = next;
             if (this.viewers.isEmpty()) return;
             for (Viewer viewer : this.viewers.values()) {

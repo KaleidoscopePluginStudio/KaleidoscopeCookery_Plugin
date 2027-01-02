@@ -5,7 +5,9 @@ import net.kaleidoscope.cookery.api.ui.RecipeMenuStyle;
 
 import net.kaleidoscope.cookery.recipe.SoupBaseRegistry;
 import net.kaleidoscope.cookery.recipe.edit.RecipeEditService;
-import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.ui.MenuTasks;
+import net.kaleidoscope.lib.ui.input.MenuInput;
 import net.kaleidoscope.lib.ui.LazyPagedGui;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -77,14 +79,14 @@ public final class SoupBaseMenu {
                 return;
             }
             if ("SHIFT_RIGHT".equals(click.type())) {
-                ConfirmMenu.open(bukkitPlayer, "删除汤底", List.of(bucket.asString()),
+                MenuIcons.confirm(bukkitPlayer, "删除汤底", List.of(bucket.asString()),
                         () -> {
                             if (!RecipeMenus.requireEdit(bukkitPlayer)) {
                                 return;
                             }
                             RecipeMenus.message(bukkitPlayer, "正在删除汤底...");
                             RecipeEditService.deleteSoupBase(bucket).thenAccept(ok ->
-                                    MenuTasks.runFor(bukkitPlayer, () -> {
+                                    MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                                         RecipeMenus.message(bukkitPlayer, ok
                                                 ? "已删除汤底 " + bucket.asString()
                                                 : "配置文件写入失败，汤底未删除");
@@ -149,7 +151,7 @@ public final class SoupBaseMenu {
                     }
                     RecipeMenus.message(bukkitPlayer, "正在保存汤底...");
                     RecipeEditService.saveSoupBase(bucket, show).thenAccept(error ->
-                            MenuTasks.runFor(bukkitPlayer, () -> {
+                            MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                                 RecipeMenus.message(bukkitPlayer,
                                         error != null ? error : "已登记汤底 " + bucket.asString());
                                 open(bukkitPlayer);

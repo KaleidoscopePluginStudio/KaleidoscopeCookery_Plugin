@@ -8,7 +8,9 @@ import net.kaleidoscope.cookery.item.ItemKeys;
 import net.kaleidoscope.cookery.recipe.FoodGroups;
 import net.kaleidoscope.cookery.recipe.edit.FoodGroupDraft;
 import net.kaleidoscope.cookery.recipe.edit.RecipeEditService;
-import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.ui.MenuTasks;
+import net.kaleidoscope.lib.ui.input.MenuInput;
 import net.kaleidoscope.lib.ui.LazyPagedGui;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
@@ -92,13 +94,13 @@ public final class FoodGroupMenu {
                 return;
             }
             if ("SHIFT_RIGHT".equals(click.type())) {
-                ConfirmMenu.open(bukkitPlayer, "删除食材分组", List.of(tag.asString()),
+                MenuIcons.confirm(bukkitPlayer, "删除食材分组", List.of(tag.asString()),
                         () -> {
                             if (!RecipeMenus.requireEdit(bukkitPlayer)) {
                                 return;
                             }
                             RecipeEditService.deleteFoodGroup(tag).thenAccept(ok ->
-                                    MenuTasks.runFor(bukkitPlayer, () -> {
+                                    MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                                         RecipeMenus.message(bukkitPlayer, ok
                                                 ? "已删除分组 " + tag.asString() : "删除失败 分组未改动");
                                         open(bukkitPlayer);

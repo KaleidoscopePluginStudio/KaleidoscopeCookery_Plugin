@@ -2,7 +2,7 @@ package net.kaleidoscope.cookery.block.entity.render;
 
 import com.destroystokyo.paper.ParticleBuilder;
 import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.core.world.CEWorld;
 import org.bukkit.Particle;
 import org.bukkit.World;
@@ -35,7 +35,7 @@ public final class Particles {
         if (data != null) {
             builder.data(data);
         }
-        if (FoliaUtil.isFolia()) {
+        if (SafeScheduler.isFolia()) {
             builder.force(true);
         } else {
             builder.receivers(RECEIVER_RADIUS, true);

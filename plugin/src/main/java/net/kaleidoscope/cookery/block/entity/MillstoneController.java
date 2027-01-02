@@ -18,7 +18,6 @@ import net.kaleidoscope.cookery.recipe.ApplianceType;
 import net.kaleidoscope.cookery.recipe.CookingPlan;
 import net.kaleidoscope.cookery.recipe.FoodRecipeRegistry;
 import net.kaleidoscope.cookery.util.EventUtils;
-import net.kaleidoscope.cookery.util.FoliaUtil;
 import net.kaleidoscope.cookery.util.Hands;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
@@ -478,7 +477,7 @@ public class MillstoneController extends FurnitureController {
     }
 
     private long tickClock() {
-        return FoliaUtil.isFolia() ? getBukkitWorld().getGameTime() : Bukkit.getCurrentTick();
+        return SafeScheduler.isFolia() ? getBukkitWorld().getGameTime() : Bukkit.getCurrentTick();
     }
 
     // Both sources execute on the owner thread. Claim the tick before any event can re-enter.
@@ -506,7 +505,7 @@ public class MillstoneController extends FurnitureController {
 
     void runAtFurniture(Runnable task) {
         WorldPosition pos = furniture().position();
-        FoliaUtil.run(task, new Location(getBukkitWorld(), pos.x, pos.y, pos.z));
+        SafeScheduler.runRegion(KaleidoscopeCookeryPlugin.instance(), new Location(getBukkitWorld(), pos.x, pos.y, pos.z), task);
     }
 
     void markUnsaved() {

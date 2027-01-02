@@ -52,6 +52,10 @@ public final class StockpotElement implements BlockEntityElement {
 
     private final int fishEntityId;
     private final UUID fishUuid;
+    private final Object removeAllPacket;
+    private final Object removeFinishedPacket;
+    private final Object removeLiquidAndFishPacket;
+    private final Object fishScalePacket;
     private Object fishSpawnPacket;
     private Object fishMetaPacket;
 
@@ -118,20 +122,41 @@ public final class StockpotElement implements BlockEntityElement {
         fishEntityId = EntityUtils.ENTITY_COUNTER.incrementAndGet();
         fishUuid = UUID.randomUUID();
 
+        IntList allIds = new IntArrayList(display.size() + 2);
+        IntList finishedIds = new IntArrayList(display.size() + 1);
+        for (int i = 0; i < display.size(); i++) {
+            int slotId = display.id(i);
+            allIds.add(slotId);
+            finishedIds.add(slotId);
+        }
+        allIds.add(liquidEntityId);
+        allIds.add(fishEntityId);
+        finishedIds.add(fishEntityId);
+        this.removeAllPacket = ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(allIds);
+        this.removeFinishedPacket = ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(finishedIds);
+        this.removeLiquidAndFishPacket = ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(
+                IntList.of(liquidEntityId, fishEntityId));
+        Object attributeIns = AttributeInstanceProxy.INSTANCE.newInstance$0(AttributesProxy.SCALE, $ -> {});
+        AttributeInstanceProxy.INSTANCE.setBaseValue(attributeIns, 0.5f);
+        this.fishScalePacket = ClientboundUpdateAttributesPacketProxy.INSTANCE.newInstance$0(
+                fishEntityId, Collections.singletonList(attributeIns));
+
         refreshPackets();
     }
 
     public void refreshPackets() {
         List<Item> ingredients = controller.ingredients();
 
-        for (int i = 0; i < StockpotController.MAX_INGREDIENTS; i++) {
-            if (i < ingredients.size()) {
-                ItemDisplayPackets packets = ingredientPackets(ingredients.get(i), true, 0f);
-                display.setPackets(i, packets.spawn(display.id(i), display.uuid(i)), packets.meta(display.id(i)));
-            } else {
-                display.clear(i);
+        display.batch(batch -> {
+            for (int i = 0; i < StockpotController.MAX_INGREDIENTS; i++) {
+                if (i < ingredients.size()) {
+                    ItemDisplayPackets packets = ingredientPackets(ingredients.get(i), true, 0f);
+                    batch.setPackets(i, packets.spawn(display.id(i), display.uuid(i)), packets.meta(display.id(i)));
+                } else {
+                    batch.clear(i);
+                }
             }
-        }
+        });
 
         refreshLiquidAndFishPackets();
     }
@@ -257,10 +282,7 @@ public final class StockpotElement implements BlockEntityElement {
         if (fishSpawnPacket == null || fishMetaPacket == null) return;
         packets.add(fishSpawnPacket);
         packets.add(fishMetaPacket);
-        Object attributeIns = AttributeInstanceProxy.INSTANCE.newInstance$0(AttributesProxy.SCALE, $ -> {});
-        AttributeInstanceProxy.INSTANCE.setBaseValue(attributeIns, 0.5f);
-        packets.add(ClientboundUpdateAttributesPacketProxy.INSTANCE.newInstance$0(
-                fishEntityId, Collections.singletonList(attributeIns)));
+        packets.add(fishScalePacket);
     }
 
     @Override
@@ -307,12 +329,7 @@ public final class StockpotElement implements BlockEntityElement {
 
     @Override
     public void hide(Player player) {
-        IntList ids = MiscUtils.init(new IntArrayList(), a -> {
-            for (int i = 0; i < display.size(); i++) a.add(display.id(i));
-            a.add(liquidEntityId);
-            a.add(fishEntityId);
-        });
-        PacketTransport.send(player, ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(ids));
+        PacketTransport.send(player, removeAllPacket);
     }
 
     @Override
@@ -354,11 +371,7 @@ public final class StockpotElement implements BlockEntityElement {
         }
 
         if (soupBaseChanged) {
-            IntList toRemove = MiscUtils.init(new IntArrayList(), a -> {
-                a.add(liquidEntityId);
-                a.add(fishEntityId);
-            });
-            packets.add(ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(toRemove));
+            packets.add(removeLiquidAndFishPacket);
 
             if (liquidSpawnPacket != null) {
                 Object liquidMeta = createLiquidMetaPacket(player);
@@ -388,9 +401,7 @@ public final class StockpotElement implements BlockEntityElement {
 
     public void hideIndex(Player player, int index) {
         if (index >= 0 && index < StockpotController.MAX_INGREDIENTS) {
-            IntList ids = MiscUtils.init(new IntArrayList(),
-                    a -> a.add(display.id(index)));
-            PacketTransport.send(player, ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(ids));
+            display.removeSlot(player, index);
         }
     }
 
@@ -399,11 +410,7 @@ public final class StockpotElement implements BlockEntityElement {
     }
 
     public void onFinished(Player player) {
-        IntList ids = MiscUtils.init(new IntArrayList(), a -> {
-            for (int i = 0; i < display.size(); i++) a.add(display.id(i));
-            a.add(fishEntityId);
-        });
-        PacketTransport.send(player, ClientboundRemoveEntitiesPacketProxy.INSTANCE.newInstance(ids));
+        PacketTransport.send(player, removeFinishedPacket);
         Object meta = createLiquidMetaPacket(player);
         if (meta != null) PacketTransport.send(player, meta);
     }

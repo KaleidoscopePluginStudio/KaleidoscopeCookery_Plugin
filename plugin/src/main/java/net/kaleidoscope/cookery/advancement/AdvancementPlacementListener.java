@@ -2,8 +2,9 @@ package net.kaleidoscope.cookery.advancement;
 
 import net.kaleidoscope.cookery.api.KaleidoscopeAdvancements;
 import net.kaleidoscope.cookery.block.entity.ScarecrowController;
-import net.kaleidoscope.cookery.util.FoliaUtil;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
 import net.kaleidoscope.cookery.util.HeatSourceUtils;
+import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.event.CustomBlockPlaceEvent;
 import net.momirealms.craftengine.bukkit.api.event.FurniturePlaceEvent;
@@ -26,7 +27,7 @@ public final class AdvancementPlacementListener implements Listener {
         };
         if (signal == null) return;
         Location location = event.location();
-        FoliaUtil.runLater(() -> {
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), location, () -> {
             if (event.isCancelled()) return;
             var state = CraftEngineBlocks.getCustomBlockState(location.getBlock());
             if (state == null || !state.owner().value().id().equals(event.customBlock().id())) return;
@@ -35,16 +36,16 @@ public final class AdvancementPlacementListener implements Listener {
                     location.getBlockX(), location.getBlockY() - 1, location.getBlockZ()))) {
                 KaleidoscopeAdvancements.recordEvent(event.player(), signal);
             }
-        }, 1, location);
+        }, 1L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFurniturePlace(FurniturePlaceEvent event) {
         if (!(event.furniture().controller instanceof ScarecrowController)) return;
-        FoliaUtil.runLater(() -> {
+        SafeScheduler.runRegionDelayed(KaleidoscopeCookeryPlugin.instance(), event.location(), () -> {
             if (!event.isCancelled() && event.furniture().isValid()) {
                 KaleidoscopeAdvancements.recordEvent(event.player(), "place_scarecrow");
             }
-        }, 1, event.location());
+        }, 1L);
     }
 }

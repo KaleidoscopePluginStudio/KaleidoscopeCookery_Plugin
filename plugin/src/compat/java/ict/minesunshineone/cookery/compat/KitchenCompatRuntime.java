@@ -11,7 +11,6 @@ import ict.minesunshineone.cookery.effect.compat.SatiatedShieldHooks;
 import ict.minesunshineone.cookery.effect.compat.SulfurHooks;
 import ict.minesunshineone.cookery.effect.compat.TundraHooks;
 import ict.minesunshineone.cookery.effect.compat.TundraSnowProjection;
-import ict.minesunshineone.cookery.effect.compat.TundraTrackedProjection;
 import ict.minesunshineone.cookery.effect.compat.WarmthHeatSources;
 import ict.minesunshineone.cookery.effect.compat.WarmthPulse;
 import ict.minesunshineone.cookery.enchant.compat.KitchenEnchantmentAnvil;
@@ -193,23 +192,6 @@ public final class KitchenCompatRuntime implements KitchenCompatBridge {
     @Override
     public void warmthTick(LivingEntity actor) {
         this.warmthPulse.tick(actor, this.warmthHeatSources);
-    }
-
-    @Override
-    public AutoCloseable startTundraTracked(JavaPlugin plugin) {
-        TundraTrackedProjection tracked = new TundraTrackedProjection(plugin);
-        tracked.start();
-        return tracked;
-    }
-
-    @Override
-    public void tundraTrackedUpdate(AutoCloseable tracked, LivingEntity actor, boolean active) {
-        ((TundraTrackedProjection) tracked).update(actor, active);
-    }
-
-    @Override
-    public void tundraTrackedDeparted(AutoCloseable tracked, LivingEntity actor) {
-        ((TundraTrackedProjection) tracked).departed(actor);
     }
 
     @Override

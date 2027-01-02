@@ -2,6 +2,7 @@ package net.kaleidoscope.lib.compat;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.momirealms.craftengine.proxy.bukkit.craftbukkit.entity.CraftEntityProxy;
@@ -41,7 +42,8 @@ public final class NmsCompat {
 
                 mobClass = Class.forName("net.minecraft.world.entity.Mob");
                 Method ctrlMethod = mobClass.getMethod("getControllingPassenger");
-                controllingPassenger = MethodHandles.publicLookup().unreflect(ctrlMethod);
+                controllingPassenger = MethodHandles.publicLookup().unreflect(ctrlMethod)
+                        .asType(MethodType.methodType(Object.class, Object.class));
 
                 teleportPacketClass = Class.forName("net.minecraft.network.protocol.game.ServerboundTeleportToEntityPacket");
                 spectatePacketClass = findOptionalClass("net.minecraft.network.protocol.game.ServerboundSpectatorActionPacket");
@@ -50,7 +52,8 @@ public final class NmsCompat {
                 }
 
                 clientCommandPacketClass = Class.forName("net.minecraft.network.protocol.game.ServerboundClientCommandPacket");
-                clientCommandAction = MethodHandles.publicLookup().unreflect(clientCommandPacketClass.getMethod("getAction"));
+                clientCommandAction = MethodHandles.publicLookup().unreflect(clientCommandPacketClass.getMethod("getAction"))
+                        .asType(MethodType.methodType(Object.class, Object.class));
                 Class<?> actionEnum = Class.forName("net.minecraft.network.protocol.game.ServerboundClientCommandPacket$Action");
                 performRespawnAction = actionEnum.getField("PERFORM_RESPAWN").get(null);
             } catch (ReflectiveOperationException error) {
@@ -102,7 +105,7 @@ public final class NmsCompat {
             return false;
         }
         try {
-            return controllingPassenger.invoke(handle) != null;
+            return controllingPassenger.invokeExact(handle) != null;
         } catch (Throwable error) {
             if (error instanceof Error err) {
                 throw err;
@@ -131,7 +134,7 @@ public final class NmsCompat {
             return false;
         }
         try {
-            return clientCommandAction.invoke(packet) == performRespawnAction;
+            return clientCommandAction.invokeExact(packet) == performRespawnAction;
         } catch (Throwable error) {
             if (error instanceof Error err) {
                 throw err;

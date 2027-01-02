@@ -4,7 +4,9 @@ import net.kaleidoscope.cookery.api.ui.MenuButton;
 import net.kaleidoscope.cookery.recipe.FoodGroups;
 import net.kaleidoscope.cookery.recipe.edit.FoodGroupDraft;
 import net.kaleidoscope.cookery.recipe.edit.RecipeEditService;
-import net.kaleidoscope.cookery.ui.input.MenuInput;
+import net.kaleidoscope.cookery.plugin.KaleidoscopeCookeryPlugin;
+import net.kaleidoscope.lib.ui.MenuTasks;
+import net.kaleidoscope.lib.ui.input.MenuInput;
 import net.momirealms.craftengine.core.entity.player.Player;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.plugin.gui.BasicGuiImpl;
@@ -203,7 +205,7 @@ public final class FoodGroupEditMenu {
                             ? CompletableFuture.completedFuture(saveError)
                              : RecipeEditService.deleteFoodGroup(stale).thenApply(ok -> ok ? null
                                     : "新分组已保存，但旧分组未删除：" + stale.asString()))
-                    .thenAccept(saveError -> MenuTasks.runFor(bukkitPlayer, () -> {
+                    .thenAccept(saveError -> MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                         if (saveError != null) {
                             RecipeMenus.message(bukkitPlayer, saveError);
                             open(bukkitPlayer, draft);
@@ -227,14 +229,14 @@ public final class FoodGroupEditMenu {
             if (!RecipeMenus.requireEdit(bukkitPlayer)) {
                 return;
             }
-            ConfirmMenu.open(bukkitPlayer, "删除食材分组",
+            MenuIcons.confirm(bukkitPlayer, "删除食材分组",
                     List.of(draft.originalTag().asString()),
                     () -> {
                         if (!RecipeMenus.requireEdit(bukkitPlayer)) {
                             return;
                         }
                         RecipeEditService.deleteFoodGroup(draft.originalTag()).thenAccept(ok ->
-                                MenuTasks.runFor(bukkitPlayer, () -> {
+                                MenuTasks.runFor(KaleidoscopeCookeryPlugin.instance(), bukkitPlayer, () -> {
                                     RecipeMenus.message(bukkitPlayer, ok
                                             ? "已删除分组 " + draft.originalTag().asString()
                                             : "删除失败 分组未改动");

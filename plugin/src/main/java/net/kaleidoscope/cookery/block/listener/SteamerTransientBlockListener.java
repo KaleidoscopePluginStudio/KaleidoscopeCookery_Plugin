@@ -26,13 +26,36 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import net.kaleidoscope.cookery.block.behavior.SteamerBehavior;
 
 /** Remaps the 26.3 falling-block source packet that older CE builds leave untouched. */
 public final class SteamerTransientBlockListener implements Listener, AutoCloseable {
     private static final String HANDLER = "kaleidoscopecookery_transient_steamer";
+    private static final long FALL_GRACE_NANOS = 2_000_000_000L;
+    private static final AtomicInteger IN_FLIGHT_FALLS = new AtomicInteger();
+    private static volatile long lastFallNanos;
     private final Bindings bindings;
     private final Set<Channel> channels = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
+
+    public static void beginFall() {
+        IN_FLIGHT_FALLS.incrementAndGet();
+        lastFallNanos = System.nanoTime();
+    }
+
+    public static void endFall() {
+        lastFallNanos = System.nanoTime();
+        IN_FLIGHT_FALLS.decrementAndGet();
+    }
+
+    private static boolean mayHaveTransientSteamer() {
+        if (IN_FLIGHT_FALLS.get() > 0 || !SteamerBehavior.pendingData.isEmpty()) {
+            return true;
+        }
+        long last = lastFallNanos;
+        return last != 0L && (System.nanoTime() - last) < FALL_GRACE_NANOS;
+    }
 
     public SteamerTransientBlockListener(Plugin plugin) {
         this.bindings = Bindings.find();
@@ -65,7 +88,8 @@ public final class SteamerTransientBlockListener implements Listener, AutoClosea
             channel.pipeline().addBefore("packet_handler", HANDLER, new ChannelOutboundHandlerAdapter() {
                 @Override
                 public void write(ChannelHandlerContext context, Object packet, ChannelPromise promise) throws Exception {
-                    if (!bindings.packetClass.isInstance(packet) && !ClientboundBundlePacketProxy.CLASS.isInstance(packet)) {
+                    if (!mayHaveTransientSteamer()
+                            || (!bindings.packetClass.isInstance(packet) && !ClientboundBundlePacketProxy.CLASS.isInstance(packet))) {
                         context.write(packet, promise);
                         return;
                     }

@@ -33,6 +33,7 @@ import net.kaleidoscope.lib.scheduler.SafeScheduler;
 import net.momirealms.antigrieflib.Flag;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.block.entity.BlockEntity;
+import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.entity.furniture.behavior.FurnitureController;
 import net.momirealms.craftengine.core.item.Item;
 import net.momirealms.craftengine.core.util.ItemUtils;
@@ -74,22 +75,26 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
         int z = block.getZ();
 
         // 1. Check CraftEngine custom BlockEntities at the target block.
+        // Only run Cookery's extra anti-grief check after confirming the controller belongs to Cookery.
         BlockEntity be = access.entity();
         if (be != null) {
-            if (!canInspect(viewer, block.getLocation()) || !be.isValid()) return null;
-            BlockHudSnapshot snapshot = provideBlockEntity(viewer, world, be, x, y, z);
-            if (snapshot != null) {
-                return snapshot;
+            BlockEntityController ctrl = be.controller.get(BlockEntityController.class, 0);
+            if (isCookeryController(ctrl)) {
+                if (!canInspect(viewer, block.getLocation()) || !be.isValid()) return null;
+                BlockHudSnapshot snapshot = provideBlockEntity(viewer, world, be, ctrl, x, y, z);
+                if (snapshot != null) {
+                    return snapshot;
+                }
             }
         }
 
         if (be == null && face != BlockFace.SELF) {
-            var state = net.momirealms.craftengine.bukkit.api.CraftEngineBlocks.getCustomBlockState(block);
+            var state = access.state();
             var crop = net.kaleidoscope.lib.block.CropRegistry.find(state);
             if (crop != null) {
                 int age = crop.age().applyAsInt(state);
                 if (age < 0 || !canInspect(viewer, block.getLocation())) return null;
-                boolean zh = viewer.locale().getLanguage().equals("zh");
+                boolean zh = BlockHudSnapshot.isChinese(viewer);
                 return BlockHudSnapshot.builder(crop.hudTitle())
                         .bar(zh ? "生长进度" : "Growth", (float) age / crop.maximum(), 0xFF79B955,
                                 age == crop.maximum() ? (zh ? "已成熟" : "Mature") : age + "/" + crop.maximum())
@@ -139,53 +144,36 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
                 && viewer.getWorld() == at.getWorld();
     }
 
-    private static BlockHudSnapshot provideBlockEntity(Player viewer, World world, BlockEntity be, int x, int y, int z) {
-        KitchenShelfController shelf = be.controller.get(KitchenShelfController.class, 0);
-        if (shelf != null) {
-            return kitchenShelfHud(viewer, shelf);
-        }
-        OilPotController oilPot = be.controller.get(OilPotController.class, 0);
-        if (oilPot != null) {
-            return oilPotHud(viewer, oilPot);
-        }
-        EnamelBasinController basin = be.controller.get(EnamelBasinController.class, 0);
-        if (basin != null) {
-            return enamelBasinHud(viewer, basin);
-        }
-        SteamerController steamer = be.controller.get(SteamerController.class, 0);
-        if (steamer != null) {
-            return steamerHud(viewer, steamer);
-        }
-        PotController pot = be.controller.get(PotController.class, 0);
-        if (pot != null) {
-            return potHud(viewer, pot);
-        }
-        StockpotController stockpot = be.controller.get(StockpotController.class, 0);
-        if (stockpot != null) {
-            return stockpotHud(viewer, stockpot);
-        }
-        TeapotController teapot = be.controller.get(TeapotController.class, 0);
-        if (teapot != null) {
-            return teapotHud(viewer, teapot);
-        }
-        TeacupCoasterController coaster = be.controller.get(TeacupCoasterController.class, 0);
-        if (coaster != null) {
-            return teacupCoasterHud(viewer, coaster);
-        }
-        ChoppingBoardController board = be.controller.get(ChoppingBoardController.class, 0);
-        if (board != null) {
-            return choppingBoardHud(viewer, board);
-        }
-        FruitBasketController basket = be.controller.get(FruitBasketController.class, 0);
-        if (basket != null) {
-            return fruitBasketHud(viewer, basket);
-        }
-        KitchenwareRacksController rack = be.controller.get(KitchenwareRacksController.class, 0);
-        if (rack != null) {
-            return kitchenwareRackHud(viewer, rack);
-        }
-        ShawarmaSpitController spit = be.controller.get(ShawarmaSpitController.class, 0);
-        if (spit != null) {
+    private static boolean isCookeryController(BlockEntityController ctrl) {
+        return ctrl instanceof KitchenShelfController
+                || ctrl instanceof OilPotController
+                || ctrl instanceof EnamelBasinController
+                || ctrl instanceof SteamerController
+                || ctrl instanceof PotController
+                || ctrl instanceof StockpotController
+                || ctrl instanceof TeapotController
+                || ctrl instanceof TeacupCoasterController
+                || ctrl instanceof ChoppingBoardController
+                || ctrl instanceof FruitBasketController
+                || ctrl instanceof KitchenwareRacksController
+                || ctrl instanceof ShawarmaSpitController
+                || BambooTrayHud.matches(ctrl);
+    }
+
+    private static BlockHudSnapshot provideBlockEntity(Player viewer, World world, BlockEntity be,
+                                                       BlockEntityController ctrl, int x, int y, int z) {
+        if (ctrl instanceof KitchenShelfController shelf) return kitchenShelfHud(viewer, shelf);
+        if (ctrl instanceof OilPotController oilPot) return oilPotHud(viewer, oilPot);
+        if (ctrl instanceof EnamelBasinController basin) return enamelBasinHud(viewer, basin);
+        if (ctrl instanceof SteamerController steamer) return steamerHud(viewer, steamer);
+        if (ctrl instanceof PotController pot) return potHud(viewer, pot);
+        if (ctrl instanceof StockpotController stockpot) return stockpotHud(viewer, stockpot);
+        if (ctrl instanceof TeapotController teapot) return teapotHud(viewer, teapot);
+        if (ctrl instanceof TeacupCoasterController coaster) return teacupCoasterHud(viewer, coaster);
+        if (ctrl instanceof ChoppingBoardController board) return choppingBoardHud(viewer, board);
+        if (ctrl instanceof FruitBasketController basket) return fruitBasketHud(viewer, basket);
+        if (ctrl instanceof KitchenwareRacksController rack) return kitchenwareRackHud(viewer, rack);
+        if (ctrl instanceof ShawarmaSpitController spit) {
             if (!spit.isLower()) {
                 BlockPos lower = new BlockPos(x, y - 1, z);
                 BlockEntity lowerBe = BlockHudAccess.secondary(viewer, world, lower);
@@ -749,10 +737,6 @@ public final class CookeryBlockHudProvider implements BlockHudProvider {
     }
 
     private static String formatSeconds(int ticks) {
-        int sec = Math.max(0, (ticks + 19) / 20);
-        if (sec >= 60) {
-            return (sec / 60) + "m" + (sec % 60) + "s";
-        }
-        return sec + "s";
+        return BlockHudSnapshot.formatTicks(ticks);
     }
 }

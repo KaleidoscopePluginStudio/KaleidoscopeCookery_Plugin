@@ -11,6 +11,7 @@ public final class GameRuleCompat {
     private static final GameRule<Boolean> MOB_GRIEFING = resolveBoolean("mob_griefing", "mobGriefing");
     private static final GameRule<Boolean> MOB_DROPS = resolveBoolean("mob_drops", "doMobLoot");
     private static final GameRule<Boolean> ENTITY_DROPS = resolveBoolean("entity_drops", "doEntityDrops");
+    private static final GameRule<Boolean> NATURAL_REGENERATION = resolveBoolean("natural_health_regeneration", "naturalRegeneration");
 
     private GameRuleCompat() { }
 
@@ -43,5 +44,9 @@ public final class GameRuleCompat {
 
     public static boolean entityDrops(World world) {
         return readBoolean(world, ENTITY_DROPS);
+    }
+
+    public static boolean naturalRegeneration(World world) {
+        return readBoolean(world, NATURAL_REGENERATION);
     }
 }

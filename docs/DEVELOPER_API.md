@@ -1,8 +1,8 @@
-# 森罗厨房 · 开发者 API 与共享核心库（`kaleidoscope-lib` API 17）手册
+# 森罗厨房 · 开发者 API 与共享核心库（`kaleidoscope-lib` API 18）手册
 
 [返回首页](../README.md) · [服主配置字段表](SETTINGS.md) · [CE 内容与配置手册](CONFIGURATION_GUIDE.md) · [种植参数说明](CROPS.md)
 
-本文档面向基于 `KaleidoscopeCookeryPlugin` 开发附属插件或生态联动的 Java 开发者，涵盖共享运行库 **`net.kaleidoscope:kaleidoscope-lib`**（当前 **`API_LEVEL = 17`**、版本 **`27.1.1`**）与主插件公开接口 **`net.kaleidoscope.cookery.api.*`** 的完整接入契约。
+本文档面向基于 `KaleidoscopeCookeryPlugin` 开发附属插件或生态联动的 Java 开发者，涵盖共享运行库 **`net.kaleidoscope:kaleidoscope-lib`**（当前 **`API_LEVEL = 18`**、版本 **`27.1.2`**）与主插件公开接口 **`net.kaleidoscope.cookery.api.*`** 的完整接入契约。
 
 ## 1. Maven 坐标、类加载契约与 `paper-plugin.yml`
 
@@ -16,8 +16,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly("net.kaleidoscope:kaleidoscope-lib:27.1.1")
-    compileOnly("net.kaleidoscope:kaleidoscope-cookery:27.1.1")
+    compileOnly("net.kaleidoscope:kaleidoscope-lib:27.1.2")
+    compileOnly("net.kaleidoscope:kaleidoscope-cookery:27.1.2")
 }
 ```
 
@@ -63,7 +63,7 @@ permissions:
 ## 2. ABI 版本校验与 `AddonPlugin` 统一基类
 
 ### 2.1 `KaleidoscopeLibVersion`（`net.kaleidoscope.lib.plugin`）
-- `KaleidoscopeLibVersion.API_LEVEL`：当前整数 ABI 等级（`17`）。
+- `KaleidoscopeLibVersion.API_LEVEL`：当前整数 ABI 等级（`18`）。
 - API 17 的 `net.kaleidoscope.lib.ui.input.SignTextPrompt.tryOpen(owner, player, initial, submit)` 提供原版四行短文本输入。仅向编辑者显示临时告示牌，不写世界或申请方块状态；支持时使用 CE 26.12.2+ 的编辑器发包接口，较早的 CE 改用 Paper 虚拟告示牌。没有可用的 Paper 事件、附近没有空气格或原文不适合四行输入时返回 `false`，调用方应打开原编辑器，不得截断原文。回调仅传纯文本，实际写入前仍须检查区块归属、编辑权限、版本号及长度。
 - API 16 提供 `net.kaleidoscope.lib.compat.PacketTransport.send(user, packet)` 和 `sendAll(user, packets)`，在加载时适配 CE 26.12.3 前后的发包接口。使用这些接口的附属需将 `requiredLibApiLevel()` 设为 16 或更高。
 - `AddonPlugin.managedPackFilter(base)` 只在启动时处理内置资源，先调用 `base.apply` 并保留其返回的 `null`；请勿直接覆盖服主维护的文件。
@@ -121,6 +121,40 @@ public final class ExampleAddonPlugin extends AddonPlugin {
 | `recipe.RecipeHub` · `CraftCatalog` · `RecipePermissions` · `SourceRecipeDiscovery` | 静态注册中心 | 将附属自定义工坊接入 `/kcrecipe` 总食谱中心与 `/kcguide` 工作台合成图鉴，统一遵循 `RecipePermissions.canBrowse(viewer, namespace)` 权限继承，并按玩家 `BitSet` 缓存自动解锁原版配方书 |
 | `scheduler.SafeScheduler` · `util.DeferredItemReturns` · `PreparedPlayerOutput` | Folia 调度工具 | `SafeScheduler.runEntity` / `runRegion` / `runGlobal` 封装 Paper 与 Folia 双端调度；容器返还与副产物发放统一走区域线程安全队列 |
 | `compat.*`（`NmsCompat`、`ItemCompat`、`DataComponentCompat`、`RegistryCompat`、`InputCompat` 等） | 跨版本兼容层 | 屏蔽 MC `1.21.1–26.3`（含 `26.1+` 原生去混淆映射）的 NMS、数据组件、注册表与输入包差异 |
+
+### 通用流体接口（API 18）
+
+液量单位为 mB。`net.kaleidoscope.lib.fluid.FluidPort` 是方块实体的读写契约，`FluidPort.Storage` 表示明确允许接收附近机器被动输出的储罐；加工设备只实现 `FluidPort`。`FluidTank` 是不访问世界的单液体实现，可用于自定义控制器。无需额外流体插件。
+
+```java
+var port = BlockControllers.existing(world, pos, FluidPort.Storage.class);
+if (port != null && port.insertExact("minecraft:water", FluidPort.BUCKET, true)) {
+    // 重验来源、权限和双方归属，只有实际提交成功才扣除来源。
+    boolean accepted = port.insertExact("minecraft:water", FluidPort.BUCKET, false);
+}
+```
+
+只有已加载且归当前区域线程的方块可以访问，不跨 tick 缓存控制器。调用方负责领地、角色、机器状态和对侧事务。`simulate=true` 不改变存量、库存和存档。`false` 代表整批拒绝，不会部分接受。主动处理潜行交互的机器可在检查区域归属、交互权限和设备入口后调用 `PortableFluidItem.sneaking(context)`，若非空则用 `transferToPort(context, root, port)` 转发，避免多方块外壳吞掉交互。`serving()` 表示手持容器的默认转移单位，不是允许舍入的单位。高汤锅仅接收或输出已炼成的纯糖浆，每份 250 mB；其他配方不能借此跳过烹饪。
+
+通过 `AddonPlugin` 自动注册的 `<命名空间>:fluid_containers` 声明可逆物品映射，键为装满的物品，`rgb` 是十进制 24 位颜色。例如：
+
+```yaml
+example_addon:fluid_containers:
+  example_addon:pear_juice:
+    fluid: example_addon:pear_juice
+    empty: minecraft:glass_bottle
+    amount: 250
+    label: 梨汁
+    rgb: 14994258
+```
+
+Java 提供端也可用 `manage(FluidContainers.registerStorage(this))` 持有注册，调用 `replace(List<FluidContainers.Mapping>)` 原子发布完整快照，关闭后撤销。`FluidContainers.storage()` 合并储存专用映射和已有共享映射，后者优先；`shared()` 仍只含允许额外设备使用的旧式共享项。每个装满物品只能有一种含义，相同液体和空容器请保持唯一输出。不要为附带品质、年份、库存等非默认数据的物品声明有损转换。`FluidTank.plan()` 生成的兑换只能提交一次，库存、流体版本或注册快照变化后必须重新规划。缺少定义时保留原始流体 ID 与数量，禁止按空罐处理。
+
+注册表的两种快照用途不同：
+
+- `storage()` 每次成功发布都会换成新对象，即使内容相同，之前的 `Exchange` 也不能再提交。`plan()` 只验证液体与容器映射，调用者仍需校验实际物品组件及物品栏版本，并负责失败时回滚对侧库存。
+- `shared()` 只有可共享的映射内容或顺序变化时才换对象。仅储存类配方重载不必重建酿造索引。多个提供者声明同一满容器时，共享组优先，各组内按注册顺序取第一项；关闭前一个提供者后恢复下一个定义。
+- 同一物品模型只改变大小、位置或旋转时，可用 `ItemDisplaySlots.publishScaled(draw)` 更新一个显示槽。新观察者会收到基础模型与当前变换；替换物品、显示模式或亮度仍发送完整外观。调用者不能在发布后修改同一物品或向量实例。
 
 ## 4. 厨房主插件公开 API（`KaleidoscopeCookeryAPI`）
 

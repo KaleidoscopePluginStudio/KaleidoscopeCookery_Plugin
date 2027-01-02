@@ -46,11 +46,6 @@ public final class TreasureTargetRegistry {
         this.providers.removeIf(e -> e.owner() == owner);
     }
 
-    /** Clears all entries (for isolated unit tests). */
-    public void resetForTest() {
-        this.providers.clear();
-    }
-
     public List<BlockPos> collect(World world, long chunkKey) {
         if (this.providers.isEmpty()) {
             return List.of();

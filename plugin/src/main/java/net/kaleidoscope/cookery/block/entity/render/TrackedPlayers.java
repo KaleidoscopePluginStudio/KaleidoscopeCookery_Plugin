@@ -45,7 +45,7 @@ public final class TrackedPlayers {
 
     // 切比雪夫区块距离都在 chunkRadius 内才算动画可见
     private static boolean withinChunkRange(Player player, int srcChunkX, int srcChunkZ, int chunkRadius) {
-        if (net.kaleidoscope.cookery.util.FoliaUtil.isFolia()
+        if (net.kaleidoscope.lib.scheduler.SafeScheduler.isFolia()
                 && (!(player.platformPlayer() instanceof org.bukkit.entity.Player viewer)
                     || !org.bukkit.Bukkit.isOwnedByCurrentRegion(viewer))) {
             return false;
